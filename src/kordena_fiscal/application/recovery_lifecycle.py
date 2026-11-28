@@ -40,6 +40,8 @@ from kordena_fiscal.application.recovery_integrity import (
     _validate_amount,
     _validate_payment,
     case_history,
+    payment_projection,
+    revaluation_projection,
 )
 from kordena_fiscal.application.recovery_integrity import (
     case_key as case_key,
@@ -66,7 +68,7 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASE_EVENTS,
     MAX_CASE_SCAN_EVENTS,
     MAX_CASES,
-    SCHEMA,
+    SCHEMA_V2,
     Event,
     Status,
     alert,
@@ -201,8 +203,18 @@ def _apply(
             )
         ):
             raise FiscalValidationError("standalone T18 encumbrance requires reconciliation")
+        revaluation = None
+        payment_basis = None
         if event.action in {"request", "transmit", "release"}:
             _validate_current(store, issuer, period, event, context, day, journal)
+        if event.action == "review_revaluation":
+            bound = Command.model_validate(first.model_dump() | {
+                "recovery_version": event.source_version,
+                "recovery_digest": event.source_digest,
+            })
+            current, _ = _verified_source(store, issuer, period, bound, context, day)
+            origin = _historical_source(store, issuer, period, first)
+            revaluation = revaluation_projection(origin, current, terms, day)
         if event.action == "request" and terms.tax in {"pis", "cofins"}:
             # T17 still determines each requested amount. Never consume the last
             # principal while silently leaving SELIC, or invent a balancing cent.
@@ -211,7 +223,22 @@ def _apply(
             # A deferment is not a payment; recompute the fixed lot at simulated
             # settlement date. Changed valuation must not be silently realized.
             origin = _historical_source(store, issuer, period, first)
-            _validate_payment(origin.modality, origin.anchor, terms, day)
+            current_value = _validate_payment(origin.modality, origin.anchor, terms, day)
+            bound = first
+            for row in reversed(rows):
+                prior_event = ReviewedEvent.model_validate(row["content"]["reviewed"]).event
+                if prior_event.source_version is not None:
+                    bound = Command.model_validate(first.model_dump() | {
+                        "recovery_version": prior_event.source_version,
+                        "recovery_digest": prior_event.source_digest,
+                    })
+                    break
+            source = _historical_source(store, issuer, period, bound)
+            payment_basis = payment_projection(
+                source, terms, day, (bound.recovery_version, bound.recovery_digest),
+            )
+            if current_value[1] != source.rate_memory:
+                raise FiscalValidationError("restitution settlement requires revaluation")
         if movements:
             # Retain the existing monetary/provenance reconciliation guard.
             _reconcile_verified(store, issuer, verified)
@@ -238,9 +265,11 @@ def _apply(
         digest = store.append_snapshot(
             record_id=key, version=version, competence=period, issuer=issuer,
             content={
-                "schema_version": SCHEMA, "previous_digest": rows[-1]["digest"] if rows else None,
+                "schema_version": SCHEMA_V2,
+                "previous_digest": rows[-1]["digest"] if rows else None,
                 "scope": list(scope), "issuer_cnpj": issuer.value, "as_of": day.isoformat(),
                 "reviewed": reviewed.model_dump(), "status": next_status,
+                "payment_basis": payment_basis, "revaluation": revaluation,
                 "actor_id": actor_id, "actor_role": "accountant",
                 "profile_context": {"historical": context.model_dump(), "active": active_profile},
                 "ledger_links": links, "simulation_only": True,

@@ -22,6 +22,7 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASE_SCAN_EVENTS,
     MAX_CASES,
     SCHEMA,
+    SCHEMA_V2,
     Event,
     Status,
     Terms,
@@ -29,7 +30,11 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     managed_request_identity,
     plan,
 )
-from kordena_fiscal.tax.tax_recovery import federal_interest
+from kordena_fiscal.tax.tax_recovery import (
+    federal_interest,
+    federal_interest_from_memory,
+    legacy_t19_v1_interest,
+)
 from kordena_fiscal.tax.unused_credits import Evidence, _unique_fields
 
 
@@ -42,6 +47,8 @@ class HistoricalSource(Protocol):
     def modality(self) -> str: ...
     @property
     def anchor(self) -> str: ...
+    @property
+    def rate_memory(self) -> object: ...
     @property
     def fiscal_identity(self) -> tuple[str, str, str | None, str | None]: ...
 
@@ -161,6 +168,9 @@ def case_history(
         seen_evidence: set[str] = set()
         linked: set[str] = set()
         last_ledger_version = 0
+        latest_source = origin
+        latest_binding = initial.recovery_version, initial.recovery_digest
+        version_two_seen = False
         for version, row in enumerate(rows, 1):
             content = row["content"]
             reviewed = ReviewedEvent.model_validate(content["reviewed"])
@@ -168,6 +178,25 @@ def case_history(
             event = reviewed.event
             day = date.fromisoformat(content["as_of"])
             closed_months(period, day)
+            schema = content["schema_version"]
+            if schema not in {SCHEMA, SCHEMA_V2} or (version_two_seen and schema == SCHEMA):
+                raise FiscalValidationError("invalid recovery case schema sequence")
+            if schema == SCHEMA:
+                if (
+                    event.action in {"withdraw_granted", "review_revaluation"}
+                    or "payment_basis" in content or "revaluation" in content
+                ):
+                    raise FiscalValidationError("unexpected v1 case valuation evidence")
+            else:
+                version_two_seen = True
+                if (
+                    "payment_basis" not in content or "revaluation" not in content
+                    or (event.action != "pay" and content["payment_basis"] is not None)
+                    or (
+                        event.action != "review_revaluation" and content["revaluation"] is not None
+                    )
+                ):
+                    raise FiscalValidationError("invalid v2 case valuation evidence")
             expected_status, movements = plan(status, event)
             if (
                 row["record_id"] != key or case_key(issuer, terms) != key
@@ -175,7 +204,6 @@ def case_history(
                 or row["issuer_cnpj"] != issuer.value or row["competence"] != terms.competence
                 or event.terms != terms or event.request_id in seen
                 or event.evidence_reference in seen_evidence
-                or content["schema_version"] != SCHEMA
                 or content["previous_digest"] != previous_digest
                 or content["scope"] != list(scope) or content["issuer_cnpj"] != issuer.value
                 or content["status"] != expected_status
@@ -196,14 +224,31 @@ def case_history(
                 })
                 source = reader.historical_source(store, issuer, period, source_command)
                 if (
-                    source.amount != origin.amount
-                    or source.fiscal_identity != origin.fiscal_identity
+                    source.fiscal_identity != origin.fiscal_identity
                     or source.as_of != day.isoformat()
                 ):
                     raise FiscalValidationError("historical case source or cutoff changed")
-                _validate_amount(source.modality, source.anchor, terms, day)
+                if event.action == "review_revaluation":
+                    expected = revaluation_projection(origin, source, terms, day)
+                    if json.dumps(content["revaluation"], sort_keys=True) != json.dumps(
+                        expected, sort_keys=True,
+                    ):
+                        raise FiscalValidationError("historical revaluation evidence mismatch")
+                else:
+                    if source.amount != origin.amount:
+                        raise FiscalValidationError("historical case source or cutoff changed")
+                    _validate_historical_amount(source, terms, day)
+                latest_source = source
+                latest_binding = source_command.recovery_version, source_command.recovery_digest
             if event.action == "pay":
-                _validate_payment(origin.modality, origin.anchor, terms, day)
+                if schema == SCHEMA_V2:
+                    basis = payment_projection(latest_source, terms, day, latest_binding)
+                    if json.dumps(content["payment_basis"], sort_keys=True) != json.dumps(
+                        basis, sort_keys=True,
+                    ):
+                        raise FiscalValidationError("historical payment basis mismatch")
+                else:
+                    _validate_legacy_payment(latest_source, terms, day)
             for index, (movement, link) in enumerate(
                 zip(movements, content["ledger_links"], strict=True), 1
             ):
@@ -262,7 +307,55 @@ def _validate_amount(modality: str, anchor: str, terms: Terms, day: date) -> Non
         raise FiscalValidationError("unsupported recovery modality, kind or route")
 
 
-def _validate_payment(modality: str, anchor: str, terms: Terms, day: date) -> None:
+def _memory_interest(source: HistoricalSource, principal: int, day: date) -> int:
+    anchor = date.fromisoformat(source.anchor)
+    source_day = date.fromisoformat(source.as_of)
+    if source_day.replace(day=1) != day.replace(day=1):
+        raise FiscalValidationError("restitution settlement requires revaluation")
+    original = federal_interest_from_memory(
+        source.amount.principal_cents, anchor, source_day, source.rate_memory,
+    )
+    result = federal_interest_from_memory(principal, anchor, day, source.rate_memory)
+    if original is None or original != source.amount.selic_cents or result is None:
+        raise FiscalValidationError("historical SELIC basis unavailable or inconsistent")
+    return result
+
+
+def _validate_historical_amount(source: HistoricalSource, terms: Terms, day: date) -> None:
+    if source.modality == "federal_undue_payment" and terms.tax in {"pis", "cofins"}:
+        if _memory_interest(source, terms.amount.principal_cents, day) != terms.amount.selic_cents:
+            raise FiscalValidationError("case principal and SELIC differ from T17 valuation")
+    else:
+        _validate_amount(source.modality, source.anchor, terms, day)
+
+
+def revaluation_projection(
+    origin: HistoricalSource, source: HistoricalSource, terms: Terms, day: date,
+) -> dict[str, Any]:
+    """Authenticated monthly review, not a monetary adjustment or settlement."""
+    if (
+        source.fiscal_identity != origin.fiscal_identity
+        or source.amount.principal_cents != origin.amount.principal_cents
+        or source.as_of != day.isoformat()
+        or terms.kind != "restitution" or terms.tax not in {"pis", "cofins"}
+        or source.modality != "federal_undue_payment"
+    ):
+        raise FiscalValidationError("revaluation source identity or principal changed")
+    expected = _memory_interest(source, terms.amount.principal_cents, day)
+    return {
+        "as_of": day.isoformat(),
+        "reserved_principal_cents": terms.amount.principal_cents,
+        "reserved_selic_cents": terms.amount.selic_cents,
+        "reviewed_selic_cents": expected,
+        "signed_difference_cents": expected - terms.amount.selic_cents,
+        "settlement_blocked": expected != terms.amount.selic_cents,
+        "simulation_only": True,
+    }
+
+
+def _validate_payment(
+    modality: str, anchor: str, terms: Terms, day: date,
+) -> tuple[int, list[dict[str, Any]]]:
     """Only a supported federal undue payment can reach simulated restitution."""
     if (
         modality != "federal_undue_payment" or terms.tax not in {"pis", "cofins"}
@@ -272,6 +365,51 @@ def _validate_payment(modality: str, anchor: str, terms: Terms, day: date) -> No
     valuation = federal_interest(terms.amount.principal_cents, date.fromisoformat(anchor), day)
     if valuation is None or valuation[0] != terms.amount.selic_cents:
         raise FiscalValidationError("restitution settlement requires revaluation")
+    return valuation
+
+
+def payment_projection(
+    source: HistoricalSource, terms: Terms, day: date, binding: tuple[int, str],
+) -> dict[str, Any]:
+    """Bind a v2 payment to the last verified T17 memory for its month."""
+    if (
+        source.modality != "federal_undue_payment" or terms.tax not in {"pis", "cofins"}
+        or terms.kind != "restitution"
+    ):
+        raise FiscalValidationError("restitution requires supported federal undue payment")
+    value = _memory_interest(source, terms.amount.principal_cents, day)
+    if value != terms.amount.selic_cents:
+        raise FiscalValidationError("restitution settlement requires revaluation")
+    return {
+        "source_version": binding[0], "source_digest": binding[1],
+        "payment_date": day.isoformat(), "anchor": source.anchor,
+        "principal_cents": terms.amount.principal_cents,
+        "selic_cents": value, "rate_memory": source.rate_memory,
+    }
+
+
+def _validate_legacy_payment(source: HistoricalSource, terms: Terms, day: date) -> None:
+    if (
+        source.modality != "federal_undue_payment" or terms.tax not in {"pis", "cofins"}
+        or terms.kind != "restitution"
+    ):
+        raise FiscalValidationError("restitution requires supported federal undue payment")
+    source_day = date.fromisoformat(source.as_of)
+    anchor = date.fromisoformat(source.anchor)
+    if source_day.replace(day=1) == day.replace(day=1):
+        value = _memory_interest(source, terms.amount.principal_cents, day)
+    else:
+        # v1 did not persist payment memory. Only the published v1 basis
+        # is eligible; its prior T17 memory and amount must match exactly.
+        prior = legacy_t19_v1_interest(source.amount.principal_cents, anchor, source_day)
+        if prior is None or prior != (source.amount.selic_cents, source.rate_memory):
+            raise FiscalValidationError("legacy historical payment basis unavailable")
+        projected = legacy_t19_v1_interest(terms.amount.principal_cents, anchor, day)
+        if projected is None:
+            raise FiscalValidationError("legacy historical payment basis unavailable")
+        value = projected[0]
+    if value != terms.amount.selic_cents:
+        raise FiscalValidationError("historical restitution settlement differs from basis")
 
 
 def verify_scope(
