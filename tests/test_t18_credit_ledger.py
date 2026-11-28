@@ -532,12 +532,12 @@ def _federal_seed(
     if raw is not None:
         source["artifacts"][3].update(evidence(raw))
 
-    data = batch(tax=claims[0][0], period=period)
+    data = batch(tax=claims[0][0], period=period, as_of=as_of)
     data["rules"] = []
     data["purchases"] = []
     data["books"]["complete_taxes"] = sorted({tax for tax, _ in claims})
     for number, (tax, _) in enumerate(claims, 1):
-        one = batch(tax=tax, period=period)
+        one = batch(tax=tax, period=period, as_of=as_of)
         if not any(rule["tax"] == tax for rule in data["rules"]):
             rule = one["rules"][0]
             rule["citation"]["review_reference"] = f"synthetic-{tax}"
@@ -576,7 +576,7 @@ def _federal_seed(
             principal = amounts[tax].pop(0)
             originally_due = payment["allocations"][tax]
             reviewed.append(_review(
-                facts, row, digest, principal_cents=principal,
+                facts, row, digest, as_of=as_of, principal_cents=principal,
                 modality="federal_undue_payment", receipt_id=receipt,
                 anchor=paid_on.isoformat(), ordinary_deadline=deadline.isoformat(),
                 federal_correction={
