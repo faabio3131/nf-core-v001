@@ -502,7 +502,9 @@ def test_postgres_forged_postings_fail_closed_on_replay(economy_database, mappin
             reconcile(store, BUYER)
 
 
-def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, version=1):
+def _federal_seed(
+    db, scope, period, claims, *, receipt="receipt-1", raw=None, version=1, as_of=TODAY,
+):
     """Import authentic-shaped synthetic T15/T16/T17 through their real services.
 
     claims: ordered (tax, principal) pairs, one distinct purchase per pair.
@@ -551,7 +553,7 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
         data["purchases"].append(purchase)
     bind_book(data)
     facts = Batch.model_validate(data)
-    rows = detect(facts, BUYER, context, TODAY)["findings"]
+    rows = detect(facts, BUYER, context, as_of)["findings"]
     assert len(rows) == len(claims)
     amounts = {
         tax: [principal for name, principal in claims if name == tax]
@@ -561,9 +563,9 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
     with db.economy(scope) as store:
         prior = import_month(
             store, BUYER, period, version, Month.model_validate(source),
-            context=context, as_of=TODAY,
+            context=context, as_of=as_of,
         )
-        t16 = import_credits(store, BUYER, period, version, facts, context=context, as_of=TODAY)
+        t16 = import_credits(store, BUYER, period, version, facts, context=context, as_of=as_of)
         digest = t16["snapshot_digest"]
         reviewed, commands = [], []
         paid_on = date.fromisoformat(payment["paid_on"])
@@ -586,7 +588,7 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
                     "corrected_due_cents": originally_due - totals[tax],
                 },
             ))
-            interest = federal_interest(principal, paid_on, TODAY)
+            interest = federal_interest(principal, paid_on, as_of)
             assert interest is not None
             commands.append(_cmd(
                 principal=principal, selic=interest[0],
@@ -596,7 +598,7 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
         result = import_recovery(
             store, BUYER, period, version,
             _bundle(facts, reviewed, digest, t16_version=version),
-            context=context, as_of=TODAY,
+            context=context, as_of=as_of,
         )
     assert result["status_counts"] == {"potential": len(claims)}
     return [
