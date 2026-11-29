@@ -1416,7 +1416,7 @@ def test_postgres_legacy_source_without_valid_memory_remains_visible(
         assert data["ledger"]["by_tax"]["pis"]["available"] == cmd.amount.model_dump()
 
 
-def _december_source(db, scope, service, token, monkeypatch):
+def _december_source(db, scope, service, token, monkeypatch, *, principal=334):
     from kordena_fiscal.tax import tax_recovery
 
     day = date(2026, 12, 1)
@@ -1424,7 +1424,7 @@ def _december_source(db, scope, service, token, monkeypatch):
     monkeypatch.setattr(tax_recovery, "monthly_selic", lambda: rates)
     monkeypatch.setattr(tax_recovery, "TABLE_VALUATION_MONTH", day)
     monkeypatch.setattr(tax_recovery, "TABLE_VERSION", "synthetic-test-december-2026")
-    current, = _federal_seed(db, scope, MONTH, [("pis", 334)], version=2, as_of=day)
+    current, = _federal_seed(db, scope, MONTH, [("pis", principal)], version=2, as_of=day)
     account = service.identity.authenticate_session(session_token=token, now=NOW).account
     now = datetime(2026, 12, 1, 15, tzinfo=UTC)
     service.clock = lambda: now
@@ -1505,6 +1505,49 @@ def test_postgres_lot_revaluation_updates_two_reserves_but_requires_case_review(
     assert final["ledger"]["by_tax"]["pis"]["available"] == amounts[first.case_id]
     assert final["ledger"]["by_tax"]["pis"]["restituted"] == amounts[second.case_id]
     assert final["ledger"]["by_tax"]["pis"]["identified"] == current.amount.model_dump()
+
+
+@pytest.mark.parametrize("principal,part,partition_delta", [(13, 9, -1), (18, 5, 1)])
+def test_postgres_monthly_partition_mismatch_is_atomic(
+    economy_database, mapping, monkeypatch, principal, part, partition_delta,
+):
+    # A valid November partition can cease to be additive under December's
+    # synthetic test rate. Never allocate the difference or append half a plan.
+    db = economy_database
+    scope = _setup(db, mapping, BUYER)
+    _, context = historical_issuer_context(db, scope, MONTH)
+    proof = verify_credit_unit(db, scope, BUYER)
+    cmd, = _federal_seed(db, scope, MONTH, [("pis", principal)])
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, cmd)
+        origin = ledger._historical_source(store, BUYER, MONTH, cmd)
+    anchor = date.fromisoformat(origin.anchor)
+    old_part = federal_interest(part, anchor, TODAY)
+    old_remainder = federal_interest(principal - part, anchor, TODAY)
+    assert old_part is not None and old_remainder is not None
+    assert old_part[0] + old_remainder[0] == cmd.amount.selic_cents
+    terms = _case(cmd, kind="restitution", amount={
+        "principal_cents": part, "selic_cents": old_part[0],
+    })
+    service, token, csrf = _session(db, scope)
+    for version, action in enumerate(("request", "transmit", "approve")):
+        _run(service, token, csrf, scope, cmd, terms, version, action)
+    current, token, csrf = _december_source(
+        db, scope, service, token, monkeypatch, principal=principal,
+    )
+    day = date(2026, 12, 1)
+    new_part = federal_interest(part, anchor, day)
+    new_remainder = federal_interest(principal - part, anchor, day)
+    assert new_part is not None and new_remainder is not None
+    assert new_part[0] + new_remainder[0] - current.amount.selic_cents == partition_delta
+    before = service.read(token, csrf, scope.unit_id, MONTH)
+    with db.economy(scope) as store:
+        snapshots = _snapshots(store)
+    with pytest.raises(FiscalValidationError, match="current_partition_requires_reconciliation"):
+        _run(service, token, csrf, scope, current, terms, 3, "apply_revaluation")
+    assert service.read(token, csrf, scope.unit_id, MONTH) == before
+    with db.economy(scope) as store:
+        assert _snapshots(store) == snapshots
 
 
 def test_postgres_terminal_residue_disposition_is_reviewed_and_replayable(
