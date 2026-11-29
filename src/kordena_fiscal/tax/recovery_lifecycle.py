@@ -143,12 +143,11 @@ class Event(Strict):
             raise ValueError("unexpected current source binding")
         needs_deadline = self.action in {
             "request", "transmit", "reject", "deny", "reverse", "review_revaluation",
-            "apply_revaluation",
         } or (self.action == "approve" and self.terms.kind == "restitution")
         if needs_deadline:
             if self.due_on is None:
                 raise ValueError("reviewed follow-up deadline required")
-        elif self.due_on is not None:
+        elif self.due_on is not None and self.action != "apply_revaluation":
             raise ValueError("unexpected terminal deadline")
         if self.due_on is not None:
             date.fromisoformat(self.due_on)
@@ -160,6 +159,9 @@ def plan(previous: Status | None, event: Event) -> tuple[Status, tuple[Movement,
     kind, action = event.terms.kind, event.action
     if previous is not None and action == "apply_revaluation":
         if event.terms.tax in {"pis", "cofins"}:
+            terminal = previous in {"homologated", "paid", "cancelled", "released", "invalidated"}
+            if not terminal and event.due_on is None:
+                raise FiscalValidationError("reviewed follow-up deadline required")
             return previous, ("selic_revalued",)
     if previous in {"homologated", "paid", "invalidated", "released", "cancelled"}:
         if action == "dispose_residue" and event.terms.tax in {"pis", "cofins"}:

@@ -46,6 +46,7 @@ from kordena_fiscal.application.recovery_integrity import (
     case_history,
     effective_case_terms,
     payment_projection,
+    require_payment_review,
     revaluation_projection,
 )
 from kordena_fiscal.application.recovery_integrity import (
@@ -278,14 +279,21 @@ def _apply(
             origin = _historical_source(store, issuer, period, first)
             current_value = _validate_payment(origin.modality, origin.anchor, effective, day)
             bound = first
+            source_cursor = 0
             for row in reversed(rows):
-                prior_event = ReviewedEvent.model_validate(row["content"]["reviewed"]).event
+                content = row["content"]
+                prior_event = ReviewedEvent.model_validate(content["reviewed"]).event
                 if prior_event.source_version is not None:
                     bound = Command.model_validate(first.model_dump() | {
                         "recovery_version": prior_event.source_version,
                         "recovery_digest": prior_event.source_digest,
                     })
+                    if content["schema_version"] == SCHEMA_V3:
+                        source_cursor = content["ledger_cursor"]["version"]
+                        if prior_event.action == "apply_revaluation":
+                            source_cursor = content["ledger_links"][-1]["version"]
                     break
+            require_payment_review(journal, source_cursor)
             source = _historical_source(store, issuer, period, bound)
             payment_basis = payment_projection(
                 source, effective, day, (bound.recovery_version, bound.recovery_digest),

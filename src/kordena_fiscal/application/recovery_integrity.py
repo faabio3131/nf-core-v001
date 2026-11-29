@@ -199,6 +199,16 @@ def _ledger_command(
     })
 
 
+def require_payment_review(journal: list[dict[str, Any]], source_cursor: int) -> None:
+    """The case's reviewed source must cover the last effective lot adjustment."""
+    last_adjustment = max((
+        row["version"] for row in journal
+        if row["content"]["reviewed"]["command"]["movement"] == "selic_revalued"
+    ), default=0)
+    if source_cursor < last_adjustment:
+        raise FiscalValidationError("restitution settlement requires revaluation review")
+
+
 def case_history(
     store: EconomyStore, issuer: Cnpj, key: str, reader: LedgerReader,
     *, max_case_events: int = MAX_CASE_EVENTS,
@@ -231,6 +241,7 @@ def case_history(
         last_ledger_version = 0
         latest_source = origin
         latest_binding = initial.recovery_version, initial.recovery_digest
+        source_cursor = 0
         last_schema = 1
         last_cursor = 0
         for version, row in enumerate(rows, 1):
@@ -346,7 +357,11 @@ def case_history(
                     _validate_historical_amount(source, effective, day)
                 latest_source = source
                 latest_binding = source_command.recovery_version, source_command.recovery_digest
+                if schema == SCHEMA_V3:
+                    source_cursor = cursor_version
             if event.action == "pay":
+                if schema == SCHEMA_V3:
+                    require_payment_review(journal[:cursor_version], source_cursor)
                 if schema in {SCHEMA_V2, SCHEMA_V3}:
                     basis = payment_projection(latest_source, effective, day, latest_binding)
                     if json.dumps(content["payment_basis"], sort_keys=True) != json.dumps(
@@ -390,6 +405,7 @@ def case_history(
                 ):
                     raise FiscalValidationError("case ledger posting mismatch")
                 if movement == "selic_revalued":
+                    source_cursor = ledger_version
                     expected = applied_lot_projection(terms, journal[:cursor_version], actual, day)
                     if json.dumps(content["revaluation"], sort_keys=True) != json.dumps(
                         expected, sort_keys=True,
