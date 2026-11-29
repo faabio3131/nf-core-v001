@@ -109,18 +109,8 @@ def _scope(store: EconomyStore) -> tuple[str, ...]:
     return scope
 
 
-def effective_case_terms(
-    event: Event, journal: list[dict[str, Any]], settlement: str | None,
-) -> Terms:
-    """Derive the amount at the authenticated pre-event ledger cursor.
-
-    All component postings have already passed the independent T18 replay.
-    Original reviewed terms never change. Reversals use the exact settlement,
-    even when subsequent revaluations affected other open reservations.
-    """
-    terms = event.terms
-    if event.action == "request":
-        return terms
+def _reservation_at(terms: Terms, journal: list[dict[str, Any]]) -> Amount:
+    """Read an individual reservation from the independently replayed journal."""
     reservation = _request(terms, 1, 1)
     amount = Amount(principal_cents=0, selic_cents=0)
     for row in journal:
@@ -147,8 +137,23 @@ def effective_case_terms(
                     amount = add(amount, change) if posting["side"] == "debit" else (
                         subtract(amount, change)
                     )
-        if event.action == "reverse" and command.request_id == settlement:
-            return terms.model_copy(update={"amount": command.amount})
+    return amount
+
+
+def effective_case_terms(
+    event: Event, journal: list[dict[str, Any]], settlement: str | None,
+) -> Terms:
+    """Preserve original terms; reverse the exact historical settlement."""
+    terms = event.terms
+    if event.action == "request":
+        return terms
+    if event.action == "reverse":
+        for row in journal:
+            command = Command.model_validate(row["content"]["reviewed"]["command"])
+            if command.request_id == settlement:
+                return terms.model_copy(update={"amount": command.amount})
+        raise FiscalValidationError("case settlement missing")
+    amount = _reservation_at(terms, journal)
     if not amount.principal_cents:
         # No open reservation: terminal dispositions and nonmonetary history
         # retain the original case terms, not a fictitious new principal.
@@ -312,10 +317,14 @@ def case_history(
                     or source.as_of != day.isoformat()
                 ):
                     raise FiscalValidationError("historical case source or cutoff changed")
-                if event.action in {"review_revaluation", "apply_revaluation"}:
+                if event.action == "apply_revaluation":
+                    if (
+                        source.modality != "federal_undue_payment"
+                        or source.amount.principal_cents != origin.amount.principal_cents
+                    ):
+                        raise FiscalValidationError("historical revaluation source changed")
+                elif event.action == "review_revaluation":
                     expected = revaluation_projection(origin, source, effective, day)
-                    if event.action == "apply_revaluation":
-                        expected = applied_revaluation_projection(expected)
                     if json.dumps(content["revaluation"], sort_keys=True) != json.dumps(
                         expected, sort_keys=True,
                     ):
@@ -380,6 +389,12 @@ def case_history(
                     or actual["content"]["as_of"] != day.isoformat()
                 ):
                     raise FiscalValidationError("case ledger posting mismatch")
+                if movement == "selic_revalued":
+                    expected = applied_lot_projection(terms, journal[:cursor_version], actual, day)
+                    if json.dumps(content["revaluation"], sort_keys=True) != json.dumps(
+                        expected, sort_keys=True,
+                    ):
+                        raise FiscalValidationError("historical revaluation evidence mismatch")
                 linked.add(command.request_id)
                 last_ledger_version = ledger_version
                 if movement in {"compensated", "restituted"}:
@@ -464,12 +479,29 @@ def revaluation_projection(
     }
 
 
-def applied_revaluation_projection(review: dict[str, Any]) -> dict[str, Any]:
-    """Only used with an independently verified linked monetary posting."""
-    return review | {
+def applied_lot_projection(
+    terms: Terms, before: list[dict[str, Any]], posting: dict[str, Any], day: date,
+) -> dict[str, Any]:
+    """Describe only changes actually replayed, even for a terminal case.
+
+    The case may sponsor a review of remaining available value without an
+    open reservation of its own. Its historical payment must stay unchanged.
+    """
+    prior = before[-1]["content"]["balances"]["identified"]
+    current = posting["content"]["balances"]["identified"]
+    reserve_before = _reservation_at(terms, before)
+    reserve_after = _reservation_at(terms, [*before, posting])
+    return {
+        "as_of": day.isoformat(),
         "applied": True,
-        "effective_selic_cents": review["reviewed_selic_cents"],
-        "settlement_blocked": False,
+        "lot_adjustment_cents": current["selic_cents"] - prior["selic_cents"],
+        "reserved_principal_cents": reserve_before.principal_cents,
+        "reserved_selic_cents": reserve_before.selic_cents,
+        "reviewed_selic_cents": reserve_after.selic_cents,
+        "effective_selic_cents": reserve_after.selic_cents,
+        "signed_difference_cents": reserve_after.selic_cents - reserve_before.selic_cents,
+        "settlement_blocked": False if reserve_after.principal_cents else None,
+        "simulation_only": True,
     }
 
 

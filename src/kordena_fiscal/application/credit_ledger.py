@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -306,15 +307,40 @@ def _valuation_basis(source: SourceLot) -> ValuationBasis:
     return ValuationBasis(date.fromisoformat(source.as_of), source.amount, source.rate_memory)
 
 
+def _restored_bases(
+    state: State, prior: SourceLot, lookup: Callable[[tuple[int, str]], SourceLot],
+) -> dict[str, ValuationBasis]:
+    result = {}
+    for reservation, settlement in state.restored_reservations.items():
+        binding = state.settlement_sources[settlement]
+        source = lookup(binding)
+        if source.fiscal_identity != prior.fiscal_identity:
+            raise FiscalValidationError("restored reservation fiscal identity changed")
+        result[reservation] = _valuation_basis(source)
+    return result
+
+
+def _restored_bases_for_store(
+    store: EconomyStore, issuer: Cnpj, period: date, state: State,
+    command: Command, prior: SourceLot,
+) -> dict[str, ValuationBasis]:
+    def lookup(binding: tuple[int, str]) -> SourceLot:
+        return _historical_source(store, issuer, period, command.model_copy(update={
+            "recovery_version": binding[0], "recovery_digest": binding[1],
+        }))
+    return _restored_bases(state, prior, lookup)
+
+
 def _apply_valuation(
     state: State, command: Command, prior: SourceLot, current: SourceLot,
+    *, reopened: Mapping[str, ValuationBasis] | None = None,
 ) -> list[dict[str, Any]]:
     if prior.fiscal_identity != current.fiscal_identity:
         raise FiscalValidationError("ledger fiscal identity cannot change")
     if command.movement == "selic_revalued":
         return apply_monthly_adjustment(
             state, command, date.fromisoformat(prior.anchor),
-            _valuation_basis(prior), _valuation_basis(current),
+            _valuation_basis(prior), _valuation_basis(current), reopened=reopened,
         )
     return apply_terminal_residue(
         state, command, date.fromisoformat(prior.anchor), _valuation_basis(prior),
@@ -400,8 +426,13 @@ def _replay(
         if command.movement in {"selic_revalued", "selic_residue_disposed"}:
             if previous_source is None or previous_source not in verified_sources:
                 raise FiscalValidationError("prior SELIC valuation basis missing")
+            prior = verified_sources[previous_source]
+            reopened = (
+                _restored_bases(state, prior, verified_sources.__getitem__)
+                if command.movement == "selic_revalued" else None
+            )
             postings = _apply_valuation(
-                state, command, verified_sources[previous_source], verified_sources[source],
+                state, command, prior, verified_sources[source], reopened=reopened,
             )
         else:
             postings = transition(state, command)
@@ -634,7 +665,11 @@ def _post_movement(
     if command.movement in {"selic_revalued", "selic_residue_disposed"}:
         if prior_source is None or current is None:
             raise FiscalValidationError("prior SELIC valuation basis missing")
-        postings = _apply_valuation(state, command, prior_source, current)
+        restored = (
+            _restored_bases_for_store(store, issuer, period, state, command, prior_source)
+            if command.movement == "selic_revalued" else None
+        )
+        postings = _apply_valuation(state, command, prior_source, current, reopened=restored)
     else:
         postings = transition(state, command)
     version = len(history) + 1

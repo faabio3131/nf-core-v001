@@ -158,6 +158,9 @@ class Event(Strict):
 def plan(previous: Status | None, event: Event) -> tuple[Status, tuple[Movement, ...]]:
     """Pure transition plan. A rejected transport can be retried without a new reserve."""
     kind, action = event.terms.kind, event.action
+    if previous is not None and action == "apply_revaluation":
+        if event.terms.tax in {"pis", "cofins"}:
+            return previous, ("selic_revalued",)
     if previous in {"homologated", "paid", "invalidated", "released", "cancelled"}:
         if action == "dispose_residue" and event.terms.tax in {"pis", "cofins"}:
             assert previous is not None
@@ -178,8 +181,6 @@ def plan(previous: Status | None, event: Event) -> tuple[Status, tuple[Movement,
             # Quarantine: denial is not proof that the credit is reusable.
             return "denied", ("compensation_reversed",) if kind == "compensation" else ()
     if previous == "granted":
-        if action == "apply_revaluation" and kind == "restitution":
-            return "granted", ("selic_revalued",)
         if action == "review_revaluation" and kind == "restitution":
             return "granted", ()
         if action == "withdraw_granted" and kind == "restitution":

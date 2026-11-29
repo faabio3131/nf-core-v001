@@ -217,3 +217,38 @@ def test_explicit_residual_disposition_preserves_principal_and_cannot_repeat():
     assert state.original == before.original
     with pytest.raises(FiscalValidationError, match="no positive terminal SELIC residue"):
         apply_terminal_residue(state, _special("selic_residue_disposed", 1), PAYMENT, prior)
+
+
+def test_restored_old_settlement_needs_exact_provenance_for_same_month_reconciliation():
+    old, current = _bases(100000)
+    state = State(original=_amount(100000, 11450), seen={"identified"})
+    state.balances.update({
+        "available": _amount(50000, 5975), "reserved": _amount(50000, 5475),
+    })
+    state.reservations["restored"] = _amount(50000, 5475)
+    state.compensations["paid"] = Compensation(
+        "restored", _amount(50000, 5475), reversed=True, destination="restituted",
+    )
+    state.settlement_sources["paid"] = (1, "a" * 64)
+    state.restored_reservations["restored"] = "paid"
+    before = deepcopy(state)
+    with pytest.raises(FiscalValidationError, match="later valuation month"):
+        plan_monthly_adjustment(state, PAYMENT, current, current)
+    assert state == before
+    plan = plan_monthly_adjustment(
+        state, PAYMENT, current, current, reopened={"restored": old},
+    )
+    assert not plan.blockers
+    assert plan.adjustment_cents == 500
+    apply_monthly_adjustment(
+        state, _special("selic_revalued", 500), PAYMENT, current, current,
+        reopened={"restored": old},
+    )
+    assert state.reservations["restored"] == _amount(50000, 5975)
+    assert state.original == current.amount
+    assert state.compensations == before.compensations
+    assert not state.restored_reservations
+    with pytest.raises(FiscalValidationError, match="later valuation month"):
+        plan_monthly_adjustment(
+            state, PAYMENT, current, current, reopened={"restored": old},
+        )

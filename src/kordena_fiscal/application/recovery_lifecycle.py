@@ -26,6 +26,7 @@ from kordena_fiscal.application.credit_ledger import (
     _reconcile_verified,
     _replay,
     _require_write_capacity,
+    _restored_bases_for_store,
     _same_booked_basis,
     _valuation_basis,
     _verified_source,
@@ -41,7 +42,7 @@ from kordena_fiscal.application.recovery_integrity import (
     _scope,
     _validate_amount,
     _validate_payment,
-    applied_revaluation_projection,
+    applied_lot_projection,
     case_history,
     effective_case_terms,
     payment_projection,
@@ -242,13 +243,17 @@ def _apply(
             })
             current, _ = _verified_source(store, issuer, period, bound, context, day)
             origin = _historical_source(store, issuer, period, first)
-            revaluation = revaluation_projection(origin, current, effective, day)
-            if event.action == "apply_revaluation":
+            if event.action == "review_revaluation":
+                revaluation = revaluation_projection(origin, current, effective, day)
+            else:
                 last = Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
                 prior = _historical_source(store, issuer, period, last)
                 adjustment = plan_monthly_adjustment(
                     state, date.fromisoformat(prior.anchor),
                     _valuation_basis(prior), _valuation_basis(current),
+                    reopened=_restored_bases_for_store(
+                        store, issuer, period, state, bound, prior,
+                    ),
                 )
                 if adjustment.blockers or adjustment.adjustment_cents is None:
                     raise FiscalValidationError(
@@ -257,7 +262,6 @@ def _apply(
                 special_amount = Amount(
                     principal_cents=0, selic_cents=abs(adjustment.adjustment_cents),
                 )
-                revaluation = applied_revaluation_projection(revaluation)
         if event.action == "dispose_residue":
             last = Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
             prior = _historical_source(store, issuer, period, last)
@@ -312,6 +316,8 @@ def _apply(
                 raise FiscalValidationError("case posting already exists without matching event")
             links.append({"version": result["version"], "digest": result["digest"]})
             _, journal = _replay(store, issuer, period, journal_id(issuer, terms.finding_id))
+        if event.action == "apply_revaluation":
+            revaluation = applied_lot_projection(terms, journal[:-1], journal[-1], day)
         version = len(rows) + 1
         digest = store.append_snapshot(
             record_id=key, version=version, competence=period, issuer=issuer,
@@ -375,7 +381,10 @@ def report(store: EconomyStore, issuer: Cnpj, today: date) -> dict[str, Any]:
             continue
         basis_command = (
             Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
-            if state.revalued else first
+            if state.revalued or any(
+                row["content"]["reviewed"]["command"]["movement"] == "selic_residue_disposed"
+                for row in journal
+            ) else first
         )
         origin = _historical_source(store, issuer, date.fromisoformat(competence), basis_command)
         if origin.modality != "federal_undue_payment":

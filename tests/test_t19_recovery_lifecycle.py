@@ -1568,3 +1568,52 @@ def test_postgres_monetary_adjustment_rolls_back_on_case_link_corruption(
             _run(service, token, csrf, scope, current, terms, 3, "apply_revaluation")
     with db.economy(scope) as store:
         assert _snapshots(store) == before
+
+
+def test_postgres_revalue_terminal_lot_then_reconcile_old_settlement_reversal(
+    economy_database, mapping, monkeypatch,
+):
+    db = economy_database
+    scope, cmd, _ = _fixture(db, mapping, kind="restitution")
+    service, token, csrf = _session(db, scope)
+    terms = _case(cmd, kind="restitution", amount={"principal_cents": 100, "selic_cents": 11})
+    for version, action in enumerate(("request", "transmit", "approve", "pay")):
+        _run(service, token, csrf, scope, cmd, terms, version, action)
+    original = service.read(token, csrf, scope.unit_id, MONTH)
+    current, token, csrf = _december_source(db, scope, service, token, monkeypatch)
+    assert _run(service, token, csrf, scope, current, terms, 4, "apply_revaluation")["status"] == (
+        "paid"
+    )
+    adjusted = service.read(token, csrf, scope.unit_id, MONTH)
+    assert adjusted["cases"][0]["events"][:4] == original["cases"][0]["events"]
+    assert adjusted["ledger"]["by_tax"]["pis"]["restituted"] == terms.amount.model_dump()
+    assert adjusted["ledger"]["by_tax"]["pis"]["available"] == {
+        "principal_cents": 234, "selic_cents": 28,
+    }
+    assert adjusted["ledger"]["by_tax"]["pis"]["identified"] == {
+        "principal_cents": 334, "selic_cents": 39,
+    }
+    review = adjusted["cases"][0]["events"][-1]["content"]["revaluation"]
+    assert review["reserved_principal_cents"] == 0
+    assert review["lot_adjustment_cents"] == 2
+    assert review["settlement_blocked"] is None
+    assert _run(service, token, csrf, scope, current, terms, 5, "reverse")["status"] == (
+        "reversed"
+    )
+    restored = service.read(token, csrf, scope.unit_id, MONTH)
+    assert restored["ledger"]["by_tax"]["pis"]["reserved"] == terms.amount.model_dump()
+    assert _run(service, token, csrf, scope, current, terms, 6, "apply_revaluation")["status"] == (
+        "reversed"
+    )
+    reconciled = service.read(token, csrf, scope.unit_id, MONTH)
+    assert reconciled["ledger"]["by_tax"]["pis"]["reserved"] == {
+        "principal_cents": 100, "selic_cents": 12,
+    }
+    assert reconciled["ledger"]["by_tax"]["pis"]["identified"] == current.amount.model_dump()
+    assert _run(service, token, csrf, scope, current, terms, 6, "apply_revaluation")["replay"]
+    _run(service, token, csrf, scope, current, terms, 7, "release")
+    final = service.read(token, csrf, scope.unit_id, MONTH)
+    assert final["ledger"]["by_tax"]["pis"]["available"] == current.amount.model_dump()
+    assert final["cases"][0]["events"][:4] == original["cases"][0]["events"]
+    monkeypatch.setattr("kordena_fiscal.tax.tax_recovery.monthly_selic", lambda: {})
+    assert service.read(token, csrf, scope.unit_id, MONTH) == final

@@ -7,6 +7,7 @@ a payment. Its result is not an alternative balance authority.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import date
@@ -58,6 +59,7 @@ def _interest(principal: int, payment: date, basis: ValuationBasis) -> int:
 
 def plan_monthly_adjustment(
     state: State, payment: date, prior: ValuationBasis, current: ValuationBasis,
+    *, reopened: Mapping[str, ValuationBasis] | None = None,
 ) -> MonthlyAdjustmentPlan:
     """Derive a candidate from a replayed lot and two authenticated T17 sources.
 
@@ -70,9 +72,10 @@ def plan_monthly_adjustment(
     if (
         type(payment) is not date
         or type(prior.as_of) is not date or type(current.as_of) is not date
-        or current.as_of.replace(day=1) <= prior.as_of.replace(day=1)
+        or current.as_of.replace(day=1) < prior.as_of.replace(day=1)
     ):
         raise FiscalValidationError("monthly revaluation requires a later valuation month")
+    same_month = current.as_of.replace(day=1) == prior.as_of.replace(day=1)
     principal = state.original.principal_cents
     if (
         principal <= 0
@@ -105,10 +108,33 @@ def plan_monthly_adjustment(
     blockers = []
     if open_before.principal_cents == 0:
         blockers.append("no_open_principal")
-    if residual or prior_partition or any(
-        row.booked.selic_cents != row.prior_expected_selic_cents for row in components
-    ):
+    # A reversed settlement restores the exact booked amount, not today's
+    # estimate. Only an exact, independently authenticated restored reserve
+    # can explain a gap to the previous lot basis. Never attribute arbitrary
+    # rounding differences to an old settlement.
+    explained = 0
+    unexplained = False
+    for row in components:
+        gap = row.booked.selic_cents - row.prior_expected_selic_cents
+        if not gap:
+            continue
+        basis = reopened.get(row.reservation_id) if reopened and row.reservation_id else None
+        if (
+            basis is None or row.reservation_id not in state.restored_reservations
+            or basis.as_of.replace(day=1) >= prior.as_of.replace(day=1)
+            or basis.amount.principal_cents != principal
+            or _interest(principal, payment, basis) != basis.amount.selic_cents
+            or _interest(row.booked.principal_cents, payment, basis) != row.booked.selic_cents
+        ):
+            unexplained = True
+        else:
+            explained += gap
+    if residual != explained or prior_partition or unexplained:
         blockers.append("prior_residue_requires_disposition")
+    if same_month and (
+        not explained or prior.amount != current.amount or prior.rate_memory != current.rate_memory
+    ):
+        raise FiscalValidationError("monthly revaluation requires a later valuation month")
     if current_partition:
         blockers.append("current_partition_requires_reconciliation")
     # A changed historical closed-month rate is a correction, not an ordinary
@@ -150,6 +176,7 @@ def _require_special_command(state: State, command: Command, cents: int) -> None
 def apply_monthly_adjustment(
     state: State, command: Command, payment: date,
     prior: ValuationBasis, current: ValuationBasis,
+    *, reopened: Mapping[str, ValuationBasis] | None = None,
 ) -> list[dict[str, Any]]:
     """Replay the exact deterministic lot-wide adjustment, or change nothing.
 
@@ -159,7 +186,7 @@ def apply_monthly_adjustment(
     """
     if command.movement != "selic_revalued":
         raise FiscalValidationError("invalid monthly revaluation movement")
-    result = plan_monthly_adjustment(state, payment, prior, current)
+    result = plan_monthly_adjustment(state, payment, prior, current, reopened=reopened)
     if result.blockers or result.adjustment_cents is None or result.proposed_total is None:
         raise FiscalValidationError("monthly revaluation blocked: " + ", ".join(result.blockers))
     _require_special_command(state, command, abs(result.adjustment_cents))
@@ -194,12 +221,14 @@ def apply_monthly_adjustment(
     next_state.original = result.proposed_total
     next_state.revalued = True
     next_state.seen.add(command.request_id)
+    next_state.restored_reservations.clear()
     next_state.check()
     state.original = next_state.original
     state.balances = next_state.balances
     state.reservations = next_state.reservations
     state.revalued = True
     state.seen = next_state.seen
+    state.restored_reservations = next_state.restored_reservations
     return postings
 
 
