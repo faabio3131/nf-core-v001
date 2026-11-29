@@ -89,8 +89,10 @@ def _explains_restored_gap(
         if basis.as_of.replace(day=1) == prior_month:
             if basis.amount != prior.amount or basis.rate_memory != prior.rate_memory:
                 return False
-        elif prior.rate_memory[:len(basis.rate_memory) - 1] != basis.rate_memory[:-1]:
-            return False
+        else:
+            old_closed = basis.rate_memory[:-1]
+            if prior.rate_memory[:len(old_closed)] != old_closed:
+                return False
         restored = add(restored, amount)
         expected_restored += _interest(amount.principal_cents, payment, prior)
     remainder = subtract(row.booked, restored)

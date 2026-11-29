@@ -147,7 +147,7 @@ def effective_case_terms(
     terms = event.terms
     if event.action == "request":
         return terms
-    if event.action == "reverse":
+    if event.action == "reverse" or (event.action == "deny" and terms.kind == "compensation"):
         for row in journal:
             command = Command.model_validate(row["content"]["reviewed"]["command"])
             if command.request_id == settlement:

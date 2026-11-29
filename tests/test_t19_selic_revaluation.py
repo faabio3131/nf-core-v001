@@ -309,3 +309,33 @@ def test_partial_consumption_of_restored_reserve_drops_ambiguous_attribution():
     with pytest.raises(FiscalValidationError, match="later valuation month"):
         plan_monthly_adjustment(state, PAYMENT, current, current, reopened={"paid": old})
     assert state == before
+
+
+def test_restoration_from_payment_month_with_empty_rate_memory():
+    payment = date(2026, 2, 20)
+    old = ValuationBasis(date(2026, 2, 25), _amount(200, 0), [])
+    day = date(2026, 4, 1)
+    projected = federal_interest(200, payment, day)
+    assert projected is not None
+    interest, memory = projected
+    current = ValuationBasis(day, _amount(200, interest), memory)
+    slice_interest = federal_interest_from_memory(100, payment, day, memory)
+    assert slice_interest is not None and slice_interest * 2 == interest
+    state = State(original=_amount(200, slice_interest), seen={"identified"})
+    state.balances["reserved"] = state.original
+    state.reservations["mixed"] = state.original
+    state.compensations["old"] = Compensation("mixed", _amount(100, 0), reversed=True)
+    state.settlement_sources["old"] = (1, "a" * 64)
+    state.restored_reservations["mixed"] = ("old",)
+    before = deepcopy(state)
+    result = plan_monthly_adjustment(state, payment, current, current, reopened={"old": old})
+    assert not result.blockers and result.adjustment_cents == slice_interest
+    assert state == before
+    apply_monthly_adjustment(
+        state, _special("selic_revalued", slice_interest), payment, current, current,
+        reopened={"old": old},
+    )
+    assert state.original == current.amount
+    assert state.reservations["mixed"] == current.amount
+    assert state.compensations == before.compensations
+    assert not state.restored_reservations

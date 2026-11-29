@@ -43,3 +43,17 @@ Adicionado cenário de subprocesso do CLI real com conta/sessão persistidas e M
 ## Revisão de engenharia — restauração parcial exata e fechamento documental
 
 O código `4336881853ab011c11d7ae4d485af843c4e1e43e` mantém a proveniência transitória por IDs das liquidações revertidas, inclusive reserva com parcela já valorada. Cada liquidação deve estar vinculada à reserva, revertida, com fonte T17 autenticada e compatível; a parte remanescente e as partições anterior/atual devem reconciliar exatamente. Consumo posterior que torna a atribuição ambígua descarta a prova; nenhuma distribuição artificial de centavos. Histórico persistido, schema, autoridade T18 e isolamento preservados. Novos testes escritos: partições ±1 no PG, múltiplas restaurações exatas, perda de proveniência após consumo parcial e PG com reversão parcial/replay. A CI #46265800981 falhou no Mypy por colisão de nome, corrigida em 4336881853ab011c11d7ae4d485af843c4e1e43e; testes no código corrigido e neste HEAD documental não certificados. Revisão técnica segregada permanece obrigatória. #625-05: preparar medição de queries/latência/locks, reutilização transacional sem cache intertransações, política de capacidade e estornos, corridas e isolamento, testes de exclusão do dossiê documental. Não iniciar integração do próximo bloco antes dos gates da #625-04.
+
+## Remediacao Gemini R1 — 29/11/2026
+
+Parecer R1 no HEAD `2408aa6a0d169b49b6626b1201fc1b074cc61717`: REPROVADO, 2 P1 e 2 P2; 56/97
+arquivos originais lidos integralmente, 5 parciais e 36 nao lidos por truncamento.
+O novo codigo corrige P1-01 (deny de compensacao usa a liquidacao historica
+efetiva), P1-02 (lote federal encerrado conserva SELIC e nao bloqueia
+lote irmao apenas por virada mensal; identidade, principal e sobreposicao de
+recibo permanecem protegidos), P2-01 (prefixo de memoria historica vazia) e
+P2-02 (regressoes PG e unitarias). Fonte T17 sem prova de alocacao suficiente
+continua falhando fechada quando houver recibo/hash compartilhado. Preservar
+o historico e as evidencias R1; nao certificar a nova candidata antes de CI,
+revisao segregada R2 sem truncamento, T2 efetiva, autorizacao e pos-merge.
+P3-01/02/03/04 rastreados, sem antecipar #625-05 ou T21. Sem deploy.

@@ -1416,7 +1416,7 @@ def test_postgres_legacy_source_without_valid_memory_remains_visible(
         assert data["ledger"]["by_tax"]["pis"]["available"] == cmd.amount.model_dump()
 
 
-def _december_source(db, scope, service, token, monkeypatch, *, principal=334):
+def _december_source(db, scope, service, token, monkeypatch, *, principal=334, claims=None):
     from kordena_fiscal.tax import tax_recovery
 
     day = date(2026, 12, 1)
@@ -1424,11 +1424,15 @@ def _december_source(db, scope, service, token, monkeypatch, *, principal=334):
     monkeypatch.setattr(tax_recovery, "monthly_selic", lambda: rates)
     monkeypatch.setattr(tax_recovery, "TABLE_VALUATION_MONTH", day)
     monkeypatch.setattr(tax_recovery, "TABLE_VERSION", "synthetic-test-december-2026")
-    current, = _federal_seed(db, scope, MONTH, [("pis", principal)], version=2, as_of=day)
+    commands = _federal_seed(
+        db, scope, MONTH, claims if claims is not None else [("pis", principal)],
+        version=2, as_of=day,
+    )
     account = service.identity.authenticate_session(session_token=token, now=NOW).account
     now = datetime(2026, 12, 1, 15, tzinfo=UTC)
     service.clock = lambda: now
     renewed = service.identity.issue_session(account, now=now)
+    current = commands if claims is not None else commands[0]
     return current, renewed.session_token, renewed.csrf_token
 
 
@@ -1752,3 +1756,95 @@ main()
     assert data["cases"][0]["effective_reserved_amount"] == current.amount.model_dump()
     assert data["ledger"]["by_tax"]["pis"]["reserved"] == current.amount.model_dump()
     assert data["cases"][0]["status"] == "reversed"
+
+
+@pytest.mark.parametrize("resolution", ["release", "invalidate"])
+def test_postgres_revalued_compensation_denial_reverses_exact_settlement(
+    economy_database, mapping, monkeypatch, resolution,
+):
+    db = economy_database
+    scope, cmd, _ = _fixture(db, mapping, kind="compensation")
+    terms = _case(cmd, amount={"principal_cents": 100, "selic_cents": 11})
+    service, token, csrf = _session(db, scope)
+    _run(service, token, csrf, scope, cmd, terms, 0, "request")
+    current, token, csrf = _december_source(db, scope, service, token, monkeypatch)
+    _run(service, token, csrf, scope, current, terms, 1, "apply_revaluation")
+    _run(service, token, csrf, scope, current, terms, 2, "transmit")
+    transmitted = service.read(token, csrf, scope.unit_id, MONTH)
+    exact = {"principal_cents": 100, "selic_cents": 12}
+    assert transmitted["cases"][0]["effective_settled_amount"] == exact
+    denied = _run(service, token, csrf, scope, current, terms, 3, "deny")
+    assert denied["status"] == "denied"
+    data = service.read(token, csrf, scope.unit_id, MONTH)
+    assert data["cases"][0]["terms"] == terms.model_dump()
+    assert data["cases"][0]["effective_reserved_amount"] == exact
+    assert data["cases"][0]["events"][:3] == transmitted["cases"][0]["events"]
+    assert data["ledger"]["by_tax"]["pis"]["compensated"] == {
+        "principal_cents": 0, "selic_cents": 0,
+    }
+    with db.economy(scope) as store:
+        event = history(store, BUYER, MONTH, cmd.finding_id)["events"][-1]
+        assert event["content"]["reviewed"]["command"]["movement"] == "compensation_reversed"
+        assert event["content"]["reviewed"]["command"]["amount"] == exact
+    assert _run(service, token, csrf, scope, current, terms, 3, "deny")["replay"]
+    assert service.read(token, csrf, scope.unit_id, MONTH) == data
+    _run(service, token, csrf, scope, current, terms, 4, resolution)
+    final = service.read(token, csrf, scope.unit_id, MONTH)
+    account = "available" if resolution == "release" else "reversed"
+    expected = current.amount.model_dump() if resolution == "release" else exact
+    assert final["ledger"]["by_tax"]["pis"][account] == expected
+    assert final["cases"][0]["events"][:4] == data["cases"][0]["events"]
+    monkeypatch.setattr("kordena_fiscal.tax.tax_recovery.monthly_selic", lambda: {})
+    assert service.read(token, csrf, scope.unit_id, MONTH) == final
+
+
+@pytest.mark.parametrize("kind", ["compensation", "restitution"])
+@pytest.mark.parametrize("changed_principal", [False, True])
+def test_postgres_closed_sibling_lot_does_not_require_new_selic(
+    economy_database, mapping, monkeypatch, kind, changed_principal,
+):
+    db = economy_database
+    scope = _setup(db, mapping, BUYER)
+    _, context = historical_issuer_context(db, scope, MONTH)
+    proof = verify_credit_unit(db, scope, BUYER)
+    first, second = _federal_seed(db, scope, MONTH, [("pis", 150), ("pis", 184)])
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, first)
+        _write(store, scope, proof, context, second)
+    service, token, csrf = _session(db, scope)
+    closed = _case(first, kind=kind)
+    opened = _case(second, kind=kind, case_id="b" * 64)
+    actions = ["request", "transmit", "approve"]
+    if kind == "restitution":
+        actions.append("pay")
+    for version, action in enumerate(actions):
+        _run(service, token, csrf, scope, first, closed, version, action)
+    _run(service, token, csrf, scope, second, opened, 0, "request")
+    with db.economy(scope) as store:
+        closed_history = history(store, BUYER, MONTH, first.finding_id)
+    claims = [("pis", 149 if changed_principal else 150), ("pis", 184)]
+    commands, token, csrf = _december_source(
+        db, scope, service, token, monkeypatch, claims=claims,
+    )
+    current = commands[1]
+    _run(service, token, csrf, scope, current, opened, 1, "apply_revaluation")
+    before = service.read(token, csrf, scope.unit_id, MONTH)
+    if changed_principal:
+        with db.economy(scope) as store:
+            snapshots = _snapshots(store)
+        with pytest.raises(FiscalValidationError, match="closed ledger lot changed"):
+            _run(service, token, csrf, scope, current, opened, 2, "transmit")
+        assert service.read(token, csrf, scope.unit_id, MONTH) == before
+        with db.economy(scope) as store:
+            assert _snapshots(store) == snapshots
+    else:
+        for version, action in enumerate(actions[1:], 2):
+            _run(service, token, csrf, scope, current, opened, version, action)
+        after = service.read(token, csrf, scope.unit_id, MONTH)
+        account = "compensated" if kind == "compensation" else "restituted"
+        assert after["ledger"]["by_tax"]["pis"][account] == {
+            "principal_cents": first.amount.principal_cents + current.amount.principal_cents,
+            "selic_cents": first.amount.selic_cents + current.amount.selic_cents,
+        }
+    with db.economy(scope) as store:
+        assert history(store, BUYER, MONTH, first.finding_id) == closed_history

@@ -504,6 +504,7 @@ def test_postgres_forged_postings_fail_closed_on_replay(economy_database, mappin
 
 def _federal_seed(
     db, scope, period, claims, *, receipt="receipt-1", raw=None, version=1, as_of=TODAY,
+    paid_on=None,
 ):
     """Import authentic-shaped synthetic T15/T16/T17 through their real services.
 
@@ -526,6 +527,8 @@ def _federal_seed(
                 allocation["declared_cents"] = 0
     source["controls"][2]["declared_principal_cents"] = 3600
     payment = source["payments"][0]
+    if paid_on is not None:
+        payment["paid_on"] = paid_on.isoformat()
     payment["issuer_cnpj"] = BUYER.value
     payment["allocations"]["icms"] = 3600
     payment["principal_cents"] = sum(payment["allocations"].values()) + 100
@@ -1152,3 +1155,56 @@ def test_postgres_mixed_reservation_restoration_reconciles_exact_historical_slic
     with db.economy(scope) as store:
         state, _ = ledger._replay(store, BUYER, MONTH, key)
         assert state.reservations["request-1"] == current.amount
+
+
+def test_postgres_restore_payment_month_settlement_without_rate_memory(
+    economy_database, mapping, monkeypatch,
+):
+    db = economy_database
+    scope = _setup(db, mapping, BUYER)
+    _, context = historical_issuer_context(db, scope, MONTH)
+    proof = verify_credit_unit(db, scope, BUYER)
+    payment = date(2026, 2, 20)
+    old_day = date(2026, 2, 25)
+    day = date(2026, 4, 1)
+    first, = _federal_seed(
+        db, scope, MONTH, [("pis", 200)], as_of=old_day, paid_on=payment,
+    )
+    paid = Amount(principal_cents=100, selic_cents=0)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, first, old_day)
+        _write(store, scope, proof, context, _event(first, 1, "reserved"), old_day)
+        _write(store, scope, proof, context, _event(
+            first, 2, "compensated", paid, reservation_id="request-1",
+        ), old_day)
+        origin = ledger._historical_source(store, BUYER, MONTH, first)
+        assert origin.rate_memory == [] and origin.amount.selic_cents == 0
+    current, = _federal_seed(
+        db, scope, MONTH, [("pis", 200)], version=2, as_of=day, paid_on=payment,
+    )
+    expected = federal_interest(100, payment, day)
+    assert expected is not None and expected[0] * 2 == current.amount.selic_cents
+    slice_interest = expected[0]
+    key = journal_id(BUYER, first.finding_id)
+    delta = Amount(principal_cents=0, selic_cents=slice_interest)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, _event(current, 3, "selic_revalued", delta), day)
+        _write(store, scope, proof, context, _event(
+            current, 4, "compensation_reversed", paid, compensation_id="request-2",
+        ), day)
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        digests = [row["digest"] for row in rows]
+        assert state.restored_reservations == {"request-1": ("request-2",)}
+        adjustment = _event(current, 5, "selic_revalued", delta)
+        _write(store, scope, proof, context, adjustment, day)
+        assert _write(store, scope, proof, context, adjustment, day)["replay"]
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        assert [row["digest"] for row in rows[:-1]] == digests
+        assert state.original == current.amount
+        assert state.reservations["request-1"] == current.amount
+        assert state.compensations["request-2"].amount == paid
+        assert state.compensations["request-2"].reversed
+    monkeypatch.setattr("kordena_fiscal.tax.tax_recovery.monthly_selic", lambda: {})
+    with db.economy(scope) as store:
+        state, _ = ledger._replay(store, BUYER, MONTH, key)
+        assert state.original == current.amount

@@ -131,7 +131,7 @@ def _validate_current(
     bound = Command.model_validate(initial.model_dump() | {
         "recovery_version": event.source_version, "recovery_digest": event.source_digest,
     })
-    source, findings = _verified_source(store, issuer, period, bound, context, day)
+    source, bundle = _verified_source(store, issuer, period, bound, context, day)
     original = _historical_source(store, issuer, period, initial)
     if state.revalued:
         last = Command.model_validate(history[-1]["content"]["reviewed"]["command"])
@@ -142,7 +142,7 @@ def _validate_current(
     if not matches or source.fiscal_identity != original.fiscal_identity:
         raise FiscalValidationError("case source valuation or fiscal identity changed")
     _validate_amount(source.modality, source.anchor, effective.terms, day)
-    _guard_existing_lots(store, issuer, period, bound, source, findings)
+    _guard_existing_lots(store, issuer, period, bound, source, bundle)
 
 
 def _apply(

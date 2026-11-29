@@ -254,7 +254,7 @@ def _verified_source(
     command: Command,
     context: IssuerContext,
     as_of: date,
-) -> tuple[SourceLot, list[dict[str, Any]]]:
+) -> tuple[SourceLot, VerifiedRecoveryBundle]:
     if command.competence != period.isoformat():
         raise FiscalValidationError("T17 source binding mismatch")
     bundle = verify_recovery_bundle(
@@ -263,7 +263,7 @@ def _verified_source(
     matches = [item for item in bundle.findings if item["finding_id"] == command.finding_id]
     if len(matches) != 1:
         raise FiscalValidationError("T17 finding missing or ambiguous")
-    return _candidate(issuer, matches[0], command.tax, as_of.isoformat()), bundle.findings
+    return _candidate(issuer, matches[0], command.tax, as_of.isoformat()), bundle
 
 
 def _lot_binding(command: Command) -> tuple[str, str, str]:
@@ -497,16 +497,65 @@ def _require_write_capacity(
         raise FiscalValidationError("prospective case reconciliation event bound exceeded")
 
 
+def _guard_closed_federal_lot(
+    issuer: Cnpj, initial: Command, original: SourceLot,
+    candidate: dict[str, Any] | None, bundle: VerifiedRecoveryBundle, as_of: str,
+) -> None:
+    """Keep settled cents historical without authorizing receipt reallocation."""
+    if candidate is not None and candidate["status"] == "potential":
+        updated = _candidate(issuer, candidate, initial.tax, as_of)
+        if (
+            updated.amount.principal_cents != original.amount.principal_cents
+            or updated.fiscal_identity != original.fiscal_identity
+        ):
+            raise FiscalValidationError("closed ledger lot changed principal or fiscal identity")
+        return
+
+    # A closed finding need not still be eligible. Any reviewed replacement
+    # claim must preserve its exact original identity and principal.
+    claim = next((
+        reviewed.claim for reviewed in bundle.facts.claims
+        if reviewed.claim.finding_id == initial.finding_id
+    ), None)
+    if claim is not None:
+        correction = claim.federal_correction
+        if (
+            claim.tax != initial.tax
+            or claim.principal_cents != original.amount.principal_cents
+            or claim.modality != original.modality
+            or claim.anchor != original.anchor or claim.receipt_id != original.receipt_id
+            or correction is None or correction.payment_sha256 != original.payment_sha256
+        ):
+            raise FiscalValidationError("closed ledger lot changed principal or fiscal identity")
+    # Do not silently free a receipt allocation merely because the old
+    # finding disappeared or became ineligible. Require proof if it overlaps.
+    for item in bundle.findings:
+        if item["status"] != "potential" or item["tax"] != initial.tax:
+            continue
+        payment = item.get("payment") or {}
+        if (
+            item.get("receipt_id") != original.receipt_id
+            and payment.get("sha256") != original.payment_sha256
+        ):
+            continue
+        old_payment = (candidate or {}).get("payment") or {}
+        if (
+            claim is None or old_payment.get("receipt_id") != original.receipt_id
+            or old_payment.get("sha256") != original.payment_sha256
+        ):
+            raise FiscalValidationError("closed ledger receipt allocation requires reconciliation")
+
+
 def _guard_existing_lots(
     store: EconomyStore,
     issuer: Cnpj,
     period: date,
     command: Command,
     current: SourceLot,
-    findings: list[dict[str, Any]],
+    bundle: VerifiedRecoveryBundle,
 ) -> None:
-    """Prevent reallocation of an active lot and reuse of a federal payment."""
-    candidates = {item["finding_id"]: item for item in findings}
+    """Prevent reallocation of a booked lot and reuse of a federal payment."""
+    candidates = {item["finding_id"]: item for item in bundle.findings}
     ids = store.credit_journal_ids(
         issuer, None if current.receipt_id is not None else period, limit=MAX_LOTS + 1
     )
@@ -543,9 +592,17 @@ def _guard_existing_lots(
             ):
                 raise FiscalValidationError("federal receipt already attributed to another period")
             continue
-        # Every active lot of this tax must still correspond to exactly one
-        # unchanged candidate in the current complete T17 recomputation.
         candidate = candidates.get(initial.finding_id)
+        if (
+            original.modality == "federal_undue_payment"
+            and not state.balances["available"].total
+            and not state.balances["reserved"].total
+        ):
+            _guard_closed_federal_lot(
+                issuer, initial, original, candidate, bundle, current.as_of,
+            )
+            continue
+        # An open lot still needs the exact current valuation and fiscal identity.
         if candidate is None or candidate["status"] != "potential":
             raise FiscalValidationError("active ledger lot absent from current T17")
         updated = _candidate(issuer, candidate, command.tax, current.as_of)
@@ -639,7 +696,7 @@ def _post_movement(
         last = Command.model_validate(history[-1]["content"]["reviewed"]["command"])
         prior_source = _historical_source(store, issuer, period, last)
     if command.movement in {"identified", "reserved", "compensated", "selic_revalued"}:
-        current, findings = _verified_source(store, issuer, period, command, context, as_of)
+        current, bundle = _verified_source(store, issuer, period, command, context, as_of)
         expected = command.amount if command.movement == "identified" else state.original
         amount_valid = (
             command.movement == "selic_revalued"
@@ -657,7 +714,7 @@ def _post_movement(
             if original.fiscal_identity != current.fiscal_identity:
                 raise FiscalValidationError("ledger fiscal identity cannot change")
         if command.movement != "selic_revalued":
-            _guard_existing_lots(store, issuer, period, command, current, findings)
+            _guard_existing_lots(store, issuer, period, command, current, bundle)
         else:
             if verified is not None:
                 _reconcile_verified(store, issuer, verified)
