@@ -311,12 +311,13 @@ def _restored_bases(
     state: State, prior: SourceLot, lookup: Callable[[tuple[int, str]], SourceLot],
 ) -> dict[str, ValuationBasis]:
     result = {}
-    for reservation, settlement in state.restored_reservations.items():
-        binding = state.settlement_sources[settlement]
-        source = lookup(binding)
-        if source.fiscal_identity != prior.fiscal_identity:
-            raise FiscalValidationError("restored reservation fiscal identity changed")
-        result[reservation] = _valuation_basis(source)
+    for settlements in state.restored_reservations.values():
+        for settlement in settlements:
+            binding = state.settlement_sources[settlement]
+            source = lookup(binding)
+            if source.fiscal_identity != prior.fiscal_identity:
+                raise FiscalValidationError("restored reservation fiscal identity changed")
+            result[settlement] = _valuation_basis(source)
     return result
 
 

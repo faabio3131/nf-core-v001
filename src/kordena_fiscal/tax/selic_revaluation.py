@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any
 
 from kordena_fiscal.domain import FiscalValidationError
-from kordena_fiscal.tax.credit_ledger import Amount, Command, State, add, subtract
+from kordena_fiscal.tax.credit_ledger import ZERO, Amount, Command, State, add, subtract
 from kordena_fiscal.tax.tax_recovery import federal_interest_from_memory
 
 
@@ -55,6 +55,52 @@ def _interest(principal: int, payment: date, basis: ValuationBasis) -> int:
     if value is None:
         raise FiscalValidationError("monthly revaluation basis unavailable")
     return value
+
+
+def _explains_restored_gap(
+    state: State, row: ComponentReview, payment: date, prior: ValuationBasis,
+    reopened: Mapping[str, ValuationBasis] | None,
+) -> bool:
+    """Prove each restored slice and the remaining previously valued reserve.
+
+    Keys are exact settlement IDs, not reservation IDs. Never infer an
+    allocation of cents across mixed historical/current-basis components.
+    """
+    if row.reservation_id is None or reopened is None:
+        return False
+    settlements = state.restored_reservations.get(row.reservation_id, ())
+    if not settlements:
+        return False
+    restored = ZERO
+    expected_restored = 0
+    prior_month = prior.as_of.replace(day=1)
+    for settlement in settlements:
+        basis = reopened.get(settlement)
+        amount = state.compensations[settlement].amount
+        if (
+            basis is None or basis.as_of.replace(day=1) > prior_month
+            or basis.amount.principal_cents != state.original.principal_cents
+            or _interest(basis.amount.principal_cents, payment, basis) != basis.amount.selic_cents
+            or _interest(amount.principal_cents, payment, basis) != amount.selic_cents
+            or not isinstance(basis.rate_memory, list)
+            or not isinstance(prior.rate_memory, list)
+        ):
+            return False
+        if basis.as_of.replace(day=1) == prior_month:
+            if basis.amount != prior.amount or basis.rate_memory != prior.rate_memory:
+                return False
+        elif prior.rate_memory[:len(basis.rate_memory) - 1] != basis.rate_memory[:-1]:
+            return False
+        restored = add(restored, amount)
+        expected_restored += _interest(amount.principal_cents, payment, prior)
+    remainder = subtract(row.booked, restored)
+    expected_remainder = _interest(remainder.principal_cents, payment, prior)
+    return (
+        remainder.selic_cents == expected_remainder
+        and expected_remainder + expected_restored == row.prior_expected_selic_cents
+        and restored.selic_cents - expected_restored
+        == row.booked.selic_cents - row.prior_expected_selic_cents
+    )
 
 
 def plan_monthly_adjustment(
@@ -108,30 +154,19 @@ def plan_monthly_adjustment(
     blockers = []
     if open_before.principal_cents == 0:
         blockers.append("no_open_principal")
-    # A reversed settlement restores the exact booked amount, not today's
-    # estimate. Only an exact, independently authenticated restored reserve
-    # can explain a gap to the previous lot basis. Never attribute arbitrary
-    # rounding differences to an old settlement.
+    # Exact reversed settlement slices may coexist with an already valued
+    # remainder. A gap is admissible only if their historical sources and
+    # both partitions reconcile, without moving a cent between components.
     explained = 0
     unexplained = False
     for row in components:
         gap = row.booked.selic_cents - row.prior_expected_selic_cents
         if not gap:
             continue
-        restored_basis = (
-            reopened.get(row.reservation_id) if reopened and row.reservation_id else None
-        )
-        if (
-            restored_basis is None or row.reservation_id not in state.restored_reservations
-            or restored_basis.as_of.replace(day=1) >= prior.as_of.replace(day=1)
-            or restored_basis.amount.principal_cents != principal
-            or _interest(principal, payment, restored_basis) != restored_basis.amount.selic_cents
-            or _interest(row.booked.principal_cents, payment, restored_basis)
-            != row.booked.selic_cents
-        ):
-            unexplained = True
-        else:
+        if _explains_restored_gap(state, row, payment, prior, reopened):
             explained += gap
+        else:
+            unexplained = True
     if residual != explained or prior_partition or unexplained:
         blockers.append("prior_residue_requires_disposition")
     if same_month and (

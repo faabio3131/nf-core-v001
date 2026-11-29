@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from kordena_fiscal.domain import FiscalValidationError
-from kordena_fiscal.tax.credit_ledger import ZERO, Amount, Command, Compensation, State
+from kordena_fiscal.tax.credit_ledger import ZERO, Amount, Command, Compensation, State, transition
 from kordena_fiscal.tax.selic_revaluation import (
     ValuationBasis,
     apply_monthly_adjustment,
@@ -230,19 +230,19 @@ def test_restored_old_settlement_needs_exact_provenance_for_same_month_reconcili
         "restored", _amount(50000, 5475), reversed=True, destination="restituted",
     )
     state.settlement_sources["paid"] = (1, "a" * 64)
-    state.restored_reservations["restored"] = "paid"
+    state.restored_reservations["restored"] = ("paid",)
     before = deepcopy(state)
     with pytest.raises(FiscalValidationError, match="later valuation month"):
         plan_monthly_adjustment(state, PAYMENT, current, current)
     assert state == before
     plan = plan_monthly_adjustment(
-        state, PAYMENT, current, current, reopened={"restored": old},
+        state, PAYMENT, current, current, reopened={"paid": old},
     )
     assert not plan.blockers
     assert plan.adjustment_cents == 500
     apply_monthly_adjustment(
         state, _special("selic_revalued", 500), PAYMENT, current, current,
-        reopened={"restored": old},
+        reopened={"paid": old},
     )
     assert state.reservations["restored"] == _amount(50000, 5975)
     assert state.original == current.amount
@@ -250,5 +250,62 @@ def test_restored_old_settlement_needs_exact_provenance_for_same_month_reconcili
     assert not state.restored_reservations
     with pytest.raises(FiscalValidationError, match="later valuation month"):
         plan_monthly_adjustment(
-            state, PAYMENT, current, current, reopened={"restored": old},
+            state, PAYMENT, current, current, reopened={"paid": old},
         )
+
+
+def test_mixed_restorations_reconcile_only_exact_historical_slices():
+    old, current = _bases(100000)
+    state = State(original=_amount(100000, 11450), seen={"identified"})
+    state.balances["reserved"] = _amount(50000, 5975)
+    state.balances["compensated"] = _amount(50000, 5475)
+    state.reservations["mixed"] = _amount(50000, 5975)
+    state.compensations.update({
+        "first": Compensation("mixed", _amount(20000, 2190)),
+        "second": Compensation("mixed", _amount(30000, 3285)),
+    })
+    state.settlement_sources.update({"first": (1, "a" * 64), "second": (1, "a" * 64)})
+    for settlement in ("first", "second"):
+        command = _special("compensation_reversed", 0).model_dump()
+        command.update({
+            "expected_version": len(state.seen), "request_id": f"reverse-{settlement}",
+            "compensation_id": settlement,
+            "amount": state.compensations[settlement].amount.model_dump(),
+        })
+        transition(state, Command.model_validate(command))
+    assert state.restored_reservations == {"mixed": ("first", "second")}
+    assert state.reservations["mixed"] == _amount(100000, 11450)
+    before = deepcopy(state)
+    with pytest.raises(FiscalValidationError, match="later valuation month"):
+        plan_monthly_adjustment(state, PAYMENT, current, current, reopened={"first": old})
+    assert state == before
+    bases = {"first": old, "second": old}
+    command = _special("selic_revalued", 500).model_copy(
+        update={"expected_version": len(state.seen)},
+    )
+    apply_monthly_adjustment(state, command, PAYMENT, current, current, reopened=bases)
+    assert state.reservations["mixed"] == current.amount
+    assert state.original == current.amount
+    assert state.compensations == before.compensations
+    assert not state.restored_reservations
+
+
+def test_partial_consumption_of_restored_reserve_drops_ambiguous_attribution():
+    old, current = _bases(100000)
+    state = State(original=_amount(100000, 11450), seen={"identified"})
+    state.balances["reserved"] = state.original
+    state.reservations["mixed"] = state.original
+    state.compensations["paid"] = Compensation("mixed", _amount(50000, 5475), reversed=True)
+    state.settlement_sources["paid"] = (1, "a" * 64)
+    state.restored_reservations["mixed"] = ("paid",)
+    release = _special("released", 0).model_dump()
+    release.update({
+        "request_id": "partial-release", "reservation_id": "mixed",
+        "amount": _amount(10000, 1195).model_dump(),
+    })
+    transition(state, Command.model_validate(release))
+    assert not state.restored_reservations
+    before = deepcopy(state)
+    with pytest.raises(FiscalValidationError, match="later valuation month"):
+        plan_monthly_adjustment(state, PAYMENT, current, current, reopened={"paid": old})
+    assert state == before

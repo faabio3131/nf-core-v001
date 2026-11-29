@@ -90,7 +90,9 @@ class State:
     seen: set[str] = field(default_factory=set)
     revalued: bool = False
     settlement_sources: dict[str, tuple[int, str]] = field(default_factory=dict)
-    restored_reservations: dict[str, str] = field(default_factory=dict)
+    # Exact reversed settlement IDs since the last lot valuation. A reserve
+    # may contain both current-basis value and several historical restorations.
+    restored_reservations: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def projection(self) -> dict[str, Any]:
         self.check()
@@ -109,12 +111,24 @@ class State:
         }
 
     def check(self) -> None:
-        for reservation, settlement in self.restored_reservations.items():
-            prior = self.compensations.get(settlement)
+        restored_seen: set[str] = set()
+        for reservation, settlements in self.restored_reservations.items():
+            reserved = self.reservations.get(reservation)
+            if reserved is None or not settlements:
+                raise FiscalValidationError("restored reservation provenance mismatch")
+            restored = ZERO
+            for settlement in settlements:
+                prior = self.compensations.get(settlement)
+                if (
+                    settlement in restored_seen or prior is None or not prior.reversed
+                    or prior.reservation != reservation or settlement not in self.settlement_sources
+                ):
+                    raise FiscalValidationError("restored reservation provenance mismatch")
+                restored_seen.add(settlement)
+                restored = add(restored, prior.amount)
             if (
-                prior is None or not prior.reversed or prior.reservation != reservation
-                or self.reservations.get(reservation) != prior.amount
-                or settlement not in self.settlement_sources
+                restored.principal_cents > reserved.principal_cents
+                or restored.selic_cents > reserved.selic_cents
             ):
                 raise FiscalValidationError("restored reservation provenance mismatch")
         for component in ("principal_cents", "selic_cents"):
@@ -210,6 +224,8 @@ def transition(state: State, command: Command) -> list[dict[str, Any]]:
     elif movement in {"released", "compensated", "restituted"}:
         assert reservation is not None
         state.reservations[reservation] = subtract(state.reservations[reservation], amount)
+        # A later partial consumption does not identify which restored cents
+        # moved. Discard the derived attribution rather than invent a split.
         state.restored_reservations.pop(reservation, None)
         if movement != "released":
             state.compensations[command.request_id] = Compensation(
@@ -221,11 +237,11 @@ def transition(state: State, command: Command) -> list[dict[str, Any]]:
     elif movement in {"compensation_reversed", "restitution_reversed"}:
         assert compensation is not None
         old = state.compensations[compensation]
-        was_empty = state.reservations[old.reservation].total == 0
         state.reservations[old.reservation] = add(state.reservations[old.reservation], amount)
         old.reversed = True
-        if was_empty and compensation in state.settlement_sources:
-            state.restored_reservations[old.reservation] = compensation
+        if compensation in state.settlement_sources:
+            restored = state.restored_reservations.get(old.reservation, ())
+            state.restored_reservations[old.reservation] = (*restored, compensation)
         else:
             state.restored_reservations.pop(old.reservation, None)
 

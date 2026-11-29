@@ -1097,3 +1097,58 @@ def test_postgres_last_event_slot_in_distinct_existing_lots(
         for command, committed in zip((first, second), results, strict=True):
             events = history(store, BUYER, MONTH, command.finding_id)["events"]
             assert len(events) == 1 + int(committed)
+
+
+def test_postgres_mixed_reservation_restoration_reconciles_exact_historical_slice(
+    economy_database, mapping, monkeypatch,
+):
+    from kordena_fiscal.tax import tax_recovery
+
+    db = economy_database
+    scope = _setup(db, mapping, BUYER)
+    _, context = historical_issuer_context(db, scope, MONTH)
+    proof = verify_credit_unit(db, scope, BUYER)
+    first, = _federal_seed(db, scope, MONTH, [("pis", 334)])
+    paid = Amount(principal_cents=100, selic_cents=11)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, first)
+        _write(store, scope, proof, context, _event(first, 1, "reserved"))
+        _write(store, scope, proof, context, _event(
+            first, 2, "compensated", paid, reservation_id="request-1",
+        ))
+    day = date(2026, 12, 1)
+    rates = tax_recovery.monthly_selic() | {"2026-11-01": 100}
+    monkeypatch.setattr(tax_recovery, "monthly_selic", lambda: rates)
+    monkeypatch.setattr(tax_recovery, "TABLE_VALUATION_MONTH", day)
+    monkeypatch.setattr(tax_recovery, "TABLE_VERSION", "synthetic-test-december-2026")
+    current, = _federal_seed(db, scope, MONTH, [("pis", 334)], version=2, as_of=day)
+    key = journal_id(BUYER, first.finding_id)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, _event(
+            current, 3, "selic_revalued", Amount(principal_cents=0, selic_cents=2),
+        ), day)
+        _write(store, scope, proof, context, _event(
+            current, 4, "compensation_reversed", paid, compensation_id="request-2",
+        ), day)
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        assert state.restored_reservations == {"request-1": ("request-2",)}
+        assert state.reservations["request-1"] == Amount(principal_cents=334, selic_cents=39)
+        old_digests = [row["digest"] for row in rows]
+        adjustment = _event(
+            current, 5, "selic_revalued", Amount(principal_cents=0, selic_cents=1),
+        )
+        result = _write(store, scope, proof, context, adjustment, day)
+        assert result["version"] == 6
+        assert _write(store, scope, proof, context, adjustment, day)["replay"]
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        assert [row["digest"] for row in rows[:-1]] == old_digests
+        assert state.reservations["request-1"] == current.amount
+        assert state.original == current.amount
+        assert state.compensations["request-2"].amount == paid
+        assert state.compensations["request-2"].reversed
+        assert not state.restored_reservations
+        assert state.balances["compensated"] == Amount(principal_cents=0, selic_cents=0)
+    monkeypatch.setattr(tax_recovery, "monthly_selic", lambda: {})
+    with db.economy(scope) as store:
+        state, _ = ledger._replay(store, BUYER, MONTH, key)
+        assert state.reservations["request-1"] == current.amount
