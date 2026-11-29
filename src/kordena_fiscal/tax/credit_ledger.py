@@ -17,7 +17,7 @@ MAX_LOTS = 1000
 MAX_SCAN_EVENTS = 5000
 Movement = Literal[
     "identified", "reserved", "released", "compensated", "reversed", "compensation_reversed",
-    "restituted", "restitution_reversed",
+    "restituted", "restitution_reversed", "selic_revalued", "selic_residue_disposed",
 ]
 Account = Literal["available", "reserved", "compensated", "reversed", "restituted"]
 ACCOUNTS: tuple[Account, ...] = ("available", "reserved", "compensated", "reversed", "restituted")
@@ -88,6 +88,7 @@ class State:
     reservations: dict[str, Amount] = field(default_factory=dict)
     compensations: dict[str, Compensation] = field(default_factory=dict)
     seen: set[str] = field(default_factory=set)
+    revalued: bool = False
 
     def projection(self) -> dict[str, Any]:
         self.check()
@@ -133,6 +134,8 @@ def transition(state: State, command: Command) -> list[dict[str, Any]]:
     if amount.total <= 0:
         raise FiscalValidationError("ledger movement must be positive")
     movement = command.movement
+    if movement in {"selic_revalued", "selic_residue_disposed"}:
+        raise FiscalValidationError("SELIC movement requires authenticated valuation basis")
     # Conservative internal gate only. No legal proportionality is inferred:
     # T19 must apply the reviewed rule before any real fiscal compensation.
     if movement in {"reserved", "compensated", "restituted"} and amount.principal_cents == 0:

@@ -26,6 +26,8 @@ from kordena_fiscal.application.credit_ledger import (
     _reconcile_verified,
     _replay,
     _require_write_capacity,
+    _same_booked_basis,
+    _valuation_basis,
     _verified_source,
     _verify_managed_scope,
     journal_id,
@@ -39,7 +41,9 @@ from kordena_fiscal.application.recovery_integrity import (
     _scope,
     _validate_amount,
     _validate_payment,
+    applied_revaluation_projection,
     case_history,
+    effective_case_terms,
     payment_projection,
     revaluation_projection,
 )
@@ -61,7 +65,9 @@ from kordena_fiscal.tax.credit_ledger import (
     MAX_EVENTS,
     MAX_LOTS,
     MAX_SCAN_EVENTS,
+    Amount,
     Command,
+    State,
 )
 from kordena_fiscal.tax.historical_audit import IssuerContext, closed_months
 from kordena_fiscal.tax.recovery_lifecycle import (
@@ -69,6 +75,7 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASE_SCAN_EVENTS,
     MAX_CASES,
     SCHEMA_V2,
+    SCHEMA_V3,
     Event,
     Status,
     alert,
@@ -76,6 +83,7 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     plan,
 )
 from kordena_fiscal.tax.selic_residual import require_selic_reservation, selic_reconciliation
+from kordena_fiscal.tax.selic_revaluation import plan_monthly_adjustment, terminal_residue_amount
 
 LOCAL = ZoneInfo("America/Sao_Paulo")
 TABLE = "fm_economy_snapshots"
@@ -114,6 +122,7 @@ def _verified_scope(store: EconomyStore, issuer: Cnpj) -> VerifiedRecoveryScope:
 def _validate_current(
     store: EconomyStore, issuer: Cnpj, period: date, event: Event,
     context: IssuerContext, day: date, history: list[dict[str, Any]],
+    state: State, effective: Event,
 ) -> None:
     if event.source_version is None or event.source_digest is None:
         raise FiscalValidationError("current recovery source required")
@@ -123,9 +132,15 @@ def _validate_current(
     })
     source, findings = _verified_source(store, issuer, period, bound, context, day)
     original = _historical_source(store, issuer, period, initial)
-    if source.amount != original.amount or source.fiscal_identity != original.fiscal_identity:
+    if state.revalued:
+        last = Command.model_validate(history[-1]["content"]["reviewed"]["command"])
+        booked = _historical_source(store, issuer, period, last)
+        matches = _same_booked_basis(booked, source)
+    else:
+        matches = source.amount == original.amount
+    if not matches or source.fiscal_identity != original.fiscal_identity:
         raise FiscalValidationError("case source valuation or fiscal identity changed")
-    _validate_amount(source.modality, source.anchor, event.terms, day)
+    _validate_amount(source.modality, source.anchor, effective.terms, day)
     _guard_existing_lots(store, issuer, period, bound, source, findings)
 
 
@@ -203,18 +218,52 @@ def _apply(
             )
         ):
             raise FiscalValidationError("standalone T18 encumbrance requires reconciliation")
+        monetary_schema = (
+            state.revalued or event.action in {"apply_revaluation", "dispose_residue"}
+            or any(
+                row["content"]["reviewed"]["command"]["movement"] == "selic_residue_disposed"
+                for row in journal
+            )
+            or any(row["content"]["schema_version"] == SCHEMA_V3 for row in rows)
+        )
+        cursor = {"version": journal[-1]["version"], "digest": journal[-1]["digest"]}
+        effective = effective_case_terms(event, journal, settlement) if monetary_schema else terms
+        effective_event = event.model_copy(update={"terms": effective})
         revaluation = None
         payment_basis = None
+        special_amount = None
         if event.action in {"request", "transmit", "release"}:
-            _validate_current(store, issuer, period, event, context, day, journal)
-        if event.action == "review_revaluation":
+            _validate_current(store, issuer, period, event, context, day, journal,
+                              state, effective_event)
+        if event.action in {"review_revaluation", "apply_revaluation"}:
             bound = Command.model_validate(first.model_dump() | {
                 "recovery_version": event.source_version,
                 "recovery_digest": event.source_digest,
             })
             current, _ = _verified_source(store, issuer, period, bound, context, day)
             origin = _historical_source(store, issuer, period, first)
-            revaluation = revaluation_projection(origin, current, terms, day)
+            revaluation = revaluation_projection(origin, current, effective, day)
+            if event.action == "apply_revaluation":
+                last = Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
+                prior = _historical_source(store, issuer, period, last)
+                adjustment = plan_monthly_adjustment(
+                    state, date.fromisoformat(prior.anchor),
+                    _valuation_basis(prior), _valuation_basis(current),
+                )
+                if adjustment.blockers or adjustment.adjustment_cents is None:
+                    raise FiscalValidationError(
+                        "monthly revaluation blocked: " + ", ".join(adjustment.blockers)
+                    )
+                special_amount = Amount(
+                    principal_cents=0, selic_cents=abs(adjustment.adjustment_cents),
+                )
+                revaluation = applied_revaluation_projection(revaluation)
+        if event.action == "dispose_residue":
+            last = Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
+            prior = _historical_source(store, issuer, period, last)
+            special_amount = terminal_residue_amount(
+                state, date.fromisoformat(prior.anchor), _valuation_basis(prior),
+            )
         if event.action == "request" and terms.tax in {"pis", "cofins"}:
             # T17 still determines each requested amount. Never consume the last
             # principal while silently leaving SELIC, or invent a balancing cent.
@@ -223,7 +272,7 @@ def _apply(
             # A deferment is not a payment; recompute the fixed lot at simulated
             # settlement date. Changed valuation must not be silently realized.
             origin = _historical_source(store, issuer, period, first)
-            current_value = _validate_payment(origin.modality, origin.anchor, terms, day)
+            current_value = _validate_payment(origin.modality, origin.anchor, effective, day)
             bound = first
             for row in reversed(rows):
                 prior_event = ReviewedEvent.model_validate(row["content"]["reviewed"]).event
@@ -235,7 +284,7 @@ def _apply(
                     break
             source = _historical_source(store, issuer, period, bound)
             payment_basis = payment_projection(
-                source, terms, day, (bound.recovery_version, bound.recovery_digest),
+                source, effective, day, (bound.recovery_version, bound.recovery_digest),
             )
             if current_value[1] != source.rate_memory:
                 raise FiscalValidationError("restitution settlement requires revaluation")
@@ -251,8 +300,10 @@ def _apply(
         for index, movement in enumerate(movements, 1):
             last_row = journal[-1]
             previous_command = Command.model_validate(last_row["content"]["reviewed"]["command"])
-            command = _ledger_command(event, previous_command, last_row["version"], index,
-                                      movement, settlement)
+            command = _ledger_command(
+                event, previous_command, last_row["version"], index, movement, settlement,
+                effective=effective, special_amount=special_amount,
+            )
             result = _post_movement(
                 store, issuer, _reviewed(scope, issuer, command), context=context,
                 as_of=day, unit=unit, managed=True,
@@ -265,7 +316,8 @@ def _apply(
         digest = store.append_snapshot(
             record_id=key, version=version, competence=period, issuer=issuer,
             content={
-                "schema_version": SCHEMA_V2,
+                "schema_version": SCHEMA_V3 if monetary_schema else SCHEMA_V2,
+                **({"ledger_cursor": cursor} if monetary_schema else {}),
                 "previous_digest": rows[-1]["digest"] if rows else None,
                 "scope": list(scope), "issuer_cnpj": issuer.value, "as_of": day.isoformat(),
                 "reviewed": reviewed.model_dump(), "status": next_status,
@@ -292,8 +344,24 @@ def report(store: EconomyStore, issuer: Cnpj, today: date) -> dict[str, Any]:
     cases = []
     for rows, status in verified.cases:
         last = ReviewedEvent.model_validate(rows[-1]["content"]["reviewed"]).event
+        state, _ = verified.journals[
+            journal_id(issuer, last.terms.finding_id), last.terms.competence
+        ]
+        effective_amount = state.reservations.get(
+            f"t19-{last.terms.case_id}-1-1", Amount(principal_cents=0, selic_cents=0),
+        )
+        latest_settlement = next((
+            item.amount for key, item in reversed(list(state.compensations.items()))
+            if key.startswith(f"t19-{last.terms.case_id}-") and not item.reversed
+        ), None)
         cases.append({
             "terms": last.terms.model_dump(), "status": status, "version": len(rows),
+            **({
+                "effective_reserved_amount": effective_amount.model_dump(),
+                "effective_settled_amount": (
+                    latest_settlement.model_dump() if latest_settlement is not None else None
+                ),
+            } if state.revalued else {}),
             "digest": rows[-1]["digest"], "alert": alert(status, last.due_on, today),
             "events": rows,
         })
@@ -305,12 +373,17 @@ def report(store: EconomyStore, issuer: Cnpj, today: date) -> dict[str, Any]:
         first = Command.model_validate(journal[0]["content"]["reviewed"]["command"])
         if first.tax not in {"pis", "cofins"}:
             continue
-        origin = _historical_source(store, issuer, date.fromisoformat(competence), first)
+        basis_command = (
+            Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
+            if state.revalued else first
+        )
+        origin = _historical_source(store, issuer, date.fromisoformat(competence), basis_command)
         if origin.modality != "federal_undue_payment":
             continue
         residuals.append({
             "finding_id": first.finding_id, "tax": first.tax, "competence": competence,
-            "source_version": first.recovery_version, "source_digest": first.recovery_digest,
+            "source_version": basis_command.recovery_version,
+            "source_digest": basis_command.recovery_digest,
             "payment_date": origin.anchor, "valuation_date": origin.as_of,
             "has_managed_movements": any(
                 managed_request_identity(request) is not None for request in state.seen

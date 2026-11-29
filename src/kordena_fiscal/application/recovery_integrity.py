@@ -15,7 +15,7 @@ from typing import Any, Protocol
 
 from kordena_fiscal.domain import Cnpj, FiscalValidationError
 from kordena_fiscal.persistence.economy_store import EconomyStore
-from kordena_fiscal.tax.credit_ledger import Amount, Command, Movement, State
+from kordena_fiscal.tax.credit_ledger import Amount, Command, Movement, State, add, subtract
 from kordena_fiscal.tax.historical_audit import Strict, closed_months
 from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASE_EVENTS,
@@ -23,6 +23,7 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASES,
     SCHEMA,
     SCHEMA_V2,
+    SCHEMA_V3,
     Event,
     Status,
     Terms,
@@ -108,6 +109,55 @@ def _scope(store: EconomyStore) -> tuple[str, ...]:
     return scope
 
 
+def effective_case_terms(
+    event: Event, journal: list[dict[str, Any]], settlement: str | None,
+) -> Terms:
+    """Derive the amount at the authenticated pre-event ledger cursor.
+
+    All component postings have already passed the independent T18 replay.
+    Original reviewed terms never change. Reversals use the exact settlement,
+    even when subsequent revaluations affected other open reservations.
+    """
+    terms = event.terms
+    if event.action == "request":
+        return terms
+    reservation = _request(terms, 1, 1)
+    amount = Amount(principal_cents=0, selic_cents=0)
+    for row in journal:
+        command = Command.model_validate(row["content"]["reviewed"]["command"])
+        if command.request_id == reservation:
+            amount = command.amount
+        elif command.reservation_id == reservation and command.movement in {
+            "released", "compensated", "restituted",
+        }:
+            amount = subtract(amount, command.amount)
+        elif command.movement in {"compensation_reversed", "restitution_reversed"}:
+            if command.compensation_id is not None and (
+                managed_request_identity(command.request_id) is not None
+                and command.request_id.startswith(f"t19-{terms.case_id}-")
+            ):
+                amount = add(amount, command.amount)
+        elif command.movement == "selic_revalued":
+            for posting in row["content"]["postings"]:
+                if posting.get("reservation_id") == reservation:
+                    change = Amount(
+                        principal_cents=posting["principal_cents"],
+                        selic_cents=posting["selic_cents"],
+                    )
+                    amount = add(amount, change) if posting["side"] == "debit" else (
+                        subtract(amount, change)
+                    )
+        if event.action == "reverse" and command.request_id == settlement:
+            return terms.model_copy(update={"amount": command.amount})
+    if not amount.principal_cents:
+        # No open reservation: terminal dispositions and nonmonetary history
+        # retain the original case terms, not a fictitious new principal.
+        return terms
+    if amount.principal_cents != terms.amount.principal_cents:
+        raise FiscalValidationError("case effective principal changed")
+    return terms.model_copy(update={"amount": amount})
+
+
 def _ledger_command(
     event: Event,
     previous: Command,
@@ -115,14 +165,20 @@ def _ledger_command(
     index: int,
     movement: Movement,
     settlement: str | None,
+    *, effective: Terms | None = None, special_amount: Amount | None = None,
 ) -> Command:
-    terms = event.terms
-    source = movement in {"reserved", "compensated"}
+    terms = effective if effective is not None else event.terms
+    source = movement in {"reserved", "compensated", "selic_revalued"}
+    amount = special_amount if special_amount is not None else terms.amount
+    if (special_amount is not None) != (
+        movement in {"selic_revalued", "selic_residue_disposed"}
+    ):
+        raise FiscalValidationError("special case posting requires verified amount")
     return Command.model_validate({
         "competence": terms.competence,
         "finding_id": terms.finding_id,
         "tax": terms.tax,
-        "amount": terms.amount.model_dump(),
+        "amount": amount.model_dump(),
         "request_id": _request(terms, event.expected_version + 1, index),
         "expected_version": version,
         "review_reference": event.opinion_reference,
@@ -170,7 +226,8 @@ def case_history(
         last_ledger_version = 0
         latest_source = origin
         latest_binding = initial.recovery_version, initial.recovery_digest
-        version_two_seen = False
+        last_schema = 1
+        last_cursor = 0
         for version, row in enumerate(rows, 1):
             content = row["content"]
             reviewed = ReviewedEvent.model_validate(content["reviewed"])
@@ -179,8 +236,35 @@ def case_history(
             day = date.fromisoformat(content["as_of"])
             closed_months(period, day)
             schema = content["schema_version"]
-            if schema not in {SCHEMA, SCHEMA_V2} or (version_two_seen and schema == SCHEMA):
+            schemas = {SCHEMA: 1, SCHEMA_V2: 2, SCHEMA_V3: 3}
+            schema_number = schemas.get(schema, 0)
+            if schema_number < last_schema:
                 raise FiscalValidationError("invalid recovery case schema sequence")
+            last_schema = schema_number
+            effective = terms
+            cursor_version = 0
+            if schema == SCHEMA_V3:
+                cursor = content["ledger_cursor"]
+                cursor_version = cursor["version"]
+                if (
+                    type(cursor_version) is not int
+                    or cursor_version < max(1, last_cursor, last_ledger_version)
+                    or cursor_version not in by_version
+                    or cursor != {
+                        "version": cursor_version, "digest": by_version[cursor_version]["digest"],
+                    }
+                    or date.fromisoformat(
+                        by_version[cursor_version]["content"]["as_of"],
+                    ) > day
+                ):
+                    raise FiscalValidationError("invalid case ledger cursor")
+                effective = effective_case_terms(event, journal[:cursor_version], settlement)
+                last_cursor = cursor_version
+            elif (
+                "ledger_cursor" in content
+                or event.action in {"apply_revaluation", "dispose_residue"}
+            ):
+                raise FiscalValidationError("unexpected legacy case valuation evidence")
             if schema == SCHEMA:
                 if (
                     event.action in {"withdraw_granted", "review_revaluation"}
@@ -188,12 +272,12 @@ def case_history(
                 ):
                     raise FiscalValidationError("unexpected v1 case valuation evidence")
             else:
-                version_two_seen = True
                 if (
                     "payment_basis" not in content or "revaluation" not in content
                     or (event.action != "pay" and content["payment_basis"] is not None)
                     or (
-                        event.action != "review_revaluation" and content["revaluation"] is not None
+                        event.action not in {"review_revaluation", "apply_revaluation"}
+                        and content["revaluation"] is not None
                     )
                 ):
                     raise FiscalValidationError("invalid v2 case valuation evidence")
@@ -228,21 +312,34 @@ def case_history(
                     or source.as_of != day.isoformat()
                 ):
                     raise FiscalValidationError("historical case source or cutoff changed")
-                if event.action == "review_revaluation":
-                    expected = revaluation_projection(origin, source, terms, day)
+                if event.action in {"review_revaluation", "apply_revaluation"}:
+                    expected = revaluation_projection(origin, source, effective, day)
+                    if event.action == "apply_revaluation":
+                        expected = applied_revaluation_projection(expected)
                     if json.dumps(content["revaluation"], sort_keys=True) != json.dumps(
                         expected, sort_keys=True,
                     ):
                         raise FiscalValidationError("historical revaluation evidence mismatch")
                 else:
-                    if source.amount != origin.amount:
+                    if schema == SCHEMA_V3:
+                        booked_command = Command.model_validate(
+                            by_version[cursor_version]["content"]["reviewed"]["command"],
+                        )
+                        booked = reader.historical_source(store, issuer, period, booked_command)
+                        if (
+                            source.amount != booked.amount
+                            or source.rate_memory != booked.rate_memory
+                            or source.as_of[:7] != booked.as_of[:7]
+                        ):
+                            raise FiscalValidationError("historical case booked valuation changed")
+                    elif source.amount != origin.amount:
                         raise FiscalValidationError("historical case source or cutoff changed")
-                    _validate_historical_amount(source, terms, day)
+                    _validate_historical_amount(source, effective, day)
                 latest_source = source
                 latest_binding = source_command.recovery_version, source_command.recovery_digest
             if event.action == "pay":
-                if schema == SCHEMA_V2:
-                    basis = payment_projection(latest_source, terms, day, latest_binding)
+                if schema in {SCHEMA_V2, SCHEMA_V3}:
+                    basis = payment_projection(latest_source, effective, day, latest_binding)
                     if json.dumps(content["payment_basis"], sort_keys=True) != json.dumps(
                         basis, sort_keys=True,
                     ):
@@ -260,8 +357,22 @@ def case_history(
                 if actual is None or prior is None or ledger_version <= last_ledger_version:
                     raise FiscalValidationError("case ledger version missing or out of order")
                 previous = Command.model_validate(prior["content"]["reviewed"]["command"])
+                if schema == SCHEMA_V3 and ledger_version != cursor_version + index:
+                    raise FiscalValidationError("case posting differs from ledger cursor")
+                if schema != SCHEMA_V3 and any(
+                    prior_row["content"]["reviewed"]["command"]["movement"] in {
+                        "selic_revalued", "selic_residue_disposed",
+                    }
+                    for prior_row in journal[:ledger_version - 1]
+                ):
+                    raise FiscalValidationError("legacy case cannot post after SELIC adjustment")
+                special = (
+                    Command.model_validate(actual["content"]["reviewed"]["command"]).amount
+                    if movement in {"selic_revalued", "selic_residue_disposed"} else None
+                )
                 command = _ledger_command(
-                    event, previous, ledger_version - 1, index, movement, settlement
+                    event, previous, ledger_version - 1, index, movement, settlement,
+                    effective=effective, special_amount=special,
                 )
                 if (
                     link != {"version": ledger_version, "digest": actual["digest"]}
@@ -350,6 +461,15 @@ def revaluation_projection(
         "signed_difference_cents": expected - terms.amount.selic_cents,
         "settlement_blocked": expected != terms.amount.selic_cents,
         "simulation_only": True,
+    }
+
+
+def applied_revaluation_projection(review: dict[str, Any]) -> dict[str, Any]:
+    """Only used with an independently verified linked monetary posting."""
+    return review | {
+        "applied": True,
+        "effective_selic_cents": review["reviewed_selic_cents"],
+        "settlement_blocked": False,
     }
 
 

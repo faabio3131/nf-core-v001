@@ -7,11 +7,13 @@ a payment. Its result is not an alternative balance authority.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 from kordena_fiscal.domain import FiscalValidationError
-from kordena_fiscal.tax.credit_ledger import Amount, State, add, subtract
+from kordena_fiscal.tax.credit_ledger import Amount, Command, State, add, subtract
 from kordena_fiscal.tax.tax_recovery import federal_interest_from_memory
 
 
@@ -133,3 +135,110 @@ def plan_monthly_adjustment(
         components, open_before, closed, prior_open, current_open, prior_partition,
         current_partition, residual, tuple(blockers), delta, proposed,
     )
+
+
+def _require_special_command(state: State, command: Command, cents: int) -> None:
+    if (
+        not state.seen or command.expected_version != len(state.seen)
+        or command.request_id in state.seen or command.reservation_id is not None
+        or command.compensation_id is not None or command.amount.principal_cents != 0
+        or command.amount.selic_cents != cents
+    ):
+        raise FiscalValidationError("invalid reviewed SELIC movement")
+
+
+def apply_monthly_adjustment(
+    state: State, command: Command, payment: date,
+    prior: ValuationBasis, current: ValuationBasis,
+) -> list[dict[str, Any]]:
+    """Replay the exact deterministic lot-wide adjustment, or change nothing.
+
+    The writer and reader must independently authenticate both sources. Origin
+    is the valuation counterparty, never an extra spendable balance. Reservation
+    IDs on component postings make each amount reconstructible from history.
+    """
+    if command.movement != "selic_revalued":
+        raise FiscalValidationError("invalid monthly revaluation movement")
+    result = plan_monthly_adjustment(state, payment, prior, current)
+    if result.blockers or result.adjustment_cents is None or result.proposed_total is None:
+        raise FiscalValidationError("monthly revaluation blocked: " + ", ".join(result.blockers))
+    _require_special_command(state, command, abs(result.adjustment_cents))
+    next_state = deepcopy(state)
+    postings: list[dict[str, Any]] = []
+    for row in result.components:
+        delta = row.current_expected_selic_cents - row.booked.selic_cents
+        revised = Amount(
+            principal_cents=row.booked.principal_cents,
+            selic_cents=row.current_expected_selic_cents,
+        )
+        account = "available" if row.reservation_id is None else "reserved"
+        if row.reservation_id is not None:
+            next_state.reservations[row.reservation_id] = revised
+        change = Amount(principal_cents=0, selic_cents=abs(delta))
+        if delta:
+            if account == "available":
+                next_state.balances["available"] = revised
+            else:
+                next_state.balances["reserved"] = (
+                    add(next_state.balances["reserved"], change) if delta > 0
+                    else subtract(next_state.balances["reserved"], change)
+                )
+            postings.extend([
+                {
+                    "account": account, "side": "debit" if delta > 0 else "credit",
+                    "reservation_id": row.reservation_id, **change.model_dump(),
+                },
+                {"account": "origin", "side": "credit" if delta > 0 else "debit",
+                 **change.model_dump()},
+            ])
+    next_state.original = result.proposed_total
+    next_state.revalued = True
+    next_state.seen.add(command.request_id)
+    next_state.check()
+    state.original = next_state.original
+    state.balances = next_state.balances
+    state.reservations = next_state.reservations
+    state.revalued = True
+    state.seen = next_state.seen
+    return postings
+
+
+def terminal_residue_amount(state: State, payment: date, basis: ValuationBasis) -> Amount:
+    """Only an authenticated positive excess on a terminally partitioned lot.
+
+    No principal is disposed. A deficit is never filled. Open reservations
+    and unexplained or unauthenticated values cannot be written off.
+    """
+    state.check()
+    available = state.balances["available"]
+    if (
+        basis.amount.principal_cents != state.original.principal_cents
+        or _interest(basis.amount.principal_cents, payment, basis) != basis.amount.selic_cents
+        or state.balances["reserved"].total
+        or available.principal_cents >= state.original.principal_cents
+    ):
+        raise FiscalValidationError("terminal SELIC residue is not proven")
+    excess = available.selic_cents - _interest(available.principal_cents, payment, basis)
+    if excess <= 0:
+        raise FiscalValidationError("no positive terminal SELIC residue")
+    return Amount(principal_cents=0, selic_cents=excess)
+
+
+def apply_terminal_residue(
+    state: State, command: Command, payment: date, basis: ValuationBasis,
+) -> list[dict[str, Any]]:
+    """Explicit sandbox disposition; retain total and principal, never recognize credit."""
+    if command.movement != "selic_residue_disposed":
+        raise FiscalValidationError("invalid SELIC residue movement")
+    amount = terminal_residue_amount(state, payment, basis)
+    _require_special_command(state, command, amount.selic_cents)
+    after_available = subtract(state.balances["available"], amount)
+    after_reversed = add(state.balances["reversed"], amount)
+    state.balances["available"] = after_available
+    state.balances["reversed"] = after_reversed
+    state.seen.add(command.request_id)
+    state.check()
+    return [
+        {"account": "reversed", "side": "debit", **amount.model_dump()},
+        {"account": "available", "side": "credit", **amount.model_dump()},
+    ]
