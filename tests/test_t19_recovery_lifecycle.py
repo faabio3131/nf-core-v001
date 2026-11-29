@@ -1481,8 +1481,9 @@ def test_postgres_monetary_revaluation_payment_reversal_and_invalidation(
     ).model_dump()
 
 
+@pytest.mark.parametrize("historical_stale_review", [False, True])
 def test_postgres_lot_revaluation_updates_two_reserves_but_requires_case_review(
-    economy_database, mapping, monkeypatch,
+    economy_database, mapping, monkeypatch, historical_stale_review,
 ):
     db = economy_database
     scope, cmd, _ = _fixture(db, mapping, kind="restitution")
@@ -1510,6 +1511,24 @@ def test_postgres_lot_revaluation_updates_two_reserves_but_requires_case_review(
     amounts = {row["terms"]["case_id"]: row["effective_reserved_amount"] for row in data["cases"]}
     assert amounts[first.case_id] == {"principal_cents": 100, "selic_cents": 12}
     assert amounts[second.case_id] == {"principal_cents": 234, "selic_cents": 28}
+    if historical_stale_review:
+        # Recreate the pre-fix v3 history in a disposable PostgreSQL fixture.
+        # Restore both guards before testing the independent historical reader.
+        from kordena_fiscal.application import recovery_integrity as integrity
+
+        with monkeypatch.context() as fixture:
+            fixture.setattr(lifecycle, "require_payment_review", lambda *_: None)
+            fixture.setattr(integrity, "require_payment_review", lambda *_: None)
+            _run(service, token, csrf, scope, current, second, 4, "pay")
+        with db.economy(scope) as store:
+            snapshots = _snapshots(store)
+        with pytest.raises(
+            FiscalValidationError, match="restitution settlement requires revaluation review",
+        ):
+            service.read(token, csrf, scope.unit_id, MONTH)
+        with db.economy(scope) as store:
+            assert _snapshots(store) == snapshots
+        return
     with db.economy(scope) as store:
         snapshots = _snapshots(store)
     with pytest.raises(
@@ -1634,8 +1653,9 @@ def test_postgres_monetary_adjustment_rolls_back_on_case_link_corruption(
         assert _snapshots(store) == before
 
 
+@pytest.mark.parametrize("legacy_deadline", [False, True])
 def test_postgres_revalue_terminal_lot_then_reconcile_old_settlement_reversal(
-    economy_database, mapping, monkeypatch,
+    economy_database, mapping, monkeypatch, legacy_deadline,
 ):
     db = economy_database
     scope, cmd, _ = _fixture(db, mapping, kind="restitution")
@@ -1645,8 +1665,9 @@ def test_postgres_revalue_terminal_lot_then_reconcile_old_settlement_reversal(
         _run(service, token, csrf, scope, cmd, terms, version, action)
     original = service.read(token, csrf, scope.unit_id, MONTH)
     current, token, csrf = _december_source(db, scope, service, token, monkeypatch)
+    deadline = (TODAY + timedelta(days=20)).isoformat() if legacy_deadline else None
     assert _run(
-        service, token, csrf, scope, current, terms, 4, "apply_revaluation", due_on=None,
+        service, token, csrf, scope, current, terms, 4, "apply_revaluation", due_on=deadline,
     )["status"] == "paid"
     adjusted = service.read(token, csrf, scope.unit_id, MONTH)
     assert adjusted["cases"][0]["events"][:4] == original["cases"][0]["events"]
@@ -1662,7 +1683,9 @@ def test_postgres_revalue_terminal_lot_then_reconcile_old_settlement_reversal(
     assert review["lot_adjustment_cents"] == 2
     assert review["settlement_blocked"] is None
     assert adjusted["cases"][0]["alert"] is None
-    assert adjusted["cases"][0]["events"][-1]["content"]["reviewed"]["event"]["due_on"] is None
+    assert adjusted["cases"][0]["events"][-1]["content"]["reviewed"]["event"]["due_on"] == (
+        deadline
+    )
     assert _run(service, token, csrf, scope, current, terms, 5, "reverse")["status"] == (
         "reversed"
     )
