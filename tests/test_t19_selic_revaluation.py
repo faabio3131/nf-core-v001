@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from kordena_fiscal.domain import FiscalValidationError
-from kordena_fiscal.tax.credit_ledger import Amount, Compensation, State, ZERO
+from kordena_fiscal.tax.credit_ledger import ZERO, Amount, Compensation, State
 from kordena_fiscal.tax.selic_revaluation import ValuationBasis, plan_monthly_adjustment
 from kordena_fiscal.tax.tax_recovery import federal_interest, federal_interest_from_memory
 
