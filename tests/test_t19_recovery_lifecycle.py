@@ -1617,3 +1617,95 @@ def test_postgres_revalue_terminal_lot_then_reconcile_old_settlement_reversal(
     assert final["cases"][0]["events"][:4] == original["cases"][0]["events"]
     monkeypatch.setattr("kordena_fiscal.tax.tax_recovery.monthly_selic", lambda: {})
     assert service.read(token, csrf, scope.unit_id, MONTH) == final
+
+
+def test_postgres_cli_e2e_revaluation_payment_and_reversal(
+    economy_database, mapping, monkeypatch, tmp_path,
+):
+    db = economy_database
+    db.initialize(enable_mfa=True)
+    scope, cmd, terms = _fixture(db, mapping, kind="restitution")
+    service, token, csrf = _session(db, scope)
+    for version, action in enumerate(("request", "transmit", "approve")):
+        _run(service, token, csrf, scope, cmd, terms, version, action)
+    current, _, _ = _december_source(db, scope, service, token, monkeypatch)
+    now = datetime(2026, 12, 1, 15, tzinfo=UTC)
+    hasher = ScryptPasswordHasher()
+    account = HumanAccount(
+        "t19-cli-revaluation", "t19-cli-revaluation@example.test",
+        hasher.hash("Synthetic-CLI-Password-123"), scope.tenant_id,
+        PortalRole.ACCOUNTANT, frozenset({scope.unit_id}),
+    )
+    db.human_accounts().save(account)
+    identity = HumanIdentityService(
+        accounts=db.human_accounts(), sessions=db.web_sessions(), password_hasher=hasher,
+    )
+    issued = identity.issue_session(account, now=now)
+    session = identity.authenticate_session(session_token=issued.session_token, now=now)
+    monkeypatch.setenv("NFCORE_HUMAN_MFA", "enabled")
+    monkeypatch.setenv("NFCORE_HUMAN_MFA_KEY_BASE64", base64.b64encode(os.urandom(32)).decode())
+    mfa = HumanMfaService.from_environ(db.human_mfa)
+    assert mfa is not None
+    enrollment = mfa.start_enrollment(account, now)
+    encoded = enrollment.secret_base32
+    secret = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
+    recovery_codes = mfa.confirm_enrollment(account, totp_at(secret, now), now)
+    cli = Path(__file__).parents[1] / "scripts/nfcore_recovery_lifecycle.py"
+    driver = tmp_path / "revaluation_cli_driver.py"
+    # Only the test harness fixes the clock and synthetic future rate. The
+    # actual CLI parser, session/MFA, canonical scope and PG writers run intact.
+    driver.write_text("""
+import runpy
+import sys
+from datetime import UTC, date, datetime
+from functools import partial
+from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
+from kordena_fiscal.tax import tax_recovery
+
+cli = sys.argv.pop(1)
+rates = tax_recovery.monthly_selic() | {"2026-11-01": 100}
+tax_recovery.monthly_selic = lambda: rates
+tax_recovery.TABLE_VALUATION_MONTH = date(2026, 12, 1)
+tax_recovery.TABLE_VERSION = "synthetic-test-december-2026"
+main = runpy.run_path(cli, run_name="test_cli")["main"]
+main.__globals__["RecoveryCaseService"] = partial(
+    RecoveryCaseService, clock=lambda: datetime(2026, 12, 1, 15, tzinfo=UTC),
+)
+main()
+""", encoding="utf-8")
+    env = os.environ | {
+        "NFCORE_ENVIRONMENT": "test", "NFCORE_ECONOMY_ENABLED": "true",
+        "DATABASE_URL": db._dsn, "NFCORE_T19_SESSION_TOKEN": issued.session_token,
+        "NFCORE_T19_CSRF_TOKEN": issued.csrf_token,
+    }
+    payload = tmp_path / "review.json"
+
+    def invoke(*args):
+        return subprocess.run(
+            [sys.executable, str(driver), str(cli), "--unit", scope.unit_id, *args],
+            env=env, capture_output=True, text=True, check=False, timeout=90,
+        )
+
+    def post(version, action):
+        payload.write_text(
+            _event(scope, current, terms, version, action).model_dump_json(), encoding="utf-8",
+        )
+        return invoke("--post", str(payload))
+
+    denied = post(3, "apply_revaluation")
+    assert denied.returncode == 2 and not denied.stdout
+    assert issued.session_token not in denied.stderr
+    mfa.step_up(account, session.session_id, recovery_codes[0], now)
+    for version, action, status in (
+        (3, "apply_revaluation", "granted"), (4, "pay", "paid"), (5, "reverse", "reversed"),
+    ):
+        result = post(version, action)
+        result.check_returncode()
+        assert json.loads(result.stdout)["status"] == status
+    result = invoke("--report", "--competence", MONTH.isoformat())
+    result.check_returncode()
+    data = json.loads(result.stdout)
+    assert data["cases"][0]["terms"] == terms.model_dump()
+    assert data["cases"][0]["effective_reserved_amount"] == current.amount.model_dump()
+    assert data["ledger"]["by_tax"]["pis"]["reserved"] == current.amount.model_dump()
+    assert data["cases"][0]["status"] == "reversed"
