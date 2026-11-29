@@ -601,16 +601,20 @@ def _post_movement(
             raise FiscalValidationError("unwinding movement must retain last source binding")
         if as_of < date.fromisoformat(history[-1]["content"]["as_of"]):
             raise FiscalValidationError("ledger event date moved backwards")
-    prior = None
+    prior_source: SourceLot | None = None
+    current: SourceLot | None
     if history:
         last = Command.model_validate(history[-1]["content"]["reviewed"]["command"])
-        prior = _historical_source(store, issuer, period, last)
+        prior_source = _historical_source(store, issuer, period, last)
     if command.movement in {"identified", "reserved", "compensated", "selic_revalued"}:
         current, findings = _verified_source(store, issuer, period, command, context, as_of)
         expected = command.amount if command.movement == "identified" else state.original
         amount_valid = (
             command.movement == "selic_revalued"
-            or (state.revalued and prior is not None and _same_booked_basis(prior, current))
+            or (
+                state.revalued and prior_source is not None
+                and _same_booked_basis(prior_source, current)
+            )
             or (not state.revalued and current.amount == expected)
         )
         if not amount_valid:
@@ -626,11 +630,11 @@ def _post_movement(
             if verified is not None:
                 _reconcile_verified(store, issuer, verified)
     else:
-        current = prior
+        current = prior_source
     if command.movement in {"selic_revalued", "selic_residue_disposed"}:
-        if prior is None or current is None:
+        if prior_source is None or current is None:
             raise FiscalValidationError("prior SELIC valuation basis missing")
-        postings = _apply_valuation(state, command, prior, current)
+        postings = _apply_valuation(state, command, prior_source, current)
     else:
         postings = transition(state, command)
     version = len(history) + 1

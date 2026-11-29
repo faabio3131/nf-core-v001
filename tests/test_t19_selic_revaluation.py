@@ -6,8 +6,13 @@ from datetime import date
 import pytest
 
 from kordena_fiscal.domain import FiscalValidationError
-from kordena_fiscal.tax.credit_ledger import ZERO, Amount, Compensation, State
-from kordena_fiscal.tax.selic_revaluation import ValuationBasis, plan_monthly_adjustment
+from kordena_fiscal.tax.credit_ledger import ZERO, Amount, Command, Compensation, State
+from kordena_fiscal.tax.selic_revaluation import (
+    ValuationBasis,
+    apply_monthly_adjustment,
+    apply_terminal_residue,
+    plan_monthly_adjustment,
+)
 from kordena_fiscal.tax.tax_recovery import federal_interest, federal_interest_from_memory
 
 PAYMENT = date(2026, 1, 20)
@@ -138,3 +143,77 @@ def test_changed_closed_month_is_not_an_ordinary_extension():
     )
     assert "historical_rate_correction_requires_review" in plan.blockers
     assert plan.adjustment_cents is None
+
+
+def _special(movement, cents):
+    return Command.model_validate({
+        "competence": "2026-01-01", "finding_id": "a" * 64, "tax": "pis",
+        "recovery_version": 2, "recovery_digest": "b" * 64,
+        "expected_version": 1, "request_id": "adjusted", "movement": movement,
+        "amount": {"principal_cents": 0, "selic_cents": cents},
+        "review_reference": "reviewed",
+    })
+
+
+def test_apply_adjustment_changes_only_open_components_and_exact_postings():
+    prior, current = _bases(100000)
+    state = State(original=prior.amount, seen={"identified"})
+    state.balances.update({
+        "available": _amount(20000, 2190), "reserved": _amount(30000, 3285),
+        "restituted": _amount(50000, 5475),
+    })
+    state.reservations.update({"a": _amount(10000, 1095), "b": _amount(20000, 2190)})
+    state.compensations["paid"] = Compensation(
+        "closed", _amount(50000, 5475), destination="restituted",
+    )
+    before = deepcopy(state)
+    with pytest.raises(FiscalValidationError, match="invalid reviewed SELIC movement"):
+        apply_monthly_adjustment(state, _special("selic_revalued", 501), PAYMENT, prior, current)
+    assert state == before
+    postings = apply_monthly_adjustment(
+        state, _special("selic_revalued", 500), PAYMENT, prior, current,
+    )
+    assert state.revalued
+    assert state.original == _amount(100000, 11450)
+    assert state.balances["available"] == _amount(20000, 2390)
+    assert state.reservations == {"a": _amount(10000, 1195), "b": _amount(20000, 2390)}
+    assert state.compensations == before.compensations
+    assert state.balances["restituted"] == before.balances["restituted"]
+    for side in ("debit", "credit"):
+        assert sum(row["selic_cents"] for row in postings if row["side"] == side) == 500
+    assert all(row["principal_cents"] == 0 for row in postings)
+    state.check()
+
+
+def test_apply_zero_delta_advances_authenticated_basis_without_minting_cents():
+    prior, current = _bases(1)
+    state = State(original=prior.amount, seen={"identified"})
+    state.balances["available"] = prior.amount
+    assert apply_monthly_adjustment(
+        state, _special("selic_revalued", 0), PAYMENT, prior, current,
+    ) == []
+    assert state.revalued
+    assert state.original == prior.amount
+    assert state.seen == {"identified", "adjusted"}
+
+
+def test_explicit_residual_disposition_preserves_principal_and_cannot_repeat():
+    prior, _ = _bases(334)
+    state = State(original=prior.amount, seen={"identified"})
+    state.balances.update({"available": _amount(1, 1), "reversed": _amount(333, 36)})
+    before = deepcopy(state)
+    with pytest.raises(FiscalValidationError, match="invalid reviewed SELIC movement"):
+        apply_terminal_residue(state, _special("selic_residue_disposed", 2), PAYMENT, prior)
+    assert state == before
+    postings = apply_terminal_residue(
+        state, _special("selic_residue_disposed", 1), PAYMENT, prior,
+    )
+    assert postings == [
+        {"account": "reversed", "side": "debit", "principal_cents": 0, "selic_cents": 1},
+        {"account": "available", "side": "credit", "principal_cents": 0, "selic_cents": 1},
+    ]
+    assert state.balances["available"] == _amount(1, 0)
+    assert state.balances["reversed"] == _amount(333, 37)
+    assert state.original == before.original
+    with pytest.raises(FiscalValidationError, match="no positive terminal SELIC residue"):
+        apply_terminal_residue(state, _special("selic_residue_disposed", 1), PAYMENT, prior)

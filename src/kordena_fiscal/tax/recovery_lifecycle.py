@@ -160,6 +160,7 @@ def plan(previous: Status | None, event: Event) -> tuple[Status, tuple[Movement,
     kind, action = event.terms.kind, event.action
     if previous in {"homologated", "paid", "invalidated", "released", "cancelled"}:
         if action == "dispose_residue" and event.terms.tax in {"pis", "cofins"}:
+            assert previous is not None
             return previous, ("selic_residue_disposed",)
     if previous is None and action == "request":
         return "requested", ("reserved",)
