@@ -118,13 +118,16 @@ def plan_monthly_adjustment(
         gap = row.booked.selic_cents - row.prior_expected_selic_cents
         if not gap:
             continue
-        basis = reopened.get(row.reservation_id) if reopened and row.reservation_id else None
+        restored_basis = (
+            reopened.get(row.reservation_id) if reopened and row.reservation_id else None
+        )
         if (
-            basis is None or row.reservation_id not in state.restored_reservations
-            or basis.as_of.replace(day=1) >= prior.as_of.replace(day=1)
-            or basis.amount.principal_cents != principal
-            or _interest(principal, payment, basis) != basis.amount.selic_cents
-            or _interest(row.booked.principal_cents, payment, basis) != row.booked.selic_cents
+            restored_basis is None or row.reservation_id not in state.restored_reservations
+            or restored_basis.as_of.replace(day=1) >= prior.as_of.replace(day=1)
+            or restored_basis.amount.principal_cents != principal
+            or _interest(principal, payment, restored_basis) != restored_basis.amount.selic_cents
+            or _interest(row.booked.principal_cents, payment, restored_basis)
+            != row.booked.selic_cents
         ):
             unexplained = True
         else:
