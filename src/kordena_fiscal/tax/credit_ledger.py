@@ -112,12 +112,12 @@ class State:
 
     def check(self) -> None:
         restored_seen: set[str] = set()
-        for reservation, settlements in self.restored_reservations.items():
+        for reservation, restored_ids in self.restored_reservations.items():
             reserved = self.reservations.get(reservation)
-            if reserved is None or not settlements:
+            if reserved is None or not restored_ids:
                 raise FiscalValidationError("restored reservation provenance mismatch")
             restored = ZERO
-            for settlement in settlements:
+            for settlement in restored_ids:
                 prior = self.compensations.get(settlement)
                 if (
                     settlement in restored_seen or prior is None or not prior.reversed
