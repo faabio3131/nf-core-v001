@@ -13,7 +13,7 @@ import json
 import os
 import re
 import stat
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -24,7 +24,6 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from kordena_fiscal.domain import (
     BrazilianJurisdiction,
     ExecutionScope,
-    FiscalEnvironment,
     FiscalValidationError,
     HostNamespace,
     HostScope,
@@ -40,7 +39,8 @@ from kordena_fiscal.persistence.ports import (
 from .sale_facts import recipient_from_review
 
 CONTRACT = "nfcore.sales-governance/v1"
-HOST = "fm.vendedor-ia"
+NATIVE_HOST = "fm-nfcore"
+MODULE_ID = "fiscal-governance"
 KINDS = frozenset({"recipient", "product", "service", "review"})
 MAX_CONTENT = 1_048_576
 
@@ -75,9 +75,13 @@ def load_registry_key(environ: Mapping[str, str]) -> bytes:
     if not path.is_absolute() or path.is_symlink():
         raise FiscalValidationError("governance key unavailable")
     try:
-        with path.open("rb") as stream:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
             metadata = os.fstat(stream.fileno())
-            if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o077:
+            if (
+                not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o077
+                or metadata.st_nlink != 1 or metadata.st_uid != os.geteuid()
+            ):
                 raise FiscalValidationError("governance key unavailable")
             raw = stream.read(33)
     except OSError as exc:
@@ -90,9 +94,9 @@ def load_registry_key(environ: Mapping[str, str]) -> bytes:
 def exact_binding(
     uow: FiscalUnitOfWork, scope: ExecutionScope, tenant: str, unit: str,
 ) -> str:
-    if scope.host_namespace != HOST or scope.environment is not FiscalEnvironment.HOMOLOGATION:
-        raise FiscalValidationError("governed sales scope denied")
-    host = HostScope(HostNamespace(HOST), identifier(tenant), identifier(unit))
+    if scope.host_namespace is None:
+        raise FiscalValidationError("bound fiscal scope required")
+    host = HostScope(HostNamespace(scope.host_namespace), identifier(tenant), identifier(unit))
     binding = uow.bindings.resolve(host)
     mapped = binding.to_execution_scope(
         environment=scope.environment, correlation_id=scope.correlation_id,
@@ -107,6 +111,15 @@ def exact_binding(
     return binding.binding_id
 
 
+def require_registry_module(uow: FiscalUnitOfWork, scope: ExecutionScope) -> None:
+    """Explicit per-unit fiscal module entitlement; no consumer plan inference."""
+    bindings = uow.commercial.list_module_bindings(
+        tenant_id=scope.tenant_id, unit_id=scope.unit_id, environment=scope.environment,
+    )
+    if not any(binding.module_id == MODULE_ID and binding.enabled for binding in bindings):
+        raise FiscalValidationError("fiscal governance module unavailable")
+
+
 def _bounded_text(value: Any, limit: int) -> str:
     if (
         not isinstance(value, str) or value != value.strip() or not 1 <= len(value) <= limit
@@ -114,6 +127,25 @@ def _bounded_text(value: Any, limit: int) -> str:
     ):
         raise FiscalValidationError("invalid governed fiscal text")
     return value
+
+
+_UF_IBGE = {
+    "RO": "11", "AC": "12", "AM": "13", "RR": "14", "PA": "15", "AP": "16",
+    "TO": "17", "MA": "21", "PI": "22", "CE": "23", "RN": "24", "PB": "25",
+    "PE": "26", "AL": "27", "SE": "28", "BA": "29", "MG": "31", "ES": "32",
+    "RJ": "33", "SP": "35", "PR": "41", "SC": "42", "RS": "43", "MS": "50",
+    "MT": "51", "GO": "52", "DF": "53",
+}
+
+
+def _validate_jurisdiction(state: Any, municipality: Any) -> BrazilianJurisdiction:
+    if (
+        not isinstance(state, str) or state not in _UF_IBGE
+        or not isinstance(municipality, str) or not re.fullmatch(r"[0-9]{7}", municipality)
+        or municipality[:2] != _UF_IBGE[state]
+    ):
+        raise FiscalValidationError("inconsistent state and municipality")
+    return BrazilianJurisdiction(state, municipality)
 
 
 def validate_catalog(
@@ -135,6 +167,9 @@ def validate_catalog(
             if data.get(field) is not None:
                 _bounded_text(data[field], 120)
         recipient_from_review(data)
+        _validate_jurisdiction(data["state"], data["municipality_ibge_code"])
+        if not re.fullmatch(r"[0-9]{8}", data["postal_code"]):
+            raise FiscalValidationError("invalid recipient postal code")
         return
     if kind == "product":
         if set(data) != {"product_id", "profile_version"}:
@@ -159,7 +194,7 @@ def validate_catalog(
         optional = {"national_taxation_code", "nbs_code", "municipal_taxation_detail"}
         if not required <= set(data) or set(data) - required - optional:
             raise FiscalValidationError("invalid service profile fields")
-        BrazilianJurisdiction(data["state_code"], data["municipality_ibge_code"])
+        _validate_jurisdiction(data["state_code"], data["municipality_ibge_code"])
         # Validate profile attributes without storing fictitious tax amounts.
         # NFS-e document totals and actual tax treatment remain operation-specific.
         NfseServiceLine(
@@ -185,14 +220,31 @@ class GovernedRegistry:
 
     def __init__(
         self, uow: FiscalUnitOfWork, scope: ExecutionScope, tenant: str, unit: str, key: bytes,
+        *, native: bool = False,
     ) -> None:
         if len(key) != 32:
             raise FiscalValidationError("invalid governance key")
         self.uow = uow
         self.scope = scope
         self.key = key
-        self.binding = exact_binding(uow, scope, tenant, unit)
-        self.namespace = digest([HOST, tenant, unit, self.binding, *scope.identity_material])
+        if native:
+            registration = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)
+            if (
+                scope.host_namespace != NATIVE_HOST
+                or (tenant, unit) != (scope.tenant_id, scope.unit_id)
+                or registration is None
+                or scope.environment not in registration.enabled_environments
+            ):
+                raise FiscalValidationError("native fiscal scope denied")
+            self.binding = "native-account"
+        else:
+            self.binding = exact_binding(uow, scope, tenant, unit)
+        # Preserve the hash for previously staged external registry records.
+        self.namespace = digest([
+            scope.host_namespace, tenant, unit, self.binding, *scope.identity_material,
+        ])
+        self.tenant = tenant
+        self.unit = unit
         self.store = uow.commercial
 
     def _head_key(self, kind: str, external_id: str) -> str:
@@ -276,6 +328,7 @@ class GovernedRegistry:
         self, *, kind: str, external_id: str, expected: int, action: str,
         data: dict[str, Any] | None, actor: str, evidence: str | None,
         expires_at: datetime, now: datetime, command: str, human: bool = False,
+        review_validator: Callable[[dict[str, Any]], object] | None = None,
     ) -> dict[str, Any]:
         """Persist a draft or authorized decision; caller must authenticate actor."""
         head_key = self._head_key(kind, external_id)
@@ -287,7 +340,7 @@ class GovernedRegistry:
         if action != "propose" and (not human or evidence is None):
             raise FiscalValidationError("human review required")
         if evidence is not None:
-            _bounded_text(evidence, 256)
+            identifier(evidence)
         if (
             expires_at.tzinfo is None or now.tzinfo is None
             or expires_at <= now or (expires_at - now).days > 366
@@ -318,7 +371,11 @@ class GovernedRegistry:
         if action == "propose":
             if data is None:
                 raise FiscalValidationError("governed draft requires explicit data")
-            if kind != "review":
+            if kind == "review":
+                if review_validator is None:
+                    raise FiscalValidationError("operation review validator required")
+                review_validator(data)
+            else:
                 validate_catalog(self.uow, self.scope, kind, data, instant=now)
             state = "draft"
         else:
@@ -334,7 +391,11 @@ class GovernedRegistry:
                     raise FiscalValidationError("proposal and approval must be segregated")
                 if expires_at > datetime.fromisoformat(previous["expires_at"]):
                     raise FiscalValidationError("approval cannot extend draft validity")
-                if kind != "review":
+                if kind == "review":
+                    if review_validator is None:
+                        raise FiscalValidationError("operation review validator required")
+                    review_validator(prior_data)
+                else:
                     validate_catalog(self.uow, self.scope, kind, prior_data, instant=now)
             data = prior_data
             state = {"approve": "approved", "reject": "rejected", "revoke": "revoked"}[action]

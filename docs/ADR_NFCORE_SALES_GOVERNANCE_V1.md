@@ -22,3 +22,8 @@ Estados: draft, approved, rejected, revoked. Proposta não aprova; aprovação d
 | Prova | SQLite/PostgreSQL, fixtures, CI | Testes de registro e CI próprios pendentes |
 
 Nenhuma permissão real concedida. Nenhum merge, deploy, emissão ou ativação. Auditoria independente Claude Code ao final da V1.
+
+
+## Complemento vinculante — arquitetura universal (comentário 7284959873)
+
+O registro reutilizável deriva o namespace do escopo autenticado, resolve binding exato e não contém restrição a fm.vendedor-ia. A entrada nativa explícita usa a conta/unidade fiscal autenticadas (fm-nfcore), sem depender de cadastro ou vínculo de SaaS consumidor. As restrições de homologation e host da extensão inicial pertencem ao adaptador. Módulo fiscal por unidade exige habilitação explícita, sem concessão automática ou alteração de planos comerciais. A CI #3798 aprovou a fundação histórica sem testes específicos; o incremento adiciona testes do isolamento entre hosts e acesso nativo, histórico e CAS. Resultados deste novo SHA pendentes.
