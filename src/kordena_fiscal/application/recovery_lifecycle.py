@@ -19,6 +19,7 @@ from psycopg.errors import LockNotAvailable
 
 from kordena_fiscal.application.credit_ledger import (
     ReviewedMovement,
+    _capacity_budget,
     _guard_existing_lots,
     _historical_source,
     _ledger_limits,
@@ -26,6 +27,7 @@ from kordena_fiscal.application.credit_ledger import (
     _post_movement,
     _reconcile_verified,
     _replay,
+    _require_unwind_capacity,
     _require_write_capacity,
     _restored_bases_for_store,
     _same_booked_basis,
@@ -320,6 +322,24 @@ def _apply(
                 movements=len(movements), max_lots=MAX_LOTS, max_events=MAX_EVENTS,
                 max_scan_events=MAX_SCAN_EVENTS,
             )
+        # Reserve every exit path before the first monetary append. This
+        # includes case-only events and obligations in other lots/competences.
+        _, event_bound, scan_bound = _ledger_limits(
+            max_lots=MAX_LOTS, max_events=MAX_EVENTS, max_scan_events=MAX_SCAN_EVENTS,
+        )
+        before_budget = _capacity_budget(verified, issuer)
+        after_budget = _capacity_budget(
+            verified, issuer,
+            journal_change=((lot, period.isoformat()), None, len(journal) + len(movements)),
+            case_change=(key, (lot, period.isoformat()), next_status, terms.kind, len(rows) + 1),
+        )
+        _require_unwind_capacity(
+            before_budget, after_budget, event_bound=event_bound, scan_bound=scan_bound,
+            case_event_bound=MAX_CASE_EVENTS, case_scan_bound=MAX_CASE_SCAN_EVENTS,
+            unwind=event.action in {
+                "cancel", "deny", "reverse", "release", "invalidate", "withdraw_granted",
+            },
+        )
         links = []
         for index, movement in enumerate(movements, 1):
             last_row = journal[-1]
@@ -362,7 +382,7 @@ def _apply(
         }
 
 
-def _capacity_summary(verified: VerifiedRecoveryScope) -> dict[str, Any]:
+def _capacity_summary(verified: VerifiedRecoveryScope, issuer: Cnpj) -> dict[str, Any]:
     """Read-only headroom under the exact same limits as the append guards.
 
     A warning is not permission to post and never enlarges an immutable bound.
@@ -394,15 +414,32 @@ def _capacity_summary(verified: VerifiedRecoveryScope) -> dict[str, Any]:
         }
         for name, value in remaining.items() if value < required[name]
     ]
+    used, reserved = _capacity_budget(verified, issuer)
+    limits = {
+        "ledger": events, "ledger_scope": scan,
+        "case": MAX_CASE_EVENTS, "case_scope": MAX_CASE_SCAN_EVENTS,
+    }
+    deficits = [
+        {"resource": axis, "remaining": limits[axis] - count,
+         "required_for_plan": reserved[(axis, key)], "severity": "unwind_reserve_deficit"}
+        for (axis, key), count in used.items()
+        if count + reserved[(axis, key)] > limits[axis]
+    ]
     return {
-        "remaining": remaining, "alerts": alerts,
+        "remaining": remaining, "alerts": alerts + deficits,
+        "reserved_for_unwind": {
+            "ledger_scope_events": reserved[("ledger_scope", "")],
+            "case_scope_events": reserved[("case_scope", "")],
+        },
+        "admission_remaining": {
+            "ledger_scope_events": scan - used[("ledger_scope", "")]
+            - reserved[("ledger_scope", "")],
+            "case_scope_events": MAX_CASE_SCAN_EVENTS - used[("case_scope", "")]
+            - reserved[("case_scope", "")],
+        },
         "max_managed_postings_per_event": MAX_CASE_MOVEMENTS,
         "hard_limits_enforced": True,
-        "unwind_may_be_blocked": any(
-            remaining[name] < required[name]
-            for name in ("ledger_scope_events", "least_lot_events",
-                         "case_scope_events", "least_case_events")
-        ),
+        "unwind_may_be_blocked": bool(deficits),
         "simulation_only": True,
     }
 
@@ -416,7 +453,7 @@ def report(
     verified = _verified_scope(store, issuer)
     result = _report_verified(store, issuer, today, verified)
     if include_capacity:
-        result["capacity"] = _capacity_summary(verified)
+        result["capacity"] = _capacity_summary(verified, issuer)
     return result
 
 

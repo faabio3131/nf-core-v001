@@ -46,6 +46,7 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASE_EVENTS,
     MAX_CASE_SCAN_EVENTS,
     MAX_CASES,
+    Status,
     managed_request_identity,
     validate_managed_command,
 )
@@ -507,6 +508,118 @@ def _require_write_capacity(
         raise FiscalValidationError("prospective case reconciliation event bound exceeded")
 
 
+LotKey = tuple[str, str]
+CaseChange = tuple[str, LotKey, Status, str, int]
+JournalChange = tuple[LotKey, State | None, int]
+CapacityBudget = dict[tuple[str, str], int]
+
+
+def _case_exit_slots(status: Status, kind: str) -> tuple[int, int]:
+    """Case events and ledger postings for a complete permitted unwind.
+
+    A new commitment must fund the longest immediate cancellation or
+    reversal/invalidation path. Optional future reviews/revaluations are
+    new events, not an entitlement to consume the emergency headroom.
+    """
+    if status == "requested":
+        return 1, 1  # cancel
+    if status == "transmitted":
+        return 2, 3 if kind == "compensation" else 2  # deny, invalidate
+    if status == "granted":
+        return 2, 2  # deny, invalidate (withdraw_granted needs less)
+    if status in {"homologated", "paid"}:
+        return 2, 3  # reverse, invalidate
+    if status in {"denied", "reversed"}:
+        return 1, 2  # invalidate (release needs less)
+    return 0, 0
+
+
+def _standalone_exit_slots(state: State) -> int:
+    """One exact reversal per settlement, one full release per reservation,
+    then one cancellation of all remaining unencumbered value.
+    """
+    live = [item for item in state.compensations.values() if not item.reversed]
+    reservations = {key for key, amount in state.reservations.items() if amount.total}
+    reservations.update(item.reservation for item in live)
+    return len(live) + len(reservations) + int(state.original != state.balances["reversed"])
+
+
+def _capacity_budget(
+    verified: VerifiedRecoveryScope, issuer: Cnpj, *,
+    journal_change: JournalChange | None = None,
+    case_change: CaseChange | None = None,
+) -> tuple[CapacityBudget, CapacityBudget]:
+    """Used and reserved slots from verified immutable histories, never persisted balances."""
+    cases: dict[str, tuple[LotKey, Status, str, int]] = {}
+    for key, (rows, status, _) in verified.case_histories.items():
+        terms = rows[0]["content"]["reviewed"]["event"]["terms"]
+        lot = (journal_id(issuer, terms["finding_id"]), terms["competence"])
+        cases[key] = lot, status, terms["kind"], len(rows)
+    if case_change is not None:
+        key, lot, status, kind, count = case_change
+        cases[key] = lot, status, kind, count
+    case_reserves: dict[LotKey, int] = {}
+    used: CapacityBudget = {}
+    reserved: CapacityBudget = {}
+    for key, (lot, status, kind, count) in cases.items():
+        case_slots, ledger_slots = _case_exit_slots(status, kind)
+        used[("case", key)] = count
+        reserved[("case", key)] = case_slots
+        case_reserves[lot] = case_reserves.get(lot, 0) + ledger_slots
+    journals = {key: (state, len(rows)) for key, (state, rows) in verified.journals.items()}
+    if journal_change is not None:
+        lot, changed_state, count = journal_change
+        if changed_state is None:
+            changed_state = journals[lot][0]
+        journals[lot] = changed_state, count
+    for lot, (state, count) in journals.items():
+        key = ("ledger", lot[0])
+        used[key] = count
+        reserved[key] = (
+            case_reserves[lot] if lot in case_reserves else _standalone_exit_slots(state)
+        )
+    for resource in ("case", "ledger"):
+        used[(resource + "_scope", "")] = sum(
+            value for (axis, _), value in used.items() if axis == resource
+        )
+        reserved[(resource + "_scope", "")] = sum(
+            value for (axis, _), value in reserved.items() if axis == resource
+        )
+    return used, reserved
+
+
+def _require_unwind_capacity(
+    before: tuple[CapacityBudget, CapacityBudget],
+    after: tuple[CapacityBudget, CapacityBudget],
+    *,
+    event_bound: int,
+    scan_bound: int,
+    case_event_bound: int,
+    case_scan_bound: int,
+    unwind: bool,
+) -> None:
+    """New admissions cannot spend another exposure's exit slots.
+
+    A legacy history can already be overcommitted. Never enlarge a deficit;
+    permit only unwinding that does not worsen it and still fits the hard
+    append limits. No retroactive reservation or rewriting of history.
+    """
+    limits = {
+        "ledger": (event_bound, "ledger history exceeds event bound"),
+        "ledger_scope": (scan_bound, "case reconciliation event bound"),
+        "case": (case_event_bound, "case history exceeds event bound"),
+        "case_scope": (case_scan_bound, "recovery case scan exceeds event bound"),
+    }
+    old_used, old_reserved = before
+    new_used, new_reserved = after
+    for key, count in new_used.items():
+        limit, error = limits[key[0]]
+        excess = count + new_reserved.get(key, 0) - limit
+        old_excess = max(0, old_used.get(key, 0) + old_reserved.get(key, 0) - limit)
+        if excess > 0 and (not unwind or excess > old_excess):
+            raise FiscalValidationError("prospective " + error + " (unwind reserve)")
+
+
 def _guard_closed_federal_lot(
     issuer: Cnpj, initial: Command, original: SourceLot,
     candidate: dict[str, Any] | None, bundle: VerifiedRecoveryBundle, as_of: str,
@@ -687,8 +800,10 @@ def _post_movement(
             }
     if len(history) != command.expected_version or len(history) >= MAX_EVENTS:
         raise FiscalValidationError("ledger optimistic version conflict")
+    before_budget = None
     if verified is not None:
         _require_write_capacity(verified, key=key, period=period, movements=1)
+        before_budget = _capacity_budget(verified, issuer)
     if history:
         last = Command.model_validate(history[-1]["content"]["reviewed"]["command"])
         if _lot_binding(last) != _lot_binding(command):
@@ -741,6 +856,18 @@ def _post_movement(
     else:
         postings = transition(state, command)
     version = len(history) + 1
+    if verified is not None and before_budget is not None:
+        after_budget = _capacity_budget(
+            verified, issuer, journal_change=((key, period.isoformat()), state, version),
+        )
+        _, event_bound, scan_bound = _ledger_limits()
+        _require_unwind_capacity(
+            before_budget, after_budget, event_bound=event_bound, scan_bound=scan_bound,
+            case_event_bound=MAX_CASE_EVENTS, case_scan_bound=MAX_CASE_SCAN_EVENTS,
+            unwind=command.movement in {
+                "released", "reversed", "compensation_reversed", "restitution_reversed",
+            },
+        )
     projection = state.projection()
     digest = store.append_snapshot(
         record_id=key,
