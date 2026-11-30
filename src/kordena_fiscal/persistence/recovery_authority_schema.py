@@ -60,7 +60,7 @@ RECOVERY_AUTHORITY_SCHEMA = (
 # Exact function/trigger identity, including ALWAYS, all three write operations,
 # no condition or arguments, and the pinned function body. Fail closed on drift.
 RECOVERY_AUTHORITY_CHECK_SQL = """
-    SELECT count(*) FROM pg_catalog.pg_trigger AS t
+    SELECT count(*), count(DISTINCT c.relnamespace) FROM pg_catalog.pg_trigger AS t
     JOIN pg_catalog.pg_class AS c ON c.oid = t.tgrelid
     JOIN pg_catalog.pg_proc AS p ON p.oid = t.tgfoid
     WHERE c.oid IN (
@@ -79,7 +79,9 @@ RECOVERY_AUTHORITY_CHECK_SQL = """
 RECOVERY_AUTHORITY_READ_SQL = """
     SELECT pg_catalog.pg_try_advisory_xact_lock_shared(
         pg_catalog.hashtextextended(
-            'nfcore:recovery-authority:' || current_schema() || ':' || ?, 0
+            'nfcore:recovery-authority:' || n.nspname || ':' || ?, 0
         )
-    )
+    ) FROM pg_catalog.pg_class AS c
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+    WHERE c.oid = pg_catalog.to_regclass('fm_control_plane_units')
 """

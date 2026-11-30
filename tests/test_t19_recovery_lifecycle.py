@@ -301,6 +301,20 @@ def test_postgres_scope_and_canonical_lock(economy_database, mapping):
         with pytest.raises(FiscalValidationError, match="authority is changing"):
             _run(service, token, csrf, scope, cmd, terms, 0, "request")
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
+    with db.connection() as writer:
+        writer.execute(
+            "ALTER TABLE fm_configuration_commands "
+            "DISABLE TRIGGER nfcore_recovery_authority_guard"
+        )
+    try:
+        with pytest.raises(FiscalValidationError, match="authority barrier unavailable"):
+            service.read(token, csrf, scope.unit_id, MONTH)
+    finally:
+        with db.connection() as writer:
+            writer.execute(
+                "ALTER TABLE fm_configuration_commands "
+                "ENABLE ALWAYS TRIGGER nfcore_recovery_authority_guard"
+            )
     for other in (
         replace(scope, tenant_id="other-tenant"),
         replace(scope, unit_id="other-unit"),
@@ -534,6 +548,9 @@ def test_postgres_capacity_preserves_replay_and_report(economy_database, mapping
         _run(service, token, csrf, scope, cmd, second, 1, "reject")
     assert _run(service, token, csrf, scope, cmd, second, 0, "request")["replay"] is True
     assert service.read(token, csrf, scope.unit_id, MONTH) == before
+    assert _run(service, token, csrf, scope, cmd, second, 1, "cancel")["status"] == "cancelled"
+    final = service.read(token, csrf, scope.unit_id, MONTH)
+    assert sum(case["version"] for case in final["cases"]) == 4
 
 
 def test_postgres_ledger_scan_capacity_before_posting(economy_database, mapping, monkeypatch):
@@ -1096,9 +1113,13 @@ def test_postgres_capacity_rollback_of_second_managed_posting(
     db = economy_database
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 6)
     for version, action in enumerate(("request", "transmit", "deny")):
         _run(service, token, csrf, scope, cmd, terms, version, action)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 6)
+    capacity = service.read(token, csrf, scope.unit_id, MONTH, include_capacity=True)["capacity"]
+    assert capacity["reserved_for_unwind"]["ledger_scope_events"] == 2
+    assert capacity["admission_remaining"]["ledger_scope_events"] == 0
+    assert capacity["unwind_may_be_blocked"] is False
     before = service.read(token, csrf, scope.unit_id, MONTH)
     original = EconomyStore.append_snapshot
 

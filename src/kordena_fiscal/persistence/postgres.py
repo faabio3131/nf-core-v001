@@ -1206,7 +1206,7 @@ class PostgresFiscalDatabase:
                             RECOVERY_AUTHORITY_CHECK_SQL,
                             (list(RECOVERY_AUTHORITY_TABLES), RECOVERY_AUTHORITY_BODY),
                         ).fetchone()
-                        if barrier != (len(RECOVERY_AUTHORITY_TABLES),):
+                        if barrier != (len(RECOVERY_AUTHORITY_TABLES), 1):
                             raise PersistenceStateError("recovery authority barrier is incomplete")
                     economy_rows = connection.execute(
                         "SELECT relname, relrowsecurity, relforcerowsecurity "

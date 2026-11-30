@@ -549,7 +549,7 @@ def _canonical_guard(db: PostgresFiscalDatabase, tenant_id: str) -> Iterator[Non
                 RECOVERY_AUTHORITY_CHECK_SQL,
                 (list(RECOVERY_AUTHORITY_TABLES), RECOVERY_AUTHORITY_BODY),
             ).fetchone()
-            if barrier != (len(RECOVERY_AUTHORITY_TABLES),):
+            if barrier != (len(RECOVERY_AUTHORITY_TABLES), 1):
                 raise FiscalValidationError("canonical credit authority barrier unavailable")
             acquired = guard.execute(RECOVERY_AUTHORITY_READ_SQL, (tenant_id,)).fetchone()
             if acquired != (True,):

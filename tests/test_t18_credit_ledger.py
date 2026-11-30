@@ -891,15 +891,17 @@ def test_postgres_existing_lot_at_global_lot_limit(economy_database, mapping, mo
     _, context = historical_issuer_context(db, scope, MONTH)
     first, = _federal_seed(db, scope, MONTH, [("pis", 334)])
     monkeypatch.setattr(ledger, "MAX_LOTS", 1)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 4)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 6)
     with db.economy(scope) as store:
         _write(store, scope, proof, context, first)
         reserve = _event(first, 1, "reserved", Amount(principal_cents=10, selic_cents=1))
         saved = _write(store, scope, proof, context, reserve)
+        settled = _event(first, 2, "compensated", reserve.amount, reservation_id="request-1")
+        _write(store, scope, proof, context, settled)
         before = history(store, BUYER, MONTH, first.finding_id)
         # New reservations cannot consume the exit slots of this exposure.
         with pytest.raises(FiscalValidationError, match="prospective .*event bound"):
-            _write(store, scope, proof, context, _event(first, 2, "reserved", reserve.amount))
+            _write(store, scope, proof, context, _event(first, 3, "reserved", reserve.amount))
         assert history(store, BUYER, MONTH, first.finding_id) == before
         assert _write(store, scope, proof, context, reserve)["digest"] == saved["digest"]
         with pytest.raises(FiscalValidationError, match="request id conflict"):
@@ -911,11 +913,14 @@ def test_postgres_existing_lot_at_global_lot_limit(economy_database, mapping, mo
                 update={"request_id": "stale-new-request"},
             ))
         _write(store, scope, proof, context, _event(
-            first, 2, "released", reserve.amount, reservation_id="request-1",
+            first, 3, "compensation_reversed", reserve.amount, compensation_id="request-2",
         ))
-        _write(store, scope, proof, context, _event(first, 3, "reversed", first.amount))
+        _write(store, scope, proof, context, _event(
+            first, 4, "released", reserve.amount, reservation_id="request-1",
+        ))
+        _write(store, scope, proof, context, _event(first, 5, "reversed", first.amount))
         final = reconcile(store, BUYER)
-        assert final["event_count"] == 4
+        assert final["event_count"] == 6
         assert final["by_tax"]["pis"]["reversed"] == first.amount.model_dump()
         assert _write(store, scope, proof, context, reserve)["replay"] is True
 
