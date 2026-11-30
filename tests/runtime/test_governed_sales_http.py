@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
@@ -13,13 +15,15 @@ from test_sales_source_preparation import sales_setup as _sales_setup
 
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.control_plane.commercial import UnitModuleBinding
-from kordena_fiscal.domain import FiscalEnvironment, HostNamespace
+from kordena_fiscal.domain import FiscalDocumentKind, FiscalEnvironment, HostNamespace
 from kordena_fiscal.runtime.fiscal_runtime import (
     CanonicalBridgeRequestExecutor,
     CanonicalBridgeSecurityBoundary,
     CanonicalFiscalOperationPath,
 )
 from kordena_fiscal.runtime.governed_sales_bridge import build_governed_handlers
+from kordena_fiscal.runtime.native_nfse_policy import POLICY_ENV
+from kordena_fiscal.runtime.native_sale_policy import sale_policy_key
 from kordena_fiscal.runtime.sales_governance import CONTRACT, MODULE_ID
 from kordena_fiscal.security.human_identity import (
     HumanAccount,
@@ -311,3 +315,75 @@ def test_governed_registry_http_exact_grants_human_and_native(sales_setup):
     assert post(web, QUERY, request_query("service", "native-service")).status_code == 400
     assert admin(reviewer, "query", request_query("service", "native-service", version=1),
                  binding=None).json()["state"] == "draft"
+
+
+def test_service_review_policy_and_no_nfse_preparation(sales_setup, monkeypatch, tmp_path):
+    db, scope, body, _policies, calls, _root = sales_setup
+    enable_module(db)
+    service = SERVICE | {"national_taxation_code": "010101"}
+    now = datetime.now(UTC)
+    with db() as uow:
+        issuer = uow.control_plane.resolve_profile(
+            host_namespace=HOST, tenant_id=scope.tenant_id, unit_id=scope.unit_id,
+            environment=scope.environment, instant=now,
+        )
+    assert issuer is not None
+    policy = {
+        "schema_version": 1, "policy_id": "synthetic-services", "version": 1,
+        "host_namespace": HOST, "tenant_id": scope.tenant_id, "unit_id": scope.unit_id,
+        "environment": "homologation", "document_kind": "nfse",
+        "rules": [{
+            "rule_id": "synthetic-service", "selector": {
+                "issuer_profile_id": issuer.profile_id, "issuer_profile_version": issuer.version,
+                "issuer_cnpj": issuer.cnpj.value, "issuer_tax_regime": int(issuer.tax_regime),
+                "issuer_municipality_ibge": "3106200", "service_state_code": "MG",
+                "service_municipality_ibge": "3106200", "national_taxation_code": "010101",
+                "municipal_service_code": service["municipal_service_code"], "taker_country": "BR",
+                "iss_withheld": False, "nbs_code": None, "municipal_taxation_detail": None,
+                "source_normative": service["source_normative"], "rule_version": 1,
+            }, "treatment": {
+                "iss_taxation_code": "1", "special_regime_code": "0",
+                "normative_reference": "urn:synthetic:service-policy", "rule_version": 1,
+                "effective_from": (now - timedelta(days=2)).date().isoformat(),
+                "effective_to": (now + timedelta(days=2)).date().isoformat(),
+                "simples_assessment_code": None, "result_country_code": None,
+                "immunity_type_code": None, "iss_rate": "2.00",
+            },
+        }],
+    }
+    folder = tmp_path / "service-policies"
+    folder.mkdir()
+    name = sale_policy_key(scope, FiscalDocumentKind.NFSE)
+    raw = json.dumps(policy).encode()
+    pin = hashlib.sha256(raw).hexdigest()
+    (folder / (name + ".json")).write_bytes(raw)
+    (folder / (name + ".sha256")).write_text(pin)
+    monkeypatch.setenv(POLICY_ENV, str(folder))
+    world = create_fixture_app(db)
+    web = TestClient(world[0], base_url="https://nfcore.test")
+    reviewer = human_client(world, PortalRole.ACCOUNTANT)
+    assert post(web, QUERY, request_query("policy", "nfse")).json()["policy_sha256"] == pin
+
+    def seed(kind, external_id, data):
+        proposal = command(kind, external_id, data)
+        response = post(web, PROPOSE, proposal, "proposal-" + kind)
+        assert response.status_code == 200, response.text
+        return ref(approve(reviewer, proposal, response.json(), "approval-" + kind))
+
+    taker = seed("recipient", "service-taker", RECIPIENT)
+    service_ref = seed("service", "catalog-service", service)
+    source = body["source"] | {"snapshot_id": "e" * 64}
+    review = command("review", source["snapshot_id"], {
+        "source": source, "document_kind": "nfse", "issued_at": body["issued_at"],
+        "jurisdiction": body["jurisdiction"], "policy_sha256": pin, "recipient_ref": taker,
+        "lines": [{"ref": service_ref, "gross_amount": "10.00"}],
+        "payments": [], "change_amount": "0.00",
+    })
+    draft = post(web, PROPOSE, review, "service-review")
+    assert draft.status_code == 200, draft.text
+    approved = approve(reviewer, review, draft.json(), "approve-service-review")
+    prepared = post(web, PREPARE, {
+        "contract_version": CONTRACT, "source": source, "review": ref(approved),
+    }, "no-nfse")
+    assert prepared.status_code == 409 and "SERVICE_CLASSIFICATION_ONLY" in prepared.text
+    assert not calls

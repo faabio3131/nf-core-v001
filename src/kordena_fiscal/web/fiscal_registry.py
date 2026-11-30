@@ -37,13 +37,30 @@ from kordena_fiscal.tax import TaxRuleAmbiguityError, TaxRuleNotFoundError
 from .portal_api import _authenticated, _authorized, _csrf
 
 
+def fiscal_registry_unit_enabled(
+    factory: FiscalUnitOfWorkFactory, tenant_id: str, unit_id: str,
+) -> bool:
+    """Informational projection; commands recheck independently."""
+    try:
+        scope = ExecutionScope(
+            tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, "registry-navigation", NATIVE_HOST,
+        )
+        with factory() as uow:
+            registration = uow.control_plane.get_unit(tenant_id, unit_id)
+            if registration is None or scope.environment not in registration.enabled_environments:
+                return False
+            require_registry_module(uow, scope)
+        return True
+    except FiscalValidationError:
+        return False
+
+
 def create_fiscal_registry_router(
     factory: FiscalUnitOfWorkFactory, identity: HumanIdentityService,
     mfa: HumanMfaService | None, key: bytes,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal/fiscal-registry", tags=["fiscal-registry"])
 
-    @router.post("/{operation}")
     async def fiscal_registry(operation: str, request: Request) -> JSONResponse:
         now = datetime.now(UTC)
         auth = _authenticated(request, identity, now=now)
@@ -148,5 +165,13 @@ def create_fiscal_registry_router(
             KeyError, TypeError, ValueError, ArithmeticError, RecursionError,
         ) as exc:
             raise HTTPException(400, detail={"code": "FISCAL_GOVERNANCE_INVALID"}) from exc
+
+    @router.post("/query", operation_id="queryHumanFiscalRegistry")
+    async def query(request: Request) -> JSONResponse:
+        return await fiscal_registry("query", request)
+
+    @router.post("/change", operation_id="changeHumanFiscalRegistry")
+    async def change(request: Request) -> JSONResponse:
+        return await fiscal_registry("change", request)
 
     return router

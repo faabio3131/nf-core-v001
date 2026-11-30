@@ -76,16 +76,18 @@ def load_registry_key(environ: Mapping[str, str]) -> bytes:
         raise FiscalValidationError("governance key unavailable on this runtime")
     try:
         # Production-like runtime requires POSIX no-follow and owner checks.
-        flags = (
-            os.O_RDONLY | getattr(os, "O_NOFOLLOW") | getattr(os, "O_CLOEXEC")
-            | getattr(os, "O_NONBLOCK")
-        )
-        fd = os.open(path, flags)
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        cloexec = getattr(os, "O_CLOEXEC", 0)
+        nonblock = getattr(os, "O_NONBLOCK", 0)
+        effective_uid = getattr(os, "geteuid", None)
+        if not (nofollow and cloexec and nonblock and callable(effective_uid)):
+            raise FiscalValidationError("governance key protections unavailable")
+        fd = os.open(path, os.O_RDONLY | nofollow | cloexec | nonblock)
         with os.fdopen(fd, "rb") as stream:
             metadata = os.fstat(stream.fileno())
             if (
                 not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o077
-                or metadata.st_nlink != 1 or metadata.st_uid != getattr(os, "geteuid")()
+                or metadata.st_nlink != 1 or metadata.st_uid != effective_uid()
             ):
                 raise FiscalValidationError("governance key unavailable")
             raw = stream.read(33)

@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Any, Protocol, runtime_checkable
 from uuid import uuid4
@@ -331,6 +331,7 @@ def create_portal_router(
     *,
     platform_surfaces: tuple[str, ...] = (),
     accounting_dossier_available: bool = False,
+    fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
     certificate_vault: EncryptedA1Vault | None = None,
     mfa: HumanMfaService | None = None,
 ) -> APIRouter:
@@ -549,6 +550,30 @@ def create_portal_router(
                 for platform_surface in platform_surfaces:
                     if platform_surface not in normalized:
                         normalized.append(platform_surface)
+            registry_units: list[str] = []
+            authorized_units = projection.get("authorized_units")
+            if (
+                fiscal_registry_unit_enabled is not None
+                and isinstance(authorized_units, list)
+                and (
+                    PortalPermission.CONFIGURATION_WRITE in auth.permissions
+                    or (auth.account.role.value == "accountant"
+                        and auth.account.unit_ids is not None)
+                )
+            ):
+                for item in authorized_units:
+                    if not isinstance(item, dict):
+                        continue
+                    unit_id = item.get("unit_id")
+                    if (
+                        isinstance(unit_id, str)
+                        and (auth.account.unit_ids is None or unit_id in auth.account.unit_ids)
+                        and fiscal_registry_unit_enabled(auth.tenant_id, unit_id)
+                    ):
+                        registry_units.append(unit_id)
+                if registry_units and "fiscal-registry" not in normalized:
+                    normalized.append("fiscal-registry")
+            projection["fiscal_registry_units"] = sorted(set(registry_units))
             projection["available_surfaces"] = normalized
         _safe_payload(projection)
         unit_ids = sorted(auth.account.unit_ids) if auth.account.unit_ids is not None else None

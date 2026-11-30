@@ -293,6 +293,7 @@ def create_app(
     command_commercial_router: APIRouter | None = None,
     command_operational_usage_router: APIRouter | None = None,
     fiscal_registry_router: APIRouter | None = None,
+    fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
 ) -> FastAPI:
     """Create the web adapter without granting fiscal authority by default."""
 
@@ -428,6 +429,7 @@ def create_app(
                 portal_executor,
                 platform_surfaces=platform_surfaces,
                 accounting_dossier_available=accounting_dossier_available,
+                fiscal_registry_unit_enabled=fiscal_registry_unit_enabled,
                 certificate_vault=certificate_vault,
                 mfa=human_mfa,
             )

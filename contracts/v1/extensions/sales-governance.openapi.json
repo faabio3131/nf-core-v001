@@ -8,7 +8,7 @@
   "paths": {
     "/v1/fiscal-registry/records/query": {
       "post": {
-        "operationId": "fiscal-registry_records_query",
+        "operationId": "readGovernedFiscalRecord",
         "security": [
           {
             "workloadBearer": []
@@ -111,7 +111,7 @@
     },
     "/v1/fiscal-registry/records/proposals": {
       "post": {
-        "operationId": "fiscal-registry_records_proposals",
+        "operationId": "proposeGovernedFiscalRecord",
         "security": [
           {
             "workloadBearer": []
@@ -222,7 +222,7 @@
     },
     "/v1/sales/governed-preparations": {
       "post": {
-        "operationId": "sales_governed-preparations",
+        "operationId": "prepareGovernedSalesSource",
         "security": [
           {
             "workloadBearer": []
@@ -333,7 +333,7 @@
     },
     "/v1/portal/fiscal-registry/query": {
       "post": {
-        "operationId": "portal_fiscal-registry_query",
+        "operationId": "queryHumanFiscalRegistry",
         "security": [
           {
             "humanSession": []
@@ -393,7 +393,7 @@
     },
     "/v1/portal/fiscal-registry/change": {
       "post": {
-        "operationId": "portal_fiscal-registry_change",
+        "operationId": "changeHumanFiscalRegistry",
         "security": [
           {
             "humanSession": []

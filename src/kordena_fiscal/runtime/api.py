@@ -1173,6 +1173,7 @@ def create_runtime_app(
     )
 
     registry_router = None
+    registry_unit_enabled: Callable[[str, str], bool] | None = None
     if (
         os.environ.get("NFCORE_FISCAL_REGISTRY_ENABLED") == "true"
         or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
@@ -1184,7 +1185,10 @@ def create_runtime_app(
             raise RuntimeConfigurationError(
                 "Fiscal registry requires non-production durable runtime",
             )
-        from kordena_fiscal.web.fiscal_registry import create_fiscal_registry_router
+        from kordena_fiscal.web.fiscal_registry import (
+            create_fiscal_registry_router,
+            fiscal_registry_unit_enabled,
+        )
 
         from .sales_governance import load_registry_key
 
@@ -1192,6 +1196,7 @@ def create_runtime_app(
             runtime.database, composition.human_identity, composition.human_mfa,
             load_registry_key(os.environ),
         )
+        registry_unit_enabled = partial(fiscal_registry_unit_enabled, runtime.database)
 
     # Fiscal production stays false unless a governed authority is explicitly injected.
     app.mount(
@@ -1208,6 +1213,7 @@ def create_runtime_app(
             password_reset_completed=commercial_activation_completed,
             portal_executor=portal_executor,
             fiscal_registry_router=registry_router,
+            fiscal_registry_unit_enabled=registry_unit_enabled,
             accounting_dossier_available=dossier_service is not None,
             certificate_vault=certificate_vault,
             iron_a1_database=runtime.database,
