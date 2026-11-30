@@ -82,6 +82,11 @@ from kordena_fiscal.persistence.public_trial_rate_schema import (
     PUBLIC_TRIAL_RATE_SCHEMA,
     PUBLIC_TRIAL_RATE_VERSION,
 )
+from kordena_fiscal.persistence.recovery_authority_schema import (
+    RECOVERY_AUTHORITY_NAME,
+    RECOVERY_AUTHORITY_SCHEMA,
+    RECOVERY_AUTHORITY_VERSION,
+)
 from kordena_fiscal.persistence.secret_binding_schema import (
     SECRET_BINDING_NAME,
     SECRET_BINDING_SCHEMA,
@@ -144,6 +149,7 @@ def validate_policy() -> tuple[int, ...]:
         IRON_A1_DELEGATION_VERSION,
         HUMAN_MFA_VERSION,
         ECONOMY_VERSION,
+        RECOVERY_AUTHORITY_VERSION,
     )
     if versions != tuple(range(1, max(versions) + 1)):
         raise RuntimeError(f"migration versions must be contiguous from 1: {versions!r}")
@@ -249,6 +255,11 @@ def validate_policy() -> tuple[int, ...]:
         name=ECONOMY_NAME,
         statements=ECONOMY_SCHEMA,
     )
+    _reject_unapproved_destructive(
+        version=RECOVERY_AUTHORITY_VERSION,
+        name=RECOVERY_AUTHORITY_NAME,
+        statements=RECOVERY_AUTHORITY_SCHEMA,
+    )
     print(
         "migration policy: PASS "
         f"versions={','.join(str(item) for item in versions)} "
@@ -282,6 +293,7 @@ def _active_versions(versions: tuple[int, ...]) -> tuple[int, ...]:
     optional = {
         HUMAN_MFA_VERSION: _mfa_enabled(),
         ECONOMY_VERSION: _economy_enabled(),
+        RECOVERY_AUTHORITY_VERSION: _economy_enabled(),
     }
     return tuple(v for v in versions if optional.get(v, True))
 
@@ -297,6 +309,9 @@ def _check_installed_schema(
             require_bling=bling,
             require_mfa=HUMAN_MFA_VERSION in installed,
             require_economy=ECONOMY_VERSION in installed,
+            allow_legacy_economy=(
+                ECONOMY_VERSION in installed and RECOVERY_AUTHORITY_VERSION not in installed
+            ),
         )
     else:
         database.require_current_schema(require_bling=bling)
@@ -313,13 +328,19 @@ def _known_fiscal_schemas() -> tuple[tuple[int, ...], ...]:
     known = (baseline, bling, dps, dps_bling, a1, a1_bling)
     if _economy_enabled():
         # An existing economy-only installation can later add optional MFA.
-        known = (*known, (*a1, ECONOMY_VERSION), (*a1_bling, ECONOMY_VERSION))
+        known = (
+            *known, (*a1, ECONOMY_VERSION), (*a1_bling, ECONOMY_VERSION),
+            (*a1, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION),
+            (*a1_bling, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION),
+        )
     if _mfa_enabled():
         known = (*known, (*a1, HUMAN_MFA_VERSION), (*a1_bling, HUMAN_MFA_VERSION))
         if _economy_enabled():
             known = (
                 *known, (*a1, HUMAN_MFA_VERSION, ECONOMY_VERSION),
                 (*a1_bling, HUMAN_MFA_VERSION, ECONOMY_VERSION),
+                (*a1, HUMAN_MFA_VERSION, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION),
+                (*a1_bling, HUMAN_MFA_VERSION, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION),
             )
     return known
 
@@ -407,7 +428,7 @@ def plan_production_bling() -> None:
     if not dsn:
         raise RuntimeError("Bling production plan requires DATABASE_URL")
     expected = _active_versions(expected)
-    if expected != _active_versions(tuple(range(1, ECONOMY_VERSION + 1))):
+    if expected != _active_versions(tuple(range(1, RECOVERY_AUTHORITY_VERSION + 1))):
         raise RuntimeError("Bling production migration policy changed unexpectedly")
     database = PostgresFiscalDatabase(dsn)
     try:

@@ -38,6 +38,13 @@ def read_economy_evidence(
         evaluation = store.record("fm_economy_opportunities", subject_id)
         if evaluation is None:
             return ()
+        # A T20 dossier opportunity exists only for the documentary foreign key.
+        # Its estimated cents must never become a second economic candidate.
+        content = evaluation.get("content")
+        if isinstance(content, dict) and content.get("schema_version") == (
+            "nfcore.accounting-dossier/v1"
+        ):
+            return ()
         if evaluation["benefit_id"] is None or evaluation["benefit_version"] is None:
             return ()
         snapshot = store.record(

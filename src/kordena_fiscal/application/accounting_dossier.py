@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from kordena_fiscal.application.credit_ledger import (
     VerifiedRecoveryBundle,
-    history,
+    _history_verified,
     journal_id,
     verify_recovery_bundle,
 )
@@ -26,7 +26,11 @@ from kordena_fiscal.application.historical_audit import (
     record_id,
     source_bundle,
 )
-from kordena_fiscal.application.recovery_lifecycle import _canonical_guard, report
+from kordena_fiscal.application.recovery_lifecycle import (
+    _canonical_guard,
+    _report_verified,
+    _verified_scope,
+)
 from kordena_fiscal.application.unused_credits import verify_credit_unit
 from kordena_fiscal.archive.accounting_dossier import (
     MAX_FILES,
@@ -170,15 +174,17 @@ def _evidence(
 def _history(
     store: EconomyStore, issuer: Cnpj, period: date, finding_id: str, today: date,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
-    # Reuse the T19 reconciler and T18 replay, never derive balances from export data.
-    state = report(store, issuer, today)
+    # Verify the complete T18/T19 scope once under the same transaction lock.
+    # No proof survives this operation or any mutation of the underlying history.
+    verified = _verified_scope(store, issuer)
+    state = _report_verified(store, issuer, today, verified)
     cases = [
         case for case in state["cases"]
         if case["terms"]["finding_id"] == finding_id
         and case["terms"]["competence"] == period.isoformat()
     ]
     ledger = (
-        history(store, issuer, period, finding_id)
+        _history_verified(issuer, period, finding_id, verified)
         if store.record(TABLE, journal_id(issuer, finding_id)) is not None else None
     )
     links = [
@@ -319,7 +325,7 @@ class AccountingDossierService:
         scope = ExecutionScope(
             human.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, "t20-dossier", "fm-nfcore",
         )
-        with _canonical_guard(self.db):
+        with _canonical_guard(self.db, scope.tenant_id):
             issuer, context = historical_issuer_context(self.db, scope, period)
             with self.db() as uow:
                 unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)

@@ -42,6 +42,7 @@ from kordena_fiscal.persistence.postgres import (
     PostgresFiscalDatabase,
     production_database_from_env,
 )
+from kordena_fiscal.persistence.recovery_authority_schema import RECOVERY_AUTHORITY_VERSION
 from kordena_fiscal.reconciliation import FiscalReconciliationResult, ReconciliationStatus
 from kordena_fiscal.security.human_identity import (
     HumanAccount,
@@ -473,18 +474,35 @@ def test_postgres_federal_regime_concurrent_commands_preserve_unique_timeline(
         assert uow.commercial.configuration_version(scope, "federal_regime", "issuer") == 1
 
 
-def test_economy_v25_readiness_detects_policy_and_index_drift(
+def test_economy_v26_readiness_detects_policy_and_index_drift(
     database: PostgresFiscalDatabase, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("NFCORE_HUMAN_MFA", raising=False)
     monkeypatch.delenv("NFCORE_ECONOMY_ENABLED", raising=False)
-    assert database.initialize(enable_economy=True) == (ECONOMY_VERSION,)
+    assert database.initialize(enable_economy=True) == (
+        ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION,
+    )
     with pytest.raises(PersistenceStateError, match="certified migration"):
         database.require_current_schema()
     monkeypatch.setenv("NFCORE_ECONOMY_ENABLED", "true")
-    expected = (*range(1, 20), 22, 23, ECONOMY_VERSION)
+    expected = (*range(1, 20), 22, 23, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION)
     assert database.require_current_schema() == expected
     # The database fixture is a disposable CI PostgreSQL instance only.
+    with database.connection() as connection:
+        connection.execute(
+            "ALTER TABLE fm_configuration_commands "
+            "DISABLE TRIGGER nfcore_recovery_authority_guard"
+        )
+        connection.commit()
+    with pytest.raises(PersistenceStateError, match="recovery authority barrier"):
+        database.require_current_schema()
+    with database.connection() as connection:
+        connection.execute(
+            "ALTER TABLE fm_configuration_commands "
+            "ENABLE ALWAYS TRIGGER nfcore_recovery_authority_guard"
+        )
+        connection.commit()
+    assert database.require_current_schema() == expected
     with database.connection() as connection:
         connection.execute(
             "ALTER POLICY economy_select ON fm_economy_snapshots USING (true)"

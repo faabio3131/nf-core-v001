@@ -25,9 +25,12 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--post", type=Path)
     mode.add_argument("--report", action="store_true")
+    parser.add_argument("--capacity", action="store_true", help="include scoped capacity alerts")
     parser.add_argument("--unit", required=True)
     parser.add_argument("--competence")
     args = parser.parse_args()
+    if args.capacity and not args.report:
+        parser.error("--capacity requires --report")
     if os.environ.get("NFCORE_ENVIRONMENT") not in {"development", "test", "staging"}:
         parser.error("T19 requires a non-production environment")
     if os.environ.get("NFCORE_ECONOMY_ENABLED") != "true":
@@ -64,7 +67,7 @@ def main() -> None:
             parser.error("canonical MFA unavailable")
         service = RecoveryCaseService(db, identity, mfa.has_recent_step_up)
         result = (
-            service.read(token, csrf, args.unit, period)
+            service.read(token, csrf, args.unit, period, include_capacity=args.capacity)
             if reviewed is None
             else service.execute(token, csrf, args.unit, reviewed)
         )

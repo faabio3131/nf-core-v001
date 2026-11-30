@@ -14,6 +14,8 @@ from kordena_fiscal.cognitive.economy_contract import AGENTS, project_economy
 from kordena_fiscal.cognitive.economy_reader import read_economy_evidence
 from kordena_fiscal.domain import Cnpj, ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.economy_schema import (
+    ECONOMY_NAME,
+    ECONOMY_SCHEMA,
     ECONOMY_VERSION,
     SCOPE_PREDICATE,
     TABLES,
@@ -21,6 +23,7 @@ from kordena_fiscal.persistence.economy_schema import (
 )
 from kordena_fiscal.persistence.economy_store import EconomyStore
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
+from kordena_fiscal.persistence.recovery_authority_schema import RECOVERY_AUTHORITY_VERSION
 
 
 def _scope(tenant="tenant-a", unit="unit-a", host="fm-nfcore",
@@ -50,11 +53,20 @@ def test_real_postgres_economy_schema_scope_and_immutability(monkeypatch, tmp_pa
                 urlunsplit(uri._replace(query=urlencode(query, quote_via=quote)))
             )
             assert ECONOMY_VERSION not in database.initialize()
+            # Rehearse a real upgrade from the previously certified v25.
+            # Do not change that migration or rebuild existing fiscal tables.
+            with database.connection() as conn:
+                for statement in ECONOMY_SCHEMA:
+                    conn.execute(statement)
+                conn.execute(
+                    "INSERT INTO fm_schema_migrations (version,name,applied_at) VALUES (?,?,?)",
+                    (ECONOMY_VERSION, ECONOMY_NAME, "synthetic-v25"),
+                )
             assert database.initialize(
                 enable_economy=True, economy_runtime_role=role_name,
-            ) == (ECONOMY_VERSION,)
+            ) == (RECOVERY_AUTHORITY_VERSION,)
             assert database.initialize(enable_economy=True) == ()
-            assert database.applied_migrations()[-1] == ECONOMY_VERSION
+            assert database.applied_migrations()[-1] == RECOVERY_AUTHORITY_VERSION
             monkeypatch.setenv("NFCORE_ECONOMY_ENABLED", "true")
             monkeypatch.setenv("NFCORE_ECONOMY_RUNTIME_ROLE", role_name)
             with database.economy(_scope(tenant="tenant-migration")) as scoped:

@@ -19,12 +19,15 @@ from psycopg.errors import LockNotAvailable
 
 from kordena_fiscal.application.credit_ledger import (
     ReviewedMovement,
+    _capacity_budget,
     _guard_existing_lots,
     _historical_source,
+    _ledger_limits,
     _ledger_reader,
     _post_movement,
     _reconcile_verified,
     _replay,
+    _require_unwind_capacity,
     _require_write_capacity,
     _restored_bases_for_store,
     _same_booked_basis,
@@ -57,6 +60,13 @@ from kordena_fiscal.cognitive.historical_audit_api import historical_issuer_cont
 from kordena_fiscal.domain import Cnpj, ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.economy_store import EconomyStore
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
+from kordena_fiscal.persistence.recovery_authority_schema import (
+    RECOVERY_AUTHORITY_BODY,
+    RECOVERY_AUTHORITY_CHECK_SQL,
+    RECOVERY_AUTHORITY_CONFLICT,
+    RECOVERY_AUTHORITY_READ_SQL,
+    RECOVERY_AUTHORITY_TABLES,
+)
 from kordena_fiscal.security.human_identity import (
     AuthenticatedHuman,
     HumanIdentityService,
@@ -74,6 +84,7 @@ from kordena_fiscal.tax.credit_ledger import (
 from kordena_fiscal.tax.historical_audit import IssuerContext, closed_months
 from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASE_EVENTS,
+    MAX_CASE_MOVEMENTS,
     MAX_CASE_SCAN_EVENTS,
     MAX_CASES,
     SCHEMA_V2,
@@ -114,6 +125,7 @@ def _case_history(
 
 
 def _verified_scope(store: EconomyStore, issuer: Cnpj) -> VerifiedRecoveryScope:
+    _scope(store)
     return _verify_managed_scope(
         store, issuer, max_cases=MAX_CASES, max_case_events=MAX_CASE_EVENTS,
         max_case_scan_events=MAX_CASE_SCAN_EVENTS, max_lots=MAX_LOTS,
@@ -163,7 +175,12 @@ def _apply(
         # Validate the full issuer scope before either an idempotent response or
         # a mutation; the same lock covers the subsequent atomic case posting.
         verified = _verified_scope(store, issuer)
-        rows, status, settlement = _case_history(store, issuer, key)
+        prior_case = verified.case_histories.get(key)
+        # A missing scoped index entry must still be checked by exact identity;
+        # a malformed row with a foreign issuer must not be treated as absent.
+        rows, status, settlement = (
+            prior_case if prior_case is not None else _case_history(store, issuer, key)
+        )
         for row in rows:
             old = row["content"]["reviewed"]
             if old["event"]["request_id"] == event.request_id:
@@ -202,7 +219,11 @@ def _apply(
                     and other_status not in {"cancelled", "released", "invalidated"}
                 ):
                     raise FiscalValidationError("case target already in use")
-        state, journal = _replay(store, issuer, period, journal_id(issuer, terms.finding_id))
+        lot = journal_id(issuer, terms.finding_id)
+        prior_journal = verified.journals.get((lot, period.isoformat()))
+        state, journal = (
+            prior_journal if prior_journal is not None else _replay(store, issuer, period, lot)
+        )
         if not journal:
             raise FiscalValidationError("identified T18 lot required")
         first = Command.model_validate(journal[0]["content"]["reviewed"]["command"])
@@ -308,6 +329,24 @@ def _apply(
                 movements=len(movements), max_lots=MAX_LOTS, max_events=MAX_EVENTS,
                 max_scan_events=MAX_SCAN_EVENTS,
             )
+        # Reserve every exit path before the first monetary append. This
+        # includes case-only events and obligations in other lots/competences.
+        _, event_bound, scan_bound = _ledger_limits(
+            max_lots=MAX_LOTS, max_events=MAX_EVENTS, max_scan_events=MAX_SCAN_EVENTS,
+        )
+        before_budget = _capacity_budget(verified, issuer)
+        after_budget = _capacity_budget(
+            verified, issuer,
+            journal_change=((lot, period.isoformat()), None, len(journal) + len(movements)),
+            case_change=(key, (lot, period.isoformat()), next_status, terms.kind, len(rows) + 1),
+        )
+        _require_unwind_capacity(
+            before_budget, after_budget, event_bound=event_bound, scan_bound=scan_bound,
+            case_event_bound=MAX_CASE_EVENTS, case_scan_bound=MAX_CASE_SCAN_EVENTS,
+            unwind=event.action in {
+                "cancel", "deny", "reverse", "release", "invalidate", "withdraw_granted",
+            },
+        )
         links = []
         for index, movement in enumerate(movements, 1):
             last_row = journal[-1]
@@ -350,11 +389,85 @@ def _apply(
         }
 
 
-def report(store: EconomyStore, issuer: Cnpj, today: date) -> dict[str, Any]:
+def _capacity_summary(verified: VerifiedRecoveryScope, issuer: Cnpj) -> dict[str, Any]:
+    """Read-only headroom under the exact same limits as the append guards.
+
+    A warning is not permission to post and never enlarges an immutable bound.
+    The smallest remaining history is reported conservatively: some other
+    lots/cases may still have room even when this one is saturated.
+    """
+    lots, events, scan = _ledger_limits(
+        max_lots=MAX_LOTS, max_events=MAX_EVENTS, max_scan_events=MAX_SCAN_EVENTS,
+    )
+    journal_sizes = [len(rows) for _, rows in verified.journals.values()]
+    case_sizes = [len(rows) for rows, _ in verified.cases]
+    remaining = {
+        "new_lots": lots - len(journal_sizes),
+        "ledger_scope_events": scan - sum(journal_sizes),
+        "least_lot_events": events - max(journal_sizes, default=0),
+        "new_cases": MAX_CASES - len(case_sizes),
+        "case_scope_events": MAX_CASE_SCAN_EVENTS - sum(case_sizes),
+        "least_case_events": MAX_CASE_EVENTS - max(case_sizes, default=0),
+    }
+    required = {
+        "new_lots": 1, "ledger_scope_events": MAX_CASE_MOVEMENTS,
+        "least_lot_events": MAX_CASE_MOVEMENTS, "new_cases": 1,
+        "case_scope_events": 1, "least_case_events": 1,
+    }
+    alerts = [
+        {
+            "resource": name, "remaining": value, "required_for_plan": required[name],
+            "severity": "saturated" if value == 0 else "insufficient_headroom",
+        }
+        for name, value in remaining.items() if value < required[name]
+    ]
+    used, reserved = _capacity_budget(verified, issuer)
+    limits = {
+        "ledger": events, "ledger_scope": scan,
+        "case": MAX_CASE_EVENTS, "case_scope": MAX_CASE_SCAN_EVENTS,
+    }
+    deficits = [
+        {"resource": axis, "remaining": limits[axis] - count,
+         "required_for_plan": reserved[(axis, key)], "severity": "unwind_reserve_deficit"}
+        for (axis, key), count in used.items()
+        if count + reserved[(axis, key)] > limits[axis]
+    ]
+    return {
+        "remaining": remaining, "alerts": alerts + deficits,
+        "reserved_for_unwind": {
+            "ledger_scope_events": reserved[("ledger_scope", "")],
+            "case_scope_events": reserved[("case_scope", "")],
+        },
+        "admission_remaining": {
+            "ledger_scope_events": scan - used[("ledger_scope", "")]
+            - reserved[("ledger_scope", "")],
+            "case_scope_events": MAX_CASE_SCAN_EVENTS - used[("case_scope", "")]
+            - reserved[("case_scope", "")],
+        },
+        "max_managed_postings_per_event": MAX_CASE_MOVEMENTS,
+        "hard_limits_enforced": True,
+        "unwind_may_be_blocked": bool(deficits),
+        "simulation_only": True,
+    }
+
+
+def report(
+    store: EconomyStore, issuer: Cnpj, today: date, *, include_capacity: bool = False,
+) -> dict[str, Any]:
     """Case and ledger reconciliation, with explicit overdue/follow-up alerts."""
     _scope(store)
     store.lock_accounting_issuance()
     verified = _verified_scope(store, issuer)
+    result = _report_verified(store, issuer, today, verified)
+    if include_capacity:
+        result["capacity"] = _capacity_summary(verified, issuer)
+    return result
+
+
+def _report_verified(
+    store: EconomyStore, issuer: Cnpj, today: date, verified: VerifiedRecoveryScope,
+) -> dict[str, Any]:
+    """Project the full proof from this locked transaction, before any mutation."""
     cases = []
     for rows, status in verified.cases:
         last = ReviewedEvent.model_validate(rows[-1]["content"]["reviewed"]).event
@@ -418,21 +531,31 @@ def report(store: EconomyStore, issuer: Cnpj, today: date) -> dict[str, Any]:
 
 
 @contextmanager
-def _canonical_guard(db: PostgresFiscalDatabase) -> Iterator[None]:
-    """Keep the canonical identity/configuration rows and insertion predicates stable.
+def _canonical_guard(db: PostgresFiscalDatabase, tenant_id: str) -> Iterator[None]:
+    """Hold the canonical tenant barrier until the economy commit.
 
-    SHARE locks cover updates AND inserts, including a second unit with the same
-    CNPJ. Non-production only; NOWAIT fails closed rather than waiting on writers.
-    Hold the guard until the restricted economy transaction commits.
+    ROW EXCLUSIVE is compatible with ordinary DML in other tenants, but
+    prevents table/trigger DDL and truncation. All row writers, including
+    insertion and deletion, are covered by the v26 ALWAYS triggers.
+    Missing/disabled/drifted guards fail closed.
     """
     with db.connection() as guard:
         try:
             guard.execute(
                 "LOCK TABLE fm_control_plane_units, fm_control_plane_fiscal_profiles, "
-                "fm_configuration_commands IN SHARE MODE NOWAIT"
+                "fm_configuration_commands IN ROW EXCLUSIVE MODE NOWAIT"
             )
+            barrier = guard.execute(
+                RECOVERY_AUTHORITY_CHECK_SQL,
+                (list(RECOVERY_AUTHORITY_TABLES), RECOVERY_AUTHORITY_BODY),
+            ).fetchone()
+            if barrier != (len(RECOVERY_AUTHORITY_TABLES), 1):
+                raise FiscalValidationError("canonical credit authority barrier unavailable")
+            acquired = guard.execute(RECOVERY_AUTHORITY_READ_SQL, (tenant_id,)).fetchone()
+            if acquired != (True,):
+                raise FiscalValidationError(RECOVERY_AUTHORITY_CONFLICT)
         except LockNotAvailable as exc:
-            raise FiscalValidationError("canonical credit authority is changing") from exc
+            raise FiscalValidationError(RECOVERY_AUTHORITY_CONFLICT) from exc
         yield
 
 
@@ -476,7 +599,7 @@ class RecoveryCaseService:
         host_namespace = scope.host_namespace
         if host_namespace is None:
             raise FiscalValidationError("canonical host namespace required")
-        with _canonical_guard(self.db):
+        with _canonical_guard(self.db, scope.tenant_id):
             issuer, context = historical_issuer_context(self.db, scope, period)
             with self.db() as uow:
                 unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)
@@ -503,13 +626,14 @@ class RecoveryCaseService:
 
     def read(
         self, token: str, csrf: str, unit_id: str, historical_period: date,
+        *, include_capacity: bool = False,
     ) -> dict[str, Any]:
         now = self.clock()
         human = self._authority(token, csrf, unit_id, write=False, now=now)
         scope = ExecutionScope(
             human.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, "t19-read", "fm-nfcore",
         )
-        with _canonical_guard(self.db):
+        with _canonical_guard(self.db, scope.tenant_id):
             issuer, _ = historical_issuer_context(self.db, scope, historical_period)
             with self.db() as uow:
                 unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)
@@ -522,4 +646,7 @@ class RecoveryCaseService:
                     raise FiscalValidationError("accounting authority changed")
                 # Read historical evidence even if environment is disabled today;
                 # the same scoped permissions and historical identity still apply.
-                return report(store, issuer, now.astimezone(LOCAL).date())
+                return report(
+                    store, issuer, now.astimezone(LOCAL).date(),
+                    include_capacity=include_capacity,
+                )

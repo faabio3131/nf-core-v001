@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from threading import Barrier
+from time import perf_counter
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -293,10 +294,27 @@ def test_postgres_scope_and_canonical_lock(economy_database, mapping):
             _run(service, token, csrf, scope, cmd, terms, 0, "request")
     service, token, csrf = _session(db, scope)
     with db.connection() as writer:
-        writer.execute("LOCK TABLE fm_control_plane_fiscal_profiles IN ROW EXCLUSIVE MODE")
+        writer.execute(
+            "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name WHERE tenant_id=?",
+            (scope.tenant_id,),
+        )
         with pytest.raises(FiscalValidationError, match="authority is changing"):
             _run(service, token, csrf, scope, cmd, terms, 0, "request")
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
+    with db.connection() as writer:
+        writer.execute(
+            "ALTER TABLE fm_configuration_commands "
+            "DISABLE TRIGGER nfcore_recovery_authority_guard"
+        )
+    try:
+        with pytest.raises(FiscalValidationError, match="authority barrier unavailable"):
+            service.read(token, csrf, scope.unit_id, MONTH)
+    finally:
+        with db.connection() as writer:
+            writer.execute(
+                "ALTER TABLE fm_configuration_commands "
+                "ENABLE ALWAYS TRIGGER nfcore_recovery_authority_guard"
+            )
     for other in (
         replace(scope, tenant_id="other-tenant"),
         replace(scope, unit_id="other-unit"),
@@ -517,7 +535,7 @@ def test_postgres_capacity_preserves_replay_and_report(economy_database, mapping
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
     monkeypatch.setattr(lifecycle, "MAX_CASES", 2)
-    monkeypatch.setattr(lifecycle, "MAX_CASE_SCAN_EVENTS", 3)
+    monkeypatch.setattr(lifecycle, "MAX_CASE_SCAN_EVENTS", 4)
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
     _run(service, token, csrf, scope, cmd, terms, 1, "cancel")
     second = _case(cmd, case_id="d" * 64)
@@ -530,18 +548,23 @@ def test_postgres_capacity_preserves_replay_and_report(economy_database, mapping
         _run(service, token, csrf, scope, cmd, second, 1, "reject")
     assert _run(service, token, csrf, scope, cmd, second, 0, "request")["replay"] is True
     assert service.read(token, csrf, scope.unit_id, MONTH) == before
+    assert _run(service, token, csrf, scope, cmd, second, 1, "cancel")["status"] == "cancelled"
+    final = service.read(token, csrf, scope.unit_id, MONTH)
+    assert sum(case["version"] for case in final["cases"]) == 4
 
 
 def test_postgres_ledger_scan_capacity_before_posting(economy_database, mapping, monkeypatch):
     db = economy_database
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
-    monkeypatch.setattr(lifecycle, "MAX_SCAN_EVENTS", 2)
+    monkeypatch.setattr(lifecycle, "MAX_SCAN_EVENTS", 3)
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
     before = service.read(token, csrf, scope.unit_id, MONTH)
     with pytest.raises(FiscalValidationError, match="case reconciliation event bound"):
-        _run(service, token, csrf, scope, cmd, terms, 1, "cancel")
+        _run(service, token, csrf, scope, cmd, terms, 1, "transmit")
     assert service.read(token, csrf, scope.unit_id, MONTH) == before
+    assert _run(service, token, csrf, scope, cmd, terms, 1, "cancel")["status"] == "cancelled"
+    assert service.read(token, csrf, scope.unit_id, MONTH)["ledger"]["event_count"] == 3
 
 
 def test_postgres_restitution_revaluation_and_denial(economy_database, mapping):
@@ -904,7 +927,7 @@ def _corrupt_managed_link(db, mapping, axis):
                 # Existing, strictly increasing version, but another case's posting.
                 link = journal[-1]
             else:
-                assert axis == "digest"
+                assert axis in {"digest", "boolean"}
                 # The correct next posting exists; only its event's link is wrong.
                 prior = Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
                 command = lifecycle._ledger_command(
@@ -920,8 +943,8 @@ def _corrupt_managed_link(db, mapping, axis):
             content.update({
                 "previous_digest": previous["digest"], "reviewed": event.model_dump(),
                 "status": "denied", "ledger_links": [{
-                    "version": link["version"],
-                    "digest": link["digest"] if axis == "version" else "f" * 64,
+                    "version": True if axis == "boolean" else link["version"],
+                    "digest": "f" * 64 if axis == "digest" else link["digest"],
                 }],
             })
             digest = store.append_snapshot(record_id=key, version=3, competence=MONTH,
@@ -930,11 +953,13 @@ def _corrupt_managed_link(db, mapping, axis):
     return scope, first, service, token, csrf
 
 
-@pytest.mark.parametrize("axis", ["lot-duplicate", "lot-moved", "version", "digest"])
+@pytest.mark.parametrize("axis", ["lot-duplicate", "lot-moved", "version", "digest", "boolean"])
 def test_postgres_rejects_exact_managed_link_mismatches(economy_database, mapping, axis):
     db = economy_database
     scope, command, service, token, csrf = _corrupt_managed_link(db, mapping, axis)
-    reason = "orphan recovery case ledger|case ledger posting mismatch"
+    reason = (
+        "orphan recovery case ledger|case ledger posting mismatch|invalid case ledger link version"
+    )
     with db.economy(scope) as store:
         before = _snapshots(store)
         for operation in (
@@ -1070,7 +1095,7 @@ def test_postgres_capacity_allows_no_posting_case_event(economy_database, mappin
     db = economy_database
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 2)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 3)
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
     result = _run(service, token, csrf, scope, cmd, terms, 1, "reject")
     assert result["status"] == "requested"
@@ -1088,9 +1113,13 @@ def test_postgres_capacity_rollback_of_second_managed_posting(
     db = economy_database
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 6)
     for version, action in enumerate(("request", "transmit", "deny")):
         _run(service, token, csrf, scope, cmd, terms, version, action)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 6)
+    capacity = service.read(token, csrf, scope.unit_id, MONTH, include_capacity=True)["capacity"]
+    assert capacity["reserved_for_unwind"]["ledger_scope_events"] == 2
+    assert capacity["admission_remaining"]["ledger_scope_events"] == 0
+    assert capacity["unwind_may_be_blocked"] is False
     before = service.read(token, csrf, scope.unit_id, MONTH)
     original = EconomyStore.append_snapshot
 
@@ -2001,3 +2030,238 @@ def test_postgres_missing_closed_lot_blocks_receipt_reallocation(
             _write(store, scope, proof, context, current)
         assert _snapshots(store) == before
         assert history(store, BUYER, MONTH, closed.finding_id) == prior_history
+
+
+def test_postgres_replay_reuses_locked_verified_case(economy_database, mapping, monkeypatch):
+    db = economy_database
+    scope, command, terms = _fixture(db, mapping)
+    service, token, csrf = _session(db, scope)
+    original = _run(service, token, csrf, scope, command, terms, 0, "request")
+    case_reads = []
+    journal_reads = []
+    read_case = EconomyStore.recovery_case_rows
+    read_journal = EconomyStore.credit_journal_rows
+
+    def track_case(self, *args, **kwargs):
+        case_reads.append(1)
+        return read_case(self, *args, **kwargs)
+
+    def track_journal(self, *args, **kwargs):
+        journal_reads.append(1)
+        return read_journal(self, *args, **kwargs)
+
+    monkeypatch.setattr(EconomyStore, "recovery_case_rows", track_case)
+    monkeypatch.setattr(EconomyStore, "credit_journal_rows", track_journal)
+    replay = _run(service, token, csrf, scope, command, terms, 0, "request")
+    assert replay["replay"] is True and replay["digest"] == original["digest"]
+    assert len(case_reads) == len(journal_reads) == 1
+    # The next transaction must independently validate the entire scope again.
+    assert _run(service, token, csrf, scope, command, terms, 0, "request") == replay
+    assert len(case_reads) == len(journal_reads) == 2
+
+
+def test_postgres_orphan_in_other_competence_blocks_every_replay(economy_database, mapping):
+    db = economy_database
+    scope, first, terms = _fixture(db, mapping)
+    service, token, csrf = _session(db, scope)
+    _run(service, token, csrf, scope, first, terms, 0, "request")
+    feb = date(2026, 2, 1)
+    _, context = historical_issuer_context(db, scope, feb)
+    proof = verify_credit_unit(db, scope, BUYER)
+    second, = _federal_seed(
+        db, scope, feb, [("pis", 334)], receipt="other-receipt", raw=b"other-DARF",
+    )
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, second)
+        forged = Command.model_validate(second.model_dump() | {
+            "expected_version": 1, "request_id": managed_request_id("b" * 64, 1, 1),
+            "movement": "reserved", "amount": second.amount.model_dump(),
+        })
+        ledger._post_movement(
+            store, BUYER, _reviewed(scope, forged), context=context, as_of=TODAY,
+            unit=proof, managed=True,
+        )
+        before = _snapshots(store)
+    with pytest.raises(FiscalValidationError, match="orphan recovery case ledger"):
+        _run(service, token, csrf, scope, first, terms, 0, "request")
+    with db.economy(scope) as store:
+        for operation in (
+            lambda: report(store, BUYER, TODAY),
+            lambda: reconcile(store, BUYER, MONTH),
+            lambda: history(store, BUYER, MONTH, first.finding_id),
+        ):
+            with pytest.raises(FiscalValidationError, match="orphan recovery case ledger"):
+                operation()
+        assert _snapshots(store) == before
+
+
+def test_postgres_independent_tenant_writes_and_lock_isolation(economy_database, mapping):
+    db = economy_database
+    first_scope, first, first_terms = _fixture(db, mapping)
+    first_service, first_token, first_csrf = _session(db, first_scope)
+    profile = mapping["issuer"]
+    other_mapping = dict(mapping)
+    other_mapping["issuer"] = replace(
+        profile,
+        profile_id=profile.profile_id + "-625-05",
+        scope=replace(profile.scope, tenant_id="t19-625-05-other-tenant"),
+    )
+    second_scope = _setup(db, other_mapping, BUYER, identity_suffix="-625-05")
+    second, = _federal_seed(db, second_scope, MONTH, [("pis", 334)])
+    _, context = historical_issuer_context(db, second_scope, MONTH)
+    proof = verify_credit_unit(db, second_scope, BUYER)
+    with db.economy(second_scope) as store:
+        _write(store, second_scope, proof, context, second)
+    second_service, second_token, second_csrf = _session(db, second_scope)
+    second_terms = _case(second)
+    # Same CNPJ/case identity in distinct tenants, deliberately hold tenant A's
+    # accounting transaction lock while tenant B completes an actual case write.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with db.connection() as writer, db.economy(first_scope) as blocked:
+            blocked.lock_accounting_issuance()
+            writer.execute(
+                "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name "
+                "WHERE tenant_id=?", (first_scope.tenant_id,),
+            )
+            with pytest.raises(FiscalValidationError, match="authority is changing"):
+                first_service.read(first_token, first_csrf, first_scope.unit_id, MONTH)
+            pending = pool.submit(
+                _run, second_service, second_token, second_csrf, second_scope,
+                second, second_terms, 0, "request",
+            )
+            assert pending.result(timeout=30)["status"] == "requested"
+    # The reverse direction is also guarded at the database boundary, not
+    # just by cooperative application writers. New rows cannot bypass it.
+    with lifecycle._canonical_guard(db, first_scope.tenant_id):
+        statements = (
+            (
+                "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name "
+                "WHERE tenant_id=?", (first_scope.tenant_id,),
+            ),
+            (
+                "INSERT INTO fm_control_plane_units "
+                "(tenant_id,unit_id,display_name,enabled_environments_json) "
+                "SELECT tenant_id,?,display_name,enabled_environments_json "
+                "FROM fm_control_plane_units WHERE tenant_id=? AND unit_id=?",
+                ("625-05-duplicate-unit", first_scope.tenant_id, first_scope.unit_id),
+            ),
+            (
+                "INSERT INTO fm_configuration_commands "
+                "(tenant_id,unit_id,environment,command_key,fingerprint) VALUES (?,?,?,?,?)",
+                (first_scope.tenant_id, first_scope.unit_id, "homologation", "guard", "test"),
+            ),
+        )
+        for statement, args in statements:
+            with pytest.raises(FiscalValidationError, match="authority is changing"):
+                with db.connection() as writer:
+                    writer.execute(statement, args)
+        with db.connection() as writer:
+            writer.execute(
+                "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name "
+                "WHERE tenant_id=?", (second_scope.tenant_id,),
+            )
+    barrier = Barrier(2)
+
+    def first_write():
+        barrier.wait(timeout=20)
+        return _run(first_service, first_token, first_csrf, first_scope,
+                    first, first_terms, 0, "request")
+
+    def second_write():
+        barrier.wait(timeout=20)
+        return _run(second_service, second_token, second_csrf, second_scope,
+                    second, second_terms, 1, "transmit")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        left, right = pool.submit(first_write), pool.submit(second_write)
+        assert left.result(timeout=30)["status"] == "requested"
+        assert right.result(timeout=30)["status"] == "transmitted"
+    first_report = first_service.read(first_token, first_csrf, first_scope.unit_id, MONTH)
+    second_report = second_service.read(second_token, second_csrf, second_scope.unit_id, MONTH)
+    assert len(first_report["cases"]) == len(second_report["cases"]) == 1
+    assert first_report["cases"][0]["version"] == 1
+    assert second_report["cases"][0]["version"] == 2
+    assert first_report["ledger"]["event_count"] == 2
+    assert second_report["ledger"]["event_count"] == 3
+    for scope, count in ((first_scope, 1), (second_scope, 2)):
+        with db.economy(scope) as store:
+            # No explicit tenant WHERE: exercise the database's RLS.
+            row = store._conn.execute(
+                "SELECT count(*) FROM fm_economy_snapshots WHERE record_id=%s",
+                (case_key(BUYER, first_terms),),
+            ).fetchone()
+            assert row[0] == count
+
+
+@pytest.mark.parametrize("lots", [1, 4, 8])
+def test_postgres_recovery_replay_benchmark(economy_database, mapping, monkeypatch, capsys, lots):
+    db = economy_database
+    shares = [334 // lots + int(i < 334 % lots) for i in range(lots)]
+    scope, commands, _, _ = _multiple_lots(db, mapping, shares)
+    service, token, csrf = _session(db, scope)
+    cases = [_case(command, case_id=f"{i + 1:064x}") for i, command in enumerate(commands)]
+    for command, terms in zip(commands, cases, strict=True):
+        _run(service, token, csrf, scope, command, terms, 0, "request")
+    case_reads = []
+    journal_reads = []
+    read_case = EconomyStore.recovery_case_rows
+    read_journal = EconomyStore.credit_journal_rows
+
+    def track_case(self, *args, **kwargs):
+        case_reads.append(1)
+        return read_case(self, *args, **kwargs)
+
+    def track_journal(self, *args, **kwargs):
+        journal_reads.append(1)
+        return read_journal(self, *args, **kwargs)
+
+    monkeypatch.setattr(EconomyStore, "recovery_case_rows", track_case)
+    monkeypatch.setattr(EconomyStore, "credit_journal_rows", track_journal)
+    samples = []
+    for _ in range(3):
+        started = perf_counter()
+        assert _run(service, token, csrf, scope, commands[0], cases[0], 0, "request")["replay"]
+        samples.append(round((perf_counter() - started) * 1000, 3))
+    assert len(case_reads) == len(journal_reads) == 3 * lots
+    # Emit actual wall-clock measurements to the existing CI log, not a
+    # fabricated SLO or total SQL count. The fixture is not a production load.
+    with capsys.disabled():
+        print("NFCORE_625_05_REPLAY_BENCHMARK " + json.dumps({
+            "lots": lots, "cases": lots, "samples_ms": samples,
+            "case_history_reads": len(case_reads), "journal_reads": len(journal_reads),
+        }, sort_keys=True))
+
+
+@pytest.mark.parametrize("bound", ["MAX_EVENTS", "MAX_SCAN_EVENTS"])
+def test_postgres_smaller_t19_bounds_preserve_replay_and_atomicity(
+    economy_database, mapping, monkeypatch, bound,
+):
+    db = economy_database
+    scope, command, terms = _fixture(db, mapping)
+    service, token, csrf = _session(db, scope)
+    monkeypatch.setattr(lifecycle, bound, 3)
+    request = _run(service, token, csrf, scope, command, terms, 0, "request")
+    before = service.read(token, csrf, scope.unit_id, MONTH)
+    assert "capacity" not in before
+    projected = service.read(token, csrf, scope.unit_id, MONTH, include_capacity=True)
+    capacity = projected.pop("capacity")
+    assert projected == before
+    resource = "least_lot_events" if bound == "MAX_EVENTS" else "ledger_scope_events"
+    assert capacity["remaining"][resource] == 1
+    assert capacity["hard_limits_enforced"] is True
+    assert capacity["unwind_may_be_blocked"] is False
+    assert capacity["reserved_for_unwind"]["ledger_scope_events"] == 1
+    assert any(item["resource"] == resource and item["severity"] == "insufficient_headroom"
+               for item in capacity["alerts"])
+    with pytest.raises(FiscalValidationError, match="prospective .*event bound"):
+        _run(service, token, csrf, scope, command, terms, 1, "transmit")
+    assert _run(service, token, csrf, scope, command, terms, 0, "request")["digest"] == (
+        request["digest"]
+    )
+    assert service.read(token, csrf, scope.unit_id, MONTH) == before
+    assert _run(service, token, csrf, scope, command, terms, 1, "cancel")["status"] == (
+        "cancelled"
+    )
+    final = service.read(token, csrf, scope.unit_id, MONTH, include_capacity=True)
+    assert final["ledger"]["event_count"] == 3
+    assert final["capacity"]["reserved_for_unwind"]["ledger_scope_events"] == 0

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Protocol
 
@@ -70,6 +70,9 @@ class VerifiedRecoveryScope:
 
     cases: list[tuple[list[dict[str, Any]], Status]]
     journals: dict[tuple[str, str], Journal]
+    case_histories: dict[str, tuple[list[dict[str, Any]], Status, str | None]] = field(
+        default_factory=dict,
+    )
 
 
 class ReviewedEvent(Strict):
@@ -626,17 +629,21 @@ def verify_scope(
 
     verified_reader = LedgerReader(replay_verified, reader.historical_source, reader.journal_id)
     cases: list[tuple[list[dict[str, Any]], Status]] = []
+    case_histories: dict[str, tuple[list[dict[str, Any]], Status, str | None]] = {}
     expected: dict[str, tuple[str, str, int, str]] = {}
     case_ids = store.recovery_case_ids(issuer, limit=max_cases + 1)
     if len(case_ids) > max_cases:
         raise FiscalValidationError("recovery case count exceeds bound")
     events = 0
     for key, period in case_ids:
-        rows, status, _ = case_history(
+        rows, status, settlement = case_history(
             store, issuer, key, verified_reader, max_case_events=max_case_events,
         )
         if not rows or status is None:
             raise FiscalValidationError("case history missing")
+        if key in case_histories or rows[0]["competence"] != period:
+            raise FiscalValidationError("case history identity mismatch")
+        case_histories[key] = (rows, status, settlement)
         events += len(rows)
         if events > max_case_scan_events:
             raise FiscalValidationError("recovery case scan exceeds event bound")
@@ -653,4 +660,4 @@ def verify_scope(
         raise FiscalValidationError("orphan recovery case ledger")
     if expected.keys() != actual.keys():
         raise FiscalValidationError("missing recovery case ledger link")
-    return VerifiedRecoveryScope(cases, journals)
+    return VerifiedRecoveryScope(cases, journals, case_histories)

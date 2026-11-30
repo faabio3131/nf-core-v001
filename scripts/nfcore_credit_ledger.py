@@ -15,6 +15,7 @@ from kordena_fiscal.application.credit_ledger import (
     post_movement,
     reconcile,
 )
+from kordena_fiscal.application.recovery_lifecycle import _canonical_guard
 from kordena_fiscal.application.unused_credits import verify_credit_unit
 from kordena_fiscal.cognitive.historical_audit_api import historical_issuer_context
 from kordena_fiscal.domain import Cnpj, ExecutionScope, FiscalEnvironment, FiscalValidationError
@@ -63,27 +64,28 @@ def main() -> None:
     )
     db = PostgresFiscalDatabase(os.environ["DATABASE_URL"])
     try:
-        with db() as uow:
-            unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)
-        if unit is None or scope.environment not in unit.enabled_environments:
-            parser.error("unit not enabled in homologation")
-        today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
-        anchor = period or (today.replace(day=1) - timedelta(days=1)).replace(day=1)
-        canonical, context = historical_issuer_context(db, scope, anchor)
-        if canonical != issuer:
-            parser.error("canonical issuer mismatch")
-        unit_proof = verify_credit_unit(db, scope, issuer)
-        with db.economy(scope) as store:
-            if reviewed is not None:
-                report = post_movement(
-                    store, issuer, reviewed, context=context, as_of=today, unit=unit_proof
-                )
-            elif args.history:
-                if period is None:
-                    raise FiscalValidationError("history requires competence")
-                report = history(store, issuer, period, args.history)
-            else:
-                report = reconcile(store, issuer, period)
+        with _canonical_guard(db, scope.tenant_id):
+            with db() as uow:
+                unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)
+            if unit is None or scope.environment not in unit.enabled_environments:
+                parser.error("unit not enabled in homologation")
+            today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+            anchor = period or (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+            canonical, context = historical_issuer_context(db, scope, anchor)
+            if canonical != issuer:
+                parser.error("canonical issuer mismatch")
+            unit_proof = verify_credit_unit(db, scope, issuer)
+            with db.economy(scope) as store:
+                if reviewed is not None:
+                    report = post_movement(
+                        store, issuer, reviewed, context=context, as_of=today, unit=unit_proof
+                    )
+                elif args.history:
+                    if period is None:
+                        raise FiscalValidationError("history requires competence")
+                    report = history(store, issuer, period, args.history)
+                else:
+                    report = reconcile(store, issuer, period)
         print(json.dumps(report))
     except (FiscalValidationError, ValueError, TypeError, KeyError):
         parser.error("ledger evidence invalid or balance/version conflict")
