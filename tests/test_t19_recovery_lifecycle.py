@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from threading import Barrier
+from time import perf_counter
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -2066,3 +2067,122 @@ def test_postgres_orphan_in_other_competence_blocks_every_replay(economy_databas
             with pytest.raises(FiscalValidationError, match="orphan recovery case ledger"):
                 operation()
         assert _snapshots(store) == before
+
+
+def test_postgres_independent_tenant_writes_and_lock_isolation(economy_database, mapping):
+    db = economy_database
+    first_scope, first, first_terms = _fixture(db, mapping)
+    first_service, first_token, first_csrf = _session(db, first_scope)
+    profile = mapping["issuer"]
+    other_mapping = dict(mapping)
+    other_mapping["issuer"] = replace(
+        profile,
+        profile_id=profile.profile_id + "-625-05",
+        scope=replace(profile.scope, tenant_id="t19-625-05-other-tenant"),
+    )
+    second_scope = _setup(db, other_mapping, BUYER, identity_suffix="-625-05")
+    second, = _federal_seed(db, second_scope, MONTH, [("pis", 334)])
+    _, context = historical_issuer_context(db, second_scope, MONTH)
+    proof = verify_credit_unit(db, second_scope, BUYER)
+    with db.economy(second_scope) as store:
+        _write(store, second_scope, proof, context, second)
+    second_service, second_token, second_csrf = _session(db, second_scope)
+    second_terms = _case(second)
+    # Same CNPJ/case identity in distinct tenants, deliberately hold tenant A's
+    # accounting transaction lock while tenant B completes an actual case write.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with db.economy(first_scope) as blocked:
+            blocked.lock_accounting_issuance()
+            pending = pool.submit(
+                _run, second_service, second_token, second_csrf, second_scope,
+                second, second_terms, 0, "request",
+            )
+            assert pending.result(timeout=30)["status"] == "requested"
+    barrier = Barrier(2)
+
+    def first_write():
+        barrier.wait(timeout=20)
+        return _run(first_service, first_token, first_csrf, first_scope,
+                    first, first_terms, 0, "request")
+
+    def second_write():
+        barrier.wait(timeout=20)
+        return _run(second_service, second_token, second_csrf, second_scope,
+                    second, second_terms, 1, "transmit")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        left, right = pool.submit(first_write), pool.submit(second_write)
+        assert left.result(timeout=30)["status"] == "requested"
+        assert right.result(timeout=30)["status"] == "transmitted"
+    first_report = first_service.read(first_token, first_csrf, first_scope.unit_id, MONTH)
+    second_report = second_service.read(second_token, second_csrf, second_scope.unit_id, MONTH)
+    assert len(first_report["cases"]) == len(second_report["cases"]) == 1
+    assert first_report["cases"][0]["version"] == 1
+    assert second_report["cases"][0]["version"] == 2
+    assert first_report["ledger"]["event_count"] == 2
+    assert second_report["ledger"]["event_count"] == 3
+    for scope, count in ((first_scope, 1), (second_scope, 2)):
+        with db.economy(scope) as store:
+            # No explicit tenant WHERE: exercise the database's RLS.
+            row = store._conn.execute(
+                "SELECT count(*) FROM fm_economy_snapshots WHERE record_id=%s",
+                (case_key(BUYER, first_terms),),
+            ).fetchone()
+            assert row[0] == count
+
+
+@pytest.mark.parametrize("lots", [1, 4, 8])
+def test_postgres_recovery_replay_benchmark(economy_database, mapping, monkeypatch, capsys, lots):
+    db = economy_database
+    shares = [334 // lots + int(i < 334 % lots) for i in range(lots)]
+    scope, commands, _, _ = _multiple_lots(db, mapping, shares)
+    service, token, csrf = _session(db, scope)
+    cases = [_case(command, case_id=f"{i + 1:064x}") for i, command in enumerate(commands)]
+    for command, terms in zip(commands, cases, strict=True):
+        _run(service, token, csrf, scope, command, terms, 0, "request")
+    case_reads = []
+    journal_reads = []
+    read_case = EconomyStore.recovery_case_rows
+    read_journal = EconomyStore.credit_journal_rows
+
+    def track_case(self, *args, **kwargs):
+        case_reads.append(1)
+        return read_case(self, *args, **kwargs)
+
+    def track_journal(self, *args, **kwargs):
+        journal_reads.append(1)
+        return read_journal(self, *args, **kwargs)
+
+    monkeypatch.setattr(EconomyStore, "recovery_case_rows", track_case)
+    monkeypatch.setattr(EconomyStore, "credit_journal_rows", track_journal)
+    samples = []
+    for _ in range(3):
+        started = perf_counter()
+        assert _run(service, token, csrf, scope, commands[0], cases[0], 0, "request")["replay"]
+        samples.append(round((perf_counter() - started) * 1000, 3))
+    assert len(case_reads) == len(journal_reads) == 3 * lots
+    # Emit actual wall-clock measurements to the existing CI log, not a
+    # fabricated SLO or total SQL count. The fixture is not a production load.
+    with capsys.disabled():
+        print("NFCORE_625_05_REPLAY_BENCHMARK " + json.dumps({
+            "lots": lots, "cases": lots, "samples_ms": samples,
+            "case_history_reads": len(case_reads), "journal_reads": len(journal_reads),
+        }, sort_keys=True))
+
+
+@pytest.mark.parametrize("bound", ["MAX_EVENTS", "MAX_SCAN_EVENTS"])
+def test_postgres_smaller_t19_bounds_preserve_replay_and_atomicity(
+    economy_database, mapping, monkeypatch, bound,
+):
+    db = economy_database
+    scope, command, terms = _fixture(db, mapping)
+    service, token, csrf = _session(db, scope)
+    monkeypatch.setattr(lifecycle, bound, 2)
+    request = _run(service, token, csrf, scope, command, terms, 0, "request")
+    before = service.read(token, csrf, scope.unit_id, MONTH)
+    with pytest.raises(FiscalValidationError, match="prospective .*event bound"):
+        _run(service, token, csrf, scope, command, terms, 1, "cancel")
+    assert _run(service, token, csrf, scope, command, terms, 0, "request")["digest"] == (
+        request["digest"]
+    )
+    assert service.read(token, csrf, scope.unit_id, MONTH) == before

@@ -472,7 +472,7 @@ def test_malformed_or_unsupported_evidence_fails_closed(change):
         _run(data)
 
 
-def _setup(db, mapping, issuer=ISSUER):
+def _setup(db, mapping, issuer=ISSUER, *, identity_suffix=""):
     scope = replace(mapping["issuer"].scope, host_namespace="fm-nfcore")
     profile = replace(
         mapping["issuer"],
@@ -493,7 +493,7 @@ def _setup(db, mapping, issuer=ISSUER):
         )
         uow.control_plane.append_audit(
             ControlPlaneAuditEvent(
-                event_id="synthetic-t15-unit-onboarded",
+                event_id="synthetic-t15-unit-onboarded" + identity_suffix,
                 occurred_at=datetime.now(UTC),
                 actor_id="synthetic-t15",
                 action=ControlPlaneAuditAction.UNIT_ONBOARDED,
@@ -515,7 +515,7 @@ def _setup(db, mapping, issuer=ISSUER):
         effective_from=datetime(2021, 1, 1, tzinfo=UTC),
         source_reference="synthetic-regime-t15",
         actor="synthetic-t15",
-        idempotency_key="synthetic-regime-t15",
+        idempotency_key="synthetic-regime-t15" + identity_suffix,
         occurred_at=datetime.now(UTC),
     )
     return scope
