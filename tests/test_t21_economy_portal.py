@@ -17,7 +17,6 @@ from kordena_fiscal.cognitive import api as cognitive_api
 from kordena_fiscal.cognitive.api import create_cognitive_router
 from kordena_fiscal.web.human_auth import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE
 
-
 # Register the original decorated fixtures for pytest discovery without shadowing imports.
 mapping = _mapping
 economy_database = _economy_database
