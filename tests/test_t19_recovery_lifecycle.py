@@ -294,7 +294,10 @@ def test_postgres_scope_and_canonical_lock(economy_database, mapping):
             _run(service, token, csrf, scope, cmd, terms, 0, "request")
     service, token, csrf = _session(db, scope)
     with db.connection() as writer:
-        writer.execute("LOCK TABLE fm_control_plane_fiscal_profiles IN ROW EXCLUSIVE MODE")
+        writer.execute(
+            "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name WHERE tenant_id=?",
+            (scope.tenant_id,),
+        )
         with pytest.raises(FiscalValidationError, match="authority is changing"):
             _run(service, token, csrf, scope, cmd, terms, 0, "request")
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
@@ -518,7 +521,7 @@ def test_postgres_capacity_preserves_replay_and_report(economy_database, mapping
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
     monkeypatch.setattr(lifecycle, "MAX_CASES", 2)
-    monkeypatch.setattr(lifecycle, "MAX_CASE_SCAN_EVENTS", 3)
+    monkeypatch.setattr(lifecycle, "MAX_CASE_SCAN_EVENTS", 4)
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
     _run(service, token, csrf, scope, cmd, terms, 1, "cancel")
     second = _case(cmd, case_id="d" * 64)
@@ -537,12 +540,14 @@ def test_postgres_ledger_scan_capacity_before_posting(economy_database, mapping,
     db = economy_database
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
-    monkeypatch.setattr(lifecycle, "MAX_SCAN_EVENTS", 2)
+    monkeypatch.setattr(lifecycle, "MAX_SCAN_EVENTS", 3)
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
     before = service.read(token, csrf, scope.unit_id, MONTH)
     with pytest.raises(FiscalValidationError, match="case reconciliation event bound"):
-        _run(service, token, csrf, scope, cmd, terms, 1, "cancel")
+        _run(service, token, csrf, scope, cmd, terms, 1, "transmit")
     assert service.read(token, csrf, scope.unit_id, MONTH) == before
+    assert _run(service, token, csrf, scope, cmd, terms, 1, "cancel")["status"] == "cancelled"
+    assert service.read(token, csrf, scope.unit_id, MONTH)["ledger"]["event_count"] == 3
 
 
 def test_postgres_restitution_revaluation_and_denial(economy_database, mapping):
@@ -1073,7 +1078,7 @@ def test_postgres_capacity_allows_no_posting_case_event(economy_database, mappin
     db = economy_database
     scope, cmd, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 2)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 3)
     _run(service, token, csrf, scope, cmd, terms, 0, "request")
     result = _run(service, token, csrf, scope, cmd, terms, 1, "reject")
     assert result["status"] == "requested"
@@ -2091,13 +2096,49 @@ def test_postgres_independent_tenant_writes_and_lock_isolation(economy_database,
     # Same CNPJ/case identity in distinct tenants, deliberately hold tenant A's
     # accounting transaction lock while tenant B completes an actual case write.
     with ThreadPoolExecutor(max_workers=1) as pool:
-        with db.economy(first_scope) as blocked:
+        with db.connection() as writer, db.economy(first_scope) as blocked:
             blocked.lock_accounting_issuance()
+            writer.execute(
+                "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name "
+                "WHERE tenant_id=?", (first_scope.tenant_id,),
+            )
+            with pytest.raises(FiscalValidationError, match="authority is changing"):
+                first_service.read(first_token, first_csrf, first_scope.unit_id, MONTH)
             pending = pool.submit(
                 _run, second_service, second_token, second_csrf, second_scope,
                 second, second_terms, 0, "request",
             )
             assert pending.result(timeout=30)["status"] == "requested"
+    # The reverse direction is also guarded at the database boundary, not
+    # just by cooperative application writers. New rows cannot bypass it.
+    with lifecycle._canonical_guard(db, first_scope.tenant_id):
+        statements = (
+            (
+                "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name "
+                "WHERE tenant_id=?", (first_scope.tenant_id,),
+            ),
+            (
+                "INSERT INTO fm_control_plane_units "
+                "(tenant_id,unit_id,display_name,enabled_environments_json) "
+                "SELECT tenant_id,?,display_name,enabled_environments_json "
+                "FROM fm_control_plane_units WHERE tenant_id=? AND unit_id=?",
+                ("625-05-duplicate-unit", first_scope.tenant_id, first_scope.unit_id),
+            ),
+            (
+                "INSERT INTO fm_configuration_commands "
+                "(tenant_id,unit_id,environment,command_key,fingerprint) VALUES (?,?,?,?,?)",
+                (first_scope.tenant_id, first_scope.unit_id, "homologation", "guard", "test"),
+            ),
+        )
+        for statement, args in statements:
+            with pytest.raises(FiscalValidationError, match="authority is changing"):
+                with db.connection() as writer:
+                    writer.execute(statement, args)
+        with db.connection() as writer:
+            writer.execute(
+                "UPDATE fm_control_plane_fiscal_profiles SET legal_name=legal_name "
+                "WHERE tenant_id=?", (second_scope.tenant_id,),
+            )
     barrier = Barrier(2)
 
     def first_write():
@@ -2177,7 +2218,7 @@ def test_postgres_smaller_t19_bounds_preserve_replay_and_atomicity(
     db = economy_database
     scope, command, terms = _fixture(db, mapping)
     service, token, csrf = _session(db, scope)
-    monkeypatch.setattr(lifecycle, bound, 2)
+    monkeypatch.setattr(lifecycle, bound, 3)
     request = _run(service, token, csrf, scope, command, terms, 0, "request")
     before = service.read(token, csrf, scope.unit_id, MONTH)
     assert "capacity" not in before
@@ -2185,14 +2226,21 @@ def test_postgres_smaller_t19_bounds_preserve_replay_and_atomicity(
     capacity = projected.pop("capacity")
     assert projected == before
     resource = "least_lot_events" if bound == "MAX_EVENTS" else "ledger_scope_events"
-    assert capacity["remaining"][resource] == 0
+    assert capacity["remaining"][resource] == 1
     assert capacity["hard_limits_enforced"] is True
-    assert capacity["unwind_may_be_blocked"] is True
-    assert any(item["resource"] == resource and item["severity"] == "saturated"
+    assert capacity["unwind_may_be_blocked"] is False
+    assert capacity["reserved_for_unwind"]["ledger_scope_events"] == 1
+    assert any(item["resource"] == resource and item["severity"] == "insufficient_headroom"
                for item in capacity["alerts"])
     with pytest.raises(FiscalValidationError, match="prospective .*event bound"):
-        _run(service, token, csrf, scope, command, terms, 1, "cancel")
+        _run(service, token, csrf, scope, command, terms, 1, "transmit")
     assert _run(service, token, csrf, scope, command, terms, 0, "request")["digest"] == (
         request["digest"]
     )
     assert service.read(token, csrf, scope.unit_id, MONTH) == before
+    assert _run(service, token, csrf, scope, command, terms, 1, "cancel")["status"] == (
+        "cancelled"
+    )
+    final = service.read(token, csrf, scope.unit_id, MONTH, include_capacity=True)
+    assert final["ledger"]["event_count"] == 3
+    assert final["capacity"]["reserved_for_unwind"]["ledger_scope_events"] == 0

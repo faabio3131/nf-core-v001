@@ -573,9 +573,9 @@ def _capacity_budget(
             changed_state = journals[lot][0]
         journals[lot] = changed_state, count
     for lot, (state, count) in journals.items():
-        key = ("ledger", lot[0])
-        used[key] = count
-        reserved[key] = (
+        budget_key = ("ledger", lot[0])
+        used[budget_key] = count
+        reserved[budget_key] = (
             case_reserves[lot] if lot in case_reserves else _standalone_exit_slots(state)
         )
     for resource in ("case", "ledger"):

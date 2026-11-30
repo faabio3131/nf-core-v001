@@ -863,7 +863,7 @@ def test_postgres_prospective_new_lot_capacity(economy_database, mapping, monkey
     first, second, third = _federal_seed(
         db, scope, MONTH, [("pis", 100), ("pis", 110), ("pis", 124)],
     )
-    monkeypatch.setattr(ledger, bound, 2)
+    monkeypatch.setattr(ledger, bound, 4 if bound == "MAX_SCAN_EVENTS" else 2)
     with db.economy(scope) as store:
         a = _write(store, scope, proof, context, first)
         assert reconcile(store, BUYER)["lot_count"] == 1
@@ -891,15 +891,15 @@ def test_postgres_existing_lot_at_global_lot_limit(economy_database, mapping, mo
     _, context = historical_issuer_context(db, scope, MONTH)
     first, = _federal_seed(db, scope, MONTH, [("pis", 334)])
     monkeypatch.setattr(ledger, "MAX_LOTS", 1)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 2)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 4)
     with db.economy(scope) as store:
         _write(store, scope, proof, context, first)
         reserve = _event(first, 1, "reserved", Amount(principal_cents=10, selic_cents=1))
         saved = _write(store, scope, proof, context, reserve)
         before = history(store, BUYER, MONTH, first.finding_id)
+        # New reservations cannot consume the exit slots of this exposure.
         with pytest.raises(FiscalValidationError, match="prospective .*event bound"):
-            _write(store, scope, proof, context, _event(first, 2, "released", reserve.amount,
-                                                        reservation_id="request-1"))
+            _write(store, scope, proof, context, _event(first, 2, "reserved", reserve.amount))
         assert history(store, BUYER, MONTH, first.finding_id) == before
         assert _write(store, scope, proof, context, reserve)["digest"] == saved["digest"]
         with pytest.raises(FiscalValidationError, match="request id conflict"):
@@ -910,7 +910,14 @@ def test_postgres_existing_lot_at_global_lot_limit(economy_database, mapping, mo
             _write(store, scope, proof, context, reserve.model_copy(
                 update={"request_id": "stale-new-request"},
             ))
-        assert reconcile(store, BUYER)["event_count"] == 2
+        _write(store, scope, proof, context, _event(
+            first, 2, "released", reserve.amount, reservation_id="request-1",
+        ))
+        _write(store, scope, proof, context, _event(first, 3, "reversed", first.amount))
+        final = reconcile(store, BUYER)
+        assert final["event_count"] == 4
+        assert final["by_tax"]["pis"]["reversed"] == first.amount.model_dump()
+        assert _write(store, scope, proof, context, reserve)["replay"] is True
 
 
 @pytest.mark.parametrize("bound", ["MAX_LOTS", "MAX_SCAN_EVENTS"])
@@ -927,7 +934,7 @@ def test_postgres_prospective_capacity_across_competences(
     second, = _federal_seed(
         db, scope, feb, [("pis", 334)], receipt="capacity-feb", raw=b"capacity-DARF-feb",
     )
-    monkeypatch.setattr(ledger, bound, 1)
+    monkeypatch.setattr(ledger, bound, 2 if bound == "MAX_SCAN_EVENTS" else 1)
     with db.economy(scope) as store:
         _write(store, scope, proof, jan_context, first)
         before = reconcile(store, BUYER)
@@ -937,7 +944,7 @@ def test_postgres_prospective_capacity_across_competences(
         assert store.record(TABLE, journal_id(BUYER, second.finding_id)) is None
         assert reconcile(store, BUYER) == before
     # At the next exact bound both competences remain independently readable.
-    monkeypatch.setattr(ledger, bound, 2)
+    monkeypatch.setattr(ledger, bound, 4 if bound == "MAX_SCAN_EVENTS" else 2)
     with db.economy(scope) as store:
         _write(store, scope, proof, feb_context, second)
         assert reconcile(store, BUYER)["event_count"] == 2
@@ -954,7 +961,7 @@ def test_postgres_last_capacity_slot_is_serialized(economy_database, mapping, mo
     first, second, third = _federal_seed(
         db, scope, MONTH, [("pis", 100), ("pis", 110), ("pis", 124)],
     )
-    monkeypatch.setattr(ledger, bound, 2)
+    monkeypatch.setattr(ledger, bound, 4 if bound == "MAX_SCAN_EVENTS" else 2)
     with db.economy(scope) as store:
         _write(store, scope, proof, context, first)
     barrier = Barrier(2)
@@ -987,7 +994,7 @@ def test_postgres_capacity_slot_released_after_rollback(economy_database, mappin
     _, context = historical_issuer_context(db, scope, MONTH)
     first, second = _federal_seed(db, scope, MONTH, [("pis", 150), ("pis", 184)])
     monkeypatch.setattr(ledger, "MAX_LOTS", 2)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 2)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 4)
     with db.economy(scope) as store:
         _write(store, scope, proof, context, first)
         before = reconcile(store, BUYER)
@@ -1051,12 +1058,15 @@ def test_postgres_per_lot_capacity_preserves_history_and_replay(
     proof = verify_credit_unit(db, scope, BUYER)
     _, context = historical_issuer_context(db, scope, MONTH)
     first, = _federal_seed(db, scope, MONTH, [("pis", 334)])
-    monkeypatch.setattr(ledger, "MAX_EVENTS", 2)
+    monkeypatch.setattr(ledger, "MAX_EVENTS", 4)
     with db.economy(scope) as store:
         _write(store, scope, proof, context, first)
         reserve = _event(first, 1, "reserved", Amount(principal_cents=10, selic_cents=1))
         _write(store, scope, proof, context, reserve)
         before = history(store, BUYER, MONTH, first.finding_id)
+        # Simulate a legacy history admitted before the new policy with an
+        # already-exhausted hard limit. The policy does not rewrite it.
+        monkeypatch.setattr(ledger, "MAX_EVENTS", 2)
         with pytest.raises(FiscalValidationError, match="optimistic version conflict"):
             _write(store, scope, proof, context, _event(first, 2, "released", reserve.amount,
                                                         reservation_id="request-1"))
@@ -1074,7 +1084,7 @@ def test_postgres_last_event_slot_in_distinct_existing_lots(
     _, context = historical_issuer_context(db, scope, MONTH)
     first, second = _federal_seed(db, scope, MONTH, [("pis", 150), ("pis", 184)])
     monkeypatch.setattr(ledger, "MAX_LOTS", 2)
-    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 3)
+    monkeypatch.setattr(ledger, "MAX_SCAN_EVENTS", 6)
     with db.economy(scope) as store:
         for command in (first, second):
             _write(store, scope, proof, context, command)
