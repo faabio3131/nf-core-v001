@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from fastapi.testclient import TestClient
 from test_bling_canonical import mapping as _mapping
 from test_bling_canonical import preparation_database as _preparation_database
@@ -85,7 +84,7 @@ def request_query(kind, external_id, **fields):
     return {"contract_version": CONTRACT, "kind": kind, "external_id": external_id, **fields}
 
 
-def create_fixture_app(db, *, caps=None, exact=True):
+def create_fixture_app(db, *, caps=None, exact=True, secret=SECRET):
     now = datetime.now(UTC)
     capabilities = caps if caps is not None else frozenset({
         FiscalCapability.FISCAL_GOVERNANCE_READ, FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
@@ -97,7 +96,7 @@ def create_fixture_app(db, *, caps=None, exact=True):
         else (HostScopeGrant(),), frozenset(FiscalEnvironment),
     )
     credential = WorkloadCredentialRecord.from_secret(
-        credential_id="sales-fixture", caller=caller, secret=SECRET,
+        credential_id="sales-fixture", caller=caller, secret=secret,
         valid_from=now - timedelta(minutes=1), expires_at=now + timedelta(hours=2),
     )
     path = CanonicalFiscalOperationPath(
@@ -179,7 +178,7 @@ def test_governed_registry_http_and_signed_preparation(sales_setup):
     reviewer = human_client(world, PortalRole.ACCOUNTANT)
     owner = human_client(world, PortalRole.OWNER)
     product = command("product", "external-sku", {"product_id": "p1", "profile_version": 1})
-    assert post(web, PROPOSE, product).status_code == 400
+    assert post(web, PROPOSE, product).status_code == 403
     enable_module(db)
 
     first = post(web, PROPOSE, product, "product")
@@ -216,7 +215,8 @@ def test_governed_registry_http_and_signed_preparation(sales_setup):
     service = command("service", "external-service", SERVICE)
     service_draft = post(web, PROPOSE, service, "service")
     assert service_draft.status_code == 200, service_draft.text
-    assert approve(reviewer, service, service_draft.json(), "approve-service")["state"] == "approved"
+    service_approved = approve(reviewer, service, service_draft.json(), "approve-service")
+    assert service_approved["state"] == "approved"
 
     queried = post(web, QUERY, request_query("policy", "nfce"))
     assert queried.status_code == 200 and queried.json()["policy_sha256"] == policies["nfce"]
@@ -228,7 +228,9 @@ def test_governed_registry_http_and_signed_preparation(sales_setup):
                   | {"ref": ref(product_approved)}],
         "payments": body["payments"], "change_amount": "0.00",
     })
-    changed = review | {"data": review["data"] | {"payments": [{"method": "pix", "amount": "9.00"}]}}
+    changed = review | {
+        "data": review["data"] | {"payments": [{"method": "pix", "amount": "9.00"}]},
+    }
     assert post(web, PROPOSE, changed, "invalid-amount").status_code == 400
     draft_review = post(web, PROPOSE, review, "review")
     assert draft_review.status_code == 200, draft_review.text

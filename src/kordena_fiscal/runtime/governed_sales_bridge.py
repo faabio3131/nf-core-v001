@@ -23,6 +23,7 @@ from .fiscal_runtime import FiscalOperationHandler
 from .governed_sale_review import reference, review_material, sha256, validate_source
 from .sales_governance import (
     CONTRACT,
+    GovernanceModuleDenied,
     GovernedRegistry,
     canonical,
     require_registry_module,
@@ -106,6 +107,8 @@ def build_governed_handlers(
             return dict(result) | {"contract_version": CONTRACT, "review": request["review"]}
         except HTTPException:
             raise
+        except GovernanceModuleDenied as exc:
+            raise HTTPException(403, detail={"code": "FISCAL_GOVERNANCE_MODULE_DENIED"}) from exc
         except (PersistenceConflictError, PersistenceStateError) as exc:
             raise HTTPException(409, detail={"code": "FISCAL_GOVERNANCE_CONFLICT"}) from exc
         except (

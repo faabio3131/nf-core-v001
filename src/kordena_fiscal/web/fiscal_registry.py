@@ -21,6 +21,7 @@ from kordena_fiscal.runtime.sales_governance import (
     CONTRACT,
     MAX_CONTENT,
     NATIVE_HOST,
+    GovernanceModuleDenied,
     GovernedRegistry,
     identifier,
     require_registry_module,
@@ -138,6 +139,8 @@ def create_fiscal_registry_router(
             return JSONResponse(result, headers={"Cache-Control": "no-store"})
         except HTTPException:
             raise
+        except GovernanceModuleDenied as exc:
+            raise HTTPException(403, detail={"code": "FISCAL_GOVERNANCE_MODULE_DENIED"}) from exc
         except (PersistenceConflictError, PersistenceStateError) as exc:
             raise HTTPException(409, detail={"code": "FISCAL_GOVERNANCE_CONFLICT"}) from exc
         except (

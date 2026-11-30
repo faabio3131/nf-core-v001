@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from kordena_fiscal.domain import FiscalDocumentKind, FiscalValidationError
 
 from .governed_sale_review import review_material
+from .native_nfse_policy import current_nfse_policy_metadata
 from .native_sale_policy import load_sale_policy
 from .sales_governance import CONTRACT, GovernedRegistry, identifier
 
@@ -27,6 +28,10 @@ def record_query(reg: GovernedRegistry, request: Mapping[str, Any]) -> dict[str,
         if "version" in request:
             raise FiscalValidationError("policy query returns only current pin")
         model = FiscalDocumentKind(external_id)
+        if model is FiscalDocumentKind.NFSE:
+            return {"contract_version": CONTRACT, "kind": "policy"} | (
+                current_nfse_policy_metadata(os.environ, reg.scope)
+            )
         policy, pin, _raw = load_sale_policy(os.environ, reg.scope, model)
         return {
             "contract_version": CONTRACT, "kind": "policy", "document_kind": model.value,

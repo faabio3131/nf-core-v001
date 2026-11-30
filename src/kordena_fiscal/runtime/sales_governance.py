@@ -111,13 +111,17 @@ def exact_binding(
     return binding.binding_id
 
 
+class GovernanceModuleDenied(FiscalValidationError):
+    """The explicit fiscal module is not enabled for the unit."""
+
+
 def require_registry_module(uow: FiscalUnitOfWork, scope: ExecutionScope) -> None:
     """Explicit per-unit fiscal module entitlement; no consumer plan inference."""
     bindings = uow.commercial.list_module_bindings(
         tenant_id=scope.tenant_id, unit_id=scope.unit_id, environment=scope.environment,
     )
     if not any(binding.module_id == MODULE_ID and binding.enabled for binding in bindings):
-        raise FiscalValidationError("fiscal governance module unavailable")
+        raise GovernanceModuleDenied("fiscal governance module unavailable")
 
 
 def _bounded_text(value: Any, limit: int) -> str:
