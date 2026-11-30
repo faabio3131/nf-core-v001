@@ -17,7 +17,7 @@ MAX_LOTS = 1000
 MAX_SCAN_EVENTS = 5000
 Movement = Literal[
     "identified", "reserved", "released", "compensated", "reversed", "compensation_reversed",
-    "restituted", "restitution_reversed",
+    "restituted", "restitution_reversed", "selic_revalued", "selic_residue_disposed",
 ]
 Account = Literal["available", "reserved", "compensated", "reversed", "restituted"]
 ACCOUNTS: tuple[Account, ...] = ("available", "reserved", "compensated", "reversed", "restituted")
@@ -88,6 +88,11 @@ class State:
     reservations: dict[str, Amount] = field(default_factory=dict)
     compensations: dict[str, Compensation] = field(default_factory=dict)
     seen: set[str] = field(default_factory=set)
+    revalued: bool = False
+    settlement_sources: dict[str, tuple[int, str]] = field(default_factory=dict)
+    # Exact reversed settlement IDs since the last lot valuation. A reserve
+    # may contain both current-basis value and several historical restorations.
+    restored_reservations: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def projection(self) -> dict[str, Any]:
         self.check()
@@ -106,6 +111,26 @@ class State:
         }
 
     def check(self) -> None:
+        restored_seen: set[str] = set()
+        for reservation, restored_ids in self.restored_reservations.items():
+            reserved = self.reservations.get(reservation)
+            if reserved is None or not restored_ids:
+                raise FiscalValidationError("restored reservation provenance mismatch")
+            restored = ZERO
+            for settlement in restored_ids:
+                prior = self.compensations.get(settlement)
+                if (
+                    settlement in restored_seen or prior is None or not prior.reversed
+                    or prior.reservation != reservation or settlement not in self.settlement_sources
+                ):
+                    raise FiscalValidationError("restored reservation provenance mismatch")
+                restored_seen.add(settlement)
+                restored = add(restored, prior.amount)
+            if (
+                restored.principal_cents > reserved.principal_cents
+                or restored.selic_cents > reserved.selic_cents
+            ):
+                raise FiscalValidationError("restored reservation provenance mismatch")
         for component in ("principal_cents", "selic_cents"):
             if sum(getattr(value, component) for value in self.balances.values()) != getattr(
                 self.original, component
@@ -133,6 +158,8 @@ def transition(state: State, command: Command) -> list[dict[str, Any]]:
     if amount.total <= 0:
         raise FiscalValidationError("ledger movement must be positive")
     movement = command.movement
+    if movement in {"selic_revalued", "selic_residue_disposed"}:
+        raise FiscalValidationError("SELIC movement requires authenticated valuation basis")
     # Conservative internal gate only. No legal proportionality is inferred:
     # T19 must apply the reviewed rule before any real fiscal compensation.
     if movement in {"reserved", "compensated", "restituted"} and amount.principal_cents == 0:
@@ -197,15 +224,26 @@ def transition(state: State, command: Command) -> list[dict[str, Any]]:
     elif movement in {"released", "compensated", "restituted"}:
         assert reservation is not None
         state.reservations[reservation] = subtract(state.reservations[reservation], amount)
+        # A later partial consumption does not identify which restored cents
+        # moved. Discard the derived attribution rather than invent a split.
+        state.restored_reservations.pop(reservation, None)
         if movement != "released":
             state.compensations[command.request_id] = Compensation(
                 reservation, amount, destination=destination
+            )
+            state.settlement_sources[command.request_id] = (
+                command.recovery_version, command.recovery_digest,
             )
     elif movement in {"compensation_reversed", "restitution_reversed"}:
         assert compensation is not None
         old = state.compensations[compensation]
         state.reservations[old.reservation] = add(state.reservations[old.reservation], amount)
         old.reversed = True
+        if compensation in state.settlement_sources:
+            restored = state.restored_reservations.get(old.reservation, ())
+            state.restored_reservations[old.reservation] = (*restored, compensation)
+        else:
+            state.restored_reservations.pop(old.reservation, None)
 
     if source != "origin":
         state.balances[source] = after_source

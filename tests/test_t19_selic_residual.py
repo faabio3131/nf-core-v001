@@ -1,13 +1,17 @@
 """T19 fixed-basis SELIC residual policy; no external services."""
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
 from kordena_fiscal.domain import FiscalValidationError
 from kordena_fiscal.tax.credit_ledger import Amount, subtract
 from kordena_fiscal.tax.selic_residual import require_selic_reservation, selic_reconciliation
-from kordena_fiscal.tax.tax_recovery import federal_interest, federal_interest_from_memory
+from kordena_fiscal.tax.tax_recovery import (
+    federal_interest,
+    federal_interest_from_memory,
+    legacy_t19_v1_interest,
+)
 
 PAYMENT = date(2026, 1, 20)
 VALUATION = date(2026, 11, 24)
@@ -171,3 +175,21 @@ def test_three_partitions_preserve_components_and_block_incompatible_final_reser
                 assert available.selic_cents + accepted_selic == original.selic_cents
                 if available.principal_cents == 0:
                     assert available.selic_cents == 0
+
+
+@pytest.mark.parametrize("which", ["payment", "valuation", "both"])
+def test_selic_requires_exact_dates(which):
+    payment = datetime(2026, 1, 20) if which in {"payment", "both"} else PAYMENT
+    valuation = datetime(2026, 11, 24) if which in {"valuation", "both"} else VALUATION
+    with pytest.raises(FiscalValidationError, match="invalid recovery principal or dates"):
+        federal_interest(334, payment, valuation)
+    with pytest.raises(FiscalValidationError, match="invalid recovery principal or dates"):
+        federal_interest_from_memory(334, payment, valuation, [])
+
+
+def test_v1_basis_is_independent_of_current_table(monkeypatch):
+    expected = federal_interest(334, PAYMENT, VALUATION)
+    assert expected is not None
+    monkeypatch.setattr("kordena_fiscal.tax.tax_recovery.monthly_selic", lambda: {})
+    assert federal_interest(334, PAYMENT, VALUATION) is None
+    assert legacy_t19_v1_interest(334, PAYMENT, VALUATION) == expected

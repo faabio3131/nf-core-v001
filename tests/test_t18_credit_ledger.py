@@ -502,7 +502,10 @@ def test_postgres_forged_postings_fail_closed_on_replay(economy_database, mappin
             reconcile(store, BUYER)
 
 
-def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, version=1):
+def _federal_seed(
+    db, scope, period, claims, *, receipt="receipt-1", raw=None, version=1, as_of=TODAY,
+    paid_on=None,
+):
     """Import authentic-shaped synthetic T15/T16/T17 through their real services.
 
     claims: ordered (tax, principal) pairs, one distinct purchase per pair.
@@ -524,18 +527,20 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
                 allocation["declared_cents"] = 0
     source["controls"][2]["declared_principal_cents"] = 3600
     payment = source["payments"][0]
+    if paid_on is not None:
+        payment["paid_on"] = paid_on.isoformat()
     payment["issuer_cnpj"] = BUYER.value
     payment["allocations"]["icms"] = 3600
     payment["principal_cents"] = sum(payment["allocations"].values()) + 100
     if raw is not None:
         source["artifacts"][3].update(evidence(raw))
 
-    data = batch(tax=claims[0][0], period=period)
+    data = batch(tax=claims[0][0], period=period, as_of=as_of)
     data["rules"] = []
     data["purchases"] = []
     data["books"]["complete_taxes"] = sorted({tax for tax, _ in claims})
     for number, (tax, _) in enumerate(claims, 1):
-        one = batch(tax=tax, period=period)
+        one = batch(tax=tax, period=period, as_of=as_of)
         if not any(rule["tax"] == tax for rule in data["rules"]):
             rule = one["rules"][0]
             rule["citation"]["review_reference"] = f"synthetic-{tax}"
@@ -551,7 +556,7 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
         data["purchases"].append(purchase)
     bind_book(data)
     facts = Batch.model_validate(data)
-    rows = detect(facts, BUYER, context, TODAY)["findings"]
+    rows = detect(facts, BUYER, context, as_of)["findings"]
     assert len(rows) == len(claims)
     amounts = {
         tax: [principal for name, principal in claims if name == tax]
@@ -561,9 +566,9 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
     with db.economy(scope) as store:
         prior = import_month(
             store, BUYER, period, version, Month.model_validate(source),
-            context=context, as_of=TODAY,
+            context=context, as_of=as_of,
         )
-        t16 = import_credits(store, BUYER, period, version, facts, context=context, as_of=TODAY)
+        t16 = import_credits(store, BUYER, period, version, facts, context=context, as_of=as_of)
         digest = t16["snapshot_digest"]
         reviewed, commands = [], []
         paid_on = date.fromisoformat(payment["paid_on"])
@@ -574,7 +579,7 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
             principal = amounts[tax].pop(0)
             originally_due = payment["allocations"][tax]
             reviewed.append(_review(
-                facts, row, digest, principal_cents=principal,
+                facts, row, digest, as_of=as_of, principal_cents=principal,
                 modality="federal_undue_payment", receipt_id=receipt,
                 anchor=paid_on.isoformat(), ordinary_deadline=deadline.isoformat(),
                 federal_correction={
@@ -586,7 +591,7 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
                     "corrected_due_cents": originally_due - totals[tax],
                 },
             ))
-            interest = federal_interest(principal, paid_on, TODAY)
+            interest = federal_interest(principal, paid_on, as_of)
             assert interest is not None
             commands.append(_cmd(
                 principal=principal, selic=interest[0],
@@ -596,7 +601,7 @@ def _federal_seed(db, scope, period, claims, *, receipt="receipt-1", raw=None, v
         result = import_recovery(
             store, BUYER, period, version,
             _bundle(facts, reviewed, digest, t16_version=version),
-            context=context, as_of=TODAY,
+            context=context, as_of=as_of,
         )
     assert result["status_counts"] == {"potential": len(claims)}
     return [
@@ -1095,3 +1100,111 @@ def test_postgres_last_event_slot_in_distinct_existing_lots(
         for command, committed in zip((first, second), results, strict=True):
             events = history(store, BUYER, MONTH, command.finding_id)["events"]
             assert len(events) == 1 + int(committed)
+
+
+def test_postgres_mixed_reservation_restoration_reconciles_exact_historical_slice(
+    economy_database, mapping, monkeypatch,
+):
+    from kordena_fiscal.tax import tax_recovery
+
+    db = economy_database
+    scope = _setup(db, mapping, BUYER)
+    _, context = historical_issuer_context(db, scope, MONTH)
+    proof = verify_credit_unit(db, scope, BUYER)
+    first, = _federal_seed(db, scope, MONTH, [("pis", 334)])
+    paid = Amount(principal_cents=100, selic_cents=11)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, first)
+        _write(store, scope, proof, context, _event(first, 1, "reserved"))
+        _write(store, scope, proof, context, _event(
+            first, 2, "compensated", paid, reservation_id="request-1",
+        ))
+    day = date(2026, 12, 1)
+    rates = tax_recovery.monthly_selic() | {"2026-11-01": 100}
+    monkeypatch.setattr(tax_recovery, "monthly_selic", lambda: rates)
+    monkeypatch.setattr(tax_recovery, "TABLE_VALUATION_MONTH", day)
+    monkeypatch.setattr(tax_recovery, "TABLE_VERSION", "synthetic-test-december-2026")
+    current, = _federal_seed(db, scope, MONTH, [("pis", 334)], version=2, as_of=day)
+    key = journal_id(BUYER, first.finding_id)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, _event(
+            current, 3, "selic_revalued", Amount(principal_cents=0, selic_cents=2),
+        ), day)
+        _write(store, scope, proof, context, _event(
+            current, 4, "compensation_reversed", paid, compensation_id="request-2",
+        ), day)
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        assert state.restored_reservations == {"request-1": ("request-2",)}
+        assert state.reservations["request-1"] == Amount(principal_cents=334, selic_cents=39)
+        old_digests = [row["digest"] for row in rows]
+        adjustment = _event(
+            current, 5, "selic_revalued", Amount(principal_cents=0, selic_cents=1),
+        )
+        result = _write(store, scope, proof, context, adjustment, day)
+        assert result["version"] == 6
+        assert _write(store, scope, proof, context, adjustment, day)["replay"]
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        assert [row["digest"] for row in rows[:-1]] == old_digests
+        assert state.reservations["request-1"] == current.amount
+        assert state.original == current.amount
+        assert state.compensations["request-2"].amount == paid
+        assert state.compensations["request-2"].reversed
+        assert not state.restored_reservations
+        assert state.balances["compensated"] == Amount(principal_cents=0, selic_cents=0)
+    monkeypatch.setattr(tax_recovery, "monthly_selic", lambda: {})
+    with db.economy(scope) as store:
+        state, _ = ledger._replay(store, BUYER, MONTH, key)
+        assert state.reservations["request-1"] == current.amount
+
+
+def test_postgres_restore_payment_month_settlement_without_rate_memory(
+    economy_database, mapping, monkeypatch,
+):
+    db = economy_database
+    scope = _setup(db, mapping, BUYER)
+    _, context = historical_issuer_context(db, scope, MONTH)
+    proof = verify_credit_unit(db, scope, BUYER)
+    payment = date(2026, 2, 20)
+    old_day = date(2026, 2, 25)
+    day = date(2026, 4, 1)
+    first, = _federal_seed(
+        db, scope, MONTH, [("pis", 200)], as_of=old_day, paid_on=payment,
+    )
+    paid = Amount(principal_cents=100, selic_cents=0)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, first, old_day)
+        _write(store, scope, proof, context, _event(first, 1, "reserved"), old_day)
+        _write(store, scope, proof, context, _event(
+            first, 2, "compensated", paid, reservation_id="request-1",
+        ), old_day)
+        origin = ledger._historical_source(store, BUYER, MONTH, first)
+        assert origin.rate_memory == [] and origin.amount.selic_cents == 0
+    current, = _federal_seed(
+        db, scope, MONTH, [("pis", 200)], version=2, as_of=day, paid_on=payment,
+    )
+    expected = federal_interest(100, payment, day)
+    assert expected is not None and expected[0] * 2 == current.amount.selic_cents
+    slice_interest = expected[0]
+    key = journal_id(BUYER, first.finding_id)
+    delta = Amount(principal_cents=0, selic_cents=slice_interest)
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, _event(current, 3, "selic_revalued", delta), day)
+        _write(store, scope, proof, context, _event(
+            current, 4, "compensation_reversed", paid, compensation_id="request-2",
+        ), day)
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        digests = [row["digest"] for row in rows]
+        assert state.restored_reservations == {"request-1": ("request-2",)}
+        adjustment = _event(current, 5, "selic_revalued", delta)
+        _write(store, scope, proof, context, adjustment, day)
+        assert _write(store, scope, proof, context, adjustment, day)["replay"]
+        state, rows = ledger._replay(store, BUYER, MONTH, key)
+        assert [row["digest"] for row in rows[:-1]] == digests
+        assert state.original == current.amount
+        assert state.reservations["request-1"] == current.amount
+        assert state.compensations["request-2"].amount == paid
+        assert state.compensations["request-2"].reversed
+    monkeypatch.setattr("kordena_fiscal.tax.tax_recovery.monthly_selic", lambda: {})
+    with db.economy(scope) as store:
+        state, _ = ledger._replay(store, BUYER, MONTH, key)
+        assert state.original == current.amount

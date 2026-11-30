@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -47,6 +48,11 @@ from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASES,
     managed_request_identity,
     validate_managed_command,
+)
+from kordena_fiscal.tax.selic_revaluation import (
+    ValuationBasis,
+    apply_monthly_adjustment,
+    apply_terminal_residue,
 )
 from kordena_fiscal.tax.tax_recovery import (
     SCHEMA as RECOVERY_SCHEMA,
@@ -248,7 +254,7 @@ def _verified_source(
     command: Command,
     context: IssuerContext,
     as_of: date,
-) -> tuple[SourceLot, list[dict[str, Any]]]:
+) -> tuple[SourceLot, VerifiedRecoveryBundle]:
     if command.competence != period.isoformat():
         raise FiscalValidationError("T17 source binding mismatch")
     bundle = verify_recovery_bundle(
@@ -257,7 +263,7 @@ def _verified_source(
     matches = [item for item in bundle.findings if item["finding_id"] == command.finding_id]
     if len(matches) != 1:
         raise FiscalValidationError("T17 finding missing or ambiguous")
-    return _candidate(issuer, matches[0], command.tax, as_of.isoformat()), bundle.findings
+    return _candidate(issuer, matches[0], command.tax, as_of.isoformat()), bundle
 
 
 def _lot_binding(command: Command) -> tuple[str, str, str]:
@@ -293,6 +299,61 @@ def _historical_source(
     if len(matches) != 1:
         raise FiscalValidationError("historical ledger finding missing or ambiguous")
     return _candidate(issuer, matches[0], command.tax, row["content"]["as_of"])
+
+
+def _valuation_basis(source: SourceLot) -> ValuationBasis:
+    if source.modality != "federal_undue_payment":
+        raise FiscalValidationError("SELIC movement requires federal undue payment")
+    return ValuationBasis(date.fromisoformat(source.as_of), source.amount, source.rate_memory)
+
+
+def _restored_bases(
+    state: State, prior: SourceLot, lookup: Callable[[tuple[int, str]], SourceLot],
+) -> dict[str, ValuationBasis]:
+    result = {}
+    for settlements in state.restored_reservations.values():
+        for settlement in settlements:
+            binding = state.settlement_sources[settlement]
+            source = lookup(binding)
+            if source.fiscal_identity != prior.fiscal_identity:
+                raise FiscalValidationError("restored reservation fiscal identity changed")
+            result[settlement] = _valuation_basis(source)
+    return result
+
+
+def _restored_bases_for_store(
+    store: EconomyStore, issuer: Cnpj, period: date, state: State,
+    command: Command, prior: SourceLot,
+) -> dict[str, ValuationBasis]:
+    def lookup(binding: tuple[int, str]) -> SourceLot:
+        return _historical_source(store, issuer, period, command.model_copy(update={
+            "recovery_version": binding[0], "recovery_digest": binding[1],
+        }))
+    return _restored_bases(state, prior, lookup)
+
+
+def _apply_valuation(
+    state: State, command: Command, prior: SourceLot, current: SourceLot,
+    *, reopened: Mapping[str, ValuationBasis] | None = None,
+) -> list[dict[str, Any]]:
+    if prior.fiscal_identity != current.fiscal_identity:
+        raise FiscalValidationError("ledger fiscal identity cannot change")
+    if command.movement == "selic_revalued":
+        return apply_monthly_adjustment(
+            state, command, date.fromisoformat(prior.anchor),
+            _valuation_basis(prior), _valuation_basis(current), reopened=reopened,
+        )
+    return apply_terminal_residue(
+        state, command, date.fromisoformat(prior.anchor), _valuation_basis(prior),
+    )
+
+
+def _same_booked_basis(prior: SourceLot, current: SourceLot) -> bool:
+    return (
+        prior.amount == current.amount and prior.fiscal_identity == current.fiscal_identity
+        and prior.rate_memory == current.rate_memory
+        and prior.as_of[:7] == current.as_of[:7]
+    )
 
 
 def _replay(
@@ -339,12 +400,21 @@ def _replay(
         if binding is None:
             binding = _lot_binding(command)
         source = _source_binding(command)
-        if command.movement in {"identified", "reserved", "compensated"}:
+        if command.movement in {"identified", "reserved", "compensated", "selic_revalued"}:
             if source not in verified_sources:
                 verified_sources[source] = _historical_source(store, issuer, period, command)
-            expected = command.amount if command.movement == "identified" else state.original
             verified = verified_sources[source]
-            if verified.amount != expected or verified.as_of != event_date.isoformat():
+            expected = command.amount if command.movement == "identified" else state.original
+            prior_basis = verified_sources.get(previous_source) if previous_source else None
+            amount_valid = (
+                command.movement == "selic_revalued"
+                or (
+                    state.revalued and prior_basis is not None
+                    and _same_booked_basis(prior_basis, verified)
+                )
+                or (not state.revalued and verified.amount == expected)
+            )
+            if not amount_valid or verified.as_of != event_date.isoformat():
                 raise FiscalValidationError(
                     "historical ledger amount or cutoff differs from source"
                 )
@@ -354,7 +424,19 @@ def _replay(
                 raise FiscalValidationError("ledger fiscal identity cannot change")
         elif previous_source != source:
             raise FiscalValidationError("unwinding movement must retain last source binding")
-        postings = transition(state, command)
+        if command.movement in {"selic_revalued", "selic_residue_disposed"}:
+            if previous_source is None or previous_source not in verified_sources:
+                raise FiscalValidationError("prior SELIC valuation basis missing")
+            prior = verified_sources[previous_source]
+            reopened = (
+                _restored_bases(state, prior, verified_sources.__getitem__)
+                if command.movement == "selic_revalued" else None
+            )
+            postings = _apply_valuation(
+                state, command, prior, verified_sources[source], reopened=reopened,
+            )
+        else:
+            postings = transition(state, command)
         if postings != content["postings"] or state.projection() != content["balances"]:
             raise FiscalValidationError("ledger postings or balance projection mismatch")
         previous = row["digest"]
@@ -415,16 +497,65 @@ def _require_write_capacity(
         raise FiscalValidationError("prospective case reconciliation event bound exceeded")
 
 
+def _guard_closed_federal_lot(
+    issuer: Cnpj, initial: Command, original: SourceLot,
+    candidate: dict[str, Any] | None, bundle: VerifiedRecoveryBundle, as_of: str,
+) -> None:
+    """Keep settled cents historical without authorizing receipt reallocation."""
+    if candidate is not None and candidate["status"] == "potential":
+        updated = _candidate(issuer, candidate, initial.tax, as_of)
+        if (
+            updated.amount.principal_cents != original.amount.principal_cents
+            or updated.fiscal_identity != original.fiscal_identity
+        ):
+            raise FiscalValidationError("closed ledger lot changed principal or fiscal identity")
+        return
+
+    # A closed finding need not still be eligible. Any reviewed replacement
+    # claim must preserve its exact original identity and principal.
+    claim = next((
+        reviewed.claim for reviewed in bundle.facts.claims
+        if reviewed.claim.finding_id == initial.finding_id
+    ), None)
+    if claim is not None:
+        correction = claim.federal_correction
+        if (
+            claim.tax != initial.tax
+            or claim.principal_cents != original.amount.principal_cents
+            or claim.modality != original.modality
+            or claim.anchor != original.anchor or claim.receipt_id != original.receipt_id
+            or correction is None or correction.payment_sha256 != original.payment_sha256
+        ):
+            raise FiscalValidationError("closed ledger lot changed principal or fiscal identity")
+    # Do not silently free a receipt allocation merely because the old
+    # finding disappeared or became ineligible. Require proof if it overlaps.
+    for item in bundle.findings:
+        if item["status"] != "potential" or item["tax"] != initial.tax:
+            continue
+        payment = item.get("payment") or {}
+        if (
+            item.get("receipt_id") != original.receipt_id
+            and payment.get("sha256") != original.payment_sha256
+        ):
+            continue
+        old_payment = (candidate or {}).get("payment") or {}
+        if (
+            claim is None or old_payment.get("receipt_id") != original.receipt_id
+            or old_payment.get("sha256") != original.payment_sha256
+        ):
+            raise FiscalValidationError("closed ledger receipt allocation requires reconciliation")
+
+
 def _guard_existing_lots(
     store: EconomyStore,
     issuer: Cnpj,
     period: date,
     command: Command,
     current: SourceLot,
-    findings: list[dict[str, Any]],
+    bundle: VerifiedRecoveryBundle,
 ) -> None:
-    """Prevent reallocation of an active lot and reuse of a federal payment."""
-    candidates = {item["finding_id"]: item for item in findings}
+    """Prevent reallocation of a booked lot and reuse of a federal payment."""
+    candidates = {item["finding_id"]: item for item in bundle.findings}
     ids = store.credit_journal_ids(
         issuer, None if current.receipt_id is not None else period, limit=MAX_LOTS + 1
     )
@@ -461,16 +592,26 @@ def _guard_existing_lots(
             ):
                 raise FiscalValidationError("federal receipt already attributed to another period")
             continue
-        # Every active lot of this tax must still correspond to exactly one
-        # unchanged candidate in the current complete T17 recomputation.
         candidate = candidates.get(initial.finding_id)
+        if (
+            original.modality == "federal_undue_payment"
+            and not state.balances["available"].total
+            and not state.balances["reserved"].total
+        ):
+            _guard_closed_federal_lot(
+                issuer, initial, original, candidate, bundle, current.as_of,
+            )
+            continue
+        # An open lot still needs the exact current valuation and fiscal identity.
         if candidate is None or candidate["status"] != "potential":
             raise FiscalValidationError("active ledger lot absent from current T17")
         updated = _candidate(issuer, candidate, command.tax, current.as_of)
-        if (
-            updated.amount != state.original
-            or updated.fiscal_identity != original.fiscal_identity
-        ):
+        last = Command.model_validate(rows[-1]["content"]["reviewed"]["command"])
+        booked = _historical_source(store, issuer, other_period, last) if state.revalued else None
+        amount_changed = (
+            not _same_booked_basis(booked, updated) if booked else updated.amount != state.original
+        )
+        if amount_changed or updated.fiscal_identity != original.fiscal_identity:
             raise FiscalValidationError("active ledger lot changed in current T17")
 
 
@@ -543,24 +684,52 @@ def _post_movement(
         if _lot_binding(last) != _lot_binding(command):
             raise FiscalValidationError("ledger lot identity cannot change")
         if (
-            command.movement not in {"identified", "reserved", "compensated"}
+            command.movement not in {"identified", "reserved", "compensated", "selic_revalued"}
             and _source_binding(last) != _source_binding(command)
         ):
             raise FiscalValidationError("unwinding movement must retain last source binding")
         if as_of < date.fromisoformat(history[-1]["content"]["as_of"]):
             raise FiscalValidationError("ledger event date moved backwards")
-    if command.movement in {"identified", "reserved", "compensated"}:
-        current, findings = _verified_source(store, issuer, period, command, context, as_of)
+    prior_source: SourceLot | None = None
+    current: SourceLot | None
+    if history:
+        last = Command.model_validate(history[-1]["content"]["reviewed"]["command"])
+        prior_source = _historical_source(store, issuer, period, last)
+    if command.movement in {"identified", "reserved", "compensated", "selic_revalued"}:
+        current, bundle = _verified_source(store, issuer, period, command, context, as_of)
         expected = command.amount if command.movement == "identified" else state.original
-        if current.amount != expected:
+        amount_valid = (
+            command.movement == "selic_revalued"
+            or (
+                state.revalued and prior_source is not None
+                and _same_booked_basis(prior_source, current)
+            )
+            or (not state.revalued and current.amount == expected)
+        )
+        if not amount_valid:
             raise FiscalValidationError("ledger identification differs from current T17 amount")
         if history:
             first = Command.model_validate(history[0]["content"]["reviewed"]["command"])
             original = _historical_source(store, issuer, period, first)
             if original.fiscal_identity != current.fiscal_identity:
                 raise FiscalValidationError("ledger fiscal identity cannot change")
-        _guard_existing_lots(store, issuer, period, command, current, findings)
-    postings = transition(state, command)
+        if command.movement != "selic_revalued":
+            _guard_existing_lots(store, issuer, period, command, current, bundle)
+        else:
+            if verified is not None:
+                _reconcile_verified(store, issuer, verified)
+    else:
+        current = prior_source
+    if command.movement in {"selic_revalued", "selic_residue_disposed"}:
+        if prior_source is None or current is None:
+            raise FiscalValidationError("prior SELIC valuation basis missing")
+        restored = (
+            _restored_bases_for_store(store, issuer, period, state, command, prior_source)
+            if command.movement == "selic_revalued" else None
+        )
+        postings = _apply_valuation(state, command, prior_source, current, reopened=restored)
+    else:
+        postings = transition(state, command)
     version = len(history) + 1
     projection = state.projection()
     digest = store.append_snapshot(
