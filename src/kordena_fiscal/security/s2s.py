@@ -454,7 +454,9 @@ class S2SAuthorizer:
                 for grant in identity.scope_grants
             )
         ):
-            self._deny(caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied")
+            self._deny(
+                caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied",
+            )
             raise WorkloadAuthorizationError("exact homologation sales scope is required")
         if not any(grant.allows(host_scope) for grant in identity.scope_grants):
             self._deny(caller, host_scope, capability, correlation, now, "scope_denied")

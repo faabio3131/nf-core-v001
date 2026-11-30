@@ -34,8 +34,8 @@ from kordena_fiscal.security.s2s import (
     WorkloadAuthenticator,
     WorkloadCredentialRecord,
 )
-from kordena_fiscal.xml.official_nfe_schema import OfficialNfeEnvelopeValidator
 from kordena_fiscal.web import create_app
+from kordena_fiscal.xml.official_nfe_schema import OfficialNfeEnvelopeValidator
 
 SECRET = "synthetic-" + "s" * 40
 HOST = "fm.vendedor-ia"
