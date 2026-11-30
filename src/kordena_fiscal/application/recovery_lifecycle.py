@@ -21,6 +21,7 @@ from kordena_fiscal.application.credit_ledger import (
     ReviewedMovement,
     _guard_existing_lots,
     _historical_source,
+    _ledger_limits,
     _ledger_reader,
     _post_movement,
     _reconcile_verified,
@@ -74,6 +75,7 @@ from kordena_fiscal.tax.credit_ledger import (
 from kordena_fiscal.tax.historical_audit import IssuerContext, closed_months
 from kordena_fiscal.tax.recovery_lifecycle import (
     MAX_CASE_EVENTS,
+    MAX_CASE_MOVEMENTS,
     MAX_CASE_SCAN_EVENTS,
     MAX_CASES,
     SCHEMA_V2,
@@ -114,6 +116,7 @@ def _case_history(
 
 
 def _verified_scope(store: EconomyStore, issuer: Cnpj) -> VerifiedRecoveryScope:
+    _scope(store)
     return _verify_managed_scope(
         store, issuer, max_cases=MAX_CASES, max_case_events=MAX_CASE_EVENTS,
         max_case_scan_events=MAX_CASE_SCAN_EVENTS, max_lots=MAX_LOTS,
@@ -359,12 +362,62 @@ def _apply(
         }
 
 
-def report(store: EconomyStore, issuer: Cnpj, today: date) -> dict[str, Any]:
+def _capacity_summary(verified: VerifiedRecoveryScope) -> dict[str, Any]:
+    """Read-only headroom under the exact same limits as the append guards.
+
+    A warning is not permission to post and never enlarges an immutable bound.
+    The smallest remaining history is reported conservatively: some other
+    lots/cases may still have room even when this one is saturated.
+    """
+    lots, events, scan = _ledger_limits(
+        max_lots=MAX_LOTS, max_events=MAX_EVENTS, max_scan_events=MAX_SCAN_EVENTS,
+    )
+    journal_sizes = [len(rows) for _, rows in verified.journals.values()]
+    case_sizes = [len(rows) for rows, _ in verified.cases]
+    remaining = {
+        "new_lots": lots - len(journal_sizes),
+        "ledger_scope_events": scan - sum(journal_sizes),
+        "least_lot_events": events - max(journal_sizes, default=0),
+        "new_cases": MAX_CASES - len(case_sizes),
+        "case_scope_events": MAX_CASE_SCAN_EVENTS - sum(case_sizes),
+        "least_case_events": MAX_CASE_EVENTS - max(case_sizes, default=0),
+    }
+    required = {
+        "new_lots": 1, "ledger_scope_events": MAX_CASE_MOVEMENTS,
+        "least_lot_events": MAX_CASE_MOVEMENTS, "new_cases": 1,
+        "case_scope_events": 1, "least_case_events": 1,
+    }
+    alerts = [
+        {
+            "resource": name, "remaining": value, "required_for_plan": required[name],
+            "severity": "saturated" if value == 0 else "insufficient_headroom",
+        }
+        for name, value in remaining.items() if value < required[name]
+    ]
+    return {
+        "remaining": remaining, "alerts": alerts,
+        "max_managed_postings_per_event": MAX_CASE_MOVEMENTS,
+        "hard_limits_enforced": True,
+        "unwind_may_be_blocked": any(
+            remaining[name] < required[name]
+            for name in ("ledger_scope_events", "least_lot_events",
+                         "case_scope_events", "least_case_events")
+        ),
+        "simulation_only": True,
+    }
+
+
+def report(
+    store: EconomyStore, issuer: Cnpj, today: date, *, include_capacity: bool = False,
+) -> dict[str, Any]:
     """Case and ledger reconciliation, with explicit overdue/follow-up alerts."""
     _scope(store)
     store.lock_accounting_issuance()
     verified = _verified_scope(store, issuer)
-    return _report_verified(store, issuer, today, verified)
+    result = _report_verified(store, issuer, today, verified)
+    if include_capacity:
+        result["capacity"] = _capacity_summary(verified)
+    return result
 
 
 def _report_verified(
@@ -519,6 +572,7 @@ class RecoveryCaseService:
 
     def read(
         self, token: str, csrf: str, unit_id: str, historical_period: date,
+        *, include_capacity: bool = False,
     ) -> dict[str, Any]:
         now = self.clock()
         human = self._authority(token, csrf, unit_id, write=False, now=now)
@@ -538,4 +592,7 @@ class RecoveryCaseService:
                     raise FiscalValidationError("accounting authority changed")
                 # Read historical evidence even if environment is disabled today;
                 # the same scoped permissions and historical identity still apply.
-                return report(store, issuer, now.astimezone(LOCAL).date())
+                return report(
+                    store, issuer, now.astimezone(LOCAL).date(),
+                    include_capacity=include_capacity,
+                )

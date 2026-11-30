@@ -449,6 +449,18 @@ def _ledger_reader() -> LedgerReader:
     return LedgerReader(_replay, _historical_source, journal_id)
 
 
+def _ledger_limits(
+    *, max_lots: int | None = None, max_events: int | None = None,
+    max_scan_events: int | None = None,
+) -> tuple[int, int, int]:
+    """Effective T18 ceilings; callers may narrow but never enlarge them."""
+    return (
+        MAX_LOTS if max_lots is None else min(MAX_LOTS, max_lots),
+        MAX_EVENTS if max_events is None else min(MAX_EVENTS, max_events),
+        MAX_SCAN_EVENTS if max_scan_events is None else min(MAX_SCAN_EVENTS, max_scan_events),
+    )
+
+
 def _verify_managed_scope(
     store: EconomyStore, issuer: Cnpj, *, max_cases: int = MAX_CASES,
     max_case_events: int = MAX_CASE_EVENTS, max_case_scan_events: int = MAX_CASE_SCAN_EVENTS,
@@ -457,13 +469,13 @@ def _verify_managed_scope(
 ) -> VerifiedRecoveryScope:
     _require_scope(store)
     store.lock_accounting_issuance()
+    lot_bound, event_bound, scan_bound = _ledger_limits(
+        max_lots=max_lots, max_events=max_events, max_scan_events=max_scan_events,
+    )
     return verify_scope(
         store, issuer, _ledger_reader(), max_cases=max_cases, max_case_events=max_case_events,
         max_case_scan_events=max_case_scan_events,
-        max_lots=MAX_LOTS if max_lots is None else min(MAX_LOTS, max_lots),
-        max_events=MAX_EVENTS if max_events is None else min(MAX_EVENTS, max_events),
-        max_scan_events=(MAX_SCAN_EVENTS if max_scan_events is None
-                         else min(MAX_SCAN_EVENTS, max_scan_events)),
+        max_lots=lot_bound, max_events=event_bound, max_scan_events=scan_bound,
     )
 
 
@@ -481,10 +493,8 @@ def _require_write_capacity(
     """
     if type(movements) is not int or movements < 1:
         raise FiscalValidationError("invalid prospective ledger movement count")
-    lot_bound = MAX_LOTS if max_lots is None else min(MAX_LOTS, max_lots)
-    event_bound = MAX_EVENTS if max_events is None else min(MAX_EVENTS, max_events)
-    scan_bound = MAX_SCAN_EVENTS if max_scan_events is None else min(
-        MAX_SCAN_EVENTS, max_scan_events,
+    lot_bound, event_bound, scan_bound = _ledger_limits(
+        max_lots=max_lots, max_events=max_events, max_scan_events=max_scan_events,
     )
     journal = verified.journals.get((key, period.isoformat()))
     prior = len(journal[1]) if journal is not None else 0

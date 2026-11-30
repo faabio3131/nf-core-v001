@@ -2180,6 +2180,16 @@ def test_postgres_smaller_t19_bounds_preserve_replay_and_atomicity(
     monkeypatch.setattr(lifecycle, bound, 2)
     request = _run(service, token, csrf, scope, command, terms, 0, "request")
     before = service.read(token, csrf, scope.unit_id, MONTH)
+    assert "capacity" not in before
+    projected = service.read(token, csrf, scope.unit_id, MONTH, include_capacity=True)
+    capacity = projected.pop("capacity")
+    assert projected == before
+    resource = "least_lot_events" if bound == "MAX_EVENTS" else "ledger_scope_events"
+    assert capacity["remaining"][resource] == 0
+    assert capacity["hard_limits_enforced"] is True
+    assert capacity["unwind_may_be_blocked"] is True
+    assert any(item["resource"] == resource and item["severity"] == "saturated"
+               for item in capacity["alerts"])
     with pytest.raises(FiscalValidationError, match="prospective .*event bound"):
         _run(service, token, csrf, scope, command, terms, 1, "cancel")
     assert _run(service, token, csrf, scope, command, terms, 0, "request")["digest"] == (
