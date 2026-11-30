@@ -331,6 +331,8 @@ def create_portal_router(
     *,
     platform_surfaces: tuple[str, ...] = (),
     accounting_dossier_available: bool = False,
+    economy_center_available: bool = False,
+    economy_recovery_available: bool = False,
     certificate_vault: EncryptedA1Vault | None = None,
     mfa: HumanMfaService | None = None,
 ) -> APIRouter:
@@ -535,6 +537,12 @@ def create_portal_router(
         projection["accounting_dossier_available"] = (
             accounting_dossier_available and auth.account.role.value == "accountant"
         )
+        projection["economy_center_available"] = (
+            economy_center_available and PortalPermission.AUDIT_READ in auth.permissions
+        )
+        projection["economy_recovery_available"] = (
+            economy_recovery_available and PortalPermission.AUDIT_READ in auth.permissions
+        )
         available = projection.get("available_surfaces")
         if isinstance(available, (list, tuple)):
             normalized = [
@@ -549,6 +557,8 @@ def create_portal_router(
                 for platform_surface in platform_surfaces:
                     if platform_surface not in normalized:
                         normalized.append(platform_surface)
+            if projection["economy_center_available"] and "fiscal-economy" not in normalized:
+                normalized.append("fiscal-economy")
             projection["available_surfaces"] = normalized
         _safe_payload(projection)
         unit_ids = sorted(auth.account.unit_ids) if auth.account.unit_ids is not None else None
