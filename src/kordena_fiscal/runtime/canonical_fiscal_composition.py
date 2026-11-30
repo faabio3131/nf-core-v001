@@ -490,6 +490,7 @@ def build_runtime_fiscal_handler_factory(
         [FiscalApplicationService], SantanaSimplissHomologationGateway
     ] | None = None,
     sales_preparation_enabled: bool = False,
+    sales_governance_key: bytes | None = None,
 ) -> Any:
     """Register all four canonical operations without granting fiscal readiness.
 
@@ -841,7 +842,13 @@ def build_runtime_fiscal_handler_factory(
             prepared_nfse_query_client=nfse_query_client,
             archive_retention=retention,
         )
-        if sales_preparation_enabled:
+        if sales_governance_key is not None:
+            from .governed_sales_bridge import build_governed_handlers
+
+            handlers.update(build_governed_handlers(
+                application._uow_factory, sales_governance_key,
+            ))
+        elif sales_preparation_enabled:
             from .sales_preparation import build_sales_preparation_handler
 
             handlers["prepareSalesSource"] = build_sales_preparation_handler(

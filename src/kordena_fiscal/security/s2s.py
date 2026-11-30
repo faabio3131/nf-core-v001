@@ -47,6 +47,9 @@ class WebhookSignatureError(S2SSecurityError):
 class FiscalCapability(StrEnum):
     ISSUE = "fiscal.issue"
     SALE_PREPARE = "fiscal.sale.prepare"
+    FISCAL_GOVERNANCE_READ = "fiscal.governance.read"
+    FISCAL_GOVERNANCE_PROPOSE = "fiscal.governance.propose"
+    SALE_GOVERNED_PREPARE = "fiscal.sale.governed.prepare"
     QUERY = "fiscal.query"
     CANCEL = "fiscal.cancel"
     INUTILIZE = "fiscal.inutilize"
@@ -446,7 +449,12 @@ class S2SAuthorizer:
             raise WorkloadAuthorizationError("caller does not have the required capability")
         # The new sales preparation capability is never inherited from ISSUE,
         # a wildcard grant, another product, or a production environment.
-        if capability is FiscalCapability.SALE_PREPARE and (
+        if capability in {
+            FiscalCapability.SALE_PREPARE,
+            FiscalCapability.FISCAL_GOVERNANCE_READ,
+            FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
+            FiscalCapability.SALE_GOVERNED_PREPARE,
+        } and (
             host_scope.namespace.value != "fm.vendedor-ia"
             or environment is not FiscalEnvironment.HOMOLOGATION
             or not any(

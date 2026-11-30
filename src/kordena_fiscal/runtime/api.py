@@ -1172,6 +1172,25 @@ def create_runtime_app(
         if runtime.database is not None else None
     )
 
+    registry_router = None
+    if (
+        os.environ.get("NFCORE_FISCAL_REGISTRY_ENABLED") == "true"
+        or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
+    ):
+        if (
+            resolved.environment.value not in {"development", "test", "staging"}
+            or runtime.database is None or composition is None
+        ):
+            raise RuntimeConfigurationError("Fiscal registry requires non-production durable runtime")
+        from kordena_fiscal.web.fiscal_registry import create_fiscal_registry_router
+
+        from .sales_governance import load_registry_key
+
+        registry_router = create_fiscal_registry_router(
+            runtime.database, composition.human_identity, composition.human_mfa,
+            load_registry_key(os.environ),
+        )
+
     # Fiscal production stays false unless a governed authority is explicitly injected.
     app.mount(
         "/",
@@ -1186,6 +1205,7 @@ def create_runtime_app(
             password_reset_delivery=password_reset_delivery,
             password_reset_completed=commercial_activation_completed,
             portal_executor=portal_executor,
+            fiscal_registry_router=registry_router,
             accounting_dossier_available=dossier_service is not None,
             certificate_vault=certificate_vault,
             iron_a1_database=runtime.database,
@@ -1368,8 +1388,14 @@ def build_entrypoint_fiscal_handler_factory(
     secret authority; no second fiscal service or duplicate provider registry.
     """
     sales_preparation = environ.get("NFCORE_SALES_PREPARATION_ENABLED") == "true"
-    if sales_preparation and settings.environment.value != "staging":
+    governed_sales = environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
+    if (sales_preparation or governed_sales) and settings.environment.value != "staging":
         raise RuntimeConfigurationError("Sales Bridge preparation requires staging runtime")
+    governance_key = None
+    if governed_sales:
+        from .sales_governance import load_registry_key
+
+        governance_key = load_registry_key(environ)
     osasco_requested = bool(environ.get("NFCORE_OSASCO_WCF_CONFIG_PATH", "").strip())
     barueri_requested = bool(environ.get("NFCORE_BARUERI_PMB004_CONFIG_PATH", "").strip())
     guarulhos_requested = bool(environ.get("NFCORE_GUARULHOS_GISS_CONFIG_PATH", "").strip())
@@ -1433,6 +1459,7 @@ def build_entrypoint_fiscal_handler_factory(
             environ, vault=vault,
         ),
         sales_preparation_enabled=sales_preparation,
+        sales_governance_key=governance_key,
     )
     # The shared builder's public annotation is Any, but its closure implements
     # the existing FiscalOperationHandlerFactory contract. Preserve B ownership.

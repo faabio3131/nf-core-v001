@@ -129,6 +129,9 @@ _OPERATION_PATHS: tuple[tuple[str, str, int, bool], ...] = (
     ("/v1/inutilizations", "inutilizeFiscalRange", 202, True),
     ("/v1/issuances", "issueFiscalDocument", 202, True),
     ("/v1/sales/preparations", "prepareSalesSource", 200, True),
+    ("/v1/fiscal-registry/records/query", "readGovernedFiscalRecord", 200, False),
+    ("/v1/fiscal-registry/records/proposals", "proposeGovernedFiscalRecord", 200, True),
+    ("/v1/sales/governed-preparations", "prepareGovernedSalesSource", 200, True),
     ("/v1/queries", "queryFiscalDocument", 200, False),
     ("/v1/reconciliations", "reconcileFiscalOperation", 200, True),
 )
@@ -288,6 +291,7 @@ def create_app(
     cognitive_router: APIRouter | None = None,
     command_commercial_router: APIRouter | None = None,
     command_operational_usage_router: APIRouter | None = None,
+    fiscal_registry_router: APIRouter | None = None,
 ) -> FastAPI:
     """Create the web adapter without granting fiscal authority by default."""
 
@@ -390,6 +394,9 @@ def create_app(
         vault=certificate_vault, allowed_origin=iron_a1_allowed_origin,
         context_from_request=lambda request: _context(request, idempotency_required=False),
     ))
+
+    if fiscal_registry_router is not None:
+        app.include_router(fiscal_registry_router)
 
     if human_identity is not None:
         app.include_router(

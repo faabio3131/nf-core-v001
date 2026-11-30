@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from test_sales_source_preparation import sales_setup as _sales_setup
 from test_bling_canonical import mapping as _mapping
 from test_bling_canonical import preparation_database as _preparation_database
 from test_bling_canonical import signing_material as _signing_material
+from test_sales_source_preparation import sales_setup as _sales_setup
 
 from kordena_fiscal.domain import (
     FiscalAccountBinding,

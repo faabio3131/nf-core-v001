@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -107,6 +107,7 @@ def _scoped_sale_operation(
     idempotency_key: str | None,
     review_only: bool = False,
     bridge_source: Mapping[str, Any] | None = None,
+    governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
 ) -> Mapping[str, Any]:
     """Shared preparation only, entered after a verified authority boundary."""
     try:
@@ -187,6 +188,8 @@ def _scoped_sale_operation(
                     or scope.environment not in registration.enabled_environments
                 ):
                     raise FiscalValidationError("Unit is not enabled")
+                if governance_guard is not None:
+                    governance_guard(uow)
                 original = uow.commercial.reserve_configuration_command(
                     scope, command_keys[0], fingerprint,
                 )
@@ -425,6 +428,8 @@ def _scoped_sale_operation(
         certificate = vault.resolve(scope=scope, issuer_cnpj=issuer.cnpj.value) if vault else None
 
         def commit(uow: FiscalUnitOfWork, persisted_id: str) -> None:
+            if governance_guard is not None:
+                governance_guard(uow)
             for key in command_keys:
                 uow.commercial.reserve_configuration_command(scope, key, fingerprint)
                 uow.commercial.complete_configuration_command(

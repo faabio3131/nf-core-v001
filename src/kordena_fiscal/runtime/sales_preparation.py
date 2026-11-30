@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any
@@ -14,7 +14,7 @@ from fastapi import HTTPException
 
 from kordena_fiscal.control_plane.service import ControlPlaneNotFoundError
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
-from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 from kordena_fiscal.web.native_sale_preparation import _scoped_sale_operation
 
 from .fiscal_runtime import FiscalOperationHandler
@@ -42,7 +42,11 @@ def _id(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch("[A-Za-z0-9_-]{1,128}", value) is not None
 
 
-def build_sales_preparation_handler(factory: FiscalUnitOfWorkFactory) -> FiscalOperationHandler:
+def build_sales_preparation_handler(
+    factory: FiscalUnitOfWorkFactory,
+    *,
+    governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
+) -> FiscalOperationHandler:
     """Opt-in canonical handler. Bridge executor verifies the external scope.
 
     Scope is the *mapped fiscal* scope, never copied from a consumer body.
@@ -117,6 +121,7 @@ def build_sales_preparation_handler(factory: FiscalUnitOfWorkFactory) -> FiscalO
                 idempotency_key=key, bridge_source={
                     **source, **jurisdiction, "contract_version": CONTRACT,
                 },
+                governance_guard=governance_guard,
             )
             return {
                 "contract_version": CONTRACT,
