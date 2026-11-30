@@ -1,7 +1,7 @@
 "use strict";
 
 /** @typedef {{tenant_id:string, role:string, unit_ids:string[]|null, platform_admin:boolean, permissions:string[], supported_documents:string[], projection:Record<string, unknown>}} BootstrapState */
-/** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean}} ApiOptions */
+/** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean, isCurrent?:()=>boolean}} ApiOptions */
 
 const navigation = [
   { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"]] },
@@ -2011,7 +2011,12 @@ async function api(path, options = {}) {
     };
     const code = detail && typeof detail === "object" && typeof detail.code === "string" ? detail.code : "";
     if (code === "STEP_UP_REQUIRED" && !options.stepUpRetried) {
-      if (await requestStepUp()) return api(path, {...options, stepUpRetried: true});
+      if (await requestStepUp()) {
+        if (options.isCurrent && !options.isCurrent()) {
+          throw new Error("A seleção mudou. Consulte novamente antes de continuar.");
+        }
+        return api(path, {...options, stepUpRetried: true});
+      }
       if (path.endsWith("/accounting-dossier/candidates")) {
         throw Object.assign(new Error("Confirmação de segurança cancelada."), {status:403, body});
       }
@@ -5809,10 +5814,11 @@ function economyLine(parent, value, className = "") {
   return line;
 }
 
-/** @param {string} path @param {Record<string,unknown>} body */
-function economyRequest(path, body) {
+/** @param {string} path @param {Record<string,unknown>} body @param {()=>boolean} [isCurrent] */
+function economyRequest(path, body, isCurrent) {
   return api("/v1/portal/cognitive/economy/" + path, {
     method: "POST", headers: {"X-CSRF-Token": csrfToken()}, body: JSON.stringify(body),
+    isCurrent,
   });
 }
 
@@ -5992,6 +5998,15 @@ function appendRecoveryLedger(parent, scope) {
         economyLine(output, "Atenção: " + data.capacity.alerts.length +
           " alerta(s) de capacidade no escopo completo. Consulte as margens antes de novas operações.", "form-error");
       }
+      if (data.selic_reconciliation.length) {
+        economyLine(output, "Diagnóstico de conciliação SELIC", "economy-subtitle");
+        for (const item of data.selic_reconciliation) {
+          economyLine(output, String(item.tax).toUpperCase() + " · diferença diagnosticada " +
+            economyMoney(item.signed_residual_cents) + " · " +
+            (item.status === "balanced" ? "conciliado" : "revisão necessária") +
+            " · Não é crédito adicional.");
+        }
+      }
       economyLine(output, "Movimentações e casos de recuperação", "economy-subtitle");
       for (const lot of data.lots) {
         const detail = document.createElement("details"), summary = document.createElement("summary");
@@ -6009,6 +6024,8 @@ function appendRecoveryLedger(parent, scope) {
         summary.textContent = (item.kind === "restitution" ? "Restituição" : "Compensação") +
           " · " + label(item.status) + " · Caso " + item.case_id.slice(0, 12);
         detail.append(summary);
+        if (item.alert) economyLine(detail, "Prazo: " + item.alert.days_remaining +
+          " dia(s) restantes · " + (item.alert.severity === "overdue" ? "vencido" : "atenção"));
         for (const event of item.events) economyLine(detail, "v" + event.version + " · " +
           label(event.action) + " · SHA-256 " + event.digest);
         output.append(detail);
@@ -6034,15 +6051,17 @@ function appendDossierLibrary(parent, scope) {
   const active = () => library.isConnected && scope.unit_id === selectedFiscalUnit &&
     scope.environment === selectedFiscalEnvironment && scope.competence === economyMonth + "-01";
   let generation = 0;
-  /** @param {number} offset */
-  async function load(offset) {
+  /** @param {number} offset @param {string} [successMessage] */
+  async function load(offset, successMessage) {
     const request = ++generation;
     refresh.disabled = true; results.replaceChildren();
     feedback.textContent = "Consultando arquivos vinculados à sessão…";
     try {
-      const report = await economyRequest("accounting-dossier/library", {...scope, offset});
+      const report = await economyRequest("accounting-dossier/library", {...scope, offset},
+        () => active() && request === generation);
       if (!active() || request !== generation) return;
-      feedback.textContent = report.items.length ? "Dossiês localizados no recorte." : "Nenhum dossiê arquivado.";
+      feedback.textContent = successMessage || (report.items.length ?
+        "Dossiês localizados no recorte." : "Nenhum dossiê arquivado.");
       for (const item of report.items) {
         const card = document.createElement("section"); card.className = "economy-card";
         economyLine(card, "Dossiê " + item.dossier_id.slice(-12) + " · v" + item.version +
@@ -6078,7 +6097,7 @@ function appendDossierLibrary(parent, scope) {
         preview.addEventListener("click", async () => {
           busy(true); detail.replaceChildren(); message.textContent = "Verificando o arquivo original…";
           try {
-            const view = await economyRequest("accounting-dossier/library/preview", selection);
+            const view = await economyRequest("accounting-dossier/library/preview", selection, stillCurrent);
             if (!stillCurrent()) return;
             if (view.digest !== selection.digest || view.credit_recognized !== false) {
               throw new Error("Arquivo incompatível com a seleção.");
@@ -6132,13 +6151,12 @@ function appendDossierLibrary(parent, scope) {
           busy(true); message.textContent = "Registrando exclusão lógica…";
           try {
             const result = await economyRequest("accounting-dossier/library/exclude",
-              {...selection, reason:reason.value.trim()});
+              {...selection, reason:reason.value.trim()}, stillCurrent);
             if (!stillCurrent()) return;
             if (result.excluded !== true || result.archive_preserved !== true) {
               throw new Error("Exclusão não confirmada.");
             }
-            await load(offset);
-            if (active()) feedback.textContent = "Exclusão lógica registrada. Evidência original preservada.";
+            await load(offset, "Exclusão lógica registrada. Evidência original preservada.");
           } catch (error) { if (stillCurrent()) message.textContent = errorMessage(error); }
           finally { busy(false); }
         });

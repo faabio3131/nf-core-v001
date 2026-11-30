@@ -80,6 +80,7 @@ _SURFACE_PERMISSIONS: dict[str, PortalPermission] = {
     "environments": PortalPermission.CONFIGURATION_WRITE,
     "capabilities": PortalPermission.PORTAL_READ,
     "tax-reform": PortalPermission.PORTAL_READ,
+    "fiscal-economy": PortalPermission.AUDIT_READ,
     "certificates": PortalPermission.CERTIFICATE_MANAGE,
     "providers": PortalPermission.INTEGRATION_MANAGE,
     "webhooks": PortalPermission.INTEGRATION_MANAGE,
@@ -577,7 +578,7 @@ def create_portal_router(
     @router.get("/surfaces/{surface_id}")
     async def surface(surface_id: str, request: Request) -> dict[str, Any]:
         permission = _SURFACE_PERMISSIONS.get(surface_id)
-        if permission is None:
+        if permission is None or (surface_id == "fiscal-economy" and not economy_center_available):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail={"code": "UNKNOWN_PORTAL_SURFACE", "message": "Unknown portal surface"},
@@ -603,7 +604,7 @@ def create_portal_router(
                 },
             ) from exc
         projected_rows = require_executor().surface(
-            surface_id=surface_id,
+            surface_id="tax-reform" if surface_id == "fiscal-economy" else surface_id,
             authority=auth,
             unit_id=unit_id,
             environment=environment,

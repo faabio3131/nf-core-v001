@@ -607,7 +607,7 @@ class EconomyStore:
         """Bounded archive listing from the same T01 scope and existing FK."""
         self._require_active()
         self._text(actor, "dossier actor")
-        if type(offset) is not int or not 0 <= offset <= 10000:
+        if type(offset) is not int or not 0 <= offset <= 10000 or offset % 50:
             raise FiscalValidationError("invalid dossier page")
         rows = self._conn.execute(
             """SELECT to_jsonb(d) FROM fm_economy_dossiers d
