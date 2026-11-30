@@ -1,0 +1,476 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NFCore fiscal governance extension",
+    "version": "1.0.0",
+    "description": "Opt-in, homologation-only integration; no production issuance."
+  },
+  "paths": {
+    "/v1/fiscal-registry/records/query": {
+      "post": {
+        "operationId": "readGovernedFiscalRecord",
+        "security": [
+          {
+            "workloadBearer": []
+          }
+        ],
+        "x-fiscal-capability": "fiscal.governance.read",
+        "x-host": "fm.vendedor-ia",
+        "x-environment": "homologation",
+        "parameters": [
+          {
+            "name": "X-FM-Workload-Credential-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Host-Namespace",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Unit-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Environment",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "sales-governance.schema.json#/$defs/query"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped receipt; not issuance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "sales-governance.schema.json#/$defs/queryReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "401": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "403": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "409": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "413": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "503": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          }
+        }
+      }
+    },
+    "/v1/fiscal-registry/records/proposals": {
+      "post": {
+        "operationId": "proposeGovernedFiscalRecord",
+        "security": [
+          {
+            "workloadBearer": []
+          }
+        ],
+        "x-fiscal-capability": "fiscal.governance.propose",
+        "x-host": "fm.vendedor-ia",
+        "x-environment": "homologation",
+        "parameters": [
+          {
+            "name": "X-FM-Workload-Credential-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Host-Namespace",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Unit-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Environment",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "sales-governance.schema.json#/$defs/proposal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped receipt; not issuance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "sales-governance.schema.json#/$defs/recordReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "401": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "403": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "409": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "413": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "503": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          }
+        }
+      }
+    },
+    "/v1/sales/governed-preparations": {
+      "post": {
+        "operationId": "prepareGovernedSalesSource",
+        "security": [
+          {
+            "workloadBearer": []
+          }
+        ],
+        "x-fiscal-capability": "fiscal.sale.governed.prepare",
+        "x-host": "fm.vendedor-ia",
+        "x-environment": "homologation",
+        "parameters": [
+          {
+            "name": "X-FM-Workload-Credential-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Host-Namespace",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Tenant-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Unit-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-FM-Environment",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "sales-governance.schema.json#/$defs/preparation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped receipt; not issuance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "sales-governance.schema.json#/$defs/prepared"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "401": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "403": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "409": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "413": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "503": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          }
+        }
+      }
+    },
+    "/v1/portal/fiscal-registry/query": {
+      "post": {
+        "operationId": "queryHumanFiscalRegistry",
+        "security": [
+          {
+            "humanSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "sales-governance.schema.json#/$defs/adminQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped receipt; not issuance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "sales-governance.schema.json#/$defs/adminQueryReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "401": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "403": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "409": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "413": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "503": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          }
+        }
+      }
+    },
+    "/v1/portal/fiscal-registry/change": {
+      "post": {
+        "operationId": "changeHumanFiscalRegistry",
+        "security": [
+          {
+            "humanSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "sales-governance.schema.json#/$defs/adminChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped receipt; not issuance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "sales-governance.schema.json#/$defs/adminReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "401": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "403": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "409": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "413": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          },
+          "503": {
+            "description": "Blocked or unavailable; no fiscal transmission"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "workloadBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "humanSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "nfcore_session"
+      }
+    }
+  }
+}

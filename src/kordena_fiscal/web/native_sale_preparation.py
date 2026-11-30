@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -77,7 +77,39 @@ def native_sale_operation(
     idempotency_key: str | None,
     review_only: bool = False,
 ) -> Mapping[str, Any]:
-    """Same session, scope, policy, numbering, A1 and archive as existing issuance."""
+    """Preserve the human Portal authority; no S2S identity masquerades as human."""
+    try:
+        unit = payload.get("unit_id")
+        if not isinstance(unit, str) or not unit.strip():
+            raise FiscalValidationError("Fiscal unit required")
+        authority.assert_permission(PortalPermission.DOCUMENT_ISSUE, unit_id=unit)
+        scope = ExecutionScope(
+            authority.tenant_id, unit, FiscalEnvironment.HOMOLOGATION,
+            "native-sale", host_namespace="fm-nfcore",
+        )
+    except HumanAuthorizationError as exc:
+        raise HTTPException(403, detail={"code": "NATIVE_SALE_UNIT_FORBIDDEN"}) from exc
+    except FiscalValidationError as exc:
+        raise HTTPException(
+            400, detail={"code": "NATIVE_SALE_INVALID_FACTS_OR_CONFIGURATION"}
+        ) from exc
+    return _scoped_sale_operation(
+        factory=factory, scope=scope, payload=payload,
+        idempotency_key=idempotency_key, review_only=review_only,
+    )
+
+
+def _scoped_sale_operation(
+    *,
+    factory: FiscalUnitOfWorkFactory,
+    scope: ExecutionScope,
+    payload: Mapping[str, Any],
+    idempotency_key: str | None,
+    review_only: bool = False,
+    bridge_source: Mapping[str, Any] | None = None,
+    governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
+) -> Mapping[str, Any]:
+    """Shared preparation only, entered after a verified authority boundary."""
     try:
         required = {"unit_id", "environment", "document_kind"}
         if not review_only:
@@ -92,22 +124,20 @@ def native_sale_operation(
             }
         if set(payload) != required:
             raise FiscalValidationError("Unknown or missing sale fields")
-        unit = payload["unit_id"]
-        if not isinstance(unit, str) or not unit.strip():
-            raise FiscalValidationError("Fiscal unit required")
-        authority.assert_permission(PortalPermission.DOCUMENT_ISSUE, unit_id=unit)
-        if payload["environment"] != "homologation":
-            raise FiscalValidationError("Only homologation is configured")
+        unit = scope.unit_id
+        if (
+            payload["unit_id"] != unit
+            or payload["environment"] != scope.environment.value
+            or scope.environment is not FiscalEnvironment.HOMOLOGATION
+        ):
+            raise FiscalValidationError("Only authorized homologation scope is configured")
+        if bridge_source is not None and (
+            review_only or scope.host_namespace != "fm.vendedor-ia"
+        ):
+            raise FiscalValidationError("Invalid sales Bridge preparation authority")
         kind = FiscalDocumentKind(payload["document_kind"])
         if kind not in {FiscalDocumentKind.NFE, FiscalDocumentKind.NFCE}:
             raise FiscalValidationError("Sale requires NF-e or NFC-e")
-        scope = ExecutionScope(
-            authority.tenant_id,
-            unit,
-            FiscalEnvironment.HOMOLOGATION,
-            "native-sale",
-            host_namespace="fm-nfcore",
-        )
         now = datetime.now(UTC)
         issued = now if review_only else datetime.fromisoformat(payload["issued_at"])
         if issued.tzinfo is None or issued > now:
@@ -123,24 +153,43 @@ def native_sale_operation(
             json.dumps([*scope.identity_material, kind.value, source]).encode()
         ).hexdigest()
         document_id = "native-sale-" + identity[:40]
-        fingerprint = hashlib.sha256(
-            json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
-        command_keys = (
-            "native-sale-source:" + identity,
-            "native-sale-command:" + hashlib.sha256((idempotency_key or "").encode()).hexdigest(),
+        fingerprint_material = (
+            dict(payload) if bridge_source is None
+            else {"payload": dict(payload), "bridge_source": dict(bridge_source)}
         )
+        fingerprint = hashlib.sha256(
+            json.dumps(fingerprint_material, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        if bridge_source is None:
+            command_keys = (
+                "native-sale-source:" + identity,
+                "native-sale-command:"
+                + hashlib.sha256((idempotency_key or "").encode()).hexdigest(),
+            )
+        else:
+            # One external commercial source, not one source per document model.
+            # All facts/model changes conflict with the immutable reservation.
+            source_identity = hashlib.sha256(
+                json.dumps([*scope.identity_material, source]).encode()
+            ).hexdigest()
+            command_keys = (
+                "bridge-sale-source:" + source_identity,
+                "bridge-sale-command:"
+                + hashlib.sha256((idempotency_key or "").encode()).hexdigest(),
+            )
         # Check durable replay before loading today's policy or A1. The original
         # facts remain authoritative after a policy rotation or catalog update.
         # New reservations in this read phase roll back when leaving the UoW.
         if not review_only:
             with factory() as uow:
-                registration = uow.control_plane.get_unit(authority.tenant_id, unit)
+                registration = uow.control_plane.get_unit(scope.tenant_id, unit)
                 if (
                     registration is None
                     or scope.environment not in registration.enabled_environments
                 ):
                     raise FiscalValidationError("Unit is not enabled")
+                if governance_guard is not None:
+                    governance_guard(uow)
                 original = uow.commercial.reserve_configuration_command(
                     scope, command_keys[0], fingerprint,
                 )
@@ -168,7 +217,7 @@ def native_sale_operation(
                     }
         policy, digest, policy_bytes = load_sale_policy(os.environ, scope, kind)
         with factory() as uow:
-            registration = uow.control_plane.get_unit(authority.tenant_id, unit)
+            registration = uow.control_plane.get_unit(scope.tenant_id, unit)
             if registration is None or scope.environment not in registration.enabled_environments:
                 raise FiscalValidationError("Unit is not enabled")
             issuer = uow.control_plane.get_profile(
@@ -196,6 +245,12 @@ def native_sale_operation(
                 ):
                     raise FiscalValidationError("Pinned product profile is unavailable")
                 products[product_id] = product
+        if bridge_source is not None and (
+            issuer.address.jurisdiction.state_code != bridge_source["state_code"]
+            or issuer.address.jurisdiction.municipality_ibge_code
+            != bridge_source["municipality_ibge_code"]
+        ):
+            raise FiscalValidationError("Reviewed issuer jurisdiction differs from source request")
         if issuer.address.jurisdiction.state_code not in (
             {"SP", "MG"}
         ):
@@ -345,7 +400,10 @@ def native_sale_operation(
         document = CanonicalFiscalDocument(
             document_id,
             scope,
-            SourceReference("nfcore-portal-sale", source),
+            SourceReference(
+                "nfcore-portal-sale" if bridge_source is None else "nfcore-bridge-sale",
+                source,
+            ),
             kind,
             issued,
             issuer,
@@ -354,6 +412,14 @@ def native_sale_operation(
             Money(_number(payload["change_amount"], 2)),
             recipient=recipient,
         )
+        if bridge_source is not None:
+            settled = Decimal(bridge_source["amount_minor"]) / Decimal(100)
+            totals = document.totals
+            if (
+                totals.net_amount.amount != settled
+                or totals.payment_amount.amount - totals.change_amount.amount != settled
+            ):
+                raise FiscalValidationError("Fiscal lines and payment must conserve source amount")
         with factory() as uow:
             previous = uow.lifecycle.get(document_id)
             if previous is not None:
@@ -362,6 +428,8 @@ def native_sale_operation(
         certificate = vault.resolve(scope=scope, issuer_cnpj=issuer.cnpj.value) if vault else None
 
         def commit(uow: FiscalUnitOfWork, persisted_id: str) -> None:
+            if governance_guard is not None:
+                governance_guard(uow)
             for key in command_keys:
                 uow.commercial.reserve_configuration_command(scope, key, fingerprint)
                 uow.commercial.complete_configuration_command(

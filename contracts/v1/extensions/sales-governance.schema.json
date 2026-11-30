@@ -1,0 +1,1229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fm:nfcore:sales-governance:v1",
+  "title": "NFCore universal fiscal registry and governed sales integration",
+  "description": "Versioned candidate. Metadata only to S2S; current review verified by NFCore; no issuance authority.",
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenant_id",
+        "unit_id",
+        "snapshot_id",
+        "fingerprint",
+        "amount_minor",
+        "currency"
+      ],
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "unit_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "amount_minor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999999999
+        },
+        "currency": {
+          "const": "BRL"
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "external_id",
+        "version",
+        "pin"
+      ],
+      "properties": {
+        "external_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483646
+        },
+        "pin": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "recipient": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document",
+        "name",
+        "street",
+        "number",
+        "district",
+        "municipality_name",
+        "municipality_ibge_code",
+        "state",
+        "postal_code",
+        "ie_indicator",
+        "final_consumer"
+      ],
+      "properties": {
+        "document": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "street": {
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1
+        },
+        "municipality_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "municipality_ibge_code": {
+          "type": "string",
+          "pattern": "^[0-9]{7}$"
+        },
+        "state": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "postal_code": {
+          "type": "string",
+          "pattern": "^[0-9]{8}$"
+        },
+        "ie_indicator": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            9
+          ]
+        },
+        "final_consumer": {
+          "type": "boolean"
+        },
+        "complement": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state_registration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "profile_version"
+      ],
+      "properties": {
+        "product_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "profile_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483646
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state_code",
+        "municipality_ibge_code",
+        "municipal_service_code",
+        "description",
+        "source_normative",
+        "rule_version",
+        "iss_withheld"
+      ],
+      "properties": {
+        "state_code": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "municipality_ibge_code": {
+          "type": "string",
+          "pattern": "^[0-9]{7}$"
+        },
+        "municipal_service_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "source_normative": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483646
+        },
+        "iss_withheld": {
+          "type": "boolean"
+        },
+        "national_taxation_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nbs_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{9}$"
+        },
+        "municipal_taxation_detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{3}$"
+        }
+      }
+    },
+    "productLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "quantity",
+        "unit_price",
+        "discount",
+        "freight",
+        "other"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/reference"
+        },
+        "quantity": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,4})?$"
+        },
+        "unit_price": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,10})?$"
+        },
+        "discount": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+        },
+        "freight": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+        },
+        "other": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+        },
+        "taxable_quantity": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,4})?$"
+        },
+        "taxable_unit_price": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,10})?$"
+        }
+      },
+      "dependentRequired": {
+        "taxable_quantity": [
+          "taxable_unit_price"
+        ],
+        "taxable_unit_price": [
+          "taxable_quantity"
+        ]
+      }
+    },
+    "review": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "document_kind",
+            "issued_at",
+            "jurisdiction",
+            "policy_sha256",
+            "recipient_ref",
+            "lines",
+            "payments",
+            "change_amount"
+          ],
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/source"
+            },
+            "document_kind": {
+              "enum": [
+                "nfe",
+                "nfce"
+              ]
+            },
+            "issued_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "jurisdiction": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state_code",
+                "municipality_ibge_code"
+              ],
+              "properties": {
+                "state_code": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}$"
+                },
+                "municipality_ibge_code": {
+                  "type": "string",
+                  "pattern": "^[0-9]{7}$"
+                }
+              }
+            },
+            "policy_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "recipient_ref": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/reference"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "$ref": "#/$defs/productLine"
+              }
+            },
+            "payments": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "method",
+                  "amount"
+                ],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                  },
+                  "acquirer_cnpj": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "authorization": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "change_amount": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "document_kind": {
+                    "const": "nfe"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "recipient_ref": {
+                    "$ref": "#/$defs/reference"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "document_kind",
+            "issued_at",
+            "jurisdiction",
+            "policy_sha256",
+            "recipient_ref",
+            "lines",
+            "payments",
+            "change_amount"
+          ],
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/source"
+            },
+            "document_kind": {
+              "const": "nfse"
+            },
+            "issued_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "jurisdiction": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state_code",
+                "municipality_ibge_code"
+              ],
+              "properties": {
+                "state_code": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}$"
+                },
+                "municipality_ibge_code": {
+                  "type": "string",
+                  "pattern": "^[0-9]{7}$"
+                }
+              }
+            },
+            "policy_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "recipient_ref": {
+              "$ref": "#/$defs/reference"
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ref",
+                  "gross_amount"
+                ],
+                "properties": {
+                  "ref": {
+                    "$ref": "#/$defs/reference"
+                  },
+                  "gross_amount": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                  }
+                }
+              }
+            },
+            "payments": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "change_amount": {
+              "const": "0.00"
+            }
+          }
+        }
+      ]
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "kind",
+        "external_id"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-governance/v1"
+        },
+        "kind": {
+          "enum": [
+            "recipient",
+            "product",
+            "service",
+            "review",
+            "policy"
+          ]
+        },
+        "external_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483646
+        }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "kind",
+        "external_id",
+        "expected_version",
+        "action",
+        "data",
+        "evidence",
+        "expires_at"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-governance/v1"
+        },
+        "kind": {
+          "enum": [
+            "recipient",
+            "product",
+            "service",
+            "review"
+          ]
+        },
+        "external_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483646
+        },
+        "action": {
+          "const": "propose"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/recipient"
+            },
+            {
+              "$ref": "#/$defs/product"
+            },
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/review"
+            }
+          ]
+        },
+        "evidence": {
+          "type": "null"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "recipient"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/recipient"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "product"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/product"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "service"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/service"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "review"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/review"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "review"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "external_id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "kind",
+        "external_id",
+        "expected_version",
+        "action",
+        "data",
+        "evidence",
+        "expires_at"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-governance/v1"
+        },
+        "kind": {
+          "enum": [
+            "recipient",
+            "product",
+            "service",
+            "review"
+          ]
+        },
+        "external_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483646
+        },
+        "action": {
+          "enum": [
+            "approve",
+            "reject",
+            "revoke"
+          ]
+        },
+        "data": {
+          "type": "null"
+        },
+        "evidence": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "recordReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "kind",
+        "external_id",
+        "version",
+        "state",
+        "recorded_at",
+        "expires_at",
+        "binding_id",
+        "previous_pin",
+        "pin"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-governance/v1"
+        },
+        "kind": {
+          "enum": [
+            "recipient",
+            "product",
+            "service",
+            "review"
+          ]
+        },
+        "external_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483646
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "approved",
+            "rejected",
+            "revoked"
+          ]
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "previous_pin": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pin": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "policyReceipt": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "contract_version",
+            "kind",
+            "document_kind",
+            "policy_id",
+            "version",
+            "policy_sha256",
+            "issuer_profile_id",
+            "issuer_profile_version",
+            "products"
+          ],
+          "properties": {
+            "contract_version": {
+              "const": "nfcore.sales-governance/v1"
+            },
+            "kind": {
+              "const": "policy"
+            },
+            "document_kind": {
+              "enum": [
+                "nfe",
+                "nfce"
+              ]
+            },
+            "policy_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483646
+            },
+            "policy_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "issuer_profile_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "issuer_profile_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483646
+            },
+            "products": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483646
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "contract_version",
+            "kind",
+            "document_kind",
+            "policy_id",
+            "version",
+            "policy_sha256"
+          ],
+          "properties": {
+            "contract_version": {
+              "const": "nfcore.sales-governance/v1"
+            },
+            "kind": {
+              "const": "policy"
+            },
+            "document_kind": {
+              "const": "nfse"
+            },
+            "policy_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483646
+            },
+            "policy_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "queryReceipt": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/recordReceipt"
+        },
+        {
+          "$ref": "#/$defs/policyReceipt"
+        }
+      ]
+    },
+    "preparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "source",
+        "review"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-governance/v1"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "review": {
+          "$ref": "#/$defs/reference"
+        }
+      }
+    },
+    "prepared": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "source",
+        "document_kind",
+        "document_id",
+        "status",
+        "replay",
+        "environment",
+        "transmitted",
+        "review"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-governance/v1"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "document_kind": {
+          "enum": [
+            "nfe",
+            "nfce"
+          ]
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^native-sale-[a-f0-9]{40}$"
+        },
+        "status": {
+          "enum": [
+            "ready_to_transmit",
+            "transmitting",
+            "authorized",
+            "rejected",
+            "contingency",
+            "contingency_pending",
+            "cancel_requested",
+            "cancelled",
+            "error"
+          ]
+        },
+        "replay": {
+          "type": "boolean"
+        },
+        "environment": {
+          "const": "homologation"
+        },
+        "transmitted": {
+          "const": false
+        },
+        "review": {
+          "$ref": "#/$defs/reference"
+        }
+      }
+    },
+    "adminQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_id",
+        "binding_id",
+        "request"
+      ],
+      "properties": {
+        "unit_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "binding_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/query"
+        }
+      }
+    },
+    "adminChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_id",
+        "binding_id",
+        "request"
+      ],
+      "properties": {
+        "unit_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "binding_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/proposal"
+            },
+            {
+              "$ref": "#/$defs/decision"
+            }
+          ]
+        }
+      }
+    },
+    "adminReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "kind",
+        "external_id",
+        "version",
+        "state",
+        "recorded_at",
+        "expires_at",
+        "binding_id",
+        "previous_pin",
+        "pin",
+        "actor",
+        "evidence"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-governance/v1"
+        },
+        "kind": {
+          "enum": [
+            "recipient",
+            "product",
+            "service",
+            "review"
+          ]
+        },
+        "external_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483646
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "approved",
+            "rejected",
+            "revoked"
+          ]
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "previous_pin": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pin": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/recipient"
+            },
+            {
+              "$ref": "#/$defs/product"
+            },
+            {
+              "$ref": "#/$defs/service"
+            },
+            {
+              "$ref": "#/$defs/review"
+            }
+          ]
+        }
+      }
+    },
+    "adminQueryReceipt": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/adminReceipt"
+        },
+        {
+          "$ref": "#/$defs/policyReceipt"
+        }
+      ]
+    }
+  },
+  "x-http": [
+    {
+      "method": "POST",
+      "path": "/v1/fiscal-registry/records/query",
+      "capability": "fiscal.governance.read",
+      "request_ref": "#/$defs/query",
+      "response_ref": "#/$defs/queryReceipt",
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/fiscal-registry/records/proposals",
+      "capability": "fiscal.governance.propose",
+      "request_ref": "#/$defs/proposal",
+      "response_ref": "#/$defs/recordReceipt",
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sales/governed-preparations",
+      "capability": "fiscal.sale.governed.prepare",
+      "request_ref": "#/$defs/preparation",
+      "response_ref": "#/$defs/prepared",
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/v1/portal/fiscal-registry/query",
+      "authority": "human session + CSRF + MFA + role + unit module",
+      "request_ref": "#/$defs/adminQuery",
+      "response_ref": "#/$defs/adminQueryReceipt",
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/portal/fiscal-registry/change",
+      "authority": "human session + CSRF + MFA + role + unit module",
+      "request_ref": "#/$defs/adminChange",
+      "response_ref": "#/$defs/adminReceipt",
+      "idempotency_required": true
+    }
+  ]
+}
