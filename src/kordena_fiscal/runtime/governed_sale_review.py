@@ -131,7 +131,7 @@ def review_material(
                 raise FiscalValidationError("invalid service review line")
             service = resolve_reference(reg, "service", line["ref"], now)
             gross += _number(line["gross_amount"], 2, positive=True)
-            policy = resolve_national_treatment(os.environ, reg.scope, {
+            service_policy = resolve_national_treatment(os.environ, reg.scope, {
                 "issuer_profile_id": issuer.profile_id,
                 "issuer_profile_version": issuer.version,
                 "issuer_cnpj": issuer.cnpj.value,
@@ -148,9 +148,9 @@ def review_material(
                 "source_normative": service["source_normative"],
                 "rule_version": service["rule_version"],
             }, issued.date(), source_type="nfcore-governed-service", source_id=snapshot_id)
-            if policy is None or policy.digest != pin:
+            if service_policy is None or service_policy.digest != pin:
                 raise PersistenceConflictError("reviewed service policy unavailable")
-            treatment = policy.treatment
+            treatment = service_policy.treatment
             if (
                 now.date() < treatment.effective_from
                 or (treatment.effective_to is not None and now.date() >= treatment.effective_to)

@@ -72,19 +72,24 @@ def digest(value: Any) -> str:
 
 def load_registry_key(environ: Mapping[str, str]) -> bytes:
     path = Path(environ.get("NFCORE_SALES_GOVERNANCE_KEY_FILE", ""))
-    if not path.is_absolute() or path.is_symlink():
-        raise FiscalValidationError("governance key unavailable")
+    if os.name != "posix" or not path.is_absolute() or path.is_symlink():
+        raise FiscalValidationError("governance key unavailable on this runtime")
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+        # Production-like runtime requires POSIX no-follow and owner checks.
+        flags = (
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW") | getattr(os, "O_CLOEXEC")
+            | getattr(os, "O_NONBLOCK")
+        )
+        fd = os.open(path, flags)
         with os.fdopen(fd, "rb") as stream:
             metadata = os.fstat(stream.fileno())
             if (
                 not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o077
-                or metadata.st_nlink != 1 or metadata.st_uid != os.geteuid()
+                or metadata.st_nlink != 1 or metadata.st_uid != getattr(os, "geteuid")()
             ):
                 raise FiscalValidationError("governance key unavailable")
             raw = stream.read(33)
-    except OSError as exc:
+    except (OSError, AttributeError) as exc:
         raise FiscalValidationError("governance key unavailable") from exc
     if len(raw) != 32:
         raise FiscalValidationError("governance key unavailable")

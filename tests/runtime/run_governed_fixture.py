@@ -22,7 +22,6 @@ from pytest import MonkeyPatch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
-
 def main() -> None:
     from test_bling_canonical import mapping, signing_material
     from test_governed_sales_http import (

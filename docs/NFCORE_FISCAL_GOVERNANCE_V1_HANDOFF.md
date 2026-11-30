@@ -34,7 +34,7 @@ Erros sanitizados: 400 FISCAL_GOVERNANCE_INVALID (objeto inválido, cadastro aus
 Executar na raiz do repositório, ambiente de teste isolado, não em staging ou produção:
 ```bash
 python -m pip install -e '.[dev]'
-python -m pytest tests/runtime/test_governed_fiscal_registry.py tests/runtime/test_governed_sales_http.py tests/runtime/test_sales_source_preparation.py -q
+PYTHONPATH=src:tests:tests/runtime python -m pytest tests/runtime/test_governed_fiscal_registry.py tests/runtime/test_governed_sales_http.py tests/runtime/test_sales_source_preparation.py -q
 PYTHONPATH=src python tests/runtime/run_governed_fixture.py --output /tmp/nfcore-governed-fixture.json --port 8765
 ```
 O runner cria base SQLite descartável, perfil e política sintéticos do runtime, A1 sintético de teste com assinatura/XSD reais, binding, módulo, credencial aleatória de workload, sessões de identidades humanas sintéticas e aprovações através das APIs administrativas. O arquivo privado contém headers, URL loopback, refs e payload aprovado produzidos pela própria autoridade (não pins inventados); o consumidor lê esse arquivo local para o E2E real. Não versionar nem transportar o arquivo. O runner não monta handlers ISSUE/RECONCILE nem gateways de transmissão; não usa dados reais. Em outra sessão local, executar o consumidor contra 127.0.0.1; verificar recibo, replay e negação de fingerprint/pin alterado. O teste parametriza SQLite/PostgreSQL (CI fornece NFCORE_TEST_POSTGRES_DSN isolado). E2E cruzado efetivo ainda pertence à etapa coordenada, não se confunde com estes testes.
