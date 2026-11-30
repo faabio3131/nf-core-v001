@@ -489,6 +489,7 @@ def build_runtime_fiscal_handler_factory(
     santana_port_builder: Callable[
         [FiscalApplicationService], SantanaSimplissHomologationGateway
     ] | None = None,
+    sales_preparation_enabled: bool = False,
 ) -> Any:
     """Register all four canonical operations without granting fiscal readiness.
 
@@ -840,6 +841,12 @@ def build_runtime_fiscal_handler_factory(
             prepared_nfse_query_client=nfse_query_client,
             archive_retention=retention,
         )
+        if sales_preparation_enabled:
+            from .sales_preparation import build_sales_preparation_handler
+
+            handlers["prepareSalesSource"] = build_sales_preparation_handler(
+                application._uow_factory,
+            )
         if national_adapter is not None and certificate_vault is not None:
             national_handlers = build_national_event_handlers(
                 application=application,

@@ -1367,6 +1367,9 @@ def build_entrypoint_fiscal_handler_factory(
     Optional on-host Osasco contracts never activate without a scoped
     secret authority; no second fiscal service or duplicate provider registry.
     """
+    sales_preparation = environ.get("NFCORE_SALES_PREPARATION_ENABLED") == "true"
+    if sales_preparation and settings.environment.value != "staging":
+        raise RuntimeConfigurationError("Sales Bridge preparation requires staging runtime")
     osasco_requested = bool(environ.get("NFCORE_OSASCO_WCF_CONFIG_PATH", "").strip())
     barueri_requested = bool(environ.get("NFCORE_BARUERI_PMB004_CONFIG_PATH", "").strip())
     guarulhos_requested = bool(environ.get("NFCORE_GUARULHOS_GISS_CONFIG_PATH", "").strip())
@@ -1429,6 +1432,7 @@ def build_entrypoint_fiscal_handler_factory(
         santana_port_builder=build_santana_port_builder_from_environ(
             environ, vault=vault,
         ),
+        sales_preparation_enabled=sales_preparation,
     )
     # The shared builder's public annotation is Any, but its closure implements
     # the existing FiscalOperationHandlerFactory contract. Preserve B ownership.

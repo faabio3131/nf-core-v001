@@ -91,6 +91,7 @@ _CAPABILITY_BY_OPERATION: dict[str, FiscalCapability] = {
     "queryCapabilities": FiscalCapability.CAPABILITIES_READ,
     "inutilizeFiscalRange": FiscalCapability.INUTILIZE,
     "issueFiscalDocument": FiscalCapability.ISSUE,
+    "prepareSalesSource": FiscalCapability.SALE_PREPARE,
     "queryFiscalDocument": FiscalCapability.QUERY,
     "reconcileFiscalOperation": FiscalCapability.RECONCILE,
     "prepareIronA1Delegation": FiscalCapability.CERTIFICATE_DELEGATE,
@@ -126,6 +127,7 @@ _BRIDGE_STATUS_BY_OPERATION: dict[str, int] = {
     "queryCapabilities": 200,
     "inutilizeFiscalRange": 202,
     "issueFiscalDocument": 202,
+    "prepareSalesSource": 200,
     "queryFiscalDocument": 200,
     "reconcileFiscalOperation": 200,
 }
@@ -346,6 +348,23 @@ class CanonicalBridgeRequestExecutor:
                 "Bridge authority is not a canonical authorized fiscal request",
                 authorized.correlation_id,
             )
+        if operation_id == "prepareSalesSource":
+            source = payload.get("source")
+            host_scope = authority.host_scope
+            if (
+                authority.capability is not FiscalCapability.SALE_PREPARE
+                or host_scope is None
+                or authority.scope.host_namespace != "fm.vendedor-ia"
+                or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
+                or not isinstance(source, dict)
+                or source.get("tenant_id") != host_scope.tenant_id
+                or source.get("unit_id") != host_scope.unit_id
+            ):
+                raise HttpContractError(
+                    403, "SALES_PREPARATION_SCOPE_DENIED",
+                    "Source scope must match authorized host tenant and unit",
+                    authorized.correlation_id,
+                )
         try:
             body = self._path.execute(
                 operation_id=operation_id,
@@ -358,6 +377,17 @@ class CanonicalBridgeRequestExecutor:
                 503,
                 "FISCAL_RUNTIME_NOT_READY",
                 "Canonical fiscal execution dependency is not configured",
+                authorized.correlation_id,
+            ) from exc
+        except HTTPException as exc:
+            # Only the dedicated sales preparation adapter uses controlled
+            # HTTP errors; preserve the Bridge correlation/error envelope.
+            if operation_id != "prepareSalesSource":
+                raise
+            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            code = detail.get("code", "SALES_PREPARATION_BLOCKED")
+            raise HttpContractError(
+                exc.status_code, str(code), "Sales preparation blocked",
                 authorized.correlation_id,
             ) from exc
         except FiscalValidationError as exc:
@@ -422,6 +452,8 @@ class CanonicalPortalOperationExecutor:
         payload: Mapping[str, Any],
         idempotency_key: str | None,
     ) -> Mapping[str, Any]:
+        if operation_id == "prepareSalesSource":
+            raise HTTPException(403, detail={"code": "S2S_SALES_PREPARATION_REQUIRED"})
         unit_id = payload.get("unit_id")
         if not isinstance(unit_id, str) or not unit_id.strip():
             raise HTTPException(

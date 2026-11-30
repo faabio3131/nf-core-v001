@@ -128,6 +128,7 @@ _OPERATION_PATHS: tuple[tuple[str, str, int, bool], ...] = (
     ("/v1/capabilities/query", "queryCapabilities", 200, False),
     ("/v1/inutilizations", "inutilizeFiscalRange", 202, True),
     ("/v1/issuances", "issueFiscalDocument", 202, True),
+    ("/v1/sales/preparations", "prepareSalesSource", 200, True),
     ("/v1/queries", "queryFiscalDocument", 200, False),
     ("/v1/reconciliations", "reconcileFiscalOperation", 200, True),
 )
