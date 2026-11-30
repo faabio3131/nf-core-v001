@@ -576,7 +576,9 @@ def create_cognitive_router(
         except HumanIdentityError:
             raise _bad("RECOVERY_SCOPE_FORBIDDEN", "Escopo não autorizado.", 403) from None
         except (FiscalValidationError, ValueError, KeyError, TypeError):
-            raise _bad("RECOVERY_EVIDENCE_INVALID", "Confira as fontes e o escopo fiscal.", 409) from None
+            raise _bad(
+                "RECOVERY_EVIDENCE_INVALID", "Confira as fontes e o escopo fiscal.", 409,
+            ) from None
 
     @router.post("/economy/accounting-dossier/library")
     async def dossier_library(
@@ -622,7 +624,9 @@ def create_cognitive_router(
         if isinstance(value, bytes):
             return Response(
                 value, media_type="application/zip",
-                headers=headers | {"Content-Disposition": 'attachment; filename="nfcore-dossie.zip"'},
+                headers=headers | {
+                    "Content-Disposition": 'attachment; filename="nfcore-dossie.zip"',
+                },
             )
         return JSONResponse(value, headers=headers)
 

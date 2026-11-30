@@ -724,9 +724,9 @@ class RecoveryCaseService:
                         else:
                             result["findings_status"] = "reviewed"
                             result["findings"] = _portal_amounts([
-                                {key: row[key] for key in (
-                                    "finding_id", "tax", "status", "modality", "principal_cents",
-                                    "adjustment_cents", "estimated_cents",
+                                {key: row.get(key) for key in (
+                                    "finding_id", "tax", "status", "reason", "modality",
+                                    "principal_cents", "adjustment_cents", "estimated_cents",
                                 )} for row in bundle.findings
                             ])
                 return result
