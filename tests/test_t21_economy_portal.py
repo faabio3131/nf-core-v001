@@ -6,8 +6,8 @@ from datetime import datetime
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_bling_canonical import mapping  # noqa: F401
-from test_t14_authorized_issuance import economy_database  # noqa: F401
+from test_bling_canonical import mapping as _mapping
+from test_t14_authorized_issuance import economy_database as _economy_database
 from test_t15_historical_audit import MONTH
 from test_t19_recovery_lifecycle import NOW, _fixture, _run, _session
 from test_t20_accounting_dossier import _dossier, _inspect
@@ -16,6 +16,11 @@ from kordena_fiscal.archive.accounting_dossier import digest
 from kordena_fiscal.cognitive import api as cognitive_api
 from kordena_fiscal.cognitive.api import create_cognitive_router
 from kordena_fiscal.web.human_auth import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE
+
+
+# Register the original decorated fixtures for pytest discovery without shadowing imports.
+mapping = _mapping
+economy_database = _economy_database
 
 
 def test_postgres_t21_recovery_and_dossier_library(economy_database, mapping, monkeypatch):
