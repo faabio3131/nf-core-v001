@@ -384,7 +384,7 @@ class CanonicalBridgeRequestExecutor:
             # HTTP errors; preserve the Bridge correlation/error envelope.
             if operation_id != "prepareSalesSource":
                 raise
-            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            detail: dict[str, Any] = exc.detail if isinstance(exc.detail, dict) else {}
             code = detail.get("code", "SALES_PREPARATION_BLOCKED")
             raise HttpContractError(
                 exc.status_code, str(code), "Sales preparation blocked",
