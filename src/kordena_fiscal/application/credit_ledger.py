@@ -838,6 +838,13 @@ def history(
     """Return the complete verified journal, not a best-effort list of movements."""
     _require_scope(store)
     verified = _verify_managed_scope(store, issuer)
+    return _history_verified(issuer, period, finding_id, verified)
+
+
+def _history_verified(
+    issuer: Cnpj, period: date, finding_id: str, verified: VerifiedRecoveryScope,
+) -> dict[str, Any]:
+    """Project one journal from the transaction-local full-scope verification."""
     key = journal_id(issuer, finding_id)
     journal = verified.journals.get((key, period.isoformat()))
     if journal is None:

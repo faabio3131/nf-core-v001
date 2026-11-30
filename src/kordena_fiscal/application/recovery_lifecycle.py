@@ -163,7 +163,12 @@ def _apply(
         # Validate the full issuer scope before either an idempotent response or
         # a mutation; the same lock covers the subsequent atomic case posting.
         verified = _verified_scope(store, issuer)
-        rows, status, settlement = _case_history(store, issuer, key)
+        prior_case = verified.case_histories.get(key)
+        # A missing scoped index entry must still be checked by exact identity;
+        # a malformed row with a foreign issuer must not be treated as absent.
+        rows, status, settlement = (
+            prior_case if prior_case is not None else _case_history(store, issuer, key)
+        )
         for row in rows:
             old = row["content"]["reviewed"]
             if old["event"]["request_id"] == event.request_id:
@@ -202,7 +207,11 @@ def _apply(
                     and other_status not in {"cancelled", "released", "invalidated"}
                 ):
                     raise FiscalValidationError("case target already in use")
-        state, journal = _replay(store, issuer, period, journal_id(issuer, terms.finding_id))
+        lot = journal_id(issuer, terms.finding_id)
+        prior_journal = verified.journals.get((lot, period.isoformat()))
+        state, journal = (
+            prior_journal if prior_journal is not None else _replay(store, issuer, period, lot)
+        )
         if not journal:
             raise FiscalValidationError("identified T18 lot required")
         first = Command.model_validate(journal[0]["content"]["reviewed"]["command"])
@@ -355,6 +364,13 @@ def report(store: EconomyStore, issuer: Cnpj, today: date) -> dict[str, Any]:
     _scope(store)
     store.lock_accounting_issuance()
     verified = _verified_scope(store, issuer)
+    return _report_verified(store, issuer, today, verified)
+
+
+def _report_verified(
+    store: EconomyStore, issuer: Cnpj, today: date, verified: VerifiedRecoveryScope,
+) -> dict[str, Any]:
+    """Project the full proof from this locked transaction, before any mutation."""
     cases = []
     for rows, status in verified.cases:
         last = ReviewedEvent.model_validate(rows[-1]["content"]["reviewed"]).event
