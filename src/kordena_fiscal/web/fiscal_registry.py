@@ -103,15 +103,20 @@ def create_fiscal_registry_router(
                     if not designated:
                         _authorized(auth, PortalPermission.CONFIGURATION_WRITE, unit_id=unit_id)
                     if (
-                        set(command) != {"contract_version", "kind", "external_id"}
-                        or command["contract_version"] != CONTRACT
+                        set(command) not in (
+                            {"contract_version", "kind", "external_id"},
+                            {"contract_version", "kind", "external_id", "version"},
+                        ) or command["contract_version"] != CONTRACT
                     ):
                         raise FiscalValidationError("invalid registry query")
                     if command["kind"] == "policy":
                         result = record_query(reg, command)
                     else:
-                        record, data = reg.current(
-                            identifier(command["kind"]), identifier(command["external_id"]),
+                        kind = identifier(command["kind"])
+                        external_id = identifier(command["external_id"])
+                        record, data = (
+                            reg.historical(kind, external_id, command["version"])
+                            if "version" in command else reg.current(kind, external_id)
                         )
                         result = reg.public(record) | {"data": data}
                 else:

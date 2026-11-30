@@ -1,0 +1,311 @@
+"""HTTP integration against real scoped persistence, review and signed preparation."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from test_bling_canonical import mapping as _mapping
+from test_bling_canonical import preparation_database as _preparation_database
+from test_bling_canonical import signing_material as _signing_material
+from test_sales_source_preparation import HOST, SECRET, _headers
+from test_sales_source_preparation import sales_setup as _sales_setup
+
+from kordena_fiscal.application.service import FiscalApplicationService
+from kordena_fiscal.control_plane.commercial import UnitModuleBinding
+from kordena_fiscal.domain import FiscalEnvironment, HostNamespace
+from kordena_fiscal.runtime.fiscal_runtime import (
+    CanonicalBridgeRequestExecutor,
+    CanonicalBridgeSecurityBoundary,
+    CanonicalFiscalOperationPath,
+)
+from kordena_fiscal.runtime.governed_sales_bridge import build_governed_handlers
+from kordena_fiscal.runtime.sales_governance import CONTRACT, MODULE_ID
+from kordena_fiscal.security.human_identity import (
+    HumanAccount,
+    HumanIdentityService,
+    InMemoryHumanAccountRepository,
+    InMemoryWebSessionRepository,
+    PortalRole,
+    ScryptPasswordHasher,
+)
+from kordena_fiscal.security.human_mfa import HumanMfaService, InMemoryHumanMfaStore
+from kordena_fiscal.security.s2s import (
+    CallerIdentity,
+    FiscalCapability,
+    HostScopeGrant,
+    InMemorySecurityAuditSink,
+    S2SAuthorizer,
+    WorkloadAuthenticator,
+    WorkloadCredentialRecord,
+)
+from kordena_fiscal.web import create_app
+from kordena_fiscal.web.fiscal_registry import create_fiscal_registry_router
+from kordena_fiscal.web.human_auth import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE
+from kordena_fiscal.xml.official_nfe_schema import OfficialNfeEnvelopeValidator
+
+mapping = _mapping
+preparation_database = _preparation_database
+signing_material = _signing_material
+sales_setup = _sales_setup
+
+KEY = bytes(range(32))
+QUERY = "/v1/fiscal-registry/records/query"
+PROPOSE = "/v1/fiscal-registry/records/proposals"
+PREPARE = "/v1/sales/governed-preparations"
+ADMIN = "/v1/portal/fiscal-registry/"
+RECIPIENT = {
+    "document": "52998224725", "name": "Synthetic Person", "street": "Rua Sintetica",
+    "number": "1", "district": "Centro", "municipality_name": "Belo Horizonte",
+    "municipality_ibge_code": "3106200", "state": "MG", "postal_code": "30140071",
+    "ie_indicator": 9, "final_consumer": True,
+}
+SERVICE = {
+    "state_code": "MG", "municipality_ibge_code": "3106200",
+    "municipal_service_code": "0101", "description": "Synthetic service",
+    "source_normative": "urn:synthetic:service", "rule_version": 1, "iss_withheld": False,
+}
+
+
+def command(kind, external_id, data, *, action="propose", expected=0, expiry=None):
+    return {
+        "contract_version": CONTRACT, "kind": kind, "external_id": external_id,
+        "expected_version": expected, "action": action, "data": data,
+        "evidence": None if action == "propose" else "synthetic-review",
+        "expires_at": expiry or (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+    }
+
+
+def ref(receipt):
+    return {k: receipt[k] for k in ("external_id", "version", "pin")}
+
+
+def request_query(kind, external_id, **fields):
+    return {"contract_version": CONTRACT, "kind": kind, "external_id": external_id, **fields}
+
+
+def create_fixture_app(db, *, caps=None, exact=True):
+    now = datetime.now(UTC)
+    capabilities = caps if caps is not None else frozenset({
+        FiscalCapability.FISCAL_GOVERNANCE_READ, FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
+        FiscalCapability.SALE_GOVERNED_PREPARE, FiscalCapability.SALE_PREPARE,
+    })
+    caller = CallerIdentity(
+        "synthetic-governed-sales", HostNamespace(HOST), capabilities,
+        (HostScopeGrant("commercial-tenant", "commercial-unit"),) if exact
+        else (HostScopeGrant(),), frozenset(FiscalEnvironment),
+    )
+    credential = WorkloadCredentialRecord.from_secret(
+        credential_id="sales-fixture", caller=caller, secret=SECRET,
+        valid_from=now - timedelta(minutes=1), expires_at=now + timedelta(hours=2),
+    )
+    path = CanonicalFiscalOperationPath(
+        FiscalApplicationService(db), handlers=build_governed_handlers(db, KEY),
+    )
+    security = CanonicalBridgeSecurityBoundary(
+        authenticator=WorkloadAuthenticator((credential,)),
+        authorizer=S2SAuthorizer(bindings=path, audit_sink=InMemorySecurityAuditSink()),
+    )
+    hasher = ScryptPasswordHasher()
+    accounts = tuple(HumanAccount(
+        account_id="synthetic-" + role.value, email=role.value + "@example.test",
+        password_hash=hasher.hash("synthetic-fixture-password"),
+        tenant_id="tenant", role=role, unit_ids=frozenset({"unit"}),
+    ) for role in (PortalRole.OWNER, PortalRole.ACCOUNTANT, PortalRole.OPERATOR))
+    identity = HumanIdentityService(
+        accounts=InMemoryHumanAccountRepository(accounts),
+        sessions=InMemoryWebSessionRepository(), password_hasher=hasher,
+    )
+    store = InMemoryHumanMfaStore()
+    mfa = HumanMfaService(store=store, encryption_key=KEY)
+    app = create_app(
+        security=security, executor=CanonicalBridgeRequestExecutor(path),
+        human_identity=identity, human_mfa=mfa,
+        fiscal_registry_router=create_fiscal_registry_router(db, identity, mfa, KEY),
+    )
+    return app, identity, store, accounts
+
+
+def human_client(world, role, *, stepped=True):
+    app, identity, store, accounts = world
+    account = next(a for a in accounts if a.role is role)
+    now = datetime.now(UTC)
+    # A synthetic test identity/session from the real identity service. The
+    # MFA store represents a prior successful synthetic challenge; no workload
+    # ever receives this authority and no production auth path is patched.
+    issued = identity.issue_session(account, now=now)
+    auth = identity.authenticate_session(session_token=issued.session_token, now=now)
+    if stepped:
+        store.record_step_up(auth.session_id, account.account_id, now)
+    web = TestClient(app, base_url="https://nfcore.test")
+    web.cookies.set(SESSION_COOKIE, issued.session_token)
+    web.cookies.set(CSRF_COOKIE, issued.csrf_token)
+    return web
+
+
+def admin(web, operation, body, *, key="synthetic-admin", binding="sales-bridge-binding"):
+    return web.post(ADMIN + operation, json={
+        "unit_id": "unit", "binding_id": binding, "request": body,
+    }, headers={CSRF_HEADER: web.cookies[CSRF_COOKIE], "Idempotency-Key": key})
+
+
+def post(web, path, body, key="synthetic-proposal", **headers):
+    return web.post(path, json=body, headers=_headers(key, **headers))
+
+
+def enable_module(db):
+    with db() as uow:
+        uow.commercial.put_module_binding(UnitModuleBinding(
+            "tenant", "unit", FiscalEnvironment.HOMOLOGATION, MODULE_ID,
+        ))
+        uow.commit()
+
+
+def approve(web, proposal, draft, key):
+    decision = command(
+        proposal["kind"], proposal["external_id"], None, action="approve",
+        expected=draft["version"], expiry=proposal["expires_at"],
+    )
+    result = admin(web, "change", decision, key=key)
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+def test_governed_registry_http_and_signed_preparation(sales_setup):
+    db, scope, body, policies, calls, _root = sales_setup
+    world = create_fixture_app(db)
+    web = TestClient(world[0], base_url="https://nfcore.test")
+    reviewer = human_client(world, PortalRole.ACCOUNTANT)
+    owner = human_client(world, PortalRole.OWNER)
+    product = command("product", "external-sku", {"product_id": "p1", "profile_version": 1})
+    assert post(web, PROPOSE, product).status_code == 400
+    enable_module(db)
+
+    first = post(web, PROPOSE, product, "product")
+    assert first.status_code == 200, first.text
+    draft = first.json()
+    assert draft["state"] == "draft" and "data" not in draft and "actor" not in draft
+    assert post(web, PROPOSE, product, "product").json() == draft
+    assert post(web, PROPOSE, product, "duplicate-product").status_code == 409
+    assert post(web, PROPOSE, product | {
+        "action": "approve", "data": None, "expected_version": 1,
+        "evidence": "fake-approval",
+    }, "forged").status_code == 403
+    assert admin(owner, "change", command(
+        "product", "external-sku", None, action="approve", expected=1,
+        expiry=product["expires_at"],
+    )).status_code == 403
+    product_approved = approve(reviewer, product, draft, "approve-product")
+
+    recipient = command("recipient", "external-recipient", RECIPIENT)
+    created = post(web, PROPOSE, recipient, "recipient")
+    assert created.status_code == 200, created.text
+    assert RECIPIENT["document"] not in created.text
+    assert post(web, PROPOSE, recipient | {
+        "external_id": "invalid-recipient", "data": RECIPIENT | {"document": "00000000000"},
+    }, "invalid-recipient").status_code == 400
+    recipient_approved = approve(reviewer, recipient, created.json(), "approve-recipient")
+    assert admin(reviewer, "query", request_query(
+        "recipient", "external-recipient",
+    )).json()["data"] == RECIPIENT
+    assert RECIPIENT["document"] not in post(
+        web, QUERY, request_query("recipient", "external-recipient"),
+    ).text
+
+    service = command("service", "external-service", SERVICE)
+    service_draft = post(web, PROPOSE, service, "service")
+    assert service_draft.status_code == 200, service_draft.text
+    assert approve(reviewer, service, service_draft.json(), "approve-service")["state"] == "approved"
+
+    queried = post(web, QUERY, request_query("policy", "nfce"))
+    assert queried.status_code == 200 and queried.json()["policy_sha256"] == policies["nfce"]
+    review = command("review", body["source"]["snapshot_id"], {
+        "source": body["source"], "document_kind": "nfce", "issued_at": body["issued_at"],
+        "jurisdiction": body["jurisdiction"], "policy_sha256": policies["nfce"],
+        "recipient_ref": ref(recipient_approved),
+        "lines": [{k: v for k, v in body["items"][0].items() if k != "product_id"}
+                  | {"ref": ref(product_approved)}],
+        "payments": body["payments"], "change_amount": "0.00",
+    })
+    changed = review | {"data": review["data"] | {"payments": [{"method": "pix", "amount": "9.00"}]}}
+    assert post(web, PROPOSE, changed, "invalid-amount").status_code == 400
+    draft_review = post(web, PROPOSE, review, "review")
+    assert draft_review.status_code == 200, draft_review.text
+    request = {
+        "contract_version": CONTRACT, "source": body["source"], "review": ref(draft_review.json()),
+    }
+    assert post(web, PREPARE, request, "not-approved").status_code == 409
+    approved = approve(reviewer, review, draft_review.json(), "approve-review")
+    request["review"] = ref(approved)
+    assert post(web, PREPARE, request | {
+        "source": body["source"] | {"fingerprint": "c" * 64},
+    }, "wrong-fingerprint").status_code == 409
+    assert post(web, PREPARE, request | {
+        "review": request["review"] | {"pin": "0" * 64},
+    }, "invented-pin").status_code == 409
+    first_preparation = post(web, PREPARE, request, "prepare")
+    assert first_preparation.status_code == 200, first_preparation.text
+    receipt = first_preparation.json()
+    assert receipt["transmitted"] is False and receipt["status"] == "ready_to_transmit"
+    assert receipt["review"] == request["review"]
+    prepared = FiscalApplicationService(db).load_prepared_document_authorization(
+        scope, receipt["document_id"],
+    )
+    OfficialNfeEnvelopeValidator()(prepared.signed_xml)
+    assert len(calls) == 1
+    # New application and HTTP client, same persistent database, exact replay.
+    restarted = TestClient(create_fixture_app(db)[0], base_url="https://nfcore.test")
+    assert post(restarted, PREPARE, request, "retry").json() == receipt | {"replay": True}
+    assert len(calls) == 1
+    assert post(web, "/v1/sales/preparations", body, "legacy-bypass").status_code == 503
+    assert post(web, "/v1/issuances", {"document_id": receipt["document_id"]}).status_code == 403
+
+    revoked = admin(reviewer, "change", command(
+        "product", "external-sku", None, action="revoke", expected=2,
+        expiry=product["expires_at"],
+    ), key="revoke-product")
+    assert revoked.status_code == 200, revoked.text
+    assert post(web, PREPARE, request, "after-revocation").status_code == 409
+    assert len(calls) == 1
+
+
+def test_governed_registry_http_exact_grants_human_and_native(sales_setup):
+    db, _scope, _body, _policies, _calls, _root = sales_setup
+    enable_module(db)
+    world = create_fixture_app(db)
+    web = TestClient(world[0], base_url="https://nfcore.test")
+    query = request_query("policy", "nfce")
+    assert post(web, QUERY, query, **{"X-FM-Unit-Id": "foreign"}).status_code == 403
+    assert post(web, QUERY, query, **{"X-FM-Environment": "production"}).status_code == 403
+    wildcard = TestClient(create_fixture_app(db, exact=False)[0], base_url="https://nfcore.test")
+    assert post(wildcard, QUERY, query).status_code == 403
+    limited = TestClient(create_fixture_app(db, caps=frozenset({
+        FiscalCapability.FISCAL_GOVERNANCE_READ,
+    }))[0], base_url="https://nfcore.test")
+    assert post(limited, PROPOSE, command("service", "a", SERVICE)).status_code == 403
+    assert web.post(PROPOSE, headers=_headers(), content='["personal-data"]',
+                    ).status_code == 400
+    assert web.post(PROPOSE, headers=_headers(),
+                    content='{"duplicate":1,"duplicate":2}').status_code == 400
+
+    owner = human_client(world, PortalRole.OWNER)
+    reviewer = human_client(world, PortalRole.ACCOUNTANT)
+    operator = human_client(world, PortalRole.OPERATOR)
+    native = command("service", "native-service", SERVICE)
+    assert admin(operator, "change", native, binding=None).status_code == 403
+    assert admin(human_client(world, PortalRole.OWNER, stepped=False),
+                 "change", native, binding=None).status_code == 403
+    assert owner.post(ADMIN + "change", json={
+        "unit_id": "unit", "binding_id": None, "request": native,
+    }).status_code == 403
+    draft = admin(owner, "change", native, key="native-propose", binding=None)
+    assert draft.status_code == 200, draft.text
+    decision = command("service", "native-service", None, action="approve", expected=1,
+                       expiry=native["expires_at"])
+    approved = admin(reviewer, "change", decision, key="native-approve", binding=None)
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["binding_id"] == "native-account"
+    assert post(web, QUERY, request_query("service", "native-service")).status_code == 400
+    assert admin(reviewer, "query", request_query("service", "native-service", version=1),
+                 binding=None).json()["state"] == "draft"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -506,7 +507,7 @@ def create_app(
         operation_id: str,
         success_status: int,
         idempotency_required: bool,
-    ) -> Callable[[Request, dict[str, Any]], Awaitable[JSONResponse]]:
+    ) -> Callable[..., Awaitable[JSONResponse]]:
         async def endpoint(
             request: Request,
             payload: Annotated[dict[str, Any], Body()],
@@ -533,6 +534,50 @@ def create_app(
                 headers={"X-Correlation-Id": authorized.correlation_id},
             )
 
+        if operation_id in {
+            "readGovernedFiscalRecord", "proposeGovernedFiscalRecord",
+            "prepareGovernedSalesSource",
+        }:
+            async def governed_endpoint(request: Request) -> JSONResponse:
+                from kordena_fiscal.runtime.sale_facts import _unique
+                from kordena_fiscal.runtime.sales_governance import MAX_CONTENT
+
+                context = _context(request, idempotency_required=idempotency_required)
+                if security is None or executor is None:
+                    raise HttpContractError(
+                        503, "RUNTIME_NOT_READY", "Bridge dependencies unavailable",
+                        context.correlation_id,
+                    )
+                authorized = security.authorize(operation_id=operation_id, context=context)
+                raw = bytearray()
+                async for chunk in request.stream():
+                    raw.extend(chunk)
+                    if len(raw) > MAX_CONTENT:
+                        raise HttpContractError(
+                            413, "FISCAL_GOVERNANCE_TOO_LARGE", "Request exceeds limit",
+                            context.correlation_id,
+                        )
+                try:
+                    payload = json.loads(raw, object_pairs_hook=_unique)
+                    if not isinstance(payload, dict):
+                        raise ValueError("invalid object")
+                except (ValueError, TypeError, RecursionError) as exc:
+                    raise HttpContractError(
+                        400, "FISCAL_GOVERNANCE_INVALID", "Invalid fiscal request",
+                        context.correlation_id,
+                    ) from exc
+                result = executor.execute(
+                    operation_id=operation_id, authorized=authorized, payload=payload,
+                    idempotency_key=context.idempotency_key,
+                )
+                return JSONResponse(
+                    status_code=result.status_code or success_status, content=dict(result.body),
+                    headers={"X-Correlation-Id": authorized.correlation_id,
+                             "Cache-Control": "no-store"},
+                )
+
+            governed_endpoint.__name__ = operation_id
+            return governed_endpoint
         endpoint.__name__ = operation_id
         return endpoint
 

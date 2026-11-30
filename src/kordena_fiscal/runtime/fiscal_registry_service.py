@@ -15,13 +15,17 @@ from .governed_sale_review import review_material
 from .native_sale_policy import load_sale_policy
 from .sales_governance import CONTRACT, GovernedRegistry, identifier
 
+
 def record_query(reg: GovernedRegistry, request: Mapping[str, Any]) -> dict[str, Any]:
-    if set(request) != {"contract_version", "kind", "external_id"} or (
-        request["contract_version"] != CONTRACT
-    ):
+    if set(request) not in (
+        {"contract_version", "kind", "external_id"},
+        {"contract_version", "kind", "external_id", "version"},
+    ) or request["contract_version"] != CONTRACT:
         raise FiscalValidationError("invalid governed query")
     kind, external_id = identifier(request["kind"]), identifier(request["external_id"])
     if kind == "policy":
+        if "version" in request:
+            raise FiscalValidationError("policy query returns only current pin")
         model = FiscalDocumentKind(external_id)
         policy, pin, _raw = load_sale_policy(os.environ, reg.scope, model)
         return {
@@ -31,7 +35,10 @@ def record_query(reg: GovernedRegistry, request: Mapping[str, Any]) -> dict[str,
             "issuer_profile_version": policy["issuer_profile_version"],
             "products": policy["products"],
         }
-    record, _data = reg.current(kind, external_id)
+    record, _data = (
+        reg.historical(kind, external_id, request["version"])
+        if "version" in request else reg.current(kind, external_id)
+    )
     return public_receipt(reg.public(record))
 
 
@@ -64,5 +71,3 @@ def record_change(
         command=key, human=human,
         review_validator=lambda facts: review_material(reg, external_id, facts, now=now),
     )
-
-

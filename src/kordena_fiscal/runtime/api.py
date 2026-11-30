@@ -1181,7 +1181,9 @@ def create_runtime_app(
             resolved.environment.value not in {"development", "test", "staging"}
             or runtime.database is None or composition is None
         ):
-            raise RuntimeConfigurationError("Fiscal registry requires non-production durable runtime")
+            raise RuntimeConfigurationError(
+                "Fiscal registry requires non-production durable runtime",
+            )
         from kordena_fiscal.web.fiscal_registry import create_fiscal_registry_router
 
         from .sales_governance import load_registry_key

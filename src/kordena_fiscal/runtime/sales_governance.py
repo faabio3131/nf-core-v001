@@ -309,6 +309,19 @@ class GovernedRegistry:
             raise PersistenceConflictError("governed record changed")
         return self._record(head_key, head)
 
+    def historical(
+        self, kind: str, external_id: str, number: int,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        head_key = self._head_key(kind, external_id)
+        current, _data = self.current(kind, external_id)
+        number = version(number)
+        if not 1 <= number <= current["version"]:
+            raise FiscalValidationError("governed revision not found")
+        saved = self.store.configuration_receipt(self.scope, head_key + ":" + str(number))
+        if saved is None:
+            raise PersistenceStateError("governed revision missing")
+        return self._record(head_key, {"version": number, "pin": saved.get("pin")})
+
     def approved(
         self, kind: str, external_id: str, expected: int, pin: str, *, now: datetime,
         lock: bool = False,
@@ -333,7 +346,7 @@ class GovernedRegistry:
         """Persist a draft or authorized decision; caller must authenticate actor."""
         head_key = self._head_key(kind, external_id)
         expected = version(expected)
-        actor = _bounded_text(actor, 128)
+        actor = _bounded_text(actor, 160)
         command = _bounded_text(command, 256)
         if action not in {"propose", "approve", "reject", "revoke"}:
             raise FiscalValidationError("invalid governed action")

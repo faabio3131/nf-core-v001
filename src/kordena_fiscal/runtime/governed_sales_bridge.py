@@ -18,8 +18,8 @@ from kordena_fiscal.persistence.ports import (
 )
 from kordena_fiscal.tax import TaxRuleAmbiguityError, TaxRuleNotFoundError
 
-from .fiscal_runtime import FiscalOperationHandler
 from .fiscal_registry_service import public_receipt, record_change, record_query
+from .fiscal_runtime import FiscalOperationHandler
 from .governed_sale_review import reference, review_material, sha256, validate_source
 from .sales_governance import (
     CONTRACT,
@@ -27,6 +27,7 @@ from .sales_governance import (
     canonical,
     require_registry_module,
 )
+from .sales_preparation import CONTRACT as PREPARATION_CONTRACT
 from .sales_preparation import build_sales_preparation_handler
 
 HOST = "fm.vendedor-ia"
@@ -88,7 +89,7 @@ def build_governed_handlers(
                 result = review_material(reg, external_id, facts, now=instant)
                 if result["document_kind"] == "nfse":
                     raise HTTPException(409, detail={"code": "SERVICE_CLASSIFICATION_ONLY"})
-                return result
+                return result | {"contract_version": PREPARATION_CONTRACT}
 
             with factory() as uow:
                 payload = material(uow)

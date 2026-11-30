@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from kordena_fiscal.documents import FiscalLineSnapshot
+from kordena_fiscal.documents import FiscalLineSnapshot, FiscalPaymentSnapshot, PaymentMethodKind
 from kordena_fiscal.domain import FiscalDocumentKind, FiscalValidationError, Money
 from kordena_fiscal.persistence.ports import PersistenceConflictError
 from kordena_fiscal.tax import (
@@ -94,7 +94,9 @@ def review_material(
         "state_code", "municipality_ibge_code",
     }:
         raise FiscalValidationError("issuer jurisdiction required")
-    origin = _validate_jurisdiction(jurisdiction["state_code"], jurisdiction["municipality_ibge_code"])
+    origin = _validate_jurisdiction(
+        jurisdiction["state_code"], jurisdiction["municipality_ibge_code"],
+    )
     pin = sha256(data["policy_sha256"])
     recipient_data = (
         None if data["recipient_ref"] is None
@@ -164,14 +166,28 @@ def review_material(
         or policy["issuer_profile_version"] != issuer.version
     ):
         raise PersistenceConflictError("sale policy or issuer changed")
-    amount = format(total, ".2f")
-    if data["payments"] != [{"method": "pix", "amount": amount}] or (
-        data["change_amount"] != "0.00"
-    ):
-        raise FiscalValidationError("exact PIX settlement facts required")
-    if origin.state_code not in {"SP", "MG"}:
-        raise FiscalValidationError("sale preparation jurisdiction unavailable")
-    destination = origin.state_code if recipient is None else recipient.address.jurisdiction.state_code
+    payments = data["payments"]
+    if not isinstance(payments, list) or not 1 <= len(payments) <= 100:
+        raise FiscalValidationError("explicit payment facts required")
+    paid = Decimal(0)
+    for payment in payments:
+        if not isinstance(payment, dict) or set(payment) not in (
+            {"method", "amount"},
+            {"method", "amount", "acquirer_cnpj", "brand", "authorization"},
+        ):
+            raise FiscalValidationError("invalid payment facts")
+        payment_amount = _number(payment["amount"], 2, positive=True)
+        FiscalPaymentSnapshot(
+            PaymentMethodKind(payment["method"]), Money(payment_amount),
+            card_acquirer_cnpj=payment.get("acquirer_cnpj"), card_brand=payment.get("brand"),
+            card_authorization=payment.get("authorization"),
+        )
+        paid += payment_amount
+    if paid - _number(data["change_amount"], 2) != total:
+        raise FiscalValidationError("payment facts do not conserve source total")
+    destination = (
+        origin.state_code if recipient is None else recipient.address.jurisdiction.state_code
+    )
     if kind is FiscalDocumentKind.NFCE and destination != origin.state_code:
         raise FiscalValidationError("NFC-e requires same-state recipient")
     profile = (
@@ -241,7 +257,7 @@ def review_material(
     if net != total:
         raise FiscalValidationError("review allocations do not conserve source total")
     return {
-        "contract_version": "nfcore.sales-preparation/v1", "source": source,
+        "source": source,
         "document_kind": kind.value, "issued_at": data["issued_at"],
         "jurisdiction": jurisdiction, "policy_sha256": pin, "recipient": recipient_data,
         "items": items, "payments": data["payments"], "change_amount": data["change_amount"],
