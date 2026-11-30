@@ -12,13 +12,12 @@ from zipfile import ZipFile
 from kordena_fiscal.application.accounting_dossier import (
     ARCHIVE_SCHEMA,
     HASH,
-    SCHEMA,
-    TABLE,
     AccountingDossierService,
     DossierSelectionError,
     _load_archive,
 )
-from kordena_fiscal.archive.accounting_dossier import digest, json_bytes
+from kordena_fiscal.application.historical_audit import TABLE
+from kordena_fiscal.archive.accounting_dossier import SCHEMA, digest, json_bytes
 from kordena_fiscal.domain import Cnpj, FiscalValidationError
 from kordena_fiscal.persistence.economy_store import EconomyStore
 

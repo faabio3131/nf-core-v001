@@ -452,14 +452,19 @@ def _capacity_summary(verified: VerifiedRecoveryScope, issuer: Cnpj) -> dict[str
     }
 
 
+def _portal_mapping(value: dict[str, Any]) -> dict[str, Any]:
+    """Project an object without losing exact monetary amounts."""
+    return {
+        key: str(item) if key.endswith("_cents") and type(item) is int
+        else _portal_amounts(item)
+        for key, item in value.items()
+    }
+
+
 def _portal_amounts(value: Any) -> Any:
     """Exact cent strings for browser consumers; no JavaScript rounding."""
     if isinstance(value, dict):
-        return {
-            key: str(item) if key.endswith("_cents") and type(item) is int
-            else _portal_amounts(item)
-            for key, item in value.items()
-        }
+        return _portal_mapping(value)
     if isinstance(value, list):
         return [_portal_amounts(item) for item in value]
     return value
@@ -492,7 +497,7 @@ def _portal_report(
             "action": row["content"]["reviewed"]["event"]["action"],
         } for row in case["events"]],
     } for case in result["cases"] if case["terms"]["competence"] == competence]
-    return _portal_amounts({
+    return _portal_mapping({
         "competence": competence, "by_tax": result["ledger"]["by_competence"].get(competence, {}),
         "lots": lots, "cases": cases, "capacity": result.get("capacity"),
         "selic_reconciliation": [
