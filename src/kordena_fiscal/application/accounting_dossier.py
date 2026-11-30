@@ -325,7 +325,7 @@ class AccountingDossierService:
         scope = ExecutionScope(
             human.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, "t20-dossier", "fm-nfcore",
         )
-        with _canonical_guard(self.db):
+        with _canonical_guard(self.db, scope.tenant_id):
             issuer, context = historical_issuer_context(self.db, scope, period)
             with self.db() as uow:
                 unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)

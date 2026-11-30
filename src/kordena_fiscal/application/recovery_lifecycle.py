@@ -60,6 +60,13 @@ from kordena_fiscal.cognitive.historical_audit_api import historical_issuer_cont
 from kordena_fiscal.domain import Cnpj, ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.economy_store import EconomyStore
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
+from kordena_fiscal.persistence.recovery_authority_schema import (
+    RECOVERY_AUTHORITY_BODY,
+    RECOVERY_AUTHORITY_CHECK_SQL,
+    RECOVERY_AUTHORITY_CONFLICT,
+    RECOVERY_AUTHORITY_READ_SQL,
+    RECOVERY_AUTHORITY_TABLES,
+)
 from kordena_fiscal.security.human_identity import (
     AuthenticatedHuman,
     HumanIdentityService,
@@ -524,21 +531,31 @@ def _report_verified(
 
 
 @contextmanager
-def _canonical_guard(db: PostgresFiscalDatabase) -> Iterator[None]:
-    """Keep the canonical identity/configuration rows and insertion predicates stable.
+def _canonical_guard(db: PostgresFiscalDatabase, tenant_id: str) -> Iterator[None]:
+    """Hold the canonical tenant barrier until the economy commit.
 
-    SHARE locks cover updates AND inserts, including a second unit with the same
-    CNPJ. Non-production only; NOWAIT fails closed rather than waiting on writers.
-    Hold the guard until the restricted economy transaction commits.
+    ROW EXCLUSIVE is compatible with ordinary DML in other tenants, but
+    prevents table/trigger DDL and truncation. All row writers, including
+    insertion and deletion, are covered by the v26 ALWAYS triggers.
+    Missing/disabled/drifted guards fail closed.
     """
     with db.connection() as guard:
         try:
             guard.execute(
                 "LOCK TABLE fm_control_plane_units, fm_control_plane_fiscal_profiles, "
-                "fm_configuration_commands IN SHARE MODE NOWAIT"
+                "fm_configuration_commands IN ROW EXCLUSIVE MODE NOWAIT"
             )
+            barrier = guard.execute(
+                RECOVERY_AUTHORITY_CHECK_SQL,
+                (list(RECOVERY_AUTHORITY_TABLES), RECOVERY_AUTHORITY_BODY),
+            ).fetchone()
+            if barrier != (len(RECOVERY_AUTHORITY_TABLES),):
+                raise FiscalValidationError("canonical credit authority barrier unavailable")
+            acquired = guard.execute(RECOVERY_AUTHORITY_READ_SQL, (tenant_id,)).fetchone()
+            if acquired != (True,):
+                raise FiscalValidationError(RECOVERY_AUTHORITY_CONFLICT)
         except LockNotAvailable as exc:
-            raise FiscalValidationError("canonical credit authority is changing") from exc
+            raise FiscalValidationError(RECOVERY_AUTHORITY_CONFLICT) from exc
         yield
 
 
@@ -582,7 +599,7 @@ class RecoveryCaseService:
         host_namespace = scope.host_namespace
         if host_namespace is None:
             raise FiscalValidationError("canonical host namespace required")
-        with _canonical_guard(self.db):
+        with _canonical_guard(self.db, scope.tenant_id):
             issuer, context = historical_issuer_context(self.db, scope, period)
             with self.db() as uow:
                 unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)
@@ -616,7 +633,7 @@ class RecoveryCaseService:
         scope = ExecutionScope(
             human.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, "t19-read", "fm-nfcore",
         )
-        with _canonical_guard(self.db):
+        with _canonical_guard(self.db, scope.tenant_id):
             issuer, _ = historical_issuer_context(self.db, scope, historical_period)
             with self.db() as uow:
                 unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)

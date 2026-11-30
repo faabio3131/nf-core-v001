@@ -23,7 +23,7 @@ from typing import Any, TypeVar, cast
 from uuid import uuid4
 
 from psycopg import Connection, Cursor, IntegrityError, sql
-from psycopg.errors import UndefinedTable
+from psycopg.errors import LockNotAvailable, UndefinedTable
 from psycopg_pool import ConnectionPool
 
 from kordena_fiscal.contingency import FiscalOutboxEnqueueResult, FiscalOutboxEntry
@@ -113,6 +113,15 @@ from .public_trial_rate_schema import (
     PUBLIC_TRIAL_RATE_SCHEMA,
     PUBLIC_TRIAL_RATE_VERSION,
 )
+from .recovery_authority_schema import (
+    RECOVERY_AUTHORITY_BODY,
+    RECOVERY_AUTHORITY_CHECK_SQL,
+    RECOVERY_AUTHORITY_CONFLICT,
+    RECOVERY_AUTHORITY_NAME,
+    RECOVERY_AUTHORITY_SCHEMA,
+    RECOVERY_AUTHORITY_TABLES,
+    RECOVERY_AUTHORITY_VERSION,
+)
 from .secret_binding_schema import (
     SECRET_BINDING_NAME,
     SECRET_BINDING_SCHEMA,
@@ -173,6 +182,10 @@ class _PostgresCompatConnection:
     ) -> _CursorCompat:
         try:
             cursor = self._connection.execute(self._sql(statement), tuple(parameters))
+        except LockNotAvailable as exc:
+            if exc.diag.message_primary == RECOVERY_AUTHORITY_CONFLICT:
+                raise FiscalValidationError(RECOVERY_AUTHORITY_CONFLICT) from exc
+            raise
         except IntegrityError as exc:
             # Reference adapters already map sqlite3.IntegrityError to domain conflicts.
             raise sqlite3.IntegrityError(str(exc)) from exc
@@ -1015,6 +1028,16 @@ class PostgresFiscalDatabase:
                             ),
                         )
                         new_versions.append(ECONOMY_VERSION)
+                    if RECOVERY_AUTHORITY_VERSION not in applied:
+                        for statement in RECOVERY_AUTHORITY_SCHEMA:
+                            raw.execute(statement)
+                        raw.execute(
+                            "INSERT INTO fm_schema_migrations (version, name, applied_at) "
+                            "VALUES (%s, %s, %s)",
+                            (RECOVERY_AUTHORITY_VERSION, RECOVERY_AUTHORITY_NAME,
+                             datetime.now().astimezone().isoformat()),
+                        )
+                        new_versions.append(RECOVERY_AUTHORITY_VERSION)
                     if economy_runtime_role is not None:
                         self._grant_economy_access(raw, economy_runtime_role)
                 raw.commit()
@@ -1082,6 +1105,7 @@ class PostgresFiscalDatabase:
     def require_current_schema(
         self, *, require_bling: bool = False, require_mfa: bool | None = None,
         require_economy: bool | None = None,
+        allow_legacy_economy: bool = False,
     ) -> tuple[int, ...]:
         """Check schema compatibility without DDL or migration side effects.
 
@@ -1116,10 +1140,15 @@ class PostgresFiscalDatabase:
                 if IRON_A1_DELEGATION_VERSION in schema
             )
         if require_economy:
-            ready_schemas = tuple(
+            economy_schemas = tuple(
                 (*schema, ECONOMY_VERSION) for schema in ready_schemas
                 if IRON_A1_DELEGATION_VERSION in schema
             )
+            ready_schemas = tuple(
+                (*schema, RECOVERY_AUTHORITY_VERSION) for schema in economy_schemas
+            )
+            if allow_legacy_economy:
+                ready_schemas += economy_schemas
         if applied not in ready_schemas:
             raise PersistenceStateError(
                 "PostgreSQL schema is not at the certified migration version"
@@ -1172,6 +1201,13 @@ class PostgresFiscalDatabase:
         if require_economy:
             try:
                 with self.connection() as connection:
+                    if RECOVERY_AUTHORITY_VERSION in applied:
+                        barrier = connection.execute(
+                            RECOVERY_AUTHORITY_CHECK_SQL,
+                            (list(RECOVERY_AUTHORITY_TABLES), RECOVERY_AUTHORITY_BODY),
+                        ).fetchone()
+                        if barrier != (len(RECOVERY_AUTHORITY_TABLES),):
+                            raise PersistenceStateError("recovery authority barrier is incomplete")
                     economy_rows = connection.execute(
                         "SELECT relname, relrowsecurity, relforcerowsecurity "
                         "FROM pg_class WHERE oid IN ("
