@@ -904,7 +904,7 @@ def _corrupt_managed_link(db, mapping, axis):
                 # Existing, strictly increasing version, but another case's posting.
                 link = journal[-1]
             else:
-                assert axis == "digest"
+                assert axis in {"digest", "boolean"}
                 # The correct next posting exists; only its event's link is wrong.
                 prior = Command.model_validate(journal[-1]["content"]["reviewed"]["command"])
                 command = lifecycle._ledger_command(
@@ -920,8 +920,8 @@ def _corrupt_managed_link(db, mapping, axis):
             content.update({
                 "previous_digest": previous["digest"], "reviewed": event.model_dump(),
                 "status": "denied", "ledger_links": [{
-                    "version": link["version"],
-                    "digest": link["digest"] if axis == "version" else "f" * 64,
+                    "version": True if axis == "boolean" else link["version"],
+                    "digest": "f" * 64 if axis == "digest" else link["digest"],
                 }],
             })
             digest = store.append_snapshot(record_id=key, version=3, competence=MONTH,
@@ -930,11 +930,13 @@ def _corrupt_managed_link(db, mapping, axis):
     return scope, first, service, token, csrf
 
 
-@pytest.mark.parametrize("axis", ["lot-duplicate", "lot-moved", "version", "digest"])
+@pytest.mark.parametrize("axis", ["lot-duplicate", "lot-moved", "version", "digest", "boolean"])
 def test_postgres_rejects_exact_managed_link_mismatches(economy_database, mapping, axis):
     db = economy_database
     scope, command, service, token, csrf = _corrupt_managed_link(db, mapping, axis)
-    reason = "orphan recovery case ledger|case ledger posting mismatch"
+    reason = (
+        "orphan recovery case ledger|case ledger posting mismatch|invalid case ledger link version"
+    )
     with db.economy(scope) as store:
         before = _snapshots(store)
         for operation in (
@@ -2001,3 +2003,66 @@ def test_postgres_missing_closed_lot_blocks_receipt_reallocation(
             _write(store, scope, proof, context, current)
         assert _snapshots(store) == before
         assert history(store, BUYER, MONTH, closed.finding_id) == prior_history
+
+
+def test_postgres_replay_reuses_locked_verified_case(economy_database, mapping, monkeypatch):
+    db = economy_database
+    scope, command, terms = _fixture(db, mapping)
+    service, token, csrf = _session(db, scope)
+    original = _run(service, token, csrf, scope, command, terms, 0, "request")
+    case_reads = []
+    journal_reads = []
+    read_case = EconomyStore.recovery_case_rows
+    read_journal = EconomyStore.credit_journal_rows
+
+    def track_case(self, *args, **kwargs):
+        case_reads.append(1)
+        return read_case(self, *args, **kwargs)
+
+    def track_journal(self, *args, **kwargs):
+        journal_reads.append(1)
+        return read_journal(self, *args, **kwargs)
+
+    monkeypatch.setattr(EconomyStore, "recovery_case_rows", track_case)
+    monkeypatch.setattr(EconomyStore, "credit_journal_rows", track_journal)
+    replay = _run(service, token, csrf, scope, command, terms, 0, "request")
+    assert replay["replay"] is True and replay["digest"] == original["digest"]
+    assert len(case_reads) == len(journal_reads) == 1
+    # The next transaction must independently validate the entire scope again.
+    assert _run(service, token, csrf, scope, command, terms, 0, "request") == replay
+    assert len(case_reads) == len(journal_reads) == 2
+
+
+def test_postgres_orphan_in_other_competence_blocks_every_replay(economy_database, mapping):
+    db = economy_database
+    scope, first, terms = _fixture(db, mapping)
+    service, token, csrf = _session(db, scope)
+    _run(service, token, csrf, scope, first, terms, 0, "request")
+    feb = date(2026, 2, 1)
+    _, context = historical_issuer_context(db, scope, feb)
+    proof = verify_credit_unit(db, scope, BUYER)
+    second, = _federal_seed(
+        db, scope, feb, [("pis", 334)], receipt="other-receipt", raw=b"other-DARF",
+    )
+    with db.economy(scope) as store:
+        _write(store, scope, proof, context, second)
+        forged = Command.model_validate(second.model_dump() | {
+            "expected_version": 1, "request_id": managed_request_id("b" * 64, 1, 1),
+            "movement": "reserved", "amount": second.amount.model_dump(),
+        })
+        ledger._post_movement(
+            store, BUYER, _reviewed(scope, forged), context=context, as_of=TODAY,
+            unit=proof, managed=True,
+        )
+        before = _snapshots(store)
+    with pytest.raises(FiscalValidationError, match="orphan recovery case ledger"):
+        _run(service, token, csrf, scope, first, terms, 0, "request")
+    with db.economy(scope) as store:
+        for operation in (
+            lambda: report(store, BUYER, TODAY),
+            lambda: reconcile(store, BUYER, MONTH),
+            lambda: history(store, BUYER, MONTH, first.finding_id),
+        ):
+            with pytest.raises(FiscalValidationError, match="orphan recovery case ledger"):
+                operation()
+        assert _snapshots(store) == before

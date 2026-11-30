@@ -44,6 +44,8 @@ from kordena_fiscal.archive.accounting_dossier import (
 )
 from kordena_fiscal.cognitive import api as cognitive_api
 from kordena_fiscal.cognitive.api import create_cognitive_router
+from kordena_fiscal.cognitive.economy_contract import AGENTS
+from kordena_fiscal.cognitive.economy_reader import read_economy_evidence
 from kordena_fiscal.cognitive.historical_audit_api import historical_issuer_context
 from kordena_fiscal.domain import FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.economy_store import EconomyStore
@@ -522,13 +524,15 @@ def test_postgres_orphan_managed_ledger_blocks_dossier(economy_database, mapping
             )
 
 
-@pytest.mark.parametrize("axis", ["lot-duplicate", "lot-moved", "version", "digest"])
+@pytest.mark.parametrize("axis", ["lot-duplicate", "lot-moved", "version", "digest", "boolean"])
 def test_postgres_managed_link_mismatch_blocks_dossier(economy_database, mapping, axis):
     db = economy_database
     scope, command, recovery, token, csrf = _corrupt_managed_link(db, mapping, axis)
     service = _dossier(db, recovery)
     source = service.candidates(token, csrf, scope.unit_id, MONTH)["source"]
-    reason = "orphan recovery case ledger|case ledger posting mismatch"
+    reason = (
+        "orphan recovery case ledger|case ledger posting mismatch|invalid case ledger link version"
+    )
     with pytest.raises(FiscalValidationError, match=reason):
         _export(service, token, csrf, scope, command.finding_id, source)
     with db.economy(scope) as store:
@@ -757,3 +761,44 @@ def test_postgres_runtime_availability_and_real_http_mfa(
         response = client.post(prefix + "/export", json=selection, headers=headers)
         assert response.status_code == 200, response.text
         _inspect(response.content)
+
+
+def test_postgres_dossier_reuses_scope_proof_and_is_not_economic_candidate(
+    economy_database, mapping, monkeypatch,
+):
+    db = economy_database
+    scope, command, terms = _fixture(db, mapping)
+    recovery, token, csrf = _session(db, scope)
+    service = _dossier(db, recovery)
+    _run(recovery, token, csrf, scope, command, terms, 0, "request")
+    before = recovery.read(token, csrf, scope.unit_id, MONTH)
+    source = service.candidates(token, csrf, scope.unit_id, MONTH)["source"]
+    case_reads = []
+    journal_reads = []
+    read_case = EconomyStore.recovery_case_rows
+    read_journal = EconomyStore.credit_journal_rows
+
+    def track_case(self, *args, **kwargs):
+        case_reads.append(1)
+        return read_case(self, *args, **kwargs)
+
+    def track_journal(self, *args, **kwargs):
+        journal_reads.append(1)
+        return read_journal(self, *args, **kwargs)
+
+    monkeypatch.setattr(EconomyStore, "recovery_case_rows", track_case)
+    monkeypatch.setattr(EconomyStore, "credit_journal_rows", track_journal)
+    raw = _export(service, token, csrf, scope, command.finding_id, source)
+    assert len(case_reads) == len(journal_reads) == 1
+    assert _export(service, token, csrf, scope, command.finding_id, source) == raw
+    assert len(case_reads) == len(journal_reads) == 2
+    memory, _ = _inspect(raw)
+    key = memory["identification"]["dossier_id"] + "-opportunity"
+    with db.economy(scope) as store:
+        record = store.record("fm_economy_opportunities", key)
+        assert record is not None
+        assert record["content"]["schema_version"] == "nfcore.accounting-dossier/v1"
+        assert record["estimated_cents"] > 0 and record["benefit_id"] is None
+    for capability in AGENTS:
+        assert read_economy_evidence(db.economy, scope, capability, key) == ()
+    assert recovery.read(token, csrf, scope.unit_id, MONTH) == before
