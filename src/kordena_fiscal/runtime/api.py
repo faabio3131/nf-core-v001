@@ -16,10 +16,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from kordena_fiscal.application.accounting_dossier import AccountingDossierService
-from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
 from kordena_fiscal.application.bling_operations import BlingOperationsService
 from kordena_fiscal.application.command_commercial import CommandCommercialReceiver
 from kordena_fiscal.application.commercial_acquisition import CommercialAcquisitionService
+from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.cognitive.accounting_review_api import build_accounting_review_runner
 from kordena_fiscal.cognitive.annual_regime_comparison_api import build_annual_comparison_runner

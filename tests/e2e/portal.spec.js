@@ -1013,7 +1013,7 @@ test("T21 central shares scope and operates the verified recovery and archive co
   await expect(page.getByText("Federal — consultado")).toBeVisible();
   await tabs.getByRole("button",{name:"Recuperação e ledger"}).click();
   await page.getByRole("button",{name:"Consultar recuperação e ledger"}).click();
-  await expect(page.getByText(/92\.233\.720\.368\.547\.758,07/)).toBeVisible();
+  await expect(page.getByText("Restituído · Principal R$ 92.233.720.368.547.758,07 · SELIC R$ 0,00", {exact:true})).toBeVisible();
   await expect(page.getByText(/Restituição · Pago \(simulado\)/)).toBeVisible();
   await tabs.getByRole("button",{name:"Comparador de regimes"}).click();
   await expect(page.getByRole("button",{name:"Comparar regimes de 2026"})).toBeVisible();

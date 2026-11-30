@@ -95,7 +95,9 @@ def test_postgres_t21_recovery_and_dossier_library(economy_database, mapping, mo
         assert client.post(
             library + "/exclude", json=exclusion, headers=headers,
         ).json()["replay"] is True
-        assert client.post(library + "/download", json=selection, headers=headers).status_code == 409
+        assert (
+            client.post(library + "/download", json=selection, headers=headers).status_code == 409
+        )
         assert client.post(
             library, json=body | {"offset": 0}, headers=headers,
         ).json()["items"][0]["excluded"] is True
