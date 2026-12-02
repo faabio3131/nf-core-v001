@@ -14,8 +14,13 @@ from test_sales_source_preparation import HOST, SECRET, _headers
 from test_sales_source_preparation import sales_setup as _sales_setup
 
 from kordena_fiscal.application.service import FiscalApplicationService
-from kordena_fiscal.control_plane.commercial import UnitModuleBinding
+from kordena_fiscal.control_plane.commercial import (
+    ConfiguredFiscalOperation,
+    ProviderBinding,
+    UnitModuleBinding,
+)
 from kordena_fiscal.domain import FiscalDocumentKind, FiscalEnvironment, HostNamespace
+from kordena_fiscal.gateway.nfse_nacional_homologation import NACIONAL_HOMOLOGATION_PROVIDER_ID
 from kordena_fiscal.runtime.fiscal_runtime import (
     CanonicalBridgeRequestExecutor,
     CanonicalBridgeSecurityBoundary,
@@ -317,7 +322,8 @@ def test_governed_registry_http_exact_grants_human_and_native(sales_setup):
                  binding=None).json()["state"] == "draft"
 
 
-def test_service_review_policy_and_no_nfse_preparation(sales_setup, monkeypatch, tmp_path):
+def test_service_review_policy_and_opt_in_nfse_preparation(sales_setup, monkeypatch, tmp_path):
+    monkeypatch.delenv("NFCORE_GOVERNED_NFSE_PREPARATION_ENABLED", raising=False)
     db, scope, body, _policies, calls, _root = sales_setup
     enable_module(db)
     service = SERVICE | {"national_taxation_code": "010101"}
@@ -386,4 +392,44 @@ def test_service_review_policy_and_no_nfse_preparation(sales_setup, monkeypatch,
         "contract_version": CONTRACT, "source": source, "review": ref(approved),
     }, "no-nfse")
     assert prepared.status_code == 409 and "SERVICE_CLASSIFICATION_ONLY" in prepared.text
+    assert not calls
+    monkeypatch.setenv("NFCORE_GOVERNED_NFSE_PREPARATION_ENABLED", "true")
+    request = {"contract_version": CONTRACT, "source": source, "review": ref(approved)}
+    assert post(web, PREPARE, request, "service-prepare").status_code == 409
+    with db() as uow:
+        uow.commercial.put_provider_binding(ProviderBinding(
+            binding_id="synthetic-national-service", tenant_id=scope.tenant_id,
+            unit_id=scope.unit_id, environment=scope.environment,
+            document_kind=FiscalDocumentKind.NFSE, jurisdiction=issuer.address.jurisdiction,
+            operation=ConfiguredFiscalOperation.AUTHORIZE,
+            provider_id=NACIONAL_HOMOLOGATION_PROVIDER_ID,
+        ))
+        uow.commit()
+    response = post(web, PREPARE, request, "service-prepare")
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert receipt == {
+        "contract_version": CONTRACT, "source": source, "review": ref(approved),
+        "document_kind": "nfse", "document_id": receipt["document_id"],
+        "status": "ready_to_transmit", "replay": False,
+        "environment": "homologation", "transmitted": False,
+    }
+    persisted = FiscalApplicationService(db).load_prepared_nfse_authorization(
+        scope, receipt["document_id"],
+    )
+    assert persisted.document.dps_number == 1
+    assert str(persisted.document.services[0].iss_amount.amount) == "0.20"
+    assert persisted.document.national_tax_treatment.policy_sha256 == pin
+    restarted = TestClient(create_fixture_app(db)[0], base_url="https://nfcore.test")
+    assert post(restarted, PREPARE, request, "service-retry").json() == receipt | {"replay": True}
+    assert post(web, PREPARE, request | {
+        "source": source | {"fingerprint": "f" * 64},
+    }, "changed-service").status_code == 409
+    assert post(web, "/v1/issuances", {"document_id": receipt["document_id"]}).status_code == 403
+    revoked = admin(reviewer, "change", command(
+        "service", "catalog-service", None, action="revoke", expected=2,
+        expiry=review["expires_at"],
+    ), key="revoke-service")
+    assert revoked.status_code == 200, revoked.text
+    assert post(web, PREPARE, request, "revoked-service").status_code == 409
     assert not calls
