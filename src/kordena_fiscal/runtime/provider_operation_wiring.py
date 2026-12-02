@@ -43,6 +43,7 @@ def build_provider_operation_handlers(
     prepared_nfse_gateway: NfseGatewayClient | None = None,
     prepared_nfse_query_client: NfseQueryClient | None = None,
     archive_retention: RetentionPolicyMetadata | None = None,
+    sales_governance_key: bytes | None = None,
 ) -> dict[str, FiscalOperationHandler]:
     """Compose the existing provider client into the canonical Portal/Bridge path."""
     if not isinstance(client, FiscalOperationsClient):
@@ -106,11 +107,13 @@ def build_provider_operation_handlers(
             gateway=primary_gateway,
             nfse_gateway=prepared_nfse_gateway,
             select_xml_gateway=select_xml_gateway,
+            sales_governance_key=sales_governance_key,
         )
         handlers["reconcileFiscalOperation"] = build_provider_reconciliation_handler(
             application,
             client=client,
             archive_retention=archive_retention,
             nfse_client=prepared_nfse_query_client,
+            sales_governance_key=sales_governance_key,
         )
     return handlers
