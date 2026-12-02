@@ -426,6 +426,13 @@ class CanonicalBridgeRequestExecutor:
                 exc.status_code, str(code), "Governed fiscal operation blocked",
                 authorized.correlation_id,
             ) from exc
+        except (PersistenceConflictError, PersistenceStateError) as exc:
+            if not sales_lifecycle:
+                raise
+            raise HttpContractError(
+                409, "FISCAL_GOVERNANCE_CONFLICT", "Governed fiscal operation blocked",
+                authorized.correlation_id,
+            ) from exc
         except FiscalValidationError as exc:
             raise HttpContractError(
                 400,
