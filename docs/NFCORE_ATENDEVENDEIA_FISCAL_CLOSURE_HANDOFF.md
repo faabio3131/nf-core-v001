@@ -25,3 +25,17 @@
 5. Reconciliar checklist #640 e prontidão produtiva/rotação de chave sem remover guardas, manter #639 e cronograma mestre intactos. Certificação independente consolidada Claude Code no fechamento V1.
 
 Sem merge, deploy, credenciais/grants reais, mudança de main, produção, assinatura com A1 real ou transmissão fiscal. Homologações externas não bloqueiam construção interna.
+
+
+## Continuidade 02/12/2026 — ciclo de vida fiscal vinculado à origem (candidata)
+
+Baseline desta rodada: PR #641 HEAD `0f5493331eab873bb2d9bc77f5451337412baf4f`; main permanece `f0cb6b44154a3bf415d7488f13553d703898d12c`. Código de ciclo de vida e teste HTTP publicados até `542c7f6f2ec51821bb4d848d9b97916fa5b63609`.
+
+- Recibo imutável de origem governada no ledger comercial já existente, com HMAC, escopo, binding externo, ID do documento, modelo e referência da revisão; reserva/commit na transação da preparação, sem nova tabela. Uma preparação anterior sem recibo não ganha autoridade de despacho automaticamente.
+- Reutilização das rotas `POST /v1/issuances` e `POST /v1/reconciliations` e dos serviços de autorização/consulta existentes. Somente `document_id` é recebido nessa fronteira AtendeVendeIA. Identidade externa vem da autorização S2S, não do corpo.
+- ISSUE e RECONCILE são grants distintos da preparação; para o host Atende exigem tenant/unidade exatos e homologação. Flags `NFCORE_GOVERNED_SALES_ISSUANCE_ENABLED` e `NFCORE_GOVERNED_SALES_RECONCILIATION_ENABLED` separadas, desligadas por padrão. Nenhum grant, flag real ou credencial foi provisionado. Não ativar antes dos gates.
+- Emissão revalida origem, binding, módulo, revisão, política e catálogo no claim durável antes do despacho. O guard do application service impede o caminho genérico de transmitir um documento de venda Atende sem a autoridade requerida. Repetição de claim incerto não retransmite.
+- Reconciliação consulta a autoridade configurada para resolver transmissão incerta, verifica origem/binding/módulo, e não transforma a revogação posterior de revisão em permissão para reenviar ou apagar histórico fiscal. Erros de conflito sanitizados.
+- Teste HTTP sintético adicionado à suíte governada: flags desligadas, grant wildcard, ambiente produtivo, corpo indevido, origem ausente, resultado pendente, replay, revogação antes de novo despacho, recuperação após revogação e replay de consulta. Teste ainda **não executado**, inclusive seu trecho PostgreSQL. Não contabilizar como PASS.
+- Limite desta execução: edição diretamente pelo GitHub; Desktop Commander offline durante atualização do computador. Consulta de workflows do SHA acima (pull_request e push) retornou zero registros; não há CI certificada. O conector disponível não expõe disparo de workflow novo. Verificar CI e estado de mergeabilidade, Ruff, Mypy, testes integrais, PostgreSQL, contratos e E2E no HEAD exato; corrigir falhas antes de liberar.
+- Próximos itens internos: qualificar ciclo integral por NF-e/NFC-e/NFS-e (incluindo recuperação negativa/pendente, concorrência, segregação entre vínculos e integridade do recibo), ampliar packs NFS-e conforme autoridade existente, reconciliar contratos e entrega ao agente consumidor, validar staging sintético e atualizar checklist #640. Nenhuma integração, deploy, emissão real ou retomada T21 nesta rodada. Command e AtendeVendeIA permanecem intactos.
