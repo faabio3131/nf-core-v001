@@ -3898,11 +3898,12 @@ def test_salto_national_replacement_dps_is_atomic_and_replay_safe(
     substitute_key = issuer_ibge + "22" + "11222333000181" + "7" * 27
     captured: list[bytes] = []
     original_id: str | None = None
+    emitted_at = datetime.now(UTC)
 
     def official_xml_for(key: str, dps: bytes) -> bytes:
         original_emitted = (
             datetime(2026, 1, 15, tzinfo=UTC)
-            if expired and key == original_key else datetime.now(UTC)
+            if expired and key == original_key else emitted_at
         )
         return _receipt_fixture.complete_receipt(
             dps, a1, key=key, issued_at=original_emitted,
@@ -4018,7 +4019,7 @@ def test_salto_national_replacement_dps_is_atomic_and_replay_safe(
                 document_id=replacement_id,
                 request=replacement,
                 gateway=NfseGatewayClient(governed),
-                occurred_at=datetime(2027, 1, 16, tzinfo=UTC),
+                occurred_at=(emitted_at.replace(day=1) + timedelta(days=32)).replace(day=16),
             )
         with db() as uow:
             assert uow.lifecycle.get(original_id).state is FiscalDocumentState.AUTHORIZED

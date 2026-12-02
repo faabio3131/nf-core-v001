@@ -971,7 +971,8 @@
         "document_kind": {
           "enum": [
             "nfe",
-            "nfce"
+            "nfce",
+            "nfse"
           ]
         },
         "document_id": {

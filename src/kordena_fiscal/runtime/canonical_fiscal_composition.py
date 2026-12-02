@@ -841,6 +841,7 @@ def build_runtime_fiscal_handler_factory(
             prepared_nfse_gateway=selected_nfse,
             prepared_nfse_query_client=nfse_query_client,
             archive_retention=retention,
+            sales_governance_key=sales_governance_key,
         )
         if sales_governance_key is not None:
             from .governed_sales_bridge import build_governed_handlers

@@ -454,18 +454,22 @@ class S2SAuthorizer:
             FiscalCapability.FISCAL_GOVERNANCE_READ,
             FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
             FiscalCapability.SALE_GOVERNED_PREPARE,
-        } and (
-            host_scope.namespace.value != "fm.vendedor-ia"
-            or environment is not FiscalEnvironment.HOMOLOGATION
-            or not any(
-                grant.tenant_id == host_scope.tenant_id and grant.unit_id == host_scope.unit_id
-                for grant in identity.scope_grants
-            )
+        } or (
+            host_scope.namespace.value == "fm.vendedor-ia"
+            and capability in {FiscalCapability.ISSUE, FiscalCapability.RECONCILE}
         ):
-            self._deny(
-                caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied",
-            )
-            raise WorkloadAuthorizationError("exact homologation sales scope is required")
+            if (
+                host_scope.namespace.value != "fm.vendedor-ia"
+                or environment is not FiscalEnvironment.HOMOLOGATION
+                or not any(
+                    grant.tenant_id == host_scope.tenant_id and grant.unit_id == host_scope.unit_id
+                    for grant in identity.scope_grants
+                )
+            ):
+                self._deny(
+                    caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied",
+                )
+                raise WorkloadAuthorizationError("exact homologation sales scope is required")
         if not any(grant.allows(host_scope) for grant in identity.scope_grants):
             self._deny(caller, host_scope, capability, correlation, now, "scope_denied")
             raise WorkloadAuthorizationError("caller is not authorized for host tenant/unit")

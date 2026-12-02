@@ -906,6 +906,7 @@ class FiscalApplicationService:
         ] | None = None,
         sp4_rps_series: int | None = None,
         deduction_evidence: tuple[tuple[str, bytes], ...] = (),
+        before_preparation: Callable[[FiscalUnitOfWork], None] | None = None,
     ) -> DurablePreparedAuthorization:
         """Atomically reserve, validate and archive one provider-neutral NFS-e request."""
         if not isinstance(document, NfseCanonicalDocument):
@@ -947,7 +948,11 @@ class FiscalApplicationService:
             raise FiscalValidationError("Documentary deductions require National DPS transport")
         expected_evidence = frozenset(item.evidence_sha256 for item in documents)
         validate_deduction_evidence(deduction_evidence, expected_evidence, allow_absent=True)
+        if before_preparation is not None and not callable(before_preparation):
+            raise FiscalValidationError("Preparation guard must be trusted and callable")
         with self._uow_factory() as uow:
+            if before_preparation is not None:
+                before_preparation(uow)
             if document.national_substitution is not None:
                 if extrema_intent_builder is not None or sp4_original_builder is not None:
                     raise FiscalValidationError("National replacement cannot use municipal RPS")
@@ -1444,6 +1449,7 @@ class FiscalApplicationService:
         request: AuthorizationRequest | NfseAuthorizationRequest,
         gateway: FiscalGatewayClient | NfseGatewayClient,
         occurred_at: datetime,
+        before_dispatch: Callable[[FiscalUnitOfWork], None] | None = None,
     ) -> DurableAuthorizationOutcome:
         """Claim one prepared attempt durably, then call the validated gateway once.
 
@@ -1498,6 +1504,13 @@ class FiscalApplicationService:
                 return DurableAuthorizationOutcome(attempt, current, True, True)
             if current.state is not FiscalDocumentState.READY_TO_TRANSMIT:
                 raise PersistenceStateError("issuance is not ready to transmit")
+            if (
+                scope.host_namespace == "fm.vendedor-ia"
+                and document_id.startswith("native-sale-") and before_dispatch is None
+            ):
+                raise FiscalValidationError("Governed sale dispatch guard is required")
+            if before_dispatch is not None:
+                before_dispatch(uow)
             if (
                 isinstance(request, NfseAuthorizationRequest)
                 and request.document.national_substitution is not None
