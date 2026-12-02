@@ -6,6 +6,8 @@ import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from test_bling_canonical import mapping as _mapping
 from test_bling_canonical import preparation_database as _preparation_database
@@ -30,6 +32,7 @@ from kordena_fiscal.runtime.governed_sales_bridge import build_governed_handlers
 from kordena_fiscal.runtime.native_nfse_policy import POLICY_ENV
 from kordena_fiscal.runtime.native_sale_policy import sale_policy_key
 from kordena_fiscal.runtime.sales_governance import CONTRACT, MODULE_ID
+from kordena_fiscal.runtime.sales_preparation import build_sales_preparation_handler
 from kordena_fiscal.security.human_identity import (
     HumanAccount,
     HumanIdentityService,
@@ -426,6 +429,13 @@ def test_service_review_policy_and_opt_in_nfse_preparation(sales_setup, monkeypa
         "source": source | {"fingerprint": "f" * 64},
     }, "changed-service").status_code == 409
     assert post(web, "/v1/issuances", {"document_id": receipt["document_id"]}).status_code == 403
+    # The historic merchandise adapter, even if directly invoked in this test,
+    # shares the source reservation. It cannot create a second fiscal model.
+    with pytest.raises(HTTPException) as conflict:
+        build_sales_preparation_handler(db)(
+            scope, body | {"source": source}, "second-model",
+        )
+    assert conflict.value.status_code == 409
     revoked = admin(reviewer, "change", command(
         "service", "catalog-service", None, action="revoke", expected=2,
         expiry=review["expires_at"],
