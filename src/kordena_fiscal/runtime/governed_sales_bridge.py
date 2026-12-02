@@ -22,6 +22,7 @@ from kordena_fiscal.tax import TaxRuleAmbiguityError, TaxRuleNotFoundError
 from .fiscal_registry_service import public_receipt, record_change, record_query
 from .fiscal_runtime import FiscalOperationHandler
 from .governed_nfse_preparation import prepare_governed_nfse
+from .governed_sale_origin import persist_origin
 from .governed_sale_review import reference, review_material, sha256, validate_source
 from .sales_governance import (
     CONTRACT,
@@ -111,6 +112,8 @@ def build_governed_handlers(
                     changed = canonical(current) != canonical(payload)
                 if changed:
                     raise PersistenceConflictError("governed preparation material changed")
+                persist_origin(registry(uow), payload["source"], request["review"],
+                               payload["document_kind"])
 
             if payload["document_kind"] == "nfse":
                 assert command is not None
