@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -20,6 +21,7 @@ from kordena_fiscal.tax import TaxRuleAmbiguityError, TaxRuleNotFoundError
 
 from .fiscal_registry_service import public_receipt, record_change, record_query
 from .fiscal_runtime import FiscalOperationHandler
+from .governed_nfse_preparation import prepare_governed_nfse
 from .governed_sale_review import reference, review_material, sha256, validate_source
 from .sales_governance import (
     CONTRACT,
@@ -87,8 +89,12 @@ def build_governed_handlers(
                 facts = reg.approved("review", external_id, number, pin, now=instant, lock=True)
                 if facts.get("source") != source:
                     raise PersistenceConflictError("source differs from approved review")
-                result = review_material(reg, external_id, facts, now=instant)
-                if result["document_kind"] == "nfse":
+                result = review_material(
+                    reg, external_id, facts, now=instant,
+                    prepare_nfse=os.environ.get("NFCORE_GOVERNED_NFSE_PREPARATION_ENABLED")
+                    == "true",
+                )
+                if result["document_kind"] == "nfse" and result.get("classification_only"):
                     raise HTTPException(409, detail={"code": "SERVICE_CLASSIFICATION_ONLY"})
                 return result | {"contract_version": PREPARATION_CONTRACT}
 
@@ -98,12 +104,23 @@ def build_governed_handlers(
             def guard(uow: FiscalUnitOfWork) -> None:
                 # Recheck approval, binding, module, catalog, policy and source
                 # in the same transaction that commits the prepared document.
-                if canonical(material(uow)) != canonical(payload):
+                current = material(uow)
+                if payload["document_kind"] == "nfse":
+                    changed = current != payload
+                else:
+                    changed = canonical(current) != canonical(payload)
+                if changed:
                     raise PersistenceConflictError("governed preparation material changed")
 
-            result = build_sales_preparation_handler(
-                factory, governance_guard=guard,
-            )(scope, payload, command)
+            if payload["document_kind"] == "nfse":
+                assert command is not None
+                result = prepare_governed_nfse(
+                    factory, scope, payload, request["review"], command, governance_guard=guard,
+                )
+            else:
+                result = build_sales_preparation_handler(
+                    factory, governance_guard=guard,
+                )(scope, payload, command)
             return dict(result) | {"contract_version": CONTRACT, "review": request["review"]}
         except HTTPException:
             raise
