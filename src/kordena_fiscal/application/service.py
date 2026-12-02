@@ -1449,6 +1449,7 @@ class FiscalApplicationService:
         request: AuthorizationRequest | NfseAuthorizationRequest,
         gateway: FiscalGatewayClient | NfseGatewayClient,
         occurred_at: datetime,
+        before_dispatch: Callable[[FiscalUnitOfWork], None] | None = None,
     ) -> DurableAuthorizationOutcome:
         """Claim one prepared attempt durably, then call the validated gateway once.
 
@@ -1503,6 +1504,13 @@ class FiscalApplicationService:
                 return DurableAuthorizationOutcome(attempt, current, True, True)
             if current.state is not FiscalDocumentState.READY_TO_TRANSMIT:
                 raise PersistenceStateError("issuance is not ready to transmit")
+            if (
+                scope.host_namespace == "fm.vendedor-ia"
+                and document_id.startswith("native-sale-") and before_dispatch is None
+            ):
+                raise FiscalValidationError("Governed sale dispatch guard is required")
+            if before_dispatch is not None:
+                before_dispatch(uow)
             if (
                 isinstance(request, NfseAuthorizationRequest)
                 and request.document.national_substitution is not None
