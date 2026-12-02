@@ -6,7 +6,7 @@ import gzip
 import importlib.util
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -41,7 +41,9 @@ from kordena_fiscal.gateway.production_activation import (
     ProductionExecutionAuthority,
 )
 from kordena_fiscal.gateway.provider import ProviderOperation
+from kordena_fiscal.issuance import nfse_dps_builder
 from kordena_fiscal.issuance.nfse_dps_builder import build_sefin_signed_dps
+from kordena_fiscal.xml.nfse_national_profiles import PRODUCTION_REVIEW_FROM
 
 
 def _load(name: str):
@@ -161,11 +163,37 @@ def test_grant_for_another_cell_is_refused(municipality, unit):
     assert sent == []
 
 
-def test_granted_production_sends_tpamb1_to_production_url():
+@pytest.fixture
+def pre_cutover_schema_clock(monkeypatch):
+    # Freeze only the endpoint schema selection clock, not A1 validity or fiscal dates.
+    class PreCutoverClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.combine(
+                PRODUCTION_REVIEW_FROM - timedelta(days=1), datetime.min.time(), tzinfo=tz,
+            )
+
+    monkeypatch.setattr(nfse_dps_builder, "datetime", PreCutoverClock)
+
+
+def test_granted_production_sends_tpamb1_to_production_url(pre_cutover_schema_clock):
     sent: list = []
     result = _gateway(authority=_grant(), environ=_ENV, sent=sent).authorize(_prod_request())
     assert result.status is AuthorizationStatus.REJECTED
     assert sent  # exchange was reached with tpAmb=1 DPS (asserted in the fake)
+
+
+def test_production_cutover_blocks_even_with_exact_grant(monkeypatch):
+    class CutoverClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.combine(PRODUCTION_REVIEW_FROM, datetime.min.time(), tzinfo=tz)
+
+    monkeypatch.setattr(nfse_dps_builder, "datetime", CutoverClock)
+    sent: list = []
+    with pytest.raises(FiscalValidationError, match="schema cutover requires review"):
+        _gateway(authority=_grant(), environ=_ENV, sent=sent).authorize(_prod_request())
+    assert sent == []
 
 
 def test_scope_type_is_unchanged():
@@ -190,7 +218,7 @@ def test_grants_file_absent_means_no_authority():
     assert load_nfse_production_authority({}) is None
 
 
-def test_grants_file_loads_exact_cells_only(tmp_path):
+def test_grants_file_loads_exact_cells_only(tmp_path, pre_cutover_schema_clock):
     authority = load_nfse_production_authority(_grants_file(tmp_path, [_ENTRY]))
     result = _gateway(authority=authority, environ=_ENV).authorize(_prod_request())
     assert result.status is AuthorizationStatus.REJECTED  # reached SEFIN stub
