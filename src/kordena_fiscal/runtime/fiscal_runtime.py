@@ -376,7 +376,11 @@ class CanonicalBridgeRequestExecutor:
                     "Source scope must match authorized host tenant and unit",
                     authorized.correlation_id,
                 )
-        if operation_id in _GOVERNED_BRIDGE_OPERATIONS:
+        sales_lifecycle = (
+            authority.scope.host_namespace == "fm.vendedor-ia"
+            and operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"}
+        )
+        if operation_id in _GOVERNED_BRIDGE_OPERATIONS or sales_lifecycle:
             host_scope = authority.host_scope
             if (
                 host_scope is None
