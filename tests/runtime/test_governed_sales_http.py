@@ -16,13 +16,16 @@ from test_sales_source_preparation import HOST, SECRET, _headers
 from test_sales_source_preparation import sales_setup as _sales_setup
 
 from kordena_fiscal.application.service import FiscalApplicationService
+from kordena_fiscal.archive import RetentionPolicyMetadata
 from kordena_fiscal.control_plane.commercial import (
     ConfiguredFiscalOperation,
     ProviderBinding,
     UnitModuleBinding,
 )
 from kordena_fiscal.domain import FiscalDocumentKind, FiscalEnvironment, HostNamespace
+from kordena_fiscal.gateway import FakeFiscalGateway, FakeGatewayMode, FiscalGatewayClient
 from kordena_fiscal.gateway.nfse_nacional_homologation import NACIONAL_HOMOLOGATION_PROVIDER_ID
+from kordena_fiscal.operations import FakeFiscalOperationsGateway, FiscalOperationsClient
 from kordena_fiscal.runtime.fiscal_runtime import (
     CanonicalBridgeRequestExecutor,
     CanonicalBridgeSecurityBoundary,
@@ -31,6 +34,7 @@ from kordena_fiscal.runtime.fiscal_runtime import (
 from kordena_fiscal.runtime.governed_sales_bridge import build_governed_handlers
 from kordena_fiscal.runtime.native_nfse_policy import POLICY_ENV
 from kordena_fiscal.runtime.native_sale_policy import sale_policy_key
+from kordena_fiscal.runtime.provider_operation_wiring import build_provider_operation_handlers
 from kordena_fiscal.runtime.sales_governance import CONTRACT, MODULE_ID
 from kordena_fiscal.runtime.sales_preparation import build_sales_preparation_handler
 from kordena_fiscal.security.human_identity import (
@@ -96,7 +100,7 @@ def request_query(kind, external_id, **fields):
     return {"contract_version": CONTRACT, "kind": kind, "external_id": external_id, **fields}
 
 
-def create_fixture_app(db, *, caps=None, exact=True, secret=SECRET):
+def create_fixture_app(db, *, caps=None, exact=True, secret=SECRET, provider_handlers=None):
     now = datetime.now(UTC)
     capabilities = caps if caps is not None else frozenset({
         FiscalCapability.FISCAL_GOVERNANCE_READ, FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
@@ -112,7 +116,9 @@ def create_fixture_app(db, *, caps=None, exact=True, secret=SECRET):
         valid_from=now - timedelta(minutes=1), expires_at=now + timedelta(hours=2),
     )
     path = CanonicalFiscalOperationPath(
-        FiscalApplicationService(db), handlers=build_governed_handlers(db, KEY),
+        FiscalApplicationService(db), handlers=(
+            build_governed_handlers(db, KEY) | (provider_handlers or {})
+        ),
     )
     security = CanonicalBridgeSecurityBoundary(
         authenticator=WorkloadAuthenticator((credential,)),
@@ -443,3 +449,102 @@ def test_service_review_policy_and_opt_in_nfse_preparation(sales_setup, monkeypa
     assert revoked.status_code == 200, revoked.text
     assert post(web, PREPARE, request, "revoked-service").status_code == 409
     assert not calls
+
+
+def test_governed_sales_dispatch_and_recovery_preserve_origin(sales_setup, monkeypatch):
+    """Synthetic provider only: authenticated HTTP through durable issue/recovery."""
+    db, scope, body, policies, _calls, _root = sales_setup
+    monkeypatch.delenv("NFCORE_GOVERNED_SALES_ISSUANCE_ENABLED", raising=False)
+    monkeypatch.delenv("NFCORE_GOVERNED_SALES_RECONCILIATION_ENABLED", raising=False)
+    enable_module(db)
+    world = create_fixture_app(db)
+    web = TestClient(world[0], base_url="https://nfcore.test")
+    reviewer = human_client(world, PortalRole.ACCOUNTANT)
+    product = command("product", "lifecycle-product", {"product_id": "p1", "profile_version": 1})
+    proposal = post(web, PROPOSE, product, "lifecycle-product")
+    assert proposal.status_code == 200, proposal.text
+    product_ref = ref(approve(reviewer, product, proposal.json(), "lifecycle-product-approval"))
+
+    def prepared(snapshot, suffix):
+        source = body["source"] | {"snapshot_id": snapshot}
+        review = command("review", snapshot, {
+            "source": source, "document_kind": "nfce", "issued_at": body["issued_at"],
+            "jurisdiction": body["jurisdiction"], "policy_sha256": policies["nfce"],
+            "recipient_ref": None,
+            "lines": [{k: v for k, v in body["items"][0].items() if k != "product_id"}
+                      | {"ref": product_ref}],
+            "payments": body["payments"], "change_amount": "0.00",
+        })
+        draft = post(web, PROPOSE, review, "lifecycle-review-" + suffix)
+        assert draft.status_code == 200, draft.text
+        approved = approve(reviewer, review, draft.json(), "lifecycle-approval-" + suffix)
+        request = {"contract_version": CONTRACT, "source": source, "review": ref(approved)}
+        result = post(web, PREPARE, request, "lifecycle-prepare-" + suffix)
+        assert result.status_code == 200, result.text
+        return result.json()["document_id"]
+
+    first = prepared("1" * 64, "first")
+    second = prepared("2" * 64, "second")
+    gateway = FakeFiscalGateway(FakeGatewayMode.PENDING)
+    operations = FakeFiscalOperationsGateway()
+    app = FiscalApplicationService(db)
+    handlers = build_provider_operation_handlers(
+        FiscalOperationsClient(operations), application=app,
+        prepared_xml_gateway=FiscalGatewayClient(gateway),
+        archive_retention=RetentionPolicyMetadata("nfcore-fiscal-archive", 1),
+        sales_governance_key=KEY,
+    )
+    caps = frozenset({FiscalCapability.ISSUE, FiscalCapability.RECONCILE})
+    issuer = TestClient(create_fixture_app(
+        db, caps=caps, provider_handlers=handlers,
+    )[0], base_url="https://nfcore.test")
+    issue = "/v1/issuances"
+    recovery = "/v1/reconciliations"
+    request = {"document_id": first}
+    assert post(issuer, issue, request, "disabled-issue").status_code == 400
+    assert post(issuer, recovery, request, "disabled-recovery").status_code == 400
+    assert not gateway.calls and not operations.query_calls
+
+    monkeypatch.setenv("NFCORE_GOVERNED_SALES_ISSUANCE_ENABLED", "true")
+    monkeypatch.setenv("NFCORE_GOVERNED_SALES_RECONCILIATION_ENABLED", "true")
+    wildcard = TestClient(create_fixture_app(
+        db, caps=caps, exact=False, provider_handlers=handlers,
+    )[0], base_url="https://nfcore.test")
+    assert post(wildcard, issue, request).status_code == 403
+    assert post(issuer, issue, request, **{"X-FM-Environment": "production"}).status_code == 403
+    assert post(issuer, issue, request | {"source": body["source"]}).status_code == 400
+    assert post(issuer, issue, {
+        "document_id": "native-sale-" + "0" * 40,
+    }).status_code == 409
+    assert not gateway.calls
+    pending = post(issuer, issue, request, "first-dispatch")
+    assert pending.status_code == 202, pending.text
+    assert pending.json()["status"] == "transmitting"
+    assert pending.json()["recovery_required"] is True
+    repeat = post(issuer, issue, request, "new-http-key")
+    assert repeat.status_code == 202, repeat.text
+    assert repeat.json()["replay"] is True
+    assert len(gateway.calls) == 1
+
+    revoked = admin(reviewer, "change", command(
+        "product", "lifecycle-product", None, action="revoke", expected=2,
+        expiry=product["expires_at"],
+    ), key="lifecycle-product-revoked")
+    assert revoked.status_code == 200, revoked.text
+    assert post(issuer, issue, {"document_id": second}, "revoked").status_code == 409
+    assert len(gateway.calls) == 1
+    # The existing in-flight operation can be recovered even after revocation.
+    monkeypatch.delenv("NFCORE_GOVERNED_SALES_ISSUANCE_ENABLED")
+    resolved = post(issuer, recovery, request, "recover-first")
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["status"] == "authorized"
+    assert resolved.json()["recovery_required"] is False
+    replay = post(issuer, recovery, request, "recover-replay")
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["replay"] is True
+    assert len(operations.query_calls) == 1
+    assert len(gateway.calls) == 1
+    with db() as uow:
+        uow.lifecycle.assert_scope(first, scope)
+        assert uow.lifecycle.get(first).state.value == "authorized"
+        assert uow.lifecycle.get(second).state.value == "ready_to_transmit"
