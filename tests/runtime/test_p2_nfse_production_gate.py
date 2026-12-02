@@ -6,7 +6,7 @@ import gzip
 import importlib.util
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,6 +19,7 @@ from kordena_fiscal.domain import (
     FiscalEnvironment,
     FiscalValidationError,
 )
+from kordena_fiscal.gateway import nfse_nacional_homologation
 from kordena_fiscal.gateway.authorization import AuthorizationStatus
 from kordena_fiscal.gateway.nfse_nacional_homologation import (
     NACIONAL_HOMOLOGATION_PROVIDER_ID,
@@ -41,7 +42,12 @@ from kordena_fiscal.gateway.production_activation import (
     ProductionExecutionAuthority,
 )
 from kordena_fiscal.gateway.provider import ProviderOperation
+from kordena_fiscal.issuance import nfse_dps_builder
 from kordena_fiscal.issuance.nfse_dps_builder import build_sefin_signed_dps
+from kordena_fiscal.xml.nfse_national_profiles import (
+    PRODUCTION_REVIEW_FROM,
+    select_national_dps_profile,
+)
 
 
 def _load(name: str):
@@ -161,11 +167,55 @@ def test_grant_for_another_cell_is_refused(municipality, unit):
     assert sent == []
 
 
-def test_granted_production_sends_tpamb1_to_production_url():
+def _schema_selector_on(day: date):
+    # Exercise the real selector with a controlled endpoint release date.
+    # In particular, leave the gateway's real A1 validity clock untouched.
+    def select(*, environment, schema_version, effective_on):
+        return select_national_dps_profile(
+            environment=environment, schema_version=schema_version, effective_on=day,
+        )
+
+    return select
+
+
+@pytest.fixture
+def pre_cutover_schema_clock(monkeypatch):
+    previous = PRODUCTION_REVIEW_FROM - timedelta(days=1)
+    for module in (nfse_dps_builder, nfse_nacional_homologation):
+        monkeypatch.setattr(module, "select_national_dps_profile", _schema_selector_on(previous))
+
+
+def test_granted_production_sends_tpamb1_to_production_url(pre_cutover_schema_clock):
     sent: list = []
     result = _gateway(authority=_grant(), environ=_ENV, sent=sent).authorize(_prod_request())
     assert result.status is AuthorizationStatus.REJECTED
     assert sent  # exchange was reached with tpAmb=1 DPS (asserted in the fake)
+
+
+@pytest.mark.parametrize("cutover_at", ["builder", "gateway"])
+@pytest.mark.parametrize("days_after_cutover", [0, 1])
+def test_production_cutover_blocks_even_with_exact_grant(
+    monkeypatch, pre_cutover_schema_clock, cutover_at, days_after_cutover,
+):
+    # If the release changes between signing and dispatch, the gateway must
+    # independently reject the obsolete layout, even with an exact grant.
+    module = nfse_dps_builder if cutover_at == "builder" else nfse_nacional_homologation
+    day = PRODUCTION_REVIEW_FROM + timedelta(days=days_after_cutover)
+    calls = []
+
+    def select(*, environment, schema_version, effective_on):
+        calls.append((environment, schema_version))
+        return _schema_selector_on(day)(
+            environment=environment, schema_version=schema_version, effective_on=effective_on,
+        )
+
+    monkeypatch.setattr(module, "select_national_dps_profile", select)
+    sent: list = []
+    error = FiscalValidationError if cutover_at == "builder" else NfsePreDispatchError
+    with pytest.raises(error, match="National production schema cutover requires review"):
+        _gateway(authority=_grant(), environ=_ENV, sent=sent).authorize(_prod_request())
+    assert calls == [(FiscalEnvironment.PRODUCTION, "1.01")]
+    assert sent == []
 
 
 def test_scope_type_is_unchanged():
@@ -190,7 +240,7 @@ def test_grants_file_absent_means_no_authority():
     assert load_nfse_production_authority({}) is None
 
 
-def test_grants_file_loads_exact_cells_only(tmp_path):
+def test_grants_file_loads_exact_cells_only(tmp_path, pre_cutover_schema_clock):
     authority = load_nfse_production_authority(_grants_file(tmp_path, [_ENTRY]))
     result = _gateway(authority=authority, environ=_ENV).authorize(_prod_request())
     assert result.status is AuthorizationStatus.REJECTED  # reached SEFIN stub
