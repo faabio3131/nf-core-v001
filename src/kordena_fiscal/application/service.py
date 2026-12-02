@@ -906,6 +906,7 @@ class FiscalApplicationService:
         ] | None = None,
         sp4_rps_series: int | None = None,
         deduction_evidence: tuple[tuple[str, bytes], ...] = (),
+        before_preparation: Callable[[FiscalUnitOfWork], None] | None = None,
     ) -> DurablePreparedAuthorization:
         """Atomically reserve, validate and archive one provider-neutral NFS-e request."""
         if not isinstance(document, NfseCanonicalDocument):
@@ -947,7 +948,11 @@ class FiscalApplicationService:
             raise FiscalValidationError("Documentary deductions require National DPS transport")
         expected_evidence = frozenset(item.evidence_sha256 for item in documents)
         validate_deduction_evidence(deduction_evidence, expected_evidence, allow_absent=True)
+        if before_preparation is not None and not callable(before_preparation):
+            raise FiscalValidationError("Preparation guard must be trusted and callable")
         with self._uow_factory() as uow:
+            if before_preparation is not None:
+                before_preparation(uow)
             if document.national_substitution is not None:
                 if extrema_intent_builder is not None or sp4_original_builder is not None:
                     raise FiscalValidationError("National replacement cannot use municipal RPS")
