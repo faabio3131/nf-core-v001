@@ -364,6 +364,14 @@ class CanonicalBridgeRequestExecutor:
                 "Bridge authority is not a canonical authorized fiscal request",
                 authorized.correlation_id,
             )
+        if operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"} and (
+            {"operation", "document", "contract_version"} & payload.keys()
+        ):
+            raise HttpContractError(
+                400, "CONTRACT_MIGRATION_REQUIRED",
+                "Use preparação + document_id; ver contracts/v2.",
+                authorized.correlation_id,
+            )
         if operation_id == "prepareSalesSource":
             source = payload.get("source")
             host_scope = authority.host_scope
