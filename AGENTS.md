@@ -773,3 +773,5 @@ O NFCore é a autoridade fiscal. Os SaaS fornecem fatos comerciais. Fora de `src
 Contrato público, runtime e SDKs evoluem juntos. O contrato canônico de emissão tem dois passos: preparar a operação para obter `document_id` e emitir com esse identificador. O bloco 1C implementará o erro explícito de migração do formato antigo.
 
 Integração que exija nome de SaaS no motor está reprovada; o teste tests/hardening/test_uir_001_host_neutral_engine.py é a autoridade.
+
+Mudança de formato no runtime sem atualizar contracts/v2 e o teste de conformidade está reprovada.

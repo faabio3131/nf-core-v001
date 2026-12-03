@@ -1,0 +1,16 @@
+{
+  "contract_version": "nfcore.sales-governance/v1",
+  "source": {
+    "tenant_id": "shop",
+    "unit_id": "store",
+    "snapshot_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "amount_minor": 1000,
+    "currency": "BRL"
+  },
+  "review": {
+    "external_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "version": 1,
+    "pin": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}
