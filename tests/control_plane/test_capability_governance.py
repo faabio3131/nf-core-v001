@@ -475,7 +475,13 @@ def test_uir_capability_bridge_auth_scope_and_empty_projection(tmp_path) -> None
     }
     route = "/v1/capabilities/query"
     with TestClient(app, base_url="https://nfcore.test") as client:
-        assert client.post(route, json={"document_kind": "nfce"}).status_code == 401
+        unauthenticated_headers = {
+            name: value for name, value in headers.items()
+            if name not in {"Authorization", "X-FM-Workload-Credential-Id"}
+        }
+        assert client.post(
+            route, headers=unauthenticated_headers, json={"document_kind": "nfce"},
+        ).status_code == 401
         missing = client.post(route, headers=headers, json={"document_kind": "nfce"})
         assert (missing.status_code, missing.json()["code"]) == (
             403, "CAPABILITY_PROFILE_NOT_CONFIGURED",
