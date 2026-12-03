@@ -451,6 +451,87 @@
         "correlation_id"
       ],
       "additionalProperties": false
+    },
+    "queryCapabilitiesRequest": {
+      "type": "object",
+      "properties": {
+        "document_kind": {
+          "enum": [
+            "nfe",
+            "nfce",
+            "nfse"
+          ]
+        },
+        "state_code": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "municipality_ibge_code": {
+          "type": "string",
+          "pattern": "^[0-9]{7}$"
+        }
+      },
+      "required": [
+        "document_kind"
+      ],
+      "additionalProperties": false
+    },
+    "queryCapabilitiesResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "1.0.0"
+        },
+        "readiness": {
+          "enum": [
+            "CONTRACT_ONLY",
+            "HOMOLOGATION_READY",
+            "PRODUCTION_APPROVED"
+          ]
+        },
+        "capability_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "nfe",
+              "nfce",
+              "nfse",
+              "issue",
+              "query",
+              "cancel",
+              "inutilize",
+              "contingency",
+              "reconcile",
+              "archive_reference"
+            ]
+          }
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "contract_version",
+        "readiness",
+        "capability_version",
+        "capabilities",
+        "correlation_id",
+        "provenance"
+      ]
     }
   }
 }
