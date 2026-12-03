@@ -62,3 +62,7 @@ A catraca lexical passou de 87 para 80 ocorrências em seis arquivos. Uma segund
 A versão major do contrato documenta o Bridge nas URLs existentes em `/v1/`. Emissão e reconciliação recebem a referência do documento preparado. Para um corpo legado autorizado com chave de idempotência, o Bridge devolve HTTP 400 e `CONTRACT_MIGRATION_REQUIRED`. A ausência da chave mantém precedência e produz `MISSING_IDEMPOTENCY_KEY`. A conformidade envia exemplos ao app HTTP e confere por operação a tolerância ou rejeição de campos extras.
 
 Mudança de formato no runtime sem atualizar contracts/v2 e o teste de conformidade está reprovada.
+
+## 1C-0a — consulta de capacidades governada
+
+A composição conecta `queryCapabilities` e o Portal à mesma instância de `CapabilityReadinessService`, com fonte versionada de declarações inicialmente vazia. O resolvedor compartilhado deriva jurisdição do perfil efetivo no escopo fiscal autorizado. Nenhum dado de jurisdição informado pelo consumidor substitui essa autoridade. Ausência de declaração tem projeção HTTP 200 `CONTRACT_ONLY`, `capabilities=[]`, versão `undeclared` e proveniência `nfcore:capability-declarations:v<DECLARATION_VERSION>:undeclared`; no Portal, `not_declared`, `CAPABILITY_NOT_DECLARED`, `CONTRACT_ONLY`, `actions=[]`. Ausência de perfil/unidade/ambiente permanece bloqueada. Ambiguidade não equivale a ausência. `require_action` continua fail-closed. Nenhuma regra real, autorização fiscal, novo endpoint ou promoção de readiness.

@@ -280,6 +280,7 @@ def test_governed_capability_authority_is_reused_without_promoting_readiness(dat
         composition = build_postgres_runtime_composition(database, capability_readiness=readiness)
         assert composition.fiscal_operation_path.configured_operations == (
             "queryArchiveReference",
+            "queryCapabilities",
         )
         application = create_app(
             human_identity=composition.human_identity, portal_executor=composition.portal_executor
@@ -329,7 +330,14 @@ def test_governed_capability_authority_is_reused_without_promoting_readiness(dat
     assert nfe["status"] == "declared" and nfe["readiness"] == "CONTRACT_ONLY"
     assert nfe["actions"] == ["query"] and nfe["capability_version"]
     assert "HOMOLOGATION_READY" not in result.text and "PRODUCTION_APPROVED" not in result.text
-    assert all(row["status"] == "blocked" for row in rows if row["document_kind"] != "nfe")
+    assert all(
+        row["status"] == "not_declared"
+        and row["code"] == "CAPABILITY_NOT_DECLARED"
+        and row["readiness"] == "CONTRACT_ONLY"
+        and row["actions"] == []
+        for row in rows
+        if row["document_kind"] != "nfe"
+    )
 
 
 def test_error_filtering_occurs_before_pagination(database):

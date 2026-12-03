@@ -375,3 +375,155 @@ def test_capability_context_requires_timezone_aware_instant() -> None:
             document_kind=FiscalDocumentKind.NFCE,
             instant=datetime(2026, 9, 12, 19, 0),
         )
+
+
+def test_uir_empty_declarations_do_not_authorize_action() -> None:
+    from kordena_fiscal.compliance.capability_declarations_v1 import CAPABILITY_DECLARATIONS
+    from kordena_fiscal.compliance.jurisdiction import JurisdictionCapabilityNotDeclaredError
+
+    assert CAPABILITY_DECLARATIONS == ()
+    readiness = CapabilityReadinessService(JurisdictionCapabilityMatrix(CAPABILITY_DECLARATIONS))
+    with pytest.raises(JurisdictionCapabilityNotDeclaredError):
+        readiness.require_action(
+            jurisdiction=BrazilianJurisdiction("SP", "3550308"),
+            document_kind=FiscalDocumentKind.NFCE,
+            environment=FiscalEnvironment.HOMOLOGATION,
+            instant=NOW,
+            action=FiscalActionCapability.QUERY,
+        )
+
+
+def test_uir_capability_bridge_auth_scope_and_empty_projection(tmp_path) -> None:
+    import json
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
+    from jsonschema import Draft202012Validator
+
+    from kordena_fiscal.application.service import FiscalApplicationService
+    from kordena_fiscal.compliance.capability_declarations_v1 import (
+        CAPABILITY_DECLARATIONS,
+        DECLARATION_VERSION,
+    )
+    from kordena_fiscal.domain import (
+        FiscalAccountBinding,
+        FiscalAccountId,
+        FiscalUnitId,
+        HostNamespace,
+        HostScope,
+    )
+    from kordena_fiscal.runtime.capability_handler import build_capability_query_handler
+    from kordena_fiscal.runtime.fiscal_runtime import (
+        CanonicalBridgeRequestExecutor,
+        CanonicalBridgeSecurityBoundary,
+        CanonicalFiscalOperationPath,
+    )
+    from kordena_fiscal.security.s2s import (
+        CallerIdentity,
+        FiscalCapability,
+        HostScopeGrant,
+        InMemorySecurityAuditSink,
+        S2SAuthorizer,
+        WorkloadAuthenticator,
+        WorkloadCredentialRecord,
+    )
+    from kordena_fiscal.web import create_app
+
+    database = _database(tmp_path)
+    _onboard(database, environments=frozenset({FiscalEnvironment.HOMOLOGATION}),
+             with_profiles=False)
+    namespace = HostNamespace("fm.kordena")
+    application = FiscalApplicationService(database)
+    application.register_binding(FiscalAccountBinding(
+        binding_id="capability-test",
+        host_scope=HostScope(namespace, "external-tenant", "external-unit"),
+        fiscal_account_id=FiscalAccountId("tenant-a"),
+        fiscal_unit_id=FiscalUnitId("unit-01"),
+    ))
+    readiness = CapabilityReadinessService(JurisdictionCapabilityMatrix(CAPABILITY_DECLARATIONS))
+    path = CanonicalFiscalOperationPath(
+        application,
+        handlers={"queryCapabilities": build_capability_query_handler(
+            database, readiness=readiness, clock=lambda: NOW,
+        )},
+    )
+    secret = "synthetic-uir-capability-" + "x" * 32
+    now = datetime.now(UTC)
+    credential = WorkloadCredentialRecord.from_secret(
+        credential_id="capability-test",
+        caller=CallerIdentity(
+            caller_id="capability-test", host_namespace=namespace,
+            capabilities=frozenset({FiscalCapability.CAPABILITIES_READ}),
+            scope_grants=(HostScopeGrant("external-tenant", "external-unit"),),
+        ),
+        secret=secret, valid_from=now - timedelta(hours=1),
+        expires_at=now + timedelta(hours=1),
+    )
+    security = CanonicalBridgeSecurityBoundary(
+        authenticator=WorkloadAuthenticator((credential,)),
+        authorizer=S2SAuthorizer(bindings=path, audit_sink=InMemorySecurityAuditSink()),
+    )
+    app = create_app(security=security, executor=CanonicalBridgeRequestExecutor(path))
+    headers = {
+        "Authorization": "Bearer " + secret,
+        "X-FM-Workload-Credential-Id": "capability-test",
+        "X-FM-Host-Namespace": namespace.value,
+        "X-FM-Tenant-Id": "external-tenant",
+        "X-FM-Unit-Id": "external-unit",
+        "X-FM-Environment": "homologation",
+        "X-Correlation-Id": "capability-test",
+    }
+    route = "/v1/capabilities/query"
+    with TestClient(app, base_url="https://nfcore.test") as client:
+        unauthenticated_headers = {
+            name: value for name, value in headers.items()
+            if name not in {"Authorization", "X-FM-Workload-Credential-Id"}
+        }
+        assert client.post(
+            route, headers=unauthenticated_headers, json={"document_kind": "nfce"},
+        ).status_code == 401
+        missing = client.post(route, headers=headers, json={"document_kind": "nfce"})
+        assert (missing.status_code, missing.json()["code"]) == (
+            403, "CAPABILITY_PROFILE_NOT_CONFIGURED",
+        )
+        DurableControlPlaneService(database, clock=_Clock()).add_fiscal_profile(
+            actor=_tenant_admin(),
+            profile=_profile(
+                environment=FiscalEnvironment.HOMOLOGATION, profile_id="synthetic-uir-profile",
+            ),
+        )
+        for kind in ("nfe", "nfce", "nfse"):
+            response = client.post(route, headers=headers, json={"document_kind": kind})
+            assert response.status_code == 200, response.text
+            assert response.json() == {
+                "contract_version": "1.0.0",
+                "readiness": "CONTRACT_ONLY",
+                "capability_version": "undeclared",
+                "capabilities": [],
+                "correlation_id": "capability-test",
+                "provenance": f"nfcore:capability-declarations:v{DECLARATION_VERSION}:undeclared",
+            }
+            schema = json.loads(
+                (Path(__file__).resolve().parents[2] / "contracts/v2/schemas/bridge.schema.json")
+                .read_text(encoding="utf-8")
+            )
+            Draft202012Validator({
+                "$defs": schema["$defs"], "$ref": "#/$defs/queryCapabilitiesResponse",
+            }).validate(response.json())
+        for payload in ({}, {"document_kind": "invalid"}, {"document_kind": "nfce", "unit": "x"}):
+            assert client.post(route, headers=headers, json=payload).status_code == 400
+        for claim in ({"state_code": "RJ"}, {"municipality_ibge_code": "3304557"}):
+            mismatch = client.post(
+                route, headers=headers, json={"document_kind": "nfce", **claim},
+            )
+            assert (mismatch.status_code, mismatch.json()["code"]) == (
+                400, "CAPABILITY_JURISDICTION_MISMATCH",
+            )
+        assert client.post(
+            route, headers={**headers, "X-FM-Unit-Id": "other-unit"},
+            json={"document_kind": "nfce"},
+        ).status_code == 403
+        assert client.post(
+            route, headers={**headers, "X-FM-Environment": "production"},
+            json={"document_kind": "nfce"},
+        ).status_code == 403

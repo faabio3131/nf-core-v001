@@ -911,9 +911,9 @@
     "/v1/capabilities/query": {
       "post": {
         "operationId": "queryCapabilities",
-        "summary": "Consulta sem handler na composição canônica desta versão",
-        "description": "Após os cabeçalhos e a autorização, a composição canônica devolve 503 FISCAL_RUNTIME_NOT_READY. O objeto JSON é o envelope da rota. A política de campos de negócio não pode ser observada.",
-        "x-runtime-availability": "unconfigured",
+        "summary": "Consulta de capacidades pela autoridade fiscal governada",
+        "description": "Consulta somente leitura, sem promoção de readiness. document_kind é obrigatório. A jurisdição é derivada do perfil fiscal efetivo da unidade autorizada; campos de jurisdição opcionais devem coincidir. Sem declaração efetiva: HTTP 200, CONTRACT_ONLY, capabilities vazias, capability_version undeclared e provenance nfcore:capability-declarations:v<DECLARATION_VERSION>:undeclared. Unidade, perfil ou ambiente indisponíveis permanecem bloqueados.",
+        "x-runtime-availability": "configured",
         "parameters": [
           {
             "$ref": "#/components/parameters/HostNamespace"
@@ -939,13 +939,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "description": "Envelope HTTP. Sem formato de negócio disponível."
+                "$ref": "./schemas/bridge.schema.json#/$defs/queryCapabilitiesRequest"
               }
             }
           }
         },
         "responses": {
+          "200": {
+            "description": "Declaração efetiva ou ausência explícita de declaração, sem autorização de execução.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/queryCapabilitiesResponse"
+                }
+              }
+            }
+          },
           "400": {
             "$ref": "#/components/responses/Error400"
           },
@@ -962,14 +971,7 @@
             "$ref": "#/components/responses/Error429"
           },
           "503": {
-            "description": "Na composição canônica autenticada: FISCAL_RUNTIME_NOT_READY.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           }
         }
       }
