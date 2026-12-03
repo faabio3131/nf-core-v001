@@ -205,7 +205,11 @@ class NfseNacionalHomologationGateway:
         if not isinstance(request, NfseAuthorizationRequest):
             raise OfficialNfseTransportError("Solicitação NFS-e inválida")
         self._environment_profile(request.document)
-        validate_sefin_dps_input(request.document)
+        try:
+            validate_sefin_dps_input(request.document)
+        except FiscalValidationError as exc:
+            # The schema guard runs before A1 access and any external request.
+            raise NfsePreDispatchError(str(exc)) from None
         if self._exchange is _LIVE_EXCHANGE:
             pins = require_national_receipt_signer_pins()
             from kordena_fiscal.gateway.nfse_receipt_pki import (
