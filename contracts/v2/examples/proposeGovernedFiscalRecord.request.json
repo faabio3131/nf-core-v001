@@ -1,12 +1,17 @@
 {
   "contract_version": "nfcore.sales-governance/v1",
-  "kind": "product",
+  "kind": "service",
   "external_id": "example",
   "expected_version": 0,
   "action": "propose",
   "data": {
-    "product_id": "p1",
-    "profile_version": 1
+    "state_code": "MG",
+    "municipality_ibge_code": "3106200",
+    "municipal_service_code": "0101",
+    "description": "Servico de exemplo",
+    "source_normative": "urn:synthetic:service",
+    "rule_version": 1,
+    "iss_withheld": false
   },
   "evidence": null,
   "expires_at": "2027-01-01T00:00:00Z"

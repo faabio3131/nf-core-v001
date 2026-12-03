@@ -919,6 +919,72 @@
           }
         }
       }
+    },
+    "/v1/capabilities/query": {
+      "post": {
+        "operationId": "queryCapabilities",
+        "summary": "Consulta sem handler na composição canônica desta versão",
+        "description": "Após os cabeçalhos e a autorização, a composição canônica devolve 503 FISCAL_RUNTIME_NOT_READY. O objeto JSON é o envelope da rota. A política de campos de negócio não pode ser observada.",
+        "x-runtime-availability": "unconfigured",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Envelope HTTP. Sem formato de negócio disponível."
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "description": "Na composição canônica autenticada: FISCAL_RUNTIME_NOT_READY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "security": [

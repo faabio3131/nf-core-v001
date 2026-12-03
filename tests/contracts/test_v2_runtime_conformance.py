@@ -48,7 +48,7 @@ from kordena_fiscal.security.s2s import (
     WorkloadCredentialRecord,
 )
 from kordena_fiscal.web import create_app
-from kordena_fiscal.web.app import _OPERATION_PATHS
+from kordena_fiscal.web.app import _OPERATION_PATHS, HttpContractError
 
 ROOT = Path(__file__).resolve().parents[2]
 V2 = ROOT / "contracts/v2"
@@ -107,10 +107,21 @@ def make_bridge(tmp_path, stack):
         "X-FM-Unit-Id": "store", "X-FM-Environment": "homologation",
         "X-Correlation-Id": "v2-contract-test",
     }
-    client = stack.enter_context(TestClient(
-        create_app(security=security, executor=CanonicalBridgeRequestExecutor(path)),
-        base_url="https://nfcore.test",
-    ))
+    app = create_app(security=security, executor=CanonicalBridgeRequestExecutor(path))
+    original_handler = app.exception_handlers[HttpContractError]
+    causes = []
+
+    async def capture_cause(request, error):
+        # State and shape errors may share a public 400. Preserve the real HTTP response.
+        cause = error.__cause__
+        while cause is not None:
+            causes.append(str(cause))
+            cause = cause.__cause__
+        return await original_handler(request, error)
+
+    app.add_exception_handler(HttpContractError, capture_cause)
+    app.state.contract_error_causes = causes
+    client = stack.enter_context(TestClient(app, base_url="https://nfcore.test"))
     return client, headers, filename, database
 
 
@@ -208,8 +219,8 @@ def test_runtime_matches_published_example(bridge_factory, monkeypatch, path, op
     spec = SPEC["paths"][path]["post"]
     example = json.loads((V2 / "examples" / f"{operation}.request.json").read_text("utf-8"))
     extra = example | {"unexpected_extension_field": "synthetic"}
-    request_ref = spec["requestBody"]["content"]["application/json"]["schema"]["$ref"]
-    check = validator(request_ref)
+    schema = spec["requestBody"]["content"]["application/json"]["schema"]
+    check = validator(schema["$ref"]) if "$ref" in schema else Draft202012Validator(schema)
     check.validate(example)
 
     def send(payload):
@@ -217,25 +228,36 @@ def test_runtime_matches_published_example(bridge_factory, monkeypatch, path, op
         configure_state(database, operation, monkeypatch)
         if mutating:
             headers["Idempotency-Key"] = "example-v2"
-        return client.post(path, json=payload, headers=headers)
+        response = client.post(path, json=payload, headers=headers)
+        return response, client.app.state.contract_error_causes
 
-    valid = send(example)
+    valid, causes = send(example)
+    if operation == "queryCapabilities":
+        assert spec["x-runtime-availability"] == "unconfigured"
+        assert "200" not in spec["responses"] and "additionalProperties" not in schema
+        assert (valid.status_code, valid.json()["code"]) == (503, "FISCAL_RUNTIME_NOT_READY")
+        modified, _ = send(extra)
+        assert (modified.status_code, modified.json()) == (valid.status_code, valid.json())
+        return
     conflict = {
         "prepareSalesSource": "NATIVE_SALE_CONTENT_CONFLICT",
-        "prepareGovernedSalesSource": "FISCAL_GOVERNANCE_CONFLICT",
-        "readGovernedFiscalRecord": "FISCAL_GOVERNANCE_CONFLICT",
+
     }
     if operation in conflict:
         assert (valid.status_code, valid.json()["code"]) == (409, conflict[operation]), valid.text
+    elif operation in {"prepareGovernedSalesSource", "readGovernedFiscalRecord"}:
+        assert (valid.status_code, valid.json()["code"]) == (400, "FISCAL_GOVERNANCE_INVALID")
+        assert "governed record not found" in causes, causes
     else:
         assert valid.status_code == status, valid.text
         response_ref = spec["responses"][str(status)]["content"]["application/json"]["schema"]
         validator(response_ref["$ref"]).validate(valid.json())
-    modified = send(extra)
+    modified, extra_causes = send(extra)
     if check.is_valid(extra):
         assert (modified.status_code, modified.json()) == (valid.status_code, valid.json())
     else:
         assert modified.status_code == 400, modified.text
+        assert "governed record not found" not in extra_causes
         assert modified.json()["code"] in {
             "INVALID_FISCAL_REQUEST", "SALES_PREPARATION_INVALID_FACTS",
             "FISCAL_GOVERNANCE_INVALID",
