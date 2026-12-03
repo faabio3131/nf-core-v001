@@ -182,7 +182,9 @@ def configure_state(database, operation, monkeypatch):
             def now(cls, tz=None):
                 return cls(2026, 12, 3, tzinfo=UTC).astimezone(tz)
 
-        monkeypatch.setattr("kordena_fiscal.runtime.governed_sales_bridge.datetime", GovernanceClock)
+        monkeypatch.setattr(
+            "kordena_fiscal.runtime.governed_sales_bridge.datetime", GovernanceClock,
+        )
     if operation == "prepareSalesSource":
         # A well-shaped request reaches the real durable command conflict.
         command = "bridge-sale-command:" + hashlib.sha256(b"example-v2").hexdigest()
