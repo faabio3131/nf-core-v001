@@ -33,6 +33,7 @@ from .sales_governance import (
 from .sales_preparation import CONTRACT as PREPARATION_CONTRACT
 from .sales_preparation import build_sales_preparation_handler
 
+
 def build_governed_handlers(
     factory: FiscalUnitOfWorkFactory, key: bytes, *,
     pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,

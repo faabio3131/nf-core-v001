@@ -71,7 +71,8 @@ def check_authorization(namespace, capability, environment, *, allowed, exact=Tr
 ])
 def test_pack_authorization_matrix(namespace, capability):
     check_authorization(
-        namespace, capability, FiscalEnvironment.HOMOLOGATION, allowed=namespace == "fm.vendedor-ia",
+        namespace, capability, FiscalEnvironment.HOMOLOGATION,
+        allowed=namespace == "fm.vendedor-ia",
     )
 
 
