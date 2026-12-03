@@ -17,6 +17,7 @@ from kordena_fiscal.application.authorized_issuance import IssuanceApprovalRequi
 from kordena_fiscal.application.nfe_preparation import prepare_nfe_sale
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.documents import (
     CanonicalFiscalDocument,
     FiscalLineSnapshot,
@@ -47,6 +48,7 @@ from kordena_fiscal.security.human_identity import (
     HumanAuthorizationError,
     PortalPermission,
 )
+from kordena_fiscal.security.s2s import FiscalCapability
 from kordena_fiscal.tax import (
     RecipientTaxProfile,
     TaxOperationType,
@@ -107,6 +109,7 @@ def _scoped_sale_operation(
     idempotency_key: str | None,
     review_only: bool = False,
     bridge_source: Mapping[str, Any] | None = None,
+    pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
     governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
 ) -> Mapping[str, Any]:
     """Shared preparation only, entered after a verified authority boundary."""
@@ -132,7 +135,11 @@ def _scoped_sale_operation(
         ):
             raise FiscalValidationError("Only authorized homologation scope is configured")
         if bridge_source is not None and (
-            review_only or scope.host_namespace != "fm.vendedor-ia"
+            review_only or not pack_registry.host_allows_extension(
+                scope.host_namespace,
+                FiscalCapability.SALE_PREPARE if governance_guard is None
+                else FiscalCapability.SALE_GOVERNED_PREPARE,
+            )
         ):
             raise FiscalValidationError("Invalid sales Bridge preparation authority")
         kind = FiscalDocumentKind(payload["document_kind"])

@@ -1,5 +1,6 @@
 """Catraca lexical ADR-UIR-001. Base inicial: 574a83ea9d17fbd466bf3a75bcd954b2e7258d50."""
 
+import ast
 import re
 from pathlib import Path
 
@@ -23,13 +24,8 @@ BASELINE = {
     "kordena_fiscal/persistence/postgres.py": 16,
     "kordena_fiscal/product/command_operational_usage_snapshot_api.py": 1,
     "kordena_fiscal/runtime/api.py": 3,
-    "kordena_fiscal/runtime/fiscal_runtime.py": 2,
-    "kordena_fiscal/runtime/governed_sales_bridge.py": 2,
-    "kordena_fiscal/runtime/sales_preparation.py": 1,
-    "kordena_fiscal/security/s2s.py": 1,
     "kordena_fiscal/web/app.py": 7,
     "kordena_fiscal/web/iron_a1_delegation.py": 36,
-    "kordena_fiscal/web/native_sale_preparation.py": 1,
 }
 
 
@@ -92,3 +88,109 @@ def test_reduction_requires_a_lower_baseline(actual: dict[str, int], expected: i
     message = f"dívida reduzida: atualize a baseline para {expected}"
     with pytest.raises(AssertionError, match=message):
         assert_frozen_counts(actual, {"legacy.py": 2})
+
+
+# Contagens por comparação, com caminhos relativos a src/.
+NAMESPACE_BASELINE = {
+    "kordena_fiscal/application/bling_operations.py": 1,
+    "kordena_fiscal/application/bling_orders.py": 1,
+    "kordena_fiscal/application/federal_regime_store.py": 1,
+    "kordena_fiscal/connectors/bling_canonical.py": 1,
+    "kordena_fiscal/persistence/bling_installations.py": 2,
+    "kordena_fiscal/persistence/sqlite_core.py": 1,
+    "kordena_fiscal/runtime/bling_multi_worker.py": 1,
+    "kordena_fiscal/runtime/bling_oauth_routes.py": 1,
+    "kordena_fiscal/runtime/bling_preparation.py": 1,
+    "kordena_fiscal/runtime/bling_status.py": 1,
+    "kordena_fiscal/runtime/production_gsm.py": 1,
+    "kordena_fiscal/runtime/production_multi_gsm.py": 1,
+    "kordena_fiscal/runtime/sales_governance.py": 1,
+    "kordena_fiscal/web/fiscal_intent_recovery.py": 2,
+    "kordena_fiscal/web/iron_a1_delegation.py": 3,
+}
+
+
+def _namespace_operand(node: ast.expr) -> bool:
+    fields = {"host_namespace", "namespace"}
+    if isinstance(node, ast.Name):
+        return node.id in fields
+    if isinstance(node, ast.Attribute):
+        # QName.namespace identifies an XML vocabulary, not a Bridge host.
+        if isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute):
+            if node.value.func.attr == "QName" and node.attr == "namespace":
+                return False
+        return node.attr in fields or (node.attr == "value" and _namespace_operand(node.value))
+    if isinstance(node, ast.Subscript):
+        key = node.slice
+    elif (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "get" and node.args
+    ):
+        key = node.args[0]
+    else:
+        return False
+    return isinstance(key, ast.Constant) and key.value in fields
+
+
+def _fixed_operand(node: ast.expr, constants: set[str]) -> bool:
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, str)
+    if isinstance(node, ast.Name):
+        return node.id in constants or node.id.isupper()
+    if isinstance(node, ast.Attribute):
+        return node.attr.isupper()
+    if isinstance(node, (ast.Tuple, ast.Set, ast.List)):
+        return any(_fixed_operand(item, constants) for item in node.elts)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id in {"HostNamespace", "frozenset", "set", "tuple", "list"} and any(
+            _fixed_operand(arg, constants) for arg in node.args
+        )
+    return False
+
+
+def namespace_comparisons(source: str) -> int:
+    module = ast.parse(source)
+    constants: set[str] = set()
+    for stmt in module.body:
+        if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None:
+            if _fixed_operand(stmt.value, constants):
+                targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+                constants.update(target.id for target in targets if isinstance(target, ast.Name))
+
+    total = 0
+    for comparison in ast.walk(module):
+        if isinstance(comparison, ast.Compare):
+            left = comparison.left
+            for op, right in zip(comparison.ops, comparison.comparators, strict=True):
+                if isinstance(op, (ast.Eq, ast.NotEq, ast.In, ast.NotIn)) and (
+                    (_namespace_operand(left) and _fixed_operand(right, constants))
+                    or (_fixed_operand(left, constants) and _namespace_operand(right))
+                ):
+                    total += 1
+                left = right
+    return total
+
+
+def test_namespace_comparisons_in_engine() -> None:
+    counts = {
+        path.relative_to(SRC).as_posix(): namespace_comparisons(path.read_text("utf-8"))
+        for path in SRC.rglob("*.py") if not path.is_relative_to(PACKS)
+    }
+    assert_frozen_counts(counts, NAMESPACE_BASELINE)
+
+
+@pytest.mark.parametrize(("expr", "expected"), [
+    ("host_namespace == 'new-host'", 1),
+    ("scope.host_namespace not in ('new-host', another_host)", 1),
+    ("namespace.value == NATIVE_HOST", 1),
+    ("HOST != row.get('host_namespace')", 1),
+    ("record['host_namespace'] == configured_host", 1),
+    ("ctx.namespace != HostNamespace('connector')", 1),
+    ("ns.host_namespace in settings.HOSTS", 1),
+    ("etree.QName(element).namespace != DOCUMENT_TYPES", 0),
+    ("left.host_namespace != right.host_namespace", 0),
+    ("payload['host_namespace'] != scope.host_namespace", 0),
+    ("'host_namespace' in metadata", 0),
+])
+def test_namespace_comparison_detection(expr: str, expected: int) -> None:
+    assert namespace_comparisons("configured_host = 'consumer'\n" + expr) == expected

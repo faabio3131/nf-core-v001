@@ -19,6 +19,8 @@ O ingresso de um consumidor consiste em registrar seu pack e provisionar sua ide
 - O Kordena mantém o motor local conforme WP-031 até decisão do proprietário.
 - `fm-command-v2` está fora do escopo da Onda 1.
 - A tabela legada `fm_iron_a1_delegations` mantém seu nome físico. Renomeá-la exige DDL e aprovação N3.
+- Bling é conector de entrada mantido pelo NFCore (como um provider), não consumidor do Fiscal Bridge.
+- fm-nfcore é o namespace do próprio portal NFCore.
 
 ## Dívida congelada na base
 
@@ -40,11 +42,17 @@ A varredura leu 493 arquivos Python sob `src/`, excluindo apenas `src/kordena_fi
 
 A baseline de 87 ocorrências em 11 arquivos fica em `tests/hardening/test_uir_001_host_neutral_engine.py`. Cada arquivo tem seu próprio limite. Ocorrência nova ou aumento reprova o teste. Uma redução exige baixar a contagem no mesmo bloco e remover a entrada ao chegar a zero. A catraca mede texto por arquivo; trocas com saldo idêntico, nomes construídos dinamicamente e a semântica da autorização exigem revisão de código.
 
+## 1B — capacidades de extensão declaradas no pack
+
+O descritor declara extensões do Bridge em um conjunto imutável de nomes de capacidade, vazio por padrão. Apenas o pack de vendas declara `fiscal.sale.prepare`, `fiscal.governance.read`, `fiscal.governance.propose` e `fiscal.sale.governed.prepare`. A fronteira S2S, o executor e os handlers consultam o registro pelo namespace exato. A ausência de pack ou de declaração nega o acesso. Homologação, grant exato e vínculo de origem continuam obrigatórios.
+
+A catraca lexical passou de 87 para 80 ocorrências em seis arquivos. Uma segunda catraca examina por AST comparações explícitas de namespace e exige baixar o saldo quando há redução. O preflight de mutação segue para depois do bloco 1C.
+
 ## Plano da Onda 1
 
 | Bloco | Entrega |
 |---|---|
-| 1B — Porteiro | Ligar o preflight ao caminho HTTP e substituir decisões por nome pelos critérios de admissão. Reduzir a baseline à medida que as ocorrências desaparecem. |
+| 1B — Porteiro | Substituir decisões por nome pela declaração de extensão no pack. Reduzir a baseline à medida que as ocorrências desaparecem. |
 | 1C — Contrato | Alinhar contrato público, runtime e SDKs com a emissão em dois passos e o erro de migração. |
 | 1D — Consumidor sintético | Provar que um quinto consumidor entra por pack, identidade e binding, sem alteração no motor. |
 | 1E — PR #641 | Retomar a integração da #641 sob a regra constitucional e verificar sua aderência. |

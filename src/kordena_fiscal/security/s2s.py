@@ -14,6 +14,7 @@ from enum import StrEnum
 from threading import Lock
 from typing import Protocol, runtime_checkable
 
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.domain import (
     ExecutionScope,
     FiscalEnvironment,
@@ -406,6 +407,7 @@ class S2SAuthorizer:
         bindings: FiscalExecutionScopeResolver,
         audit_sink: SecurityAuditSink,
         rate_limiter: FixedWindowRateLimiter | None = None,
+        pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
     ) -> None:
         if not isinstance(bindings, FiscalExecutionScopeResolver):
             raise FiscalValidationError(
@@ -414,6 +416,7 @@ class S2SAuthorizer:
         self._bindings = bindings
         self._audit_sink = audit_sink
         self._rate_limiter = rate_limiter
+        self._pack_registry = pack_registry
 
     def authorize(
         self,
@@ -455,7 +458,7 @@ class S2SAuthorizer:
             FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
             FiscalCapability.SALE_GOVERNED_PREPARE,
         } and (
-            host_scope.namespace.value != "fm.vendedor-ia"
+            not self._pack_registry.host_allows_extension(host_scope.namespace.value, capability)
             or environment is not FiscalEnvironment.HOMOLOGATION
             or not any(
                 grant.tenant_id == host_scope.tenant_id and grant.unit_id == host_scope.unit_id

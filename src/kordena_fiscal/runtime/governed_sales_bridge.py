@@ -1,4 +1,4 @@
-"""AtendeVendeIA adapter; the fiscal registry itself is host-neutral."""
+"""Fiscal Bridge handlers for pack-declared governance extensions."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.domain.errors import FiscalValidationError
 from kordena_fiscal.persistence.ports import (
@@ -16,6 +17,7 @@ from kordena_fiscal.persistence.ports import (
     PersistenceConflictError,
     PersistenceStateError,
 )
+from kordena_fiscal.security.s2s import FiscalCapability
 from kordena_fiscal.tax import TaxRuleAmbiguityError, TaxRuleNotFoundError
 
 from .fiscal_registry_service import public_receipt, record_change, record_query
@@ -31,18 +33,18 @@ from .sales_governance import (
 from .sales_preparation import CONTRACT as PREPARATION_CONTRACT
 from .sales_preparation import build_sales_preparation_handler
 
-HOST = "fm.vendedor-ia"
-
-
 def build_governed_handlers(
-    factory: FiscalUnitOfWorkFactory, key: bytes,
+    factory: FiscalUnitOfWorkFactory, key: bytes, *,
+    pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
 ) -> dict[str, FiscalOperationHandler]:
     """Register explicitly opted-in operations, without issue/reconcile capabilities."""
     def dispatch(
-        operation: str, scope: ExecutionScope, envelope: Mapping[str, Any],
+        operation: FiscalCapability, scope: ExecutionScope, envelope: Mapping[str, Any],
         command: str | None,
     ) -> Mapping[str, Any]:
-        if scope.host_namespace != HOST or scope.environment is not FiscalEnvironment.HOMOLOGATION:
+        if scope.environment is not FiscalEnvironment.HOMOLOGATION or not (
+            pack_registry.host_allows_extension(scope.host_namespace, operation)
+        ):
             raise HTTPException(403, detail={"code": "FISCAL_GOVERNANCE_SCOPE_DENIED"})
         try:
             if set(envelope) != {"request", "actor", "tenant", "unit"}:
@@ -51,7 +53,7 @@ def build_governed_handlers(
             if not isinstance(request, dict):
                 raise FiscalValidationError("invalid request")
             canonical(request)
-            if operation != "query" and (
+            if operation is not FiscalCapability.FISCAL_GOVERNANCE_READ and (
                 not isinstance(command, str) or not 1 <= len(command) <= 256
             ):
                 raise FiscalValidationError("idempotency key required")
@@ -61,10 +63,10 @@ def build_governed_handlers(
                 return GovernedRegistry(uow, scope, envelope["tenant"], envelope["unit"], key)
 
             now = datetime.now(UTC)
-            if operation == "query":
+            if operation is FiscalCapability.FISCAL_GOVERNANCE_READ:
                 with factory() as uow:
                     return record_query(registry(uow), request)
-            if operation == "propose":
+            if operation is FiscalCapability.FISCAL_GOVERNANCE_PROPOSE:
                 with factory() as uow:
                     assert command is not None
                     receipt = record_change(
@@ -102,7 +104,7 @@ def build_governed_handlers(
                     raise PersistenceConflictError("governed preparation material changed")
 
             result = build_sales_preparation_handler(
-                factory, governance_guard=guard,
+                factory, governance_guard=guard, pack_registry=pack_registry,
             )(scope, payload, command)
             return dict(result) | {"contract_version": CONTRACT, "review": request["review"]}
         except HTTPException:
@@ -120,17 +122,17 @@ def build_governed_handlers(
     def query(
         scope: ExecutionScope, payload: Mapping[str, Any], command: str | None,
     ) -> Mapping[str, Any]:
-        return dispatch("query", scope, payload, command)
+        return dispatch(FiscalCapability.FISCAL_GOVERNANCE_READ, scope, payload, command)
 
     def propose(
         scope: ExecutionScope, payload: Mapping[str, Any], command: str | None,
     ) -> Mapping[str, Any]:
-        return dispatch("propose", scope, payload, command)
+        return dispatch(FiscalCapability.FISCAL_GOVERNANCE_PROPOSE, scope, payload, command)
 
     def prepare(
         scope: ExecutionScope, payload: Mapping[str, Any], command: str | None,
     ) -> Mapping[str, Any]:
-        return dispatch("prepare", scope, payload, command)
+        return dispatch(FiscalCapability.SALE_GOVERNED_PREPARE, scope, payload, command)
 
     return {
         "readGovernedFiscalRecord": query,

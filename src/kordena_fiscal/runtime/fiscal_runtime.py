@@ -15,6 +15,7 @@ from uuid import uuid4
 from fastapi import HTTPException, status
 
 from kordena_fiscal.application.service import FiscalApplicationService
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.domain import (
     ElectronicInvoiceModel,
     ExecutionScope,
@@ -340,8 +341,12 @@ class CanonicalBridgeSecurityBoundary:
 class CanonicalBridgeRequestExecutor:
     """Translate an authorized Bridge request into the shared canonical path."""
 
-    def __init__(self, path: CanonicalFiscalOperationPath) -> None:
+    def __init__(
+        self, path: CanonicalFiscalOperationPath, *,
+        pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
+    ) -> None:
         self._path = path
+        self._pack_registry = pack_registry
 
     def execute(
         self,
@@ -365,7 +370,9 @@ class CanonicalBridgeRequestExecutor:
             if (
                 authority.capability is not FiscalCapability.SALE_PREPARE
                 or host_scope is None
-                or authority.scope.host_namespace != "fm.vendedor-ia"
+                or not self._pack_registry.host_allows_extension(
+                    authority.scope.host_namespace, authority.capability,
+                )
                 or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
                 or not isinstance(source, dict)
                 or source.get("tenant_id") != host_scope.tenant_id
@@ -381,7 +388,9 @@ class CanonicalBridgeRequestExecutor:
             if (
                 host_scope is None
                 or authority.capability is not _CAPABILITY_BY_OPERATION[operation_id]
-                or authority.scope.host_namespace != "fm.vendedor-ia"
+                or not self._pack_registry.host_allows_extension(
+                    authority.scope.host_namespace, authority.capability,
+                )
                 or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
             ):
                 raise HttpContractError(

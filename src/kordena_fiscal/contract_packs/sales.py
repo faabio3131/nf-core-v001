@@ -71,6 +71,12 @@ SALES_NFE_SALE = ProductUseCaseDescriptor(
 
 SALES_CONTRACT_DESCRIPTOR = ProductContractPackDescriptor(
     pack_id=SALES_PACK_ID,
+    bridge_extensions=frozenset({
+        "fiscal.sale.prepare",
+        "fiscal.governance.read",
+        "fiscal.governance.propose",
+        "fiscal.sale.governed.prepare",
+    }),
     host_namespace=SALES_HOST_NAMESPACE,
     version="1",
     use_cases=(SALES_NFCE_SALE, SALES_NFE_SALE),

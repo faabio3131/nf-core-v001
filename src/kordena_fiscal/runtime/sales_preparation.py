@@ -12,9 +12,11 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.control_plane.service import ControlPlaneNotFoundError
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
+from kordena_fiscal.security.s2s import FiscalCapability
 from kordena_fiscal.web.native_sale_preparation import _scoped_sale_operation
 
 from .fiscal_runtime import FiscalOperationHandler
@@ -45,6 +47,7 @@ def _id(value: Any) -> bool:
 def build_sales_preparation_handler(
     factory: FiscalUnitOfWorkFactory,
     *,
+    pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
     governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
 ) -> FiscalOperationHandler:
     """Opt-in canonical handler. Bridge executor verifies the external scope.
@@ -54,10 +57,15 @@ def build_sales_preparation_handler(
     selected explicitly and checked against the NFCore reviewed policy.
     """
 
+    capability = (
+        FiscalCapability.SALE_PREPARE if governance_guard is None
+        else FiscalCapability.SALE_GOVERNED_PREPARE
+    )
+
     def prepare(
         scope: ExecutionScope, payload: Mapping[str, Any], key: str | None,
     ) -> Mapping[str, Any]:
-        if scope.host_namespace != "fm.vendedor-ia" or (
+        if not pack_registry.host_allows_extension(scope.host_namespace, capability) or (
             scope.environment is not FiscalEnvironment.HOMOLOGATION
         ):
             raise HTTPException(403, detail={"code": "SALES_PREPARATION_SCOPE_DENIED"})
@@ -121,7 +129,7 @@ def build_sales_preparation_handler(
                 idempotency_key=key, bridge_source={
                     **source, **jurisdiction, "contract_version": CONTRACT,
                 },
-                governance_guard=governance_guard,
+                governance_guard=governance_guard, pack_registry=pack_registry,
             )
             return {
                 "contract_version": CONTRACT,
