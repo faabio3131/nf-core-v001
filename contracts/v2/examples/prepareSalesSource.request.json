@@ -1,0 +1,36 @@
+{
+  "contract_version": "nfcore.sales-preparation/v1",
+  "source": {
+    "tenant_id": "shop",
+    "unit_id": "store",
+    "snapshot_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "amount_minor": 1000,
+    "currency": "BRL"
+  },
+  "document_kind": "nfce",
+  "issued_at": "2026-01-01T12:00:00Z",
+  "jurisdiction": {
+    "state_code": "MG",
+    "municipality_ibge_code": "3106200"
+  },
+  "policy_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "recipient": null,
+  "items": [
+    {
+      "product_id": "p1",
+      "quantity": "2",
+      "unit_price": "5.00",
+      "discount": "0.00",
+      "freight": "0.00",
+      "other": "0.00"
+    }
+  ],
+  "payments": [
+    {
+      "method": "pix",
+      "amount": "10.00"
+    }
+  ],
+  "change_amount": "0.00"
+}

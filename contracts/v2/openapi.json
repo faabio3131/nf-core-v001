@@ -1,0 +1,940 @@
+{
+  "components": {
+    "headers": {
+      "CorrelationId": {
+        "description": "Echoed correlation identifier.",
+        "schema": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      }
+    },
+    "parameters": {
+      "CausationId": {
+        "in": "header",
+        "name": "X-Causation-Id",
+        "required": false,
+        "schema": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "CorrelationId": {
+        "in": "header",
+        "name": "X-Correlation-Id",
+        "required": true,
+        "schema": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "Environment": {
+        "in": "header",
+        "name": "X-FM-Environment",
+        "required": true,
+        "schema": {
+          "enum": [
+            "homologation",
+            "production"
+          ]
+        }
+      },
+      "HostNamespace": {
+        "description": "External product/application namespace claim. It is authorized only after workload authentication and exact caller binding.",
+        "in": "header",
+        "name": "X-FM-Host-Namespace",
+        "required": true,
+        "schema": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      "IdempotencyKey": {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true,
+        "schema": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "TenantId": {
+        "in": "header",
+        "name": "X-FM-Tenant-Id",
+        "required": true,
+        "schema": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "UnitId": {
+        "in": "header",
+        "name": "X-FM-Unit-Id",
+        "required": true,
+        "schema": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "Error400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+            }
+          }
+        },
+        "description": "Invalid request",
+        "headers": {
+          "X-Correlation-Id": {
+            "$ref": "#/components/headers/CorrelationId"
+          }
+        }
+      },
+      "Error401": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+            }
+          }
+        },
+        "description": "Authentication required",
+        "headers": {
+          "X-Correlation-Id": {
+            "$ref": "#/components/headers/CorrelationId"
+          }
+        }
+      },
+      "Error403": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+            }
+          }
+        },
+        "description": "Not authorized",
+        "headers": {
+          "X-Correlation-Id": {
+            "$ref": "#/components/headers/CorrelationId"
+          }
+        }
+      },
+      "Error404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+            }
+          }
+        },
+        "description": "Not found",
+        "headers": {
+          "X-Correlation-Id": {
+            "$ref": "#/components/headers/CorrelationId"
+          }
+        }
+      },
+      "Error409": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+            }
+          }
+        },
+        "description": "Conflict",
+        "headers": {
+          "X-Correlation-Id": {
+            "$ref": "#/components/headers/CorrelationId"
+          }
+        }
+      },
+      "Error429": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+            }
+          }
+        },
+        "description": "Caller rate limit exceeded",
+        "headers": {
+          "X-Correlation-Id": {
+            "$ref": "#/components/headers/CorrelationId"
+          }
+        }
+      },
+      "Error503": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+            }
+          }
+        },
+        "description": "Temporarily unavailable",
+        "headers": {
+          "X-Correlation-Id": {
+            "$ref": "#/components/headers/CorrelationId"
+          }
+        }
+      },
+      "Error422": {
+        "description": "Corpo inválido na validação HTTP do FastAPI."
+      }
+    },
+    "securitySchemes": {
+      "FMWorkloadBearer": {
+        "bearerFormat": "OpaqueWorkloadSecret",
+        "description": "Opaque high-entropy S2S workload secret. The authenticated caller is bound to one host namespace and explicit capabilities.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "FMWorkloadCredentialId": {
+        "description": "Opaque workload credential identifier used for rotation and revocation lookup.",
+        "in": "header",
+        "name": "X-FM-Workload-Credential-Id",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "Contrato HTTP do Bridge. A versão do contrato é independente do prefixo das rotas /v1/.",
+    "title": "FM Fiscal Bridge API",
+    "version": "2.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/issuances": {
+      "post": {
+        "operationId": "issueFiscalDocument",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/bridge.schema.json#/$defs/issueFiscalDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/issueFiscalDocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY."
+      }
+    },
+    "/v1/reconciliations": {
+      "post": {
+        "operationId": "reconcileFiscalOperation",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/bridge.schema.json#/$defs/reconcileFiscalOperationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/reconcileFiscalOperationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY."
+      }
+    },
+    "/v1/queries": {
+      "post": {
+        "operationId": "queryFiscalDocument",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/bridge.schema.json#/$defs/queryFiscalDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/queryFiscalDocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v1/cancellations": {
+      "post": {
+        "operationId": "cancelFiscalDocument",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/bridge.schema.json#/$defs/cancelFiscalDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/cancelFiscalDocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v1/inutilizations": {
+      "post": {
+        "operationId": "inutilizeFiscalRange",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/bridge.schema.json#/$defs/inutilizeFiscalRangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/inutilizeFiscalRangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v1/archive/references/query": {
+      "post": {
+        "operationId": "queryArchiveReference",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/bridge.schema.json#/$defs/queryArchiveReferenceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/queryArchiveReferenceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v1/sales/preparations": {
+      "post": {
+        "operationId": "prepareSalesSource",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/sales-preparation.schema.json#/$defs/request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/sales-preparation.schema.json#/$defs/receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v1/fiscal-registry/records/query": {
+      "post": {
+        "operationId": "readGovernedFiscalRecord",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/sales-governance.schema.json#/$defs/query"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/sales-governance.schema.json#/$defs/queryReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v1/fiscal-registry/records/proposals": {
+      "post": {
+        "operationId": "proposeGovernedFiscalRecord",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/sales-governance.schema.json#/$defs/proposal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/sales-governance.schema.json#/$defs/recordReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v1/sales/governed-preparations": {
+      "post": {
+        "operationId": "prepareGovernedSalesSource",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/sales-governance.schema.json#/$defs/preparation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/sales-governance.schema.json#/$defs/prepared"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "FMWorkloadBearer": [],
+      "FMWorkloadCredentialId": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "Non-routable documentation placeholder; no production endpoint is declared by this contract.",
+      "url": "https://fiscal.invalid"
+    }
+  ],
+  "x-fm-authentication-model": "S2S_WORKLOAD_IDENTITY",
+  "x-fm-authentication-stage": "V2-05_CERTIFIED",
+  "x-fm-contract-readiness": "CONTRACT_ONLY",
+  "x-fm-scope-authority": "Authenticated caller identity is authoritative; X-FM-* scope headers are untrusted claims validated against caller grants and an exact fiscal binding."
+}

@@ -1,0 +1,13 @@
+{
+  "contract_version": "nfcore.sales-governance/v1",
+  "kind": "product",
+  "external_id": "example",
+  "expected_version": 0,
+  "action": "propose",
+  "data": {
+    "product_id": "p1",
+    "profile_version": 1
+  },
+  "evidence": null,
+  "expires_at": "2027-01-01T00:00:00Z"
+}

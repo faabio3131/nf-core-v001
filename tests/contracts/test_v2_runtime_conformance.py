@@ -1,21 +1,31 @@
 """HTTP conformance at the authenticated Bridge boundary, using isolated SQLite."""
 
+import hashlib
+import importlib
+import json
 import sqlite3
+from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import RetentionPolicyMetadata
+from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
+from kordena_fiscal.control_plane.commercial import UnitModuleBinding
 from kordena_fiscal.domain import (
+    ExecutionScope,
     FiscalAccountBinding,
     FiscalAccountId,
+    FiscalEnvironment,
     FiscalUnitId,
     HostNamespace,
     HostScope,
 )
-from kordena_fiscal.gateway import FakeFiscalGateway, FiscalGatewayClient
+from kordena_fiscal.gateway import FakeFiscalGateway, FakeGatewayMode, FiscalGatewayClient
 from kordena_fiscal.operations import FakeFiscalOperationsGateway, FiscalOperationsClient
 from kordena_fiscal.persistence import SqliteFiscalDatabase
 from kordena_fiscal.runtime.fiscal_runtime import (
@@ -23,8 +33,11 @@ from kordena_fiscal.runtime.fiscal_runtime import (
     CanonicalBridgeSecurityBoundary,
     CanonicalFiscalOperationPath,
 )
+from kordena_fiscal.runtime.governed_sales_bridge import build_governed_handlers
 from kordena_fiscal.runtime.internal_archive_handler import build_archive_reference_handler
 from kordena_fiscal.runtime.provider_operation_wiring import build_provider_operation_handlers
+from kordena_fiscal.runtime.sales_governance import MODULE_ID
+from kordena_fiscal.runtime.sales_preparation import build_sales_preparation_handler
 from kordena_fiscal.security.s2s import (
     CallerIdentity,
     FiscalCapability,
@@ -35,15 +48,26 @@ from kordena_fiscal.security.s2s import (
     WorkloadCredentialRecord,
 )
 from kordena_fiscal.web import create_app
+from kordena_fiscal.web.app import _OPERATION_PATHS
+
+ROOT = Path(__file__).resolve().parents[2]
+V2 = ROOT / "contracts/v2"
+SPEC = json.loads((V2 / "openapi.json").read_text(encoding="utf-8"))
 
 
-@pytest.fixture
-def bridge(tmp_path):
+def make_bridge(tmp_path, stack):
     filename = tmp_path / "conformance.sqlite"
     database = SqliteFiscalDatabase(filename)
     database.initialize()
-    namespace = HostNamespace("test-consumer")
+    namespace = HostNamespace("fm.vendedor-ia")
     with database() as uow:
+        uow.control_plane.add_organization(FiscalOrganization("account", "Synthetic"))
+        uow.control_plane.add_unit(FiscalUnitRegistration(
+            "account", "unit", "Synthetic", frozenset({FiscalEnvironment.HOMOLOGATION}),
+        ))
+        uow.commercial.put_module_binding(UnitModuleBinding(
+            "account", "unit", FiscalEnvironment.HOMOLOGATION, MODULE_ID,
+        ))
         uow.bindings.add(FiscalAccountBinding(
             binding_id="bridge-contract", host_scope=HostScope(namespace, "shop", "store"),
             fiscal_account_id=FiscalAccountId("account"), fiscal_unit_id=FiscalUnitId("unit"),
@@ -56,6 +80,12 @@ def bridge(tmp_path):
         archive_retention=RetentionPolicyMetadata("synthetic", 1),
     )
     handlers["queryArchiveReference"] = build_archive_reference_handler(database)
+    # The client-only configuration exposes events without the optional archive recorder.
+    handlers.update(build_provider_operation_handlers(FiscalOperationsClient(
+        FakeFiscalOperationsGateway(),
+    )))
+    handlers.update(build_governed_handlers(database, bytes(range(32))))
+    handlers["prepareSalesSource"] = build_sales_preparation_handler(database)
     path = CanonicalFiscalOperationPath(application, handlers=handlers)
     now = datetime.now(UTC)
     secret = "synthetic-conformance-" + "x" * 32
@@ -77,9 +107,22 @@ def bridge(tmp_path):
         "X-FM-Unit-Id": "store", "X-FM-Environment": "homologation",
         "X-Correlation-Id": "v2-contract-test",
     }
-    with TestClient(create_app(security=security, executor=CanonicalBridgeRequestExecutor(path)),
-                    base_url="https://nfcore.test") as client:
-        yield client, headers, filename
+    client = stack.enter_context(TestClient(
+        create_app(security=security, executor=CanonicalBridgeRequestExecutor(path)),
+        base_url="https://nfcore.test",
+    ))
+    return client, headers, filename, database
+
+
+@pytest.fixture
+def bridge_factory(tmp_path_factory):
+    with ExitStack() as stack:
+        yield lambda: make_bridge(tmp_path_factory.mktemp("v2"), stack)
+
+
+@pytest.fixture
+def bridge(bridge_factory):
+    return bridge_factory()
 
 
 def database_contents(filename):
@@ -97,7 +140,7 @@ def database_contents(filename):
 ])
 @pytest.mark.parametrize("with_key", [True, False])
 def test_legacy_request_has_no_durable_effect(bridge, route, legacy, with_key):
-    client, headers, filename = bridge
+    client, headers, filename, _ = bridge
     if with_key:
         headers["Idempotency-Key"] = "legacy-key"
     before = database_contents(filename)
@@ -110,3 +153,88 @@ def test_legacy_request_has_no_durable_effect(bridge, route, legacy, with_key):
         assert "document_id" in response.json()["message"]
         assert "contracts/v2" in response.json()["message"]
     assert database_contents(filename) == before
+
+
+def validator(ref):
+    filename, fragment = ref.split("#/$defs/")
+    schema = json.loads((V2 / filename).read_text(encoding="utf-8"))
+    validator_schema = {"$defs": schema["$defs"], "$ref": "#/$defs/" + fragment}
+    Draft202012Validator.check_schema(validator_schema)
+    return Draft202012Validator(validator_schema)
+
+
+def configure_state(database, operation, monkeypatch):
+    scope = ExecutionScope("account", "unit", FiscalEnvironment.HOMOLOGATION,
+                           "contract-setup", host_namespace="fm.vendedor-ia")
+    if operation in {"issueFiscalDocument", "reconcileFiscalOperation"}:
+        # Reuse the repository's durable NFC-e setup with an uncertain provider result.
+        monkeypatch.syspath_prepend(str(ROOT / "tests/issuance"))
+        fixtures = importlib.import_module("test_nfce_orchestration")
+        monkeypatch.setattr(fixtures, "_scope", lambda: scope)
+        pipeline, *_ = fixtures._system(
+            FakeGatewayMode.PENDING, application=FiscalApplicationService(database),
+        )
+        pipeline.issue(fixtures._command())
+    if operation == "proposeGovernedFiscalRecord":
+        # Keep the published proposal within its validity window on any CI date.
+        class GovernanceClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 3, tzinfo=UTC).astimezone(tz)
+
+        monkeypatch.setattr("kordena_fiscal.runtime.governed_sales_bridge.datetime", GovernanceClock)
+    if operation == "prepareSalesSource":
+        # A well-shaped request reaches the real durable command conflict.
+        command = "bridge-sale-command:" + hashlib.sha256(b"example-v2").hexdigest()
+        with database() as uow:
+            uow.commercial.reserve_configuration_command(scope, command, "f" * 64)
+            uow.commit()
+
+
+def test_route_inventory():
+    expected = {(p, op) for p, op, _, _ in _OPERATION_PATHS}
+    actual = {(p, value["post"]["operationId"]) for p, value in SPEC["paths"].items()}
+    assert actual == expected
+    assert {p.stem.removesuffix(".request") for p in (V2 / "examples").glob("*.request.json")} == {
+        op for _, op in expected
+    }
+
+
+@pytest.mark.parametrize("path, operation, status, mutating", _OPERATION_PATHS)
+def test_runtime_matches_published_example(bridge_factory, monkeypatch, path, operation,
+                                           status, mutating):
+    spec = SPEC["paths"][path]["post"]
+    example = json.loads((V2 / "examples" / f"{operation}.request.json").read_text("utf-8"))
+    extra = example | {"unexpected_extension_field": "synthetic"}
+    request_ref = spec["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+    check = validator(request_ref)
+    check.validate(example)
+
+    def send(payload):
+        client, headers, _, database = bridge_factory()
+        configure_state(database, operation, monkeypatch)
+        if mutating:
+            headers["Idempotency-Key"] = "example-v2"
+        return client.post(path, json=payload, headers=headers)
+
+    valid = send(example)
+    conflict = {
+        "prepareSalesSource": "NATIVE_SALE_CONTENT_CONFLICT",
+        "prepareGovernedSalesSource": "FISCAL_GOVERNANCE_CONFLICT",
+        "readGovernedFiscalRecord": "FISCAL_GOVERNANCE_CONFLICT",
+    }
+    if operation in conflict:
+        assert (valid.status_code, valid.json()["code"]) == (409, conflict[operation]), valid.text
+    else:
+        assert valid.status_code == status, valid.text
+        response_ref = spec["responses"][str(status)]["content"]["application/json"]["schema"]
+        validator(response_ref["$ref"]).validate(valid.json())
+    modified = send(extra)
+    if check.is_valid(extra):
+        assert (modified.status_code, modified.json()) == (valid.status_code, valid.json())
+    else:
+        assert modified.status_code == 400, modified.text
+        assert modified.json()["code"] in {
+            "INVALID_FISCAL_REQUEST", "SALES_PREPARATION_INVALID_FACTS",
+            "FISCAL_GOVERNANCE_INVALID",
+        }

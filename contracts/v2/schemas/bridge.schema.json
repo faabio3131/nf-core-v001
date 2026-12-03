@@ -1,0 +1,453 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "issueFiscalDocumentRequest": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "unit_id": {
+          "type": "string"
+        },
+        "environment": {
+          "enum": [
+            "homologation",
+            "production"
+          ]
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "additionalProperties": false
+    },
+    "issueFiscalDocumentResponse": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "replay": {
+          "type": "boolean"
+        },
+        "recovery_required": {
+          "type": "boolean"
+        },
+        "result_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rejection_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rejection_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "document_id",
+        "status",
+        "replay",
+        "recovery_required",
+        "result_reference",
+        "rejection_reason",
+        "rejection_message"
+      ],
+      "additionalProperties": false
+    },
+    "reconcileFiscalOperationRequest": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "unit_id": {
+          "type": "string"
+        },
+        "environment": {
+          "enum": [
+            "homologation",
+            "production"
+          ]
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "additionalProperties": false
+    },
+    "reconcileFiscalOperationResponse": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "replay": {
+          "type": "boolean"
+        },
+        "recovery_required": {
+          "type": "boolean"
+        },
+        "result_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "query_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "document_id",
+        "status",
+        "replay",
+        "recovery_required",
+        "result_reference",
+        "query_status"
+      ],
+      "additionalProperties": false
+    },
+    "queryFiscalDocumentRequest": {
+      "type": "object",
+      "properties": {
+        "access_key": {
+          "type": "string",
+          "pattern": "^[0-9]{44}$"
+        }
+      },
+      "required": [
+        "access_key"
+      ],
+      "additionalProperties": true,
+      "description": "campos extras são ignorados pelo runtime; endurecimento previsto em bloco futuro"
+    },
+    "queryFiscalDocumentResponse": {
+      "type": "object",
+      "properties": {
+        "access_key": {
+          "type": "string",
+          "pattern": "^[0-9]{44}$"
+        },
+        "status": {
+          "type": "string"
+        },
+        "provider_request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocol_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "access_key",
+        "status",
+        "provider_request_id",
+        "protocol_reference"
+      ],
+      "additionalProperties": false
+    },
+    "cancelFiscalDocumentRequest": {
+      "type": "object",
+      "properties": {
+        "access_key": {
+          "type": "string",
+          "pattern": "^[0-9]{44}$"
+        },
+        "authorization_protocol": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "justification": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 255
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "access_key",
+        "authorization_protocol",
+        "justification"
+      ],
+      "additionalProperties": true,
+      "description": "campos extras são ignorados pelo runtime; endurecimento previsto em bloco futuro"
+    },
+    "cancelFiscalDocumentResponse": {
+      "type": "object",
+      "properties": {
+        "entry_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "provider_request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event_protocol_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rejection_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rejection_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_key": {
+          "type": "string",
+          "pattern": "^[0-9]{44}$"
+        }
+      },
+      "required": [
+        "status",
+        "request_id",
+        "provider_request_id",
+        "event_protocol_reference",
+        "rejection_code",
+        "rejection_message",
+        "access_key"
+      ],
+      "additionalProperties": false
+    },
+    "inutilizeFiscalRangeRequest": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "enum": [
+            55,
+            65
+          ]
+        },
+        "series": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "first_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "last_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "justification": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "model",
+        "series",
+        "first_number",
+        "last_number",
+        "justification"
+      ],
+      "additionalProperties": true,
+      "description": "campos extras são ignorados pelo runtime; endurecimento previsto em bloco futuro"
+    },
+    "inutilizeFiscalRangeResponse": {
+      "type": "object",
+      "properties": {
+        "entry_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "provider_request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event_protocol_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rejection_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rejection_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "enum": [
+            55,
+            65
+          ]
+        },
+        "series": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "first_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "last_number": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "status",
+        "request_id",
+        "provider_request_id",
+        "event_protocol_reference",
+        "rejection_code",
+        "rejection_message",
+        "model",
+        "series",
+        "first_number",
+        "last_number"
+      ],
+      "additionalProperties": false
+    },
+    "queryArchiveReferenceRequest": {
+      "type": "object",
+      "properties": {
+        "document_reference": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "document_reference"
+      ],
+      "additionalProperties": true,
+      "description": "campos extras são ignorados pelo runtime; endurecimento previsto em bloco futuro"
+    },
+    "queryArchiveReferenceResponse": {
+      "type": "object",
+      "properties": {
+        "document_reference": {
+          "type": "string"
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entry_id": {
+                "type": "string"
+              },
+              "document_reference": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "content_sha256": {
+                "type": "string"
+              },
+              "media_type": {
+                "type": "string"
+              },
+              "archived_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "entry_id",
+              "document_reference",
+              "kind",
+              "content_sha256",
+              "media_type",
+              "archived_at"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "document_reference",
+        "found",
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "CanonicalError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "correlation_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

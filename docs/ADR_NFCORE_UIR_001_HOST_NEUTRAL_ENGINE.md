@@ -56,3 +56,9 @@ A catraca lexical passou de 87 para 80 ocorrências em seis arquivos. Uma segund
 | 1C — Contrato | Alinhar contrato público, runtime e SDKs com a emissão em dois passos e o erro de migração. |
 | 1D — Consumidor sintético | Provar que um quinto consumidor entra por pack, identidade e binding, sem alteração no motor. |
 | 1E — PR #641 | Retomar a integração da #641 sob a regra constitucional e verificar sua aderência. |
+
+## 1C-1 — contrato v2 e conformidade
+
+A versão major do contrato documenta o Bridge nas URLs existentes em `/v1/`. Emissão e reconciliação recebem a referência do documento preparado. Para um corpo legado autorizado com chave de idempotência, o Bridge devolve HTTP 400 e `CONTRACT_MIGRATION_REQUIRED`. A ausência da chave mantém precedência e produz `MISSING_IDEMPOTENCY_KEY`. A conformidade envia exemplos ao app HTTP e confere por operação a tolerância ou rejeição de campos extras.
+
+Mudança de formato no runtime sem atualizar contracts/v2 e o teste de conformidade está reprovada.
