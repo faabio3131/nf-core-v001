@@ -131,21 +131,6 @@
           }
         }
       },
-      "Error404": {
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
-            }
-          }
-        },
-        "description": "Not found",
-        "headers": {
-          "X-Correlation-Id": {
-            "$ref": "#/components/headers/CorrelationId"
-          }
-        }
-      },
       "Error409": {
         "content": {
           "application/json": {
@@ -273,9 +258,6 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -286,7 +268,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados."
       }
     },
     "/v1/reconciliations": {
@@ -345,9 +327,6 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -358,7 +337,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados."
       }
     },
     "/v1/queries": {
@@ -413,9 +392,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Error403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
           },
           "422": {
             "$ref": "#/components/responses/Error422"
@@ -485,9 +461,6 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -556,9 +529,6 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -623,9 +593,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Error403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
           },
           "422": {
             "$ref": "#/components/responses/Error422"
@@ -766,8 +733,15 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
+          "413": {
+            "description": "Corpo de governança superior a 1 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -837,8 +811,15 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
+          "413": {
+            "description": "Corpo de governança superior a 1 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -908,8 +889,15 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
+          "413": {
+            "description": "Corpo de governança superior a 1 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/Error429"

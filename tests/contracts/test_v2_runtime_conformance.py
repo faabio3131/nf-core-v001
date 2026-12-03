@@ -239,12 +239,8 @@ def test_runtime_matches_published_example(bridge_factory, monkeypatch, path, op
         modified, _ = send(extra)
         assert (modified.status_code, modified.json()) == (valid.status_code, valid.json())
         return
-    conflict = {
-        "prepareSalesSource": "NATIVE_SALE_CONTENT_CONFLICT",
-
-    }
-    if operation in conflict:
-        assert (valid.status_code, valid.json()["code"]) == (409, conflict[operation]), valid.text
+    if operation == "prepareSalesSource":
+        assert (valid.status_code, valid.json()["code"]) == (409, "NATIVE_SALE_CONTENT_CONFLICT")
     elif operation in {"prepareGovernedSalesSource", "readGovernedFiscalRecord"}:
         assert (valid.status_code, valid.json()["code"]) == (400, "FISCAL_GOVERNANCE_INVALID")
         assert "governed record not found" in causes, causes
@@ -258,7 +254,12 @@ def test_runtime_matches_published_example(bridge_factory, monkeypatch, path, op
     else:
         assert modified.status_code == 400, modified.text
         assert "governed record not found" not in extra_causes
-        assert modified.json()["code"] in {
-            "INVALID_FISCAL_REQUEST", "SALES_PREPARATION_INVALID_FACTS",
-            "FISCAL_GOVERNANCE_INVALID",
+        expected_code = {
+            "issueFiscalDocument": "INVALID_FISCAL_REQUEST",
+            "reconcileFiscalOperation": "INVALID_FISCAL_REQUEST",
+            "prepareSalesSource": "SALES_PREPARATION_INVALID_FACTS",
+            "readGovernedFiscalRecord": "FISCAL_GOVERNANCE_INVALID",
+            "proposeGovernedFiscalRecord": "FISCAL_GOVERNANCE_INVALID",
+            "prepareGovernedSalesSource": "FISCAL_GOVERNANCE_INVALID",
         }
+        assert modified.json()["code"] == expected_code[operation]
