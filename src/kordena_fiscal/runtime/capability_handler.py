@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from kordena_fiscal.compliance import CapabilityReadinessService, JurisdictionCapabilityError
+from kordena_fiscal.compliance.capability_declarations_v1 import DECLARATION_VERSION
 from kordena_fiscal.compliance.jurisdiction import JurisdictionCapabilityNotDeclaredError
 from kordena_fiscal.control_plane.capability import (
     CapabilityControlContext,
@@ -108,7 +109,7 @@ def build_capability_query_handler(
                 "capability_version": "undeclared",
                 "capabilities": [],
                 "correlation_id": correlation,
-                "provenance": "undeclared",
+                "provenance": f"nfcore:capability-declarations:v{DECLARATION_VERSION}:undeclared",
             }
         except JurisdictionCapabilityError as exc:
             raise HttpContractError(

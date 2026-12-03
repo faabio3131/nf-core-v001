@@ -521,7 +521,8 @@
         "provenance": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 512
+          "maxLength": 512,
+          "description": "Proveniência da declaração efetiva; quando capability_version é undeclared, identifica a versão da lista: nfcore:capability-declarations:v<DECLARATION_VERSION>:undeclared."
         }
       },
       "required": [
@@ -531,6 +532,33 @@
         "capabilities",
         "correlation_id",
         "provenance"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "capability_version": {
+                "const": "undeclared"
+              }
+            },
+            "required": [
+              "capability_version"
+            ]
+          },
+          "then": {
+            "properties": {
+              "provenance": {
+                "pattern": "^nfcore:capability-declarations:v[1-9][0-9]*:undeclared$"
+              },
+              "readiness": {
+                "const": "CONTRACT_ONLY"
+              },
+              "capabilities": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
       ]
     }
   }

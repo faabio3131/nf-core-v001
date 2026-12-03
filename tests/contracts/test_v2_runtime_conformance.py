@@ -14,20 +14,33 @@ from jsonschema import Draft202012Validator
 
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import RetentionPolicyMetadata
+from kordena_fiscal.compliance import CapabilityReadinessService, JurisdictionCapabilityMatrix
+from kordena_fiscal.compliance.capability_declarations_v1 import (
+    CAPABILITY_DECLARATIONS,
+    DECLARATION_VERSION,
+)
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
 from kordena_fiscal.control_plane.commercial import UnitModuleBinding
 from kordena_fiscal.domain import (
+    BrazilianJurisdiction,
+    CnaeCode,
+    Cnpj,
     ExecutionScope,
     FiscalAccountBinding,
     FiscalAccountId,
+    FiscalAddress,
     FiscalEnvironment,
+    FiscalProfile,
     FiscalUnitId,
     HostNamespace,
     HostScope,
+    StateRegistration,
+    TaxRegimeCode,
 )
 from kordena_fiscal.gateway import FakeFiscalGateway, FakeGatewayMode, FiscalGatewayClient
 from kordena_fiscal.operations import FakeFiscalOperationsGateway, FiscalOperationsClient
 from kordena_fiscal.persistence import SqliteFiscalDatabase
+from kordena_fiscal.runtime.capability_handler import build_capability_query_handler
 from kordena_fiscal.runtime.fiscal_runtime import (
     CanonicalBridgeRequestExecutor,
     CanonicalBridgeSecurityBoundary,
@@ -86,6 +99,11 @@ def make_bridge(tmp_path, stack):
     )))
     handlers.update(build_governed_handlers(database, bytes(range(32))))
     handlers["prepareSalesSource"] = build_sales_preparation_handler(database)
+    handlers["queryCapabilities"] = build_capability_query_handler(
+        database,
+        readiness=CapabilityReadinessService(JurisdictionCapabilityMatrix(CAPABILITY_DECLARATIONS)),
+        clock=lambda: datetime.now(UTC),
+    )
     path = CanonicalFiscalOperationPath(application, handlers=handlers)
     now = datetime.now(UTC)
     secret = "synthetic-conformance-" + "x" * 32
@@ -177,6 +195,25 @@ def validator(ref):
 def configure_state(database, operation, monkeypatch):
     scope = ExecutionScope("account", "unit", FiscalEnvironment.HOMOLOGATION,
                            "contract-setup", host_namespace="fm.vendedor-ia")
+    if operation == "queryCapabilities":
+        with database() as uow:
+            uow.control_plane.add_profile(FiscalProfile(
+                profile_id="contract-capability-profile",
+                scope=scope,
+                cnpj=Cnpj("11222333000181"),
+                legal_name="Synthetic Capability Company",
+                tax_regime=TaxRegimeCode.SIMPLES_NACIONAL,
+                state_registration=StateRegistration(state_code="SP", number="110042490114"),
+                primary_cnae=CnaeCode("6202300"),
+                address=FiscalAddress(
+                    street="Praca da Se", number="100", district="Se",
+                    municipality_name="Sao Paulo",
+                    jurisdiction=BrazilianJurisdiction("SP", "3550308"),
+                    postal_code="01001000",
+                ),
+                effective_from=datetime.now(UTC) - timedelta(days=1),
+            ))
+            uow.commit()
     if operation in {"issueFiscalDocument", "reconcileFiscalOperation"}:
         # Reuse the repository's durable NFC-e setup with an uncertain provider result.
         monkeypatch.syspath_prepend(str(ROOT / "tests/issuance"))
@@ -233,11 +270,21 @@ def test_runtime_matches_published_example(bridge_factory, monkeypatch, path, op
 
     valid, causes = send(example)
     if operation == "queryCapabilities":
-        assert spec["x-runtime-availability"] == "unconfigured"
-        assert "200" not in spec["responses"] and "additionalProperties" not in schema
-        assert (valid.status_code, valid.json()["code"]) == (503, "FISCAL_RUNTIME_NOT_READY")
+        assert spec["x-runtime-availability"] == "configured"
+        assert "200" in spec["responses"] and not check.is_valid(extra)
+        assert valid.status_code == 200, valid.text
+        response_ref = spec["responses"]["200"]["content"]["application/json"]["schema"]
+        validator(response_ref["$ref"]).validate(valid.json())
+        assert valid.json() == {
+            "contract_version": "1.0.0",
+            "readiness": "CONTRACT_ONLY",
+            "capability_version": "undeclared",
+            "capabilities": [],
+            "correlation_id": "v2-contract-test",
+            "provenance": f"nfcore:capability-declarations:v{DECLARATION_VERSION}:undeclared",
+        }
         modified, _ = send(extra)
-        assert (modified.status_code, modified.json()) == (valid.status_code, valid.json())
+        assert (modified.status_code, modified.json()["code"]) == (400, "INVALID_FISCAL_REQUEST")
         return
     if operation == "prepareSalesSource":
         assert (valid.status_code, valid.json()["code"]) == (409, "NATIVE_SALE_CONTENT_CONFLICT")

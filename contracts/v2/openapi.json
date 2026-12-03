@@ -912,7 +912,7 @@
       "post": {
         "operationId": "queryCapabilities",
         "summary": "Consulta de capacidades pela autoridade fiscal governada",
-        "description": "Consulta somente leitura, sem promoção de readiness. document_kind é obrigatório. A jurisdição é derivada do perfil fiscal efetivo da unidade autorizada; campos de jurisdição opcionais devem coincidir. Sem declaração efetiva: HTTP 200, CONTRACT_ONLY, capabilities vazias, versão e proveniência undeclared. Unidade, perfil ou ambiente indisponíveis permanecem bloqueados.",
+        "description": "Consulta somente leitura, sem promoção de readiness. document_kind é obrigatório. A jurisdição é derivada do perfil fiscal efetivo da unidade autorizada; campos de jurisdição opcionais devem coincidir. Sem declaração efetiva: HTTP 200, CONTRACT_ONLY, capabilities vazias, capability_version undeclared e provenance nfcore:capability-declarations:v<DECLARATION_VERSION>:undeclared. Unidade, perfil ou ambiente indisponíveis permanecem bloqueados.",
         "x-runtime-availability": "configured",
         "parameters": [
           {

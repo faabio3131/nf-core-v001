@@ -401,7 +401,10 @@ def test_uir_capability_bridge_auth_scope_and_empty_projection(tmp_path) -> None
     from jsonschema import Draft202012Validator
 
     from kordena_fiscal.application.service import FiscalApplicationService
-    from kordena_fiscal.compliance.capability_declarations_v1 import CAPABILITY_DECLARATIONS
+    from kordena_fiscal.compliance.capability_declarations_v1 import (
+        CAPABILITY_DECLARATIONS,
+        DECLARATION_VERSION,
+    )
     from kordena_fiscal.domain import (
         FiscalAccountBinding,
         FiscalAccountId,
@@ -492,7 +495,7 @@ def test_uir_capability_bridge_auth_scope_and_empty_projection(tmp_path) -> None
                 "capability_version": "undeclared",
                 "capabilities": [],
                 "correlation_id": "capability-test",
-                "provenance": "undeclared",
+                "provenance": f"nfcore:capability-declarations:v{DECLARATION_VERSION}:undeclared",
             }
             schema = json.loads(
                 (Path(__file__).resolve().parents[2] / "contracts/v2/schemas/bridge.schema.json")

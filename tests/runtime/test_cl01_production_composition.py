@@ -844,6 +844,7 @@ def test_fiscal_provider_handlers_bind_to_one_canonical_runtime_application(monk
         assert observed[0] is composition.fiscal_application
         assert set(composition.fiscal_operation_path.configured_operations) == {
             "queryArchiveReference",
+            "queryCapabilities",
             "queryFiscalDocument",
             "cancelFiscalDocument",
             "inutilizeFiscalRange",
