@@ -765,3 +765,11 @@ A busca de produtores reais confirmou ausência de instrumentação específica 
 
 
 **Gate MG65 síncrono adicional:** NF-e/NFC-e Nacional NT 2025.001 v1.03 exige autorização síncrona para lote com uma única NFC-e; o preflight MG65 agora rejeita `indSinc!=1` antes de A1/transporte, com teste de regressão. Isto não ativa consulta, cancelamento, inutilização ou contingência NFC-e. Evidence: `tests/gateway/test_mg_nfce_model65_preflight.py`, PR #423, CI do HEAD a comprovar.
+
+## Regra constitucional ADR-UIR-001
+
+O NFCore é a autoridade fiscal. Os SaaS fornecem fatos comerciais. Fora de `src/kordena_fiscal/contract_packs/`, é vedado comparar, ramificar ou autorizar por nome ou namespace de produto. A admissão exige identidade S2S autenticada, Product Contract Pack registrado, capability, readiness e binding fiscal. Para integrar um consumidor, registre o pack e provisione identidade e binding.
+
+Contrato público, runtime e SDKs evoluem juntos. O contrato canônico de emissão tem dois passos: preparar a operação para obter `document_id` e emitir com esse identificador. O bloco 1C implementará o erro explícito de migração do formato antigo.
+
+Integração que exija nome de SaaS no motor está reprovada; o teste tests/hardening/test_uir_001_host_neutral_engine.py é a autoridade.
