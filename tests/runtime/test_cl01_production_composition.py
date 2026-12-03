@@ -322,7 +322,10 @@ def test_postgres_runtime_composes_human_identity_recovery_and_durable_portal(
         assert projection["unit_count"] == 1
         assert projection["fiscal_operation_executor_configured"] is True
         assert projection["fiscal_operations_configured"] is True
-        assert projection["configured_fiscal_operations"] == ["queryArchiveReference"]
+        assert projection["configured_fiscal_operations"] == [
+            "queryArchiveReference",
+            "queryCapabilities",
+        ]
         assert not set(projection["configured_fiscal_operations"]) & {
             "issueFiscalDocument",
             "cancelFiscalDocument",
