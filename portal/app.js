@@ -5,7 +5,7 @@
 
 const navigation = [
   { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["tax-reform", "Reforma Tributária"]] },
-  { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
+  { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
   { label: "Plataforma", items: [["webhooks", "Webhooks"], ["webhook-egress", "Aprovação de saída"], ["integrations", "Integrações"], ["usage", "Uso"], ["billing", "Cobrança"], ["plans", "Planos"], ["pricing-admin", "Catálogo comercial"], ["commercial-release", "Liberação comercial"], ["checkout-admin", "Canais de venda e pagamento"], ["audit", "Auditoria"], ["support", "Suporte"], ["settings", "Configurações"]] },
 ];
 
@@ -30,6 +30,7 @@ const descriptions = {
   units: "Unidades permitidas para o usuário autenticado.",
   environments: "Homologação e produção com autoridade segregada.",
   capabilities: "Capacidades e prontidão fiscal baseadas em evidência.",
+  "fiscal-registry": "Destinatários, vínculos de produtos, perfis de serviços e revisões fiscais por unidade.",
   certificates: "Configuração de certificados do emitente; material secreto nunca é exibido. O cadastro de referência não substitui o provisionamento seguro do arquivo A1 (.pfx).",
   providers: "Vínculos de provedores por documento, operação e jurisdição.",
   users: "Usuários, papéis e permissões da organização.",
@@ -1988,6 +1989,12 @@ async function api(path, options = {}) {
       UNKNOWN_PORTAL_OPERATION: "Operação não reconhecida. Recarregue a página.",
       UNKNOWN_PORTAL_SURFACE: "Tela não reconhecida. Recarregue a página.",
       PORTAL_SECRET_BOUNDARY_VIOLATION: "A resposta foi bloqueada por proteção de dados sensíveis. Nenhum segredo foi exibido. Avise o suporte.",
+      FISCAL_GOVERNANCE_INVALID: "Confira o cadastro fiscal, a política vigente e os campos obrigatórios.",
+      FISCAL_GOVERNANCE_CONFLICT: "A revisão ou o vínculo mudou. Consulte a versão atual antes de continuar.",
+      FISCAL_GOVERNANCE_MODULE_DENIED: "O módulo de cadastro fiscal não está habilitado nesta unidade.",
+      FISCAL_BINDING_DENIED: "Este vínculo não pertence à unidade fiscal autorizada.",
+      ACCOUNTANT_REQUIRED: "A decisão exige contador designado para esta unidade.",
+      FISCAL_REGISTRY_MFA_UNAVAILABLE: "O serviço de segurança para revisão fiscal está indisponível.",
       FISCAL_PROFILE_REQUIRED: "Cadastre o perfil fiscal do emitente antes de declarar o regime federal.",
       FISCAL_PROFILE_CONFLICT: "O perfil fiscal mudou desde que a tela foi aberta. Recarregue a página e tente de novo.",
       INVALID_FISCAL_PROFILE: "Dados do perfil fiscal inválidos. Confira os campos e o CRT escolhido.",
@@ -3686,6 +3693,125 @@ function appendFederalRegimeDeclaration(section, crt) {
   section.append(form);
 }
 
+/** Native fiscal administration; no consumer CRM or commercial-order interface. */
+function renderFiscalRegistry() {
+  workspace.replaceChildren();
+  const article = panel("Cadastros e revisões fiscais", "Governança fiscal • Homologação");
+  const intro = document.createElement("p");
+  intro.textContent = "Use a unidade fiscal habilitada. Deixe o vínculo externo vazio para um cadastro próprio do NFCore. Uma proposta não autoriza emissão.";
+  const units = bootstrapState?.projection.fiscal_registry_units;
+  if (!Array.isArray(units) || !units.length) {
+    article.append(intro); workspace.append(article); return;
+  }
+  const form = document.createElement("form");
+  form.className = "form-grid";
+  /** @param {string} labelText @param {HTMLElement} control */
+  const field = (labelText, control) => {
+    const label = document.createElement("label");
+    const span = document.createElement("span");
+    span.textContent = labelText; label.append(span, control); form.append(label);
+  };
+  /** @param {HTMLSelectElement} select @param {string} value @param {string} label */
+  const option = (select, value, label) => {
+    const opt = document.createElement("option");
+    opt.value = value; opt.textContent = label; select.append(opt);
+  };
+  const unit = document.createElement("select");
+  for (const value of units) if (typeof value === "string") option(unit, value, value);
+  const binding = document.createElement("input"); binding.autocomplete = "off";
+  binding.placeholder = "Vazio para cadastro nativo";
+  const kind = document.createElement("select");
+  for (const [value, label] of [
+    ["recipient", "Destinatário"], ["product", "Vínculo de produto"], ["service", "Perfil de serviço"],
+    ["review", "Revisão de operação"], ["policy", "Política vigente"],
+  ]) option(kind, value, label);
+  const externalId = document.createElement("input"); externalId.required = true;
+  externalId.autocomplete = "off"; externalId.pattern = "[A-Za-z0-9_-]{1,128}";
+  const action = document.createElement("select"); option(action, "query", "Consultar");
+  if (bootstrapState?.permissions.includes("configuration.write")) {
+    option(action, "propose", "Registrar proposta");
+  }
+  if (bootstrapState?.role === "accountant") {
+    option(action, "approve", "Aprovar"); option(action, "reject", "Rejeitar");
+    option(action, "revoke", "Revogar");
+  }
+  const version = document.createElement("input"); version.type = "number";
+  version.min = "0"; version.step = "1"; version.max = "2147483646";
+  const evidence = document.createElement("input"); evidence.autocomplete = "off";
+  evidence.pattern = "[A-Za-z0-9_-]{1,128}";
+  const expiry = document.createElement("input"); expiry.type = "datetime-local";
+  const facts = document.createElement("textarea"); facts.rows = 9;
+  facts.autocomplete = "off"; facts.spellcheck = false;
+  facts.placeholder = "Fatos fiscais no formato JSON do contrato v1. Não inclua credenciais.";
+  const confirmation = document.createElement("input"); confirmation.type = "checkbox";
+  field("Unidade fiscal", unit); field("ID do vínculo externo (opcional)", binding);
+  field("Tipo de cadastro", kind); field("Identificador fiscal/comercial opaco", externalId);
+  field("Ação", action); field("Versão (vazia para consulta atual; 0 para novo)", version);
+  field("Referência de evidência fiscal (para decisão)", evidence);
+  field("Validade da proposta ou decisão", expiry);
+  field("Fatos fiscais estruturados — somente para proposta", facts);
+  field("Confirmo a ação e os dados fiscais exibidos", confirmation);
+  const submit = document.createElement("button"); submit.type = "submit";
+  submit.textContent = "Executar ação fiscal"; form.append(submit);
+  const status = document.createElement("p"); status.setAttribute("role", "status");
+  const result = document.createElement("pre"); result.setAttribute("aria-label", "Resultado fiscal");
+  article.append(intro, form, status, result); workspace.append(article);
+  let retryBody = "", retryKey = "";
+  const sync = () => {
+    const query = action.value === "query";
+    const propose = action.value === "propose";
+    version.required = !query; expiry.disabled = query; expiry.required = !query;
+    evidence.disabled = query || propose; evidence.required = !query && !propose;
+    facts.disabled = !propose; facts.required = propose;
+    confirmation.disabled = query; confirmation.required = !query;
+    if (query) { confirmation.checked = false; }
+  };
+  action.addEventListener("change", sync); sync();
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const query = action.value === "query";
+    if (!query && kind.value === "policy") {
+      status.textContent = "Políticas são instaladas pela autoridade fiscal; aqui são somente consultadas."; return;
+    }
+    try {
+      /** @type {Record<string, unknown>} */
+      const request = {contract_version: "nfcore.sales-governance/v1",
+        kind: kind.value, external_id: externalId.value.trim()};
+      if (query) {
+        if (version.value && version.value !== "0") request.version = Number(version.value);
+      } else {
+        request.expected_version = Number(version.value);
+        request.action = action.value;
+        request.expires_at = new Date(expiry.value).toISOString();
+        request.evidence = action.value === "propose" ? null : evidence.value.trim();
+        request.data = action.value === "propose" ? JSON.parse(facts.value) : null;
+      }
+      const body = JSON.stringify({unit_id: unit.value,
+        binding_id: binding.value.trim() || null, request});
+      if (retryBody !== body) { retryBody = body; retryKey = crypto.randomUUID(); }
+      submit.disabled = true; status.textContent = "Consultando a autoridade fiscal...";
+      const response = await api("/v1/portal/fiscal-registry/" + (query ? "query" : "change"), {
+        method: "POST", headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": retryKey}, body,
+      });
+      result.textContent = JSON.stringify(response, null, 2);
+      if (typeof response?.version === "number") version.value = String(response.version);
+      if (typeof response?.expires_at === "string") {
+        const end = new Date(response.expires_at);
+        if (Number.isFinite(end.getTime())) {
+          expiry.value = new Date(end.getTime() - end.getTimezoneOffset() * 60000)
+            .toISOString().slice(0, 16);
+        }
+      }
+      retryBody = ""; retryKey = ""; facts.value = ""; confirmation.checked = false;
+      status.textContent = query ? "Consulta concluída." : "Alteração registrada. Nenhuma emissão realizada.";
+    } catch (error) {
+      result.textContent = "";
+      status.textContent = error instanceof SyntaxError ? "JSON inválido. Confira os fatos fiscais." : errorMessage(error);
+    } finally { submit.disabled = false; }
+  });
+}
+
 /** @param {string} viewId */
 async function renderSurface(viewId) {
   const generation = ++surfaceGeneration;
@@ -3724,6 +3850,10 @@ async function renderSurface(viewId) {
   }
   if (viewId === "checkout-admin") {
     await renderCheckoutAdmin();
+    return;
+  }
+  if (viewId === "fiscal-registry") {
+    renderFiscalRegistry();
     return;
   }
   workspace.replaceChildren();

@@ -36,7 +36,7 @@ TABLE_URL = "https://www5.sefaz.mt.gov.br/documents/d/sefaz/selic-acumulada-11-2
 # Integer hundredths of one percent, transcribed from the official RFB report.
 # Consecutive differences yield the closed-month SELIC; never use the
 # report's October 1% terminal charge as the October monthly rate.
-_ACCUMULATED = {
+_T19_V1_ACCUMULATED = {
     2021: (6136, 6077, 6000),  # Oct-Dec
     2022: (5927, 5851, 5758, 5675, 5572, 5470, 5367, 5250, 5143, 5041, 4939, 4827),
     2023: (4715, 4623, 4506, 4414, 4302, 4195, 4088, 3974, 3877, 3777, 3685, 3596),
@@ -44,6 +44,8 @@ _ACCUMULATED = {
     2025: (2457, 2358, 2262, 2156, 2042, 1932, 1804, 1688, 1566, 1438, 1333, 1211),
     2026: (1095, 995, 874, 765, 658, 546, 424, 315, 207, 100),
 }
+# Preserve the exact table published with the v1 case schema for legacy replay.
+_ACCUMULATED = dict(_T19_V1_ACCUMULATED)
 ICMS_SOURCE = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp87.htm"
 CTN_SOURCE = "https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm"
 RFB_SOURCE = "https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=122002"
@@ -54,10 +56,10 @@ def next_month(value: date) -> date:
     return date(value.year + (value.month == 12), value.month % 12 + 1, 1)
 
 
-def monthly_selic() -> dict[str, int]:
+def _monthly_selic_from(accumulated: dict[int, tuple[int, ...]]) -> dict[str, int]:
     rows = [
         (date(year, start + index, 1), value)
-        for year, values in sorted(_ACCUMULATED.items())
+        for year, values in sorted(accumulated.items())
         for start in [10 if year == 2021 else 1]
         for index, value in enumerate(values)
     ]
@@ -67,6 +69,10 @@ def monthly_selic() -> dict[str, int]:
             raise FiscalValidationError("invalid official SELIC table")
         result[current.isoformat()] = old - new
     return result
+
+
+def monthly_selic() -> dict[str, int]:
+    return _monthly_selic_from(_ACCUMULATED)
 
 
 def selic_reference() -> dict[str, Any]:
@@ -83,16 +89,86 @@ def selic_reference() -> dict[str, Any]:
     }
 
 
+def _interest_from_basis_points(principal: int, basis_points: int) -> int:
+    return _round_cents(Fraction(principal * basis_points, 10000))
+
+
+def federal_interest_from_memory(
+    principal: int, payment: date, valuation: date, memory: object,
+) -> int | None:
+    """Evaluate an already authenticated T17 rate memory without today's table.
+
+    This is a historical diagnostic, not new eligibility or a rate source.
+    Return None for incomplete/malformed evidence rather than substituting rates.
+    The caller must bind the memory to its immutable source and original amount.
+    """
+    if (
+        type(principal) is not int or principal < 0
+        or type(payment) is not date or type(valuation) is not date or valuation < payment
+    ):
+        raise FiscalValidationError("invalid recovery principal or dates")
+    if not isinstance(memory, list):
+        return None
+    current, final = payment.replace(day=1), valuation.replace(day=1)
+    if current == final:
+        return 0 if not memory else None
+    current = next_month(current)
+    total = 0
+    for index, item in enumerate(memory):
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"competence", "basis_points", "kind"}
+            or item["competence"] != current.isoformat()
+            or type(item["basis_points"]) is not int
+        ):
+            return None
+        rate = item["basis_points"]
+        if current == final:
+            if rate != 100 or item["kind"] != "final_month" or index != len(memory) - 1:
+                return None
+            return _interest_from_basis_points(principal, total + rate)
+        if not 0 < rate <= 10000 or item["kind"] != "selic":
+            return None
+        total += rate
+        current = next_month(current)
+    return None
+
+
 def federal_interest(
     principal: int, payment: date, valuation: date
 ) -> tuple[int, list[dict[str, Any]]] | None:
     """Simple sum of closed-month rates, plus 1% in the projected final month."""
-    if type(principal) is not int or principal < 0 or valuation < payment:
+    if (
+        type(principal) is not int or principal < 0
+        or type(payment) is not date or type(valuation) is not date or valuation < payment
+    ):
         raise FiscalValidationError("invalid recovery principal or dates")
-    rates = monthly_selic()
+    return _interest_with_rates(
+        principal, payment, valuation, monthly_selic(), TABLE_VALUATION_MONTH,
+    )
+
+
+def legacy_t19_v1_interest(
+    principal: int, payment: date, valuation: date,
+) -> tuple[int, list[dict[str, Any]]] | None:
+    """Replay the published T19 v1/Sicalc 2026-11 basis, never current rates."""
+    if (
+        type(principal) is not int or principal < 0
+        or type(payment) is not date or type(valuation) is not date or valuation < payment
+    ):
+        raise FiscalValidationError("invalid recovery principal or dates")
+    return _interest_with_rates(
+        principal, payment, valuation, _monthly_selic_from(_T19_V1_ACCUMULATED),
+        date(2026, 11, 1),
+    )
+
+
+def _interest_with_rates(
+    principal: int, payment: date, valuation: date, rates: dict[str, int], horizon: date,
+) -> tuple[int, list[dict[str, Any]]] | None:
     final = valuation.replace(day=1)
     current = payment.replace(day=1)
-    if final > TABLE_VALUATION_MONTH:
+    if final > horizon:
         return None
     if current == final:
         return 0, []
@@ -105,7 +181,7 @@ def federal_interest(
         memory.append({"competence": key, "basis_points": rates[key], "kind": "selic"})
         current = next_month(current)
     memory.append({"competence": final.isoformat(), "basis_points": 100, "kind": "final_month"})
-    amount = _round_cents(Fraction(principal * sum(x["basis_points"] for x in memory), 10000))
+    amount = _interest_from_basis_points(principal, sum(x["basis_points"] for x in memory))
     return amount, memory
 
 

@@ -14,6 +14,8 @@ from kordena_fiscal.tax.historical_audit import Day, Digest, Id, Strict, Version
 from kordena_fiscal.tax.unused_credits import CreditTax
 
 SCHEMA = "nfcore.recovery-case/v1"
+SCHEMA_V2 = "nfcore.recovery-case/v2"
+SCHEMA_V3 = "nfcore.recovery-case/v3"
 MAX_CASE_EVENTS = 100
 MAX_CASES = 1000
 MAX_CASE_SCAN_EVENTS = 5000
@@ -27,7 +29,8 @@ Status = Literal[
 ]
 Action = Literal[
     "request", "transmit", "reject", "approve", "deny", "pay",
-    "cancel", "reverse", "release", "invalidate",
+    "cancel", "reverse", "release", "invalidate", "withdraw_granted", "review_revaluation",
+    "apply_revaluation", "dispose_residue",
 ]
 
 
@@ -131,18 +134,20 @@ class Event(Strict):
 
     @model_validator(mode="after")
     def valid(self) -> Event:
-        needs_source = self.action in {"request", "transmit", "release"}
+        needs_source = self.action in {
+            "request", "transmit", "release", "review_revaluation", "apply_revaluation",
+        }
         if needs_source != (self.source_version is not None and self.source_digest is not None):
             raise ValueError("case event requires exact current source binding")
         if not needs_source and (self.source_version is not None or self.source_digest is not None):
             raise ValueError("unexpected current source binding")
-        needs_deadline = self.action in {"request", "transmit", "reject", "deny", "reverse"} or (
-            self.action == "approve" and self.terms.kind == "restitution"
-        )
+        needs_deadline = self.action in {
+            "request", "transmit", "reject", "deny", "reverse", "review_revaluation",
+        } or (self.action == "approve" and self.terms.kind == "restitution")
         if needs_deadline:
             if self.due_on is None:
                 raise ValueError("reviewed follow-up deadline required")
-        elif self.due_on is not None:
+        elif self.due_on is not None and self.action != "apply_revaluation":
             raise ValueError("unexpected terminal deadline")
         if self.due_on is not None:
             date.fromisoformat(self.due_on)
@@ -152,6 +157,16 @@ class Event(Strict):
 def plan(previous: Status | None, event: Event) -> tuple[Status, tuple[Movement, ...]]:
     """Pure transition plan. A rejected transport can be retried without a new reserve."""
     kind, action = event.terms.kind, event.action
+    if previous is not None and action == "apply_revaluation":
+        if event.terms.tax in {"pis", "cofins"}:
+            terminal = previous in {"homologated", "paid", "cancelled", "released", "invalidated"}
+            if not terminal and event.due_on is None:
+                raise FiscalValidationError("reviewed follow-up deadline required")
+            return previous, ("selic_revalued",)
+    if previous in {"homologated", "paid", "invalidated", "released", "cancelled"}:
+        if action == "dispose_residue" and event.terms.tax in {"pis", "cofins"}:
+            assert previous is not None
+            return previous, ("selic_residue_disposed",)
     if previous is None and action == "request":
         return "requested", ("reserved",)
     if previous == "requested":
@@ -168,6 +183,10 @@ def plan(previous: Status | None, event: Event) -> tuple[Status, tuple[Movement,
             # Quarantine: denial is not proof that the credit is reusable.
             return "denied", ("compensation_reversed",) if kind == "compensation" else ()
     if previous == "granted":
+        if action == "review_revaluation" and kind == "restitution":
+            return "granted", ()
+        if action == "withdraw_granted" and kind == "restitution":
+            return "cancelled", ("released",)
         if action == "pay":
             return "paid", ("restituted",)
         if action == "deny":

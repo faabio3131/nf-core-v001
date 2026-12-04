@@ -14,15 +14,24 @@ RUN git init -q . \
  && test "$(git rev-parse HEAD)" = "$RFB_COMMIT" \
  && mkdir -p calculadora/db \
  && mvn -q -B flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf --errors \
- && apt-get update -qq && apt-get install -y -qq sqlite3 >/dev/null \
- && test "$(sqlite3 calculadora/db/calculadora-pro.db \
-      "select count(*) from flyway_schema_history where success = 0")" = "0" \
- && test "$(sqlite3 calculadora/db/calculadora-pro.db \
-      "select VRBD_VERSAO_BASE_DADO from VERSAO_BASE_DADO order by VRBD_ID desc limit 1")" \
-      = "$RFB_DB_VERSION" \
- && cp calculadora/db/calculadora-pro.db /calculadora-pro.db \
- && sha256sum /calculadora-pro.db > /calculadora-pro.db.sha256
+ && cp calculadora/db/calculadora-pro.db /calculadora-pro.db
+
+# Verify the generated file with Python's bundled SQLite, without depending on
+# Ubuntu APT mirrors. Preserve both mandatory checks and the exported SHA-256.
+FROM python:3.11-slim AS verify
+ARG RFB_DB_VERSION=V0073
+COPY --from=build /calculadora-pro.db /calculadora-pro.db
+RUN python -I -c 'import hashlib, pathlib, sqlite3, sys; \
+    path = pathlib.Path("/calculadora-pro.db"); \
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True); \
+    failures = db.execute("select count(*) from flyway_schema_history where success = 0").fetchone(); \
+    version = db.execute("select VRBD_VERSAO_BASE_DADO from VERSAO_BASE_DADO order by VRBD_ID desc limit 1").fetchone(); \
+    db.close(); \
+    assert failures == (0,), f"Failed Flyway migrations: {failures}"; \
+    assert version == (sys.argv[1],), f"Unexpected RFB DB version: {version}"; \
+    digest = hashlib.sha256(path.read_bytes()).hexdigest(); \
+    pathlib.Path("/calculadora-pro.db.sha256").write_text(digest + "  /calculadora-pro.db\n", encoding="ascii")' "$RFB_DB_VERSION"
 
 FROM scratch
-COPY --from=build /calculadora-pro.db /calculadora-pro.db
-COPY --from=build /calculadora-pro.db.sha256 /calculadora-pro.db.sha256
+COPY --from=verify /calculadora-pro.db /calculadora-pro.db
+COPY --from=verify /calculadora-pro.db.sha256 /calculadora-pro.db.sha256

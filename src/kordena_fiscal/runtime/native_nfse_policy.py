@@ -138,6 +138,60 @@ def _validate_selector(selector: Any) -> None:
         raise ValueError("selector taker country")
 
 
+def _load_scoped_policy(
+    environ: Mapping[str, str], scope: ExecutionScope,
+) -> tuple[Path, str, dict[str, Any], str, bytes]:
+    """Read the pinned scope envelope; treatment selection remains separate."""
+    root = Path(environ[POLICY_ENV])
+    if not root.is_absolute() or root.is_symlink() or not root.is_dir():
+        raise ValueError("policy root")
+    name = sale_policy_key(scope, FiscalDocumentKind.NFSE)
+    source, pin = root / (name + ".json"), root / (name + ".sha256")
+    if source.is_symlink() or pin.is_symlink():
+        raise ValueError("policy symlink")
+    with pin.open("rb") as stream:
+        encoded_digest = stream.read(66)
+    if not re.fullmatch(rb"[0-9a-f]{64}\n?", encoded_digest):
+        raise ValueError("policy pin")
+    digest = encoded_digest.decode().strip()
+    with source.open("rb") as stream:
+        raw = stream.read(1_048_577)
+    if len(raw) > 1_048_576 or hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("policy integrity")
+    data = json.loads(raw, object_pairs_hook=_unique)
+    if not isinstance(data, dict) or set(data) != {
+        "schema_version", "policy_id", "version", "host_namespace", "tenant_id",
+        "unit_id", "environment", "document_kind", "rules",
+    }:
+        raise ValueError("policy fields")
+    if (
+        type(data["schema_version"]) is not int or data["schema_version"] != 1
+        or type(data["version"]) is not int or data["version"] < 1
+        or not _text(data["policy_id"], 63)
+        or data["host_namespace"] != scope.host_namespace
+        or data["tenant_id"] != scope.tenant_id or data["unit_id"] != scope.unit_id
+        or data["environment"] != scope.environment.value
+        or data["document_kind"] != FiscalDocumentKind.NFSE.value
+        or not isinstance(data["rules"], list) or not 1 <= len(data["rules"]) <= 500
+    ):
+        raise ValueError("policy identity or scope")
+    return root, name, data, digest, raw
+
+
+def current_nfse_policy_metadata(
+    environ: Mapping[str, str], scope: ExecutionScope,
+) -> dict[str, Any]:
+    """Discovery only; does not attest rule applicability or authorize NFS-e."""
+    try:
+        _root, _name, data, digest, _raw = _load_scoped_policy(environ, scope)
+        return {
+            "document_kind": "nfse", "policy_id": data["policy_id"],
+            "version": data["version"], "policy_sha256": digest,
+        }
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        raise FiscalValidationError("Scoped national NFS-e policy unavailable") from None
+
+
 def resolve_national_treatment(
     environ: Mapping[str, str], scope: ExecutionScope, facts: Mapping[str, Any],
     competence: date, *, source_type: str | None = None, source_id: str | None = None,
@@ -151,39 +205,7 @@ def resolve_national_treatment(
     if POLICY_ENV not in environ:
         return None
     try:
-        root = Path(environ[POLICY_ENV])
-        if not root.is_absolute() or root.is_symlink() or not root.is_dir():
-            raise ValueError("policy root")
-        name = sale_policy_key(scope, FiscalDocumentKind.NFSE)
-        source, pin = root / (name + ".json"), root / (name + ".sha256")
-        if source.is_symlink() or pin.is_symlink():
-            raise ValueError("policy symlink")
-        with pin.open("rb") as stream:
-            encoded_digest = stream.read(66)
-        if not re.fullmatch(rb"[0-9a-f]{64}\n?", encoded_digest):
-            raise ValueError("policy pin")
-        digest = encoded_digest.decode().strip()
-        with source.open("rb") as stream:
-            raw = stream.read(1_048_577)
-        if len(raw) > 1_048_576 or hashlib.sha256(raw).hexdigest() != digest:
-            raise ValueError("policy integrity")
-        data = json.loads(raw, object_pairs_hook=_unique)
-        if not isinstance(data, dict) or set(data) != {
-            "schema_version", "policy_id", "version", "host_namespace", "tenant_id",
-            "unit_id", "environment", "document_kind", "rules",
-        }:
-            raise ValueError("policy fields")
-        if (
-            type(data["schema_version"]) is not int or data["schema_version"] != 1
-            or type(data["version"]) is not int or data["version"] < 1
-            or not _text(data["policy_id"], 63)
-            or data["host_namespace"] != scope.host_namespace
-            or data["tenant_id"] != scope.tenant_id or data["unit_id"] != scope.unit_id
-            or data["environment"] != scope.environment.value
-            or data["document_kind"] != FiscalDocumentKind.NFSE.value
-            or not isinstance(data["rules"], list) or not 1 <= len(data["rules"]) <= 500
-        ):
-            raise ValueError("policy identity or scope")
+        root, name, data, digest, raw = _load_scoped_policy(environ, scope)
         matches = []
         identities = set()
         deduction_keys: set[tuple[str, ...]] = set()

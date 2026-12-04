@@ -15,6 +15,7 @@ from uuid import uuid4
 from fastapi import HTTPException, status
 
 from kordena_fiscal.application.service import FiscalApplicationService
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.domain import (
     ElectronicInvoiceModel,
     ExecutionScope,
@@ -91,12 +92,21 @@ _CAPABILITY_BY_OPERATION: dict[str, FiscalCapability] = {
     "queryCapabilities": FiscalCapability.CAPABILITIES_READ,
     "inutilizeFiscalRange": FiscalCapability.INUTILIZE,
     "issueFiscalDocument": FiscalCapability.ISSUE,
+    "prepareSalesSource": FiscalCapability.SALE_PREPARE,
+    "readGovernedFiscalRecord": FiscalCapability.FISCAL_GOVERNANCE_READ,
+    "proposeGovernedFiscalRecord": FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
+    "prepareGovernedSalesSource": FiscalCapability.SALE_GOVERNED_PREPARE,
     "queryFiscalDocument": FiscalCapability.QUERY,
     "reconcileFiscalOperation": FiscalCapability.RECONCILE,
     "prepareIronA1Delegation": FiscalCapability.CERTIFICATE_DELEGATE,
     "readIronA1Status": FiscalCapability.CERTIFICATE_STATUS_READ,
     "withdrawIronA1": FiscalCapability.CERTIFICATE_WITHDRAW,
 }
+
+_GOVERNED_BRIDGE_OPERATIONS = frozenset({
+    "readGovernedFiscalRecord", "proposeGovernedFiscalRecord", "prepareGovernedSalesSource",
+})
+
 
 _BRIDGE_STATUS_BY_OPERATION: dict[str, int] = {
     "queryArchiveReference": 200,
@@ -126,6 +136,10 @@ _BRIDGE_STATUS_BY_OPERATION: dict[str, int] = {
     "queryCapabilities": 200,
     "inutilizeFiscalRange": 202,
     "issueFiscalDocument": 202,
+    "prepareSalesSource": 200,
+    "readGovernedFiscalRecord": 200,
+    "proposeGovernedFiscalRecord": 200,
+    "prepareGovernedSalesSource": 200,
     "queryFiscalDocument": 200,
     "reconcileFiscalOperation": 200,
 }
@@ -327,8 +341,12 @@ class CanonicalBridgeSecurityBoundary:
 class CanonicalBridgeRequestExecutor:
     """Translate an authorized Bridge request into the shared canonical path."""
 
-    def __init__(self, path: CanonicalFiscalOperationPath) -> None:
+    def __init__(
+        self, path: CanonicalFiscalOperationPath, *,
+        pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
+    ) -> None:
         self._path = path
+        self._pack_registry = pack_registry
 
     def execute(
         self,
@@ -346,6 +364,54 @@ class CanonicalBridgeRequestExecutor:
                 "Bridge authority is not a canonical authorized fiscal request",
                 authorized.correlation_id,
             )
+        if operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"} and (
+            {"operation", "document", "contract_version"} & payload.keys()
+        ):
+            raise HttpContractError(
+                400, "CONTRACT_MIGRATION_REQUIRED",
+                "Use preparação + document_id; ver contracts/v2.",
+                authorized.correlation_id,
+            )
+        if operation_id == "prepareSalesSource":
+            source = payload.get("source")
+            host_scope = authority.host_scope
+            if (
+                authority.capability is not FiscalCapability.SALE_PREPARE
+                or host_scope is None
+                or not self._pack_registry.host_allows_extension(
+                    authority.scope.host_namespace, authority.capability,
+                )
+                or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
+                or not isinstance(source, dict)
+                or source.get("tenant_id") != host_scope.tenant_id
+                or source.get("unit_id") != host_scope.unit_id
+            ):
+                raise HttpContractError(
+                    403, "SALES_PREPARATION_SCOPE_DENIED",
+                    "Source scope must match authorized host tenant and unit",
+                    authorized.correlation_id,
+                )
+        if operation_id in _GOVERNED_BRIDGE_OPERATIONS:
+            host_scope = authority.host_scope
+            if (
+                host_scope is None
+                or authority.capability is not _CAPABILITY_BY_OPERATION[operation_id]
+                or not self._pack_registry.host_allows_extension(
+                    authority.scope.host_namespace, authority.capability,
+                )
+                or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
+            ):
+                raise HttpContractError(
+                    403, "FISCAL_GOVERNANCE_SCOPE_DENIED", "Exact sales scope required",
+                    authorized.correlation_id,
+                )
+            # Never accept an actor or external authority from the body.
+            payload = {
+                "request": dict(payload),
+                "actor": "workload:" + authority.caller.identity.caller_id,
+                "tenant": host_scope.tenant_id,
+                "unit": host_scope.unit_id,
+            }
         try:
             body = self._path.execute(
                 operation_id=operation_id,
@@ -358,6 +424,19 @@ class CanonicalBridgeRequestExecutor:
                 503,
                 "FISCAL_RUNTIME_NOT_READY",
                 "Canonical fiscal execution dependency is not configured",
+                authorized.correlation_id,
+            ) from exc
+        except HTTPException as exc:
+            # Only the dedicated sales preparation adapter uses controlled
+            # HTTP errors; preserve the Bridge correlation/error envelope.
+            if operation_id != "prepareSalesSource" and operation_id not in (
+                _GOVERNED_BRIDGE_OPERATIONS
+            ):
+                raise
+            detail: dict[str, Any] = exc.detail if isinstance(exc.detail, dict) else {}
+            code = detail.get("code", "SALES_PREPARATION_BLOCKED")
+            raise HttpContractError(
+                exc.status_code, str(code), "Governed fiscal operation blocked",
                 authorized.correlation_id,
             ) from exc
         except FiscalValidationError as exc:
@@ -422,6 +501,8 @@ class CanonicalPortalOperationExecutor:
         payload: Mapping[str, Any],
         idempotency_key: str | None,
     ) -> Mapping[str, Any]:
+        if operation_id == "prepareSalesSource" or operation_id in _GOVERNED_BRIDGE_OPERATIONS:
+            raise HTTPException(403, detail={"code": "S2S_SALES_PREPARATION_REQUIRED"})
         unit_id = payload.get("unit_id")
         if not isinstance(unit_id, str) or not unit_id.strip():
             raise HTTPException(
