@@ -54,14 +54,14 @@ Cabeçalhos canônicos: Authorization Bearer, X-FM-Workload-Credential-Id, X-FM-
 }
 ```
 
-HTTP 200 tanto nova preparação quanto replay. Exemplo de projeção TARGET (identificadores ilustrativos; `status` é a enumeração real do lifecycle, serializada sem inventar estado novo; 1C-2b deve fixar o valor exato e validar em schema):
+HTTP 200 tanto nova preparação quanto replay. Exemplo de projeção TARGET (identificadores ilustrativos; `status` é o estado real do lifecycle: a preparação nova chega a `ready_to_transmit`, conforme `application/service.py:1136–1163` e `lifecycle/state_machine.py:12–17`; replay devolve o estado atual, sem autorizar transmissão):
 
 ```json
 {
   "contract_version": "nfcore.service-preparation/v1",
   "document_kind": "nfse",
   "document_id": "native-nfse-synthetic-001",
-  "status": "reserved",
+  "status": "ready_to_transmit",
   "environment": "homologation",
   "replay": false,
   "transmitted": false,
