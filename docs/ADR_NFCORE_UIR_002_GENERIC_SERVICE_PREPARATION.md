@@ -2,7 +2,7 @@
 
 **Status: PROPOSTO (1C-2a, desenho somente).**  
 **Data da decisão proposta:** 03/12/2026 BRT. **Branch:** docs/uir-1c2a-generic-preparation-design-20261204.  
-**Proprietário / N2:** Fábio. **Parecer técnico:** supervisor Claude.  
+**Proprietário / N2:** Fábio. **Parecer técnico do supervisor Claude (04/12/2026):** APROVADO tecnicamente após incorporação dos 3 ajustes (tomador inline como fato validado; revisão reutilizável por serviço/política/unidade/use case; sem SUBSCRIPTION no pack iron neste bloco). Aprovação N2 do proprietário pendente.  
 **Base CURRENT:** `d65f2f667a516a02f51853088cc36af5fff3b37f` (main, PR #648 integrada; CI push #47198892353 SUCCESS, 7588 Python / 90 E2E / RFB HIT).  
 **Referência somente leitura:** PR #641 OPEN, HEAD `30273674480cde9b6af6a04b08ca5a63f03fdad8`, NÃO integrada.  
 **Escopo:** membership, subscription, service, recurring_charge, saas_billing; NFS-e; homologação; sem transmissão. 1C-2b depende de parecer técnico e aprovação expressa N2 do proprietário. Não autoriza merge, deploy, DDL, credenciais reais, alteração da #641/#639/#642/#636 ou de outro repositório.
