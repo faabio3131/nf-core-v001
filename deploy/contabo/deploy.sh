@@ -166,7 +166,7 @@ rollback(){
   for svc in "${services[@]}"; do
     docker tag "${previous[$svc]}" "${tags[$svc]}" || recovered=false
   done
-  (cd "$SRC" && git checkout -q "$SHA") || recovered=false
+  (cd "$SRC" && umask 022 && git checkout -q "$SHA") || recovered=false
   if [[ "$services_changed" == true && "$recovered" == true ]]; then
     docker compose up -d --no-deps --no-build --pull never --force-recreate "${services[@]}" >/dev/null 2>&1 || recovered=false
   fi
@@ -182,7 +182,9 @@ rollback(){
 for svc in "${services[@]}"; do
   docker tag "${previous[$svc]}" "$svc:prev" || blocked "cannot preserve baseline image: $svc"
 done
-(cd "$SRC" && git checkout -q "$N") || rollback "checkout falhou"
+# Docker copies tracked files with their checkout modes. The runtime UID needs
+# read access. Keep private operational files under the outer 077 mask.
+(cd "$SRC" && umask 022 && git checkout -q "$N") || rollback "checkout falhou"
 log "build"
 docker compose build --build-arg "NFCORE_RELEASE_SHA=$N" "${services[@]}" 2>&1 | tail -n 3 || rollback "docker compose build failed"
 for svc in "${services[@]}"; do
