@@ -1,8 +1,8 @@
 # ADR-UIR-002 — Preparação genérica de serviços NFS-e pelo Fiscal Bridge
 
-**Status: PROPOSTO (1C-2a, desenho somente).**  
+**Status: APROVADO N2 (1C-2a, desenho somente; integração pendente).**  
 **Data da decisão proposta:** 03/12/2026 BRT. **Branch:** docs/uir-1c2a-generic-preparation-design-20261204.  
-**Proprietário / N2:** Fábio. **Parecer técnico do supervisor Claude (04/12/2026):** APROVADO tecnicamente após incorporação dos 3 ajustes (tomador inline como fato validado; revisão reutilizável por serviço/política/unidade/use case; sem SUBSCRIPTION no pack iron neste bloco). Aprovação N2 do proprietário pendente.  
+**Proprietário / N2:** Fábio. **Parecer técnico do supervisor Claude (04/12/2026):** APROVADO tecnicamente após incorporação dos 3 ajustes (tomador inline como fato validado; revisão reutilizável por serviço/política/unidade/use case; sem SUBSCRIPTION no pack iron neste bloco). Aprovação N2 do proprietário Fábio registrada no HEAD de decisão `5ac442797779785c534eabea640f0ca023c00add` ([PR #649](https://github.com/faabio3131/nf-core-v001/pull/649#issuecomment-7398738528), [issue #447](https://github.com/faabio3131/nf-core-v001/issues/447#issuecomment-7398740540)).  
 **Base CURRENT:** `d65f2f667a516a02f51853088cc36af5fff3b37f` (main, PR #648 integrada; CI push #47198892353 SUCCESS, 7588 Python / 90 E2E / RFB HIT).  
 **Referência somente leitura:** PR #641 OPEN, HEAD `30273674480cde9b6af6a04b08ca5a63f03fdad8`, NÃO integrada.  
 **Escopo:** membership, subscription, service, recurring_charge, saas_billing; NFS-e; homologação; sem transmissão. 1C-2b depende de parecer técnico e aprovação expressa N2 do proprietário. Não autoriza merge, deploy, DDL, credenciais reais, alteração da #641/#639/#642/#636 ou de outro repositório.
@@ -193,4 +193,4 @@ Se uma fatia exigir contrato público diferente, publicar seu contrato e conform
 
 ## Gate de decisão N2
 
-Solicitar parecer técnico do supervisor e decisão expressa do proprietário sobre rota/schema, PREPARE com declaração explícita, escopo Nacional e tratamento ordinário, identidade comum com alias legado, packs e fatias. Não declarar APROVADO até decisão registrada no SHA documental. Não iniciar 1C-2b nem integrar/deployar por este ADR. As PRs concorrentes ficam intocadas. Este documento é a única alteração da PR 1C-2a; issue #447 recebe o pedido N2 e referência ao HEAD. 
+Parecer técnico e decisão N2 do proprietário registrados no SHA de decisão indicado no cabeçalho. O conteúdo decisório das 11 seções permanece intacto. O proprietário autorizou iniciar a sequência aprovada; integrar o ADR mediante autorização específica de merge e CI verde no HEAD documental atualizado e na base real, verificar CI pós-merge e somente então iniciar 2b-1 sobre a main certificada. Não autoriza deploy. As PRs concorrentes ficam intocadas. Este documento é a única alteração da PR 1C-2a; issue #447 recebe o pedido N2 e referência ao HEAD. 
