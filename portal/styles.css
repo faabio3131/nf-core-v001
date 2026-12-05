@@ -459,8 +459,6 @@ button.danger { background: rgba(128, 34, 55, .38); color: #ffdbe1; border-color
 .row .badge { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: break-word; justify-self: start; }
 .row.projection-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .projection-value { white-space: normal; }
-.plan-prices { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
-.plan-price-option { min-width: 0; padding: 12px; border: 1px solid var(--line-soft); border-radius: 9px; }
 @container (max-width: 560px) {
   .row, .row.projection-row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
 }

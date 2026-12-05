@@ -2144,7 +2144,7 @@ function fieldLabel(key) {
     used: "Utilizado", limit: "Limite", remaining: "Saldo", period_start: "Início do período", period_end: "Fim do período",
     entitlement_ids: "Direitos de acesso", subscription_id: "Assinatura", plan_id: "Plano",
     edition_id: "Edição", price_id: "Identificador do preço", currency: "Moeda", cadence: "Periodicidade",
-    base_amount: "Valor base", per_document_amount: "Valor por documento", setup_amount: "Valor de instalação",
+    base_amount: "Valor da assinatura", per_document_amount: "Valor por documento", setup_amount: "Taxa de implantação",
     current: "Plano atual", catalog_version: "Versão do catálogo", source: "Fonte",
   };
   return labels[/** @type {keyof typeof labels} */ (key)] || key.replaceAll("_", " ");
@@ -2201,7 +2201,8 @@ const termLabels = {
   within_quota: "Dentro da cota", quota_reached: "Cota atingida", unmetered: "Sem limite definido",
   operational_evidence_required: "Evidência operacional necessária", support_configuration: "Configuração de suporte",
   configured_internal: "Configurado internamente", not_authorized_by_portal: "Não autorizado pelo Portal",
-  monthly: "Mensal", annual: "Anual", current_plan: "Plano atual", catalog_plan: "Plano do catálogo",
+  monthly: "Mensal", quarterly: "Trimestral", semiannual: "Semestral", annual: "Anual", one_time: "Pagamento único",
+  "nfcore-total-feature-parity": "Paridade integral de funcionalidades",
   canonical_subscription: "Assinatura canônica", published_pricing_catalog: "Catálogo de preços publicado",
 };
 
@@ -2265,44 +2266,38 @@ function projectionFieldRow(key, value) {
   return wrapper;
 }
 
-/** Group the existing canonical price rows for display only; retain every price.
- * @param {HTMLElement} grid @param {Record<string, unknown>[]} rows */
-function appendPlanRows(grid, rows) {
-  /** @type {Map<string, Record<string, unknown>[]>} */
-  const groups = new Map();
-  for (const row of rows) {
-    if (typeof row.plan_id !== "string" || !row.plan_id || typeof row.price_id !== "string" || !row.price_id) {
-      throw new Error("Catálogo de planos com identificador inválido. Consulte o suporte.");
-    }
-    const prices = groups.get(row.plan_id) || [];
-    if (prices.some((price) => price.price_id === row.price_id)) {
-      throw new Error("Catálogo de planos com preço repetido. Consulte o suporte.");
-    }
-    prices.push(row);
-    groups.set(row.plan_id, prices);
-  }
-  for (const [planId, prices] of groups) {
-    const first = prices[0];
-    if (prices.some((price) => price.display_name !== first.display_name || price.current !== first.current
-      || price.edition_id !== first.edition_id || price.catalog_version !== first.catalog_version)) {
-      throw new Error("Catálogo de planos com informações divergentes. Consulte o suporte.");
-    }
-    const card = rowElement({item: first.display_name || planId,
-      context: `${prices.length} ${prices.length === 1 ? "opção de preço" : "opções de preço"}`,
-      status: first.current === true ? "current_plan" : "catalog_plan"});
-    card.classList.add("plan-card"); card.dataset.planId = planId;
-    const options = document.createElement("div"); options.className = "plan-prices";
-    for (const price of prices) {
-      const option = document.createElement("div"); option.className = "plan-price-option";
-      option.dataset.priceId = String(price.price_id);
-      const heading = document.createElement("strong");
-      heading.textContent = `${shown(price.cadence)} · ${text(price.currency)} ${text(price.base_amount)}`;
-      option.append(heading);
-      appendRecordDetails(option, price);
-      options.append(option);
-    }
-    card.append(options); grid.append(card);
-  }
+/** Format the exact canonical decimal string for display, without recalculation.
+ * @param {unknown} value @param {unknown} currency */
+function planAmountLabel(value, currency) {
+  if (typeof value !== "string" || !/^\d+\.\d{2}$/.test(value)) return shown(value);
+  const [whole, fraction] = value.split(".");
+  const amount = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + fraction;
+  return currency === "BRL" ? "R$ " + amount : `${shown(currency)} ${amount}`;
+}
+
+/** One card per canonical price, including monthly and annual options.
+ * Presentation only: never group, drop or recalculate subscription options.
+ * @param {Record<string, unknown>} row */
+function planPriceRow(row) {
+  const planNames = /** @type {Record<string,string>} */ ({
+    starter: "Starter", pro: "Pro", business: "Business", enterprise: "Enterprise",
+  });
+  const displayName = row.display_name || planNames[text(row.plan_id)] || row.plan_id;
+  const amount = planAmountLabel(row.base_amount, row.currency);
+  const card = rowElement({item: displayName, context: amount, status: row.cadence});
+  card.classList.add("plan-card");
+  card.dataset.planId = text(row.plan_id);
+  card.dataset.priceId = text(row.price_id);
+  card.dataset.editionId = text(row.edition_id);
+  // Keep technical identifiers intact; localize the business-facing projection only.
+  const display = {...row,
+    plan_id: planNames[text(row.plan_id)] || row.plan_id,
+    currency: row.currency === "BRL" ? "Real brasileiro (R$)" : row.currency,
+    base_amount: amount,
+    per_document_amount: planAmountLabel(row.per_document_amount, row.currency),
+    setup_amount: planAmountLabel(row.setup_amount, row.currency),
+  };
+  return appendRecordDetails(card, display);
 }
 
 /** @param {Record<string, unknown>} row */
@@ -2801,7 +2796,7 @@ async function renderCheckoutAdmin() {
     planLabel.append(planInput);
 
     const entitlementLabel = document.createElement("label");
-    entitlementLabel.textContent = "Entitlements (separados por vírgula)";
+    entitlementLabel.textContent = "Direitos de acesso (separados por vírgula)";
     const entitlementInput = document.createElement("input");
     entitlementInput.required = true;
     entitlementInput.autocomplete = "off";
@@ -3986,7 +3981,7 @@ async function renderSurface(viewId) {
       empty.textContent = scopedViews.has(viewId) ? "Nenhum registro nesta página do escopo autorizado." : "Nenhum registro disponível neste escopo autorizado.";
       grid.append(empty);
     } else if (viewId === "plans") {
-      appendPlanRows(grid, rows);
+      for (const row of rows) grid.append(planPriceRow(row));
     } else if (viewId === "onboarding") {
       for (const row of rows) {
         for (const [key, value] of Object.entries(row)) {
@@ -4025,7 +4020,7 @@ async function renderSurface(viewId) {
     if (["billing", "plans", "usage"].includes(viewId)) {
       const notice = document.createElement("p");
       notice.className = "empty-state";
-      notice.textContent = "Estado lido das autoridades comerciais canônicas do NFCore. Gateways externos permanecem adaptadores e não definem assinatura, plano, entitlement ou uso.";
+      notice.textContent = "Estado lido das autoridades comerciais canônicas do NFCore. Gateways externos permanecem adaptadores e não definem assinatura, plano, direitos de acesso ou uso.";
       article.append(notice);
     }
     if (configurationViews.has(viewId)) {

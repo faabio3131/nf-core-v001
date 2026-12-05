@@ -13,8 +13,8 @@ const projection = {
 };
 const plans = ["business","enterprise","pro","starter"].flatMap((plan_id, index) =>
   ["monthly","annual"].map((cadence, cadenceIndex) => ({
-    plan_id, display_name:plan_id, edition_id:"synthetic-edition", price_id:plan_id+"-"+cadence,
-    cadence, currency:"BRL", base_amount:String(100+index+cadenceIndex)+".00",
+    plan_id, display_name:({business:"Business (Scale)",enterprise:"Enterprise (Hub)",pro:"Pro (Growth)",starter:"Starter"})[plan_id], edition_id:"nfcore-total-feature-parity", price_id:plan_id+"-"+cadence,
+    cadence, currency:"BRL", base_amount:String(cadence==="annual" ? 1200+index+cadenceIndex : 100+index)+".00",
     per_document_amount:"0.20", setup_amount:"0.00", current:plan_id==="starter",
     catalog_version:1, source:"published_pricing_catalog",
   })));
@@ -124,16 +124,34 @@ for (const [width,height] of [[1920,1080],[1366,768],[768,1024],[390,844]]) {
     await geometry(page);
     await page.screenshot({path:testInfo.outputPath("billing.png"),fullPage:true});
     await openView(page,"Planos");
-    await expect(workspace.locator(".plan-card")).toHaveCount(4);
-    await expect(workspace.locator(".plan-price-option")).toHaveCount(8);
+    await expect(workspace.locator(".plan-card")).toHaveCount(8);
     for (const id of ["business","enterprise","pro","starter"]) {
-      const card = workspace.locator(`.plan-card[data-plan-id="${id}"]`);
-      await expect(card.locator(".plan-price-option")).toHaveCount(2);
-      await expect(card.locator(".plan-price-option").first()).toContainText("Mensal");
-      await expect(card.locator(".plan-price-option").last()).toContainText("Anual");
+      const cards = workspace.locator(`.plan-card[data-plan-id="${id}"]`);
+      await expect(cards).toHaveCount(2);
+      await expect(cards.first().locator(".badge")).toHaveText("Mensal");
+      await expect(cards.last().locator(".badge")).toHaveText("Anual");
     }
     for (const price of plans) {
-      await expect(workspace.locator(`[data-price-id="${price.price_id}"]`)).toContainText(price.base_amount);
+      const card = workspace.locator(`.plan-card[data-price-id="${price.price_id}"]`);
+      await expect(card).toHaveCount(1);
+      await expect(card.locator("strong").first()).toHaveText(price.display_name);
+      const value = "R$ " + price.base_amount.split(".")[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + ",00";
+      await expect(card.locator(".state")).toHaveText(value);
+      await card.locator("summary").click();
+      for (const label of ["Plano","Nome","Edição","Identificador do preço","Moeda","Periodicidade",
+        "Valor da assinatura","Valor por documento","Taxa de implantação","Plano atual","Versão do catálogo","Fonte"]) {
+        await expect(card.locator("dt").filter({hasText:new RegExp("^"+label+"$")})).toHaveCount(1);
+      }
+      await expect(card).toContainText("Real brasileiro (R$)");
+      await expect(card).toContainText("Paridade integral de funcionalidades");
+      await expect(card).toContainText("Catálogo de preços publicado");
+      await expect(card).toContainText("R$ 0,20");
+      await expect(card).toContainText("R$ 0,00");
+      await expect(card).toContainText(price.price_id);
+      await expect(card).not.toContainText("published_pricing_catalog");
+      await expect(card).not.toContainText("nfcore-total-feature-parity");
+      await expect(card.locator("dt")).not.toContainText(/^(plan id|edition id|price id|currency|cadence|base amount|per document amount|setup amount|current|catalog version|source)$/);
+      await card.locator("summary").click();
     }
     await geometry(page);
     await page.screenshot({path:testInfo.outputPath("plans.png"),fullPage:true});
@@ -160,9 +178,13 @@ test("DEF-04 empty Bling state is distinct from unavailable state", async ({page
   await expect(page.locator(".bling-provider-recovery")).toBeHidden();
 });
 
-test("DEF-03 conflicting price rows fail explicitly instead of silently dropping prices", async ({page}) => {
-  await prepare(page,{planRows:[plans[0],plans[0]]});
+test("DEF-03 preserves independent monthly and annual canonical prices without a fixed card count", async ({page}) => {
+  await prepare(page,{planRows:[plans[0],plans[1]]});
   await openView(page,"Planos");
-  await expect(page.locator("#workspace")).toContainText("Catálogo de planos com preço repetido");
-  await expect(page.locator(".plan-card")).toHaveCount(0);
+  const cards = page.locator("#workspace .plan-card");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().locator(".badge")).toHaveText("Mensal");
+  await expect(cards.last().locator(".badge")).toHaveText("Anual");
+  await expect(cards.first()).toHaveAttribute("data-price-id",plans[0].price_id);
+  await expect(cards.last()).toHaveAttribute("data-price-id",plans[1].price_id);
 });
