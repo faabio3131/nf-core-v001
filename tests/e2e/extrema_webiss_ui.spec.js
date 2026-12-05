@@ -18,9 +18,18 @@ async function openExtremaPage(page, context, permissions) {
       }],
     },
   }}));
-  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({
-    json: {surface: "issuances", rows: []},
-  }));
+  await page.route("**/v1/portal/surfaces/**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/tax-reform")) {
+      expect(url.searchParams.get("unit_id")).toBe("unit-extrema");
+      expect(url.searchParams.get("environment")).toBe("homologation");
+      return route.fulfill({json:{surface:"tax-reform",rows:[{
+        unit_id:"unit-extrema",environment:"homologation",record_type:"rtc_issuer",
+        status:"profile_effective",state_code:"MG",municipality_ibge_code:"3125101",
+      }]}});
+    }
+    return route.fulfill({json:{surface:"issuances",rows:[]}});
+  });
   await page.route("**/v1/portal/fiscal-intents?**", route => route.fulfill({
     json: {rows: []},
   }));
