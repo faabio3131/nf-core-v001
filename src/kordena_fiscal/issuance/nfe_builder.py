@@ -1,4 +1,4 @@
-"""Model-55 XML from canonical reviewed facts and canonical calculated taxes.
+"""Model-55/65 XML from canonical reviewed facts and canonical calculated taxes.
 
 This builder does not select tax rates, reserve numbers, sign or transmit. It
 rejects unsupported fiscal families rather than silently omitting their groups.
@@ -12,6 +12,10 @@ from lxml import etree
 from kordena_fiscal.documents import CanonicalFiscalDocument, PaymentMethodKind
 from kordena_fiscal.domain import Cnpj, FiscalAddress, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.tax.nfe_calculation import NfeCalculatedTaxes, calculate_nfe_line
+from kordena_fiscal.tax.rtc_group_indicators import (
+    require_representable_classification,
+    rtc_cst_requires_gibscbs,
+)
 from kordena_fiscal.xml import NfeAccessKey
 
 NS = "http://www.portalfiscal.inf.br/nfe"
@@ -94,11 +98,32 @@ def build_nfe_sale(
     options: NfeSaleOptions,
 ) -> bytes:
     issuer, recipient = document.issuer, document.recipient
-    if document.document_kind.value != "nfe" or access_key.value[20:22] != "55":
-        raise FiscalValidationError("sale builder requires NF-e model 55")
+    nfce = document.document_kind.value == "nfce"
+    model = "65" if nfce else "55"
+    if document.document_kind.value not in {"nfe", "nfce"} or access_key.value[20:22] != model:
+        raise FiscalValidationError("sale builder requires matching NF-e/NFC-e model")
+    if nfce and (
+        issuer.address.jurisdiction.state_code not in {"MG", "SP"}
+        or options.presence not in {1, 4}
+        or (
+            recipient is not None
+            and (
+                not recipient.final_consumer
+                or recipient.ie_indicator != 9
+                or recipient.address.jurisdiction.state_code
+                != issuer.address.jurisdiction.state_code
+            )
+        )
+        or (options.presence == 4 and recipient is None)
+    ):
+        raise FiscalValidationError(
+            "NFC-e requires same-UF final consumer and reviewed online sale"
+        )
     if document.scope.environment is not FiscalEnvironment.HOMOLOGATION:
         raise FiscalValidationError("production fiscal preparation is not activated")
-    if recipient is None or recipient.address.jurisdiction.country_code != "BR":
+    if (recipient is None and not nfce) or (
+        recipient is not None and recipient.address.jurisdiction.country_code != "BR"
+    ):
         raise FiscalValidationError("complete Brazilian recipient snapshot is required")
     if access_key.issuer_identifier != issuer.cnpj.value or access_key.value[34] != "1":
         raise FiscalValidationError("access key differs from issuer or normal emission")
@@ -107,14 +132,15 @@ def build_nfe_sale(
         raise FiscalValidationError("access key differs from issuer jurisdiction")
     if access_key.value[2:6] != document.issued_at.strftime("%y%m"):
         raise FiscalValidationError("access key differs from document month")
-    if document.change_amount.amount:
+    if document.change_amount.amount and not nfce:
         raise FiscalValidationError("sale builder requires payments reconciled without change")
     if document.issued_at.year != 2026 and any(
         line.tax_decision.outcome.ibs_cbs_cst_code is not None for line in document.items
     ):
         raise FiscalValidationError("RTC informational-2026 rule cannot be used outside 2026")
     interstate_final_consumer = (
-        issuer.address.jurisdiction.state_code != recipient.address.jurisdiction.state_code
+        recipient is not None
+        and issuer.address.jurisdiction.state_code != recipient.address.jurisdiction.state_code
         and recipient.final_consumer
         and recipient.ie_indicator == 9
     )
@@ -129,10 +155,22 @@ def build_nfe_sale(
         for line in document.items
     ]
     invoice_total = document.totals.net_amount.amount + sum(
-        (tax.ipi_amount + tax.st_amount + tax.fcp_st_amount for tax in taxes), Decimal(0)
+        (
+            tax.ipi_amount + tax.st_amount + tax.fcp_st_amount - tax.icms_deson_deduction
+            for tax in taxes
+        ), Decimal(0)
     )
-    if not document.payments or document.totals.payment_amount.amount != invoice_total:
+    if (
+        not document.payments
+        or document.totals.payment_amount.amount - document.change_amount.amount != invoice_total
+    ):
         raise FiscalValidationError("explicit reconciled payment snapshots are required")
+    cash = sum(
+        (p.amount.amount for p in document.payments if p.method is PaymentMethodKind.CASH),
+        Decimal(0),
+    )
+    if document.change_amount.amount > cash:
+        raise FiscalValidationError("change must be covered by cash payments")
     root = etree.Element("{" + NS + "}enviNFe", nsmap={"nfe": NS}, versao="4.00")
     _element(root, "idLote", str(int(access_key.value[25:34])))
     _element(root, "indSinc", "1")
@@ -143,10 +181,16 @@ def build_nfe_sale(
     ide = _element(info, "ide")
     destination = (
         "1"
-        if issuer.address.jurisdiction.state_code == recipient.address.jurisdiction.state_code
+        if recipient is None
+        or issuer.address.jurisdiction.state_code == recipient.address.jurisdiction.state_code
         else "2"
     )
-    if destination == "2" and recipient.final_consumer and not interstate_final_consumer:
+    if (
+        destination == "2"
+        and recipient is not None
+        and recipient.final_consumer
+        and not interstate_final_consumer
+    ):
         raise FiscalValidationError("interstate final consumer requires reviewed IE indicator")
     if destination == "2" and any(
         line.tax_decision.outcome.nfe_rates is not None
@@ -158,19 +202,19 @@ def build_nfe_sale(
         ("cUF", access_key.value[:2]),
         ("cNF", access_key.value[35:43]),
         ("natOp", options.nature.strip()),
-        ("mod", "55"),
+        ("mod", model),
         ("serie", str(int(access_key.value[22:25]))),
         ("nNF", str(int(access_key.value[25:34]))),
         ("dhEmi", document.issued_at.isoformat(timespec="seconds")),
         ("tpNF", "1"),
         ("idDest", destination),
         ("cMunFG", municipality),
-        ("tpImp", "1"),
+        ("tpImp", "4" if nfce else "1"),
         ("tpEmis", "1"),
         ("cDV", access_key.value[-1]),
         ("tpAmb", "2"),
         ("finNFe", "1"),
-        ("indFinal", "1" if recipient.final_consumer else "0"),
+        ("indFinal", "1" if nfce or (recipient is not None and recipient.final_consumer) else "0"),
         ("indPres", options.presence),
         ("procEmi", "0"),
         ("verProc", "NFCore-1"),
@@ -186,19 +230,31 @@ def build_nfe_sale(
         raise FiscalValidationError("model-55 issuer requires explicit state registration")
     _element(emit, "IE", issuer.state_registration.number)
     _element(emit, "CRT", int(issuer.tax_regime))
-    dest = _element(info, "dest")
-    _element(
-        dest, "CNPJ" if isinstance(recipient.document, Cnpj) else "CPF", recipient.document.value
-    )
-    _element(dest, "xNome", "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL")
-    _address(dest, "enderDest", recipient.address)
-    _element(dest, "indIEDest", recipient.ie_indicator)
-    if recipient.state_registration is not None and recipient.state_registration.number:
-        _element(dest, "IE", recipient.state_registration.number)
+    if recipient is not None:
+        dest = _element(info, "dest")
+        _element(
+            dest,
+            "CNPJ" if isinstance(recipient.document, Cnpj) else "CPF",
+            recipient.document.value,
+        )
+        _element(dest, "xNome", "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL")
+        _address(dest, "enderDest", recipient.address)
+        _element(dest, "indIEDest", recipient.ie_indicator)
+        if recipient.state_registration is not None and recipient.state_registration.number:
+            _element(dest, "IE", recipient.state_registration.number)
     for line, tax in zip(document.items, taxes, strict=True):
         product = line.product
+        rates = line.tax_decision.outcome.nfe_rates
+        benefit = rates.icms_benefit if rates is not None else None
+        if benefit is not None and (
+            nfce or not benefit.code.startswith(issuer.address.jurisdiction.state_code)
+        ):
+            raise FiscalValidationError("ICMS benefit differs from reviewed model or UF")
         if (
-            product.hints.fiscal_benefit_code is not None
+            (
+                product.hints.fiscal_benefit_code is not None
+                and (benefit is None or product.hints.fiscal_benefit_code != benefit.code)
+            )
             or product.hints.ibs_cbs_classification_code is not None
             or line.restaurant_decision is not None
         ):
@@ -246,12 +302,19 @@ def build_nfe_sale(
         for key, value in (
             ("cProd", product.commercial_code),
             ("cEAN", product.gtin.value),
-            ("xProd", product.description),
+            (
+                "xProd",
+                "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+                if nfce and line.line_number == 1
+                else product.description,
+            ),
             ("NCM", product.ncm.value),
         ):
             _element(prod, key, value)
         if product.cest is not None:
             _element(prod, "CEST", product.cest.value)
+        if benefit is not None:
+            _element(prod, "cBenef", benefit.code)
         for key, value in (
             ("CFOP", line.tax_decision.outcome.cfop),
             ("uCom", product.commercial_unit.value),
@@ -276,6 +339,7 @@ def build_nfe_sale(
     values = {
         "vBC": sum((t.icms_base for t in taxes), Decimal(0)),
         "vICMS": sum((t.icms_amount for t in taxes), Decimal(0)),
+        "vICMSDeson": sum((t.icms_deson_amount for t in taxes), Decimal(0)),
         "vFCP": sum((t.fcp_amount for t in taxes), Decimal(0)),
         "vFCPUFDest": sum((t.fcp_destination_amount for t in taxes), Decimal(0)),
         "vICMSUFDest": sum((t.difal_amount for t in taxes), Decimal(0)),
@@ -399,10 +463,29 @@ def build_nfe_sale(
                 _element(card, "cAut", payment.card_authorization)
             elif payment.card_acquirer_cnpj is not None:
                 raise FiscalValidationError("card facts conflict with non-integrated payment")
+    if document.change_amount.amount:
+        _element(pag, "vTroco", _money(document.change_amount.amount))
     if options.intermediary_indicator == 1:
         intermediary = _element(info, "infIntermed")
         _element(intermediary, "CNPJ", Cnpj(str(options.intermediary_cnpj)).value)
         _element(intermediary, "idCadIntTran", options.intermediary_registration)
+    if nfce:
+        supplement = _element(invoice, "infNFeSupl")
+        # NFC-e QR v3 ONLINE, NT 2025.001: chave|3|tpAmb (CSC-free).
+        # Keep URL authority per UF; offline contingency needs signed QR,
+        # and is not synthesized by this preparation path.
+        base_qr, consultation = {
+            "MG": (
+                "https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p=",
+                "https://hportalsped.fazenda.mg.gov.br/portalnfce",
+            ),
+            "SP": (
+                "https://www.homologacao.nfce.fazenda.sp.gov.br/qrcode?p=",
+                "https://www.homologacao.nfce.fazenda.sp.gov.br/consulta",
+            ),
+        }[issuer.address.jurisdiction.state_code]
+        _element(supplement, "qrCode", base_qr + access_key.value + "|3|2")
+        _element(supplement, "urlChave", consultation)
     return etree.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -414,7 +497,7 @@ def _taxes(parent: etree._Element, outcome: object, origin: int, tax: NfeCalcula
     code = outcome.icms_code
     group = (
         "ICMS" + code
-        if code in {"00", "10", "20", "30", "70"}
+        if code in {"00", "10", "20", "30", "51", "70"}
         else "ICMSSN102"
         if len(code) == 3
         else "ICMS40"
@@ -440,6 +523,23 @@ def _taxes(parent: etree._Element, outcome: object, origin: int, tax: NfeCalcula
                 _element(icms, "vBCFCP", _money(tax.icms_base))
             _element(icms, "pFCP", format(rates.fcp_rate, ".4f"))
             _element(icms, "vFCP", _money(tax.fcp_amount))
+    benefit = rates.icms_benefit
+    if code == "51":
+        assert benefit is not None and benefit.deferral_rate is not None
+        for key, value in (
+            ("modBC", "3"),
+            ("vBC", _money(tax.icms_base)),
+            ("pICMS", format(rates.icms_rate, ".4f")),
+            ("vICMSOp", _money(tax.icms_operation_amount)),
+            ("pDif", format(benefit.deferral_rate, ".4f")),
+            ("vICMSDif", _money(tax.icms_deferred_amount)),
+            ("vICMS", _money(tax.icms_amount)),
+        ):
+            _element(icms, key, value)
+    if benefit is not None and benefit.deson_reason is not None:
+        _element(icms, "vICMSDeson", _money(tax.icms_deson_amount))
+        _element(icms, "motDesICMS", benefit.deson_reason)
+        _element(icms, "indDeduzDeson", "1" if benefit.deduct_deson else "0")
     if code in {"10", "30", "70"}:
         assert rates.st_mva_rate is not None and rates.st_rate is not None
         for key, value in (
@@ -509,13 +609,14 @@ def _taxes(parent: etree._Element, outcome: object, origin: int, tax: NfeCalcula
         _element(uf, "vICMSUFDest", _money(tax.difal_amount))
         _element(uf, "vICMSUFRemet", "0.00")
     if outcome.ibs_cbs_cst_code is not None:
-        if outcome.ibs_cbs_cst_code not in {"000", "200", "410"}:
-            raise FiscalValidationError("RTC XML requires supported approved CST")
+        with_group = rtc_cst_requires_gibscbs(outcome.ibs_cbs_cst_code)
+        if outcome.ibs_cbs_classification_code is not None:
+            require_representable_classification(outcome.ibs_cbs_classification_code)
         rtc = _element(parent, "IBSCBS")
         _element(rtc, "CST", outcome.ibs_cbs_cst_code)
         _element(rtc, "cClassTrib", outcome.ibs_cbs_classification_code)
-        if outcome.ibs_cbs_cst_code == "410":
-            return  # CST 410 explicitly forbids gIBSCBS.
+        if not with_group:
+            return  # CST 400/410: SITUACAO_TRIBUTARIA forbids gIBSCBS.
         rtc_group = _element(rtc, "gIBSCBS")
         _element(rtc_group, "vBC", _money(tax.rtc_base))
         for name, rtc_rate, rtc_value, reduction, rate_tag, value_tag in (

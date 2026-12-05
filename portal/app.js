@@ -1,11 +1,11 @@
 "use strict";
 
 /** @typedef {{tenant_id:string, role:string, unit_ids:string[]|null, platform_admin:boolean, permissions:string[], supported_documents:string[], projection:Record<string, unknown>}} BootstrapState */
-/** @typedef {{method?:string, headers?:Record<string,string>, body?:string}} ApiOptions */
+/** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean}} ApiOptions */
 
 const navigation = [
   { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["tax-reform", "Reforma Tributária"]] },
-  { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
+  { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
   { label: "Plataforma", items: [["webhooks", "Webhooks"], ["webhook-egress", "Aprovação de saída"], ["integrations", "Integrações"], ["usage", "Uso"], ["billing", "Cobrança"], ["plans", "Planos"], ["pricing-admin", "Catálogo comercial"], ["commercial-release", "Liberação comercial"], ["checkout-admin", "Canais de venda e pagamento"], ["audit", "Auditoria"], ["support", "Suporte"], ["settings", "Configurações"]] },
 ];
 
@@ -30,6 +30,7 @@ const descriptions = {
   units: "Unidades permitidas para o usuário autenticado.",
   environments: "Homologação e produção com autoridade segregada.",
   capabilities: "Capacidades e prontidão fiscal baseadas em evidência.",
+  "fiscal-registry": "Destinatários, vínculos de produtos, perfis de serviços e revisões fiscais por unidade.",
   certificates: "Configuração de certificados do emitente; material secreto nunca é exibido. O cadastro de referência não substitui o provisionamento seguro do arquivo A1 (.pfx).",
   providers: "Vínculos de provedores por documento, operação e jurisdição.",
   users: "Usuários, papéis e permissões da organização.",
@@ -141,6 +142,34 @@ function operationPayloadForSelection() {
   throw new Error("Operação fiscal não reconhecida.");
 }
 
+const mfaForm = /** @type {HTMLFormElement} */ (document.getElementById("mfa-form"));
+const mfaIntro = /** @type {HTMLElement} */ (document.getElementById("mfa-intro"));
+const mfaEnroll = /** @type {HTMLElement} */ (document.getElementById("mfa-enroll"));
+const mfaQr = /** @type {HTMLImageElement} */ (document.getElementById("mfa-qr"));
+const mfaSecret = /** @type {HTMLElement} */ (document.getElementById("mfa-secret"));
+const mfaCode = /** @type {HTMLInputElement} */ (document.getElementById("mfa-code"));
+const mfaRecoveryHint = /** @type {HTMLElement} */ (document.getElementById("mfa-recovery-hint"));
+const mfaRemember = /** @type {HTMLInputElement} */ (document.getElementById("mfa-remember"));
+const mfaCancel = /** @type {HTMLButtonElement} */ (document.getElementById("mfa-cancel"));
+const mfaStatus = /** @type {HTMLElement} */ (document.getElementById("mfa-status"));
+const mfaRecovery = /** @type {HTMLElement} */ (document.getElementById("mfa-recovery"));
+const mfaRecoveryList = /** @type {HTMLElement} */ (document.getElementById("mfa-recovery-list"));
+const mfaRecoveryDone = /** @type {HTMLButtonElement} */ (document.getElementById("mfa-recovery-done"));
+const stepUpDialog = /** @type {HTMLDialogElement} */ (document.getElementById("step-up-dialog"));
+const stepUpForm = /** @type {HTMLFormElement} */ (document.getElementById("step-up-form"));
+const stepUpCode = /** @type {HTMLInputElement} */ (document.getElementById("step-up-code"));
+const stepUpStatus = /** @type {HTMLElement} */ (document.getElementById("step-up-status"));
+const stepUpCancel = /** @type {HTMLButtonElement} */ (document.getElementById("step-up-cancel"));
+const securityAction = /** @type {HTMLButtonElement} */ (document.getElementById("security-action"));
+const securityDialog = /** @type {HTMLDialogElement} */ (document.getElementById("security-dialog"));
+const securitySummary = /** @type {HTMLElement} */ (document.getElementById("security-summary"));
+const securityEnroll = /** @type {HTMLButtonElement} */ (document.getElementById("security-enroll"));
+const securityCodes = /** @type {HTMLButtonElement} */ (document.getElementById("security-codes"));
+const securityDevices = /** @type {HTMLButtonElement} */ (document.getElementById("security-devices"));
+const securityPolicy = /** @type {HTMLButtonElement} */ (document.getElementById("security-policy"));
+const securityCodesList = /** @type {HTMLElement} */ (document.getElementById("security-codes-list"));
+const securityStatus = /** @type {HTMLElement} */ (document.getElementById("security-status"));
+const securityClose = /** @type {HTMLButtonElement} */ (document.getElementById("security-close"));
 const operationError = /** @type {HTMLElement} */ (document.getElementById("operation-error"));
 const operationCancel = /** @type {HTMLButtonElement} */ (document.getElementById("operation-cancel"));
 
@@ -218,6 +247,1544 @@ function appendFiscalFilters(article, viewId) {
     ? "Configuração persistida por unidade e ambiente. Até 100 registros por tipo nesta página. Vínculos de integração seguem o escopo do modelo existente."
     : "Estado registrado no backend. Readiness declarado não autoriza operação. Registros legados sem escopo comprovado não são exibidos. Até 100 registros por tipo nesta página.";
   article.append(notice);
+}
+
+/** Prepare a sale through the same canonical fiscal runtime used by transmission. */
+/** @param {HTMLElement} article */
+function appendNativeSalePreparation(article) {
+  if (!bootstrapState?.permissions.includes("document.issue")
+    || selectedFiscalEnvironment !== "homologation") return;
+  const form = document.createElement("form");
+  form.id = "native-sale-preparation"; form.className = "panel-form";
+  const heading = document.createElement("h3"); heading.textContent = "Preparar NF-e / NFC-e";
+  const info = document.createElement("p");
+  info.textContent = "Venda manual em homologação. Produtos e regras vêm da configuração fiscal da unidade. Preparar reserva a numeração e assina o documento; a transmissão é uma ação separada.";
+  const result = document.createElement("p"); result.setAttribute("role", "status");
+  form.append(heading, info);
+  /** @param {HTMLElement} parent @param {string} name @param {string} label @param {string} value */
+  const input = (parent, name, label, value = "") => {
+    const wrapper = document.createElement("label"); wrapper.textContent = label;
+    const field = document.createElement("input"); field.name = name; field.value = value;
+    field.required = true; wrapper.append(field); parent.append(wrapper); return field;
+  };
+  /** @param {HTMLElement} parent @param {string} name @param {string} label @param {Array<[string,string]>} values */
+  const select = (parent, name, label, values) => {
+    const wrapper = document.createElement("label"); wrapper.textContent = label;
+    const field = document.createElement("select"); field.name = name;
+    for (const [value, text] of values) {
+      const option = document.createElement("option"); option.value = value; option.textContent = text;
+      field.append(option);
+    }
+    wrapper.append(field); parent.append(wrapper); return field;
+  };
+  const model = select(form, "document_kind", "Documento", [["nfe", "NF-e 55 — SP/MG"], ["nfce", "NFC-e 65 — SP/MG"]]);
+  const reference = input(form, "source_id", "Referência única desta venda");
+  const issued = input(form, "issued_at", "Data e hora da venda (horário local com fuso)", localIsoWithOffset(new Date()));
+  const review = document.createElement("button"); review.type = "button"; review.textContent = "Carregar configuração fiscal";
+  form.append(review);
+  const recipient = document.createElement("fieldset");
+  const legend = document.createElement("legend"); legend.textContent = "Destinatário"; recipient.append(legend);
+  const anonymousLabel = document.createElement("label");
+  const anonymous = document.createElement("input"); anonymous.type = "checkbox"; anonymous.name = "anonymous";
+  anonymousLabel.append(anonymous, " Consumidor não identificado (somente NFC-e presencial)"); form.append(anonymousLabel);
+  /** @type {Record<string, HTMLInputElement>} */
+  const recipientInputs = {};
+  for (const [name, label] of [
+    ["document", "CPF/CNPJ"], ["name", "Nome / razão social"], ["street", "Logradouro"],
+    ["number", "Número"], ["district", "Bairro"], ["municipality_name", "Cidade"],
+    ["municipality_ibge_code", "Código IBGE"], ["state", "UF"], ["postal_code", "CEP"],
+    ["state_registration", "Inscrição estadual, se contribuinte"],
+  ]) recipientInputs[name] = input(recipient, "recipient_" + name, label);
+  recipientInputs.state_registration.required = false;
+  const ie = select(recipient, "ie_indicator", "Situação da inscrição estadual", [["9", "Não contribuinte"], ["1", "Contribuinte"], ["2", "Isento"]]);
+  const consumer = select(recipient, "final_consumer", "Finalidade", [["true", "Consumidor final"], ["false", "Revenda / outra finalidade"]]);
+  form.append(recipient);
+  const syncRecipient = () => {
+    anonymous.disabled = model.value !== "nfce";
+    if (anonymous.disabled) anonymous.checked = false;
+    recipient.disabled = anonymous.checked; recipient.hidden = anonymous.checked;
+  };
+  anonymous.addEventListener("change", syncRecipient); syncRecipient();
+  const items = document.createElement("fieldset");
+  const itemsLegend = document.createElement("legend"); itemsLegend.textContent = "Itens da venda"; items.append(itemsLegend);
+  const addItem = document.createElement("button"); addItem.type = "button"; addItem.textContent = "Adicionar item"; addItem.disabled = true;
+  form.append(items, addItem);
+  const payments = document.createElement("fieldset");
+  const paymentsLegend = document.createElement("legend"); paymentsLegend.textContent = "Pagamentos"; payments.append(paymentsLegend);
+  const addPayment = document.createElement("button"); addPayment.type = "button"; addPayment.textContent = "Adicionar pagamento";
+  form.append(payments, addPayment);
+  const change = input(form, "change_amount", "Troco em dinheiro (R$)", "0.00");
+  const submit = document.createElement("button"); submit.type = "submit"; submit.textContent = "Preparar documento"; submit.disabled = true;
+  form.append(submit, result); article.append(form);
+  /** @type {null | {digest:string, unit:string, model:string, products:Array<{product_id:string, description:string, unit:string}>}} */
+  let configuration = null;
+  /** @type {Array<{element:HTMLFieldSetElement, product:HTMLSelectElement, fields:Record<string,HTMLInputElement>}>} */
+  let rows = [];
+  /** @type {Array<{element:HTMLFieldSetElement, method:HTMLSelectElement, fields:Record<string,HTMLInputElement>}>} */
+  const paymentRows = [];
+  /** @type {null | {fingerprint:string,key:string}} */
+  let attempt = null;
+  const appendItem = () => {
+    if (!configuration) return;
+    const row = document.createElement("fieldset");
+    const product = select(row, "product_id", "Produto fiscal", configuration.products.map(p => [p.product_id, p.description + " — " + p.unit]));
+    /** @type {Record<string,HTMLInputElement>} */
+    const fields = {};
+    for (const [name, label, value] of [
+      ["quantity", "Quantidade", "1"], ["unit_price", "Valor unitário", ""],
+      ["discount", "Desconto do item", "0.00"], ["freight", "Frete do item", "0.00"], ["other", "Outras despesas", "0.00"],
+      ["taxable_quantity", "Quantidade tributável (se unidade diferente)", ""], ["taxable_unit_price", "Preço por unidade tributável", ""],
+    ]) { fields[name] = input(row, name, label, value); if (name.startsWith("taxable_")) fields[name].required = false; }
+    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Remover item";
+    const entry = {element:row, product, fields}; rows.push(entry);
+    remove.addEventListener("click", () => { row.remove(); rows = rows.filter(r => r !== entry); });
+    row.append(remove); items.append(row);
+  };
+  addItem.addEventListener("click", appendItem);
+  addPayment.addEventListener("click", () => {
+    const row = document.createElement("fieldset");
+    const method = select(row, "method", "Meio de pagamento", [["pix", "Pix"], ["cash", "Dinheiro"], ["boleto", "Boleto"], ["credit_card", "Cartão de crédito"], ["debit_card", "Cartão de débito"], ["voucher", "Vale alimentação"]]);
+    /** @type {Record<string,HTMLInputElement>} */
+    const fields = {};
+    for (const [name, label] of [["amount", "Valor pago"], ["acquirer_cnpj", "CNPJ da adquirente (cartão integrado)"], ["brand", "Código da bandeira"], ["authorization", "Autorização do cartão"]]) {
+      fields[name] = input(row, name, label); fields[name].required = name === "amount";
+    }
+    const entry = {element:row, method, fields}; paymentRows.push(entry);
+    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Remover pagamento";
+    remove.addEventListener("click", () => { row.remove(); paymentRows.splice(paymentRows.indexOf(entry), 1); });
+    row.append(remove); payments.append(row);
+  });
+  addPayment.click();
+  model.addEventListener("change", () => {
+    configuration = null; submit.disabled = true; addItem.disabled = true; syncRecipient();
+    result.textContent = "Carregue a configuração fiscal do documento selecionado.";
+  });
+  review.addEventListener("click", async () => {
+    if (!selectedFiscalUnit) { result.textContent = "Selecione uma unidade."; return; }
+    const unit = selectedFiscalUnit, kind = model.value;
+    review.disabled = true; submit.disabled = true; result.textContent = "Consultando configuração fiscal...";
+    try {
+      const data = await api("/v1/portal/operations/reviewNativeSale", {
+        method:"POST", headers:{"X-CSRF-Token":csrfToken()},
+        body:JSON.stringify({unit_id:unit, environment:"homologation", document_kind:kind}),
+      });
+      if (selectedFiscalUnit !== unit || model.value !== kind) return;
+      configuration = {digest:String(data.policy_sha256), unit, model:kind, products:data.products};
+      rows.forEach(r => r.element.remove()); rows = []; appendItem();
+      addItem.disabled = false; submit.disabled = false;
+      /** @type {{benefit_code:string,benefit_id:string}[]} */
+      const approval = Array.isArray(data.accounting_approval_required) ? data.accounting_approval_required : [];
+      result.textContent = "Configuração carregada. Confira destinatário, itens e pagamentos antes de preparar." +
+        (approval.length ? " Benefícios ICMS sujeitos a parecer contábil vigente: " +
+          approval.map(item => item.benefit_code + " (" + item.benefit_id + ")").join(", ") +
+          ". A aprovação será revalidada na preparação e na emissão; sem parecer válido, a operação é bloqueada." : "");
+    } catch (error) {
+      configuration = null; addItem.disabled = true;
+      result.textContent = (error instanceof Error ? error.message : "Configuração indisponível") + " Revise perfis, regras e provedor na unidade.";
+    } finally { review.disabled = false; }
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!configuration || configuration.unit !== selectedFiscalUnit || configuration.model !== model.value || !rows.length || !paymentRows.length) {
+      result.textContent = "Carregue a configuração da unidade e inclua itens e pagamentos."; return;
+    }
+    const payload = {
+      unit_id:configuration.unit, environment:"homologation", document_kind:model.value,
+      source_id:reference.value.trim(), issued_at:issued.value.trim(), policy_sha256:configuration.digest,
+      recipient:anonymous.checked ? null : {
+        ...Object.fromEntries(Object.entries(recipientInputs).filter(([k,v]) => k !== "state_registration" || v.value.trim()).map(([k,v]) => [k,v.value.trim()])),
+        ie_indicator:Number(ie.value), final_consumer:consumer.value === "true",
+      },
+      items:rows.map(row => ({product_id:row.product.value, ...Object.fromEntries(Object.entries(row.fields).filter(([k,v]) => !k.startsWith("taxable_") || v.value.trim()).map(([k,v]) => [k,v.value.trim()]))})),
+      payments:paymentRows.map(row => ({method:row.method.value, ...Object.fromEntries(Object.entries(row.fields).filter(([k,v]) => k === "amount" || v.value.trim()).map(([k,v]) => [k,v.value.trim()]))})),
+      change_amount:change.value.trim(),
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) { result.textContent = "Consulte a tentativa anterior antes de alterar esta venda."; return; }
+    attempt ||= {fingerprint,key:crypto.randomUUID()};
+    submit.disabled = true;
+    try {
+      const prepared = await api("/v1/portal/operations/prepareNativeSale", {
+        method:"POST", headers:{"X-CSRF-Token":csrfToken(),"Idempotency-Key":attempt.key}, body:fingerprint,
+      });
+      operationDocument.value = String(prepared.document_id);
+      result.textContent = "Documento preparado: " + String(prepared.document_id) + ". Use a operação Emitir para transmitir ou consulte o documento. Preparação não é autorização fiscal.";
+      attempt = null;
+    } catch (error) {
+      if (error instanceof Error && "status" in error && [400, 403, 422].includes(Number(error.status))) {
+        attempt = null;
+      }
+      result.textContent = (error instanceof Error ? error.message : "Preparação falhou") + " Preserve a referência da venda ao tentar novamente.";
+    } finally { submit.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendNativeNfsePreparation(article) {
+  if (!bootstrapState?.permissions.includes("configuration.write")
+    || !bootstrapState.permissions.includes("document.issue")
+    || !["owner", "admin"].includes(bootstrapState.role)
+    || selectedFiscalEnvironment !== "homologation") return;
+
+  const form = document.createElement("form");
+  form.id = "native-nfse-preparation";
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = "Preparar NFS-e pelo NFCore — canal fiscal configurado";
+  const info = document.createElement("p");
+  info.className = "empty-state";
+  info.textContent = "Emissor próprio, sem ERP. Somente homologação. O provedor municipal ou nacional é definido no servidor pelo vínculo fiscal da unidade. Informe o NBS 2.0 revisado quando o município da unidade exigir. Preparar não transmite a nota.";
+  form.append(heading, info);
+  const identityLabel = document.createElement("label");
+  identityLabel.textContent = "Identificação fiscal do tomador";
+  const identityMode = document.createElement("select");
+  identityMode.name = "taker_identity_mode"; identityMode.required = true;
+  for (const [mode, description] of [
+    ["br", "Brasil — CPF/CNPJ"],
+    ["nif", "Exterior — NIF"],
+    ["no-nif", "Exterior — motivo oficial cNaoNIF"],
+  ]) {
+    const option = document.createElement("option");
+    option.value = mode; option.textContent = description;
+    identityMode.append(option);
+  }
+  identityLabel.append(identityMode); form.append(identityLabel);
+  /** @type {Record<string, HTMLInputElement>} */
+  /** @type {Record<string, HTMLInputElement>} */
+  const inputs = {};
+  const domesticOnly = new Set([
+    "taker_document", "taker_city", "taker_state",
+    "taker_municipality_ibge", "taker_postal_code",
+  ]);
+  /** @type {Array<[string, string, string, string]>} */
+  const fields = [
+    ["source_id", "Referência imutável da ordem de serviço", "text", ""],
+    ["competence_date", "Competência do serviço", "date", ""],
+    ["service_state_code", "UF da prestação", "text", "[A-Za-z]{2}"],
+    ["service_municipality_ibge", "IBGE do local da prestação", "text", "[0-9]{7}"],
+    ["national_taxation_code", "cTribNac oficial (6 dígitos)", "text", "[0-9]{6}"],
+    ["municipal_taxation_detail", "Desdobramento municipal — cTribMun (3 dígitos)", "text", "[0-9]{3}"],
+    ["nbs_code", "NBS 2.0 revisado (9 dígitos)", "text", "[0-9]{9}"],
+    ["municipal_service_code", "Código municipal de serviço", "text", ""],
+    ["description", "Descrição do serviço prestado", "text", ""],
+    ["gross_amount", "Valor bruto (R$ 0.00)", "text", "[0-9]+\\.[0-9]{2}"],
+    ["deduction_amount", "Deduções (R$ 0.00)", "text", "[0-9]+\\.[0-9]{2}"],
+    ["iss_amount", "ISS apurado e revisado (R$ 0.00)", "text", "[0-9]+\\.[0-9]{2}"],
+    ["taker_document", "CPF ou CNPJ do tomador", "text", "[0-9]{11}|[0-9]{14}"],
+    ["taker_name", "Nome ou razão social do tomador", "text", ""],
+    ["taker_street", "Logradouro do tomador", "text", ""],
+    ["taker_number", "Número do endereço do tomador", "text", ""],
+    ["taker_neighborhood", "Bairro do tomador", "text", ""],
+    ["taker_city", "Município do tomador", "text", ""],
+    ["taker_state", "UF do tomador", "text", "[A-Z]{2}"],
+    ["taker_municipality_ibge", "Código IBGE do município do tomador", "text", "[0-9]{7}"],
+    ["taker_postal_code", "CEP do tomador sem pontuação", "text", "[0-9]{8}"],
+    ["source_normative", "Referência da regra fiscal aprovada", "text", ""],
+    ["rule_version", "Versão da regra fiscal", "number", ""],
+  ];
+  for (const [name, labelText, type, pattern] of fields) {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    const input = document.createElement("input");
+    input.type = type; input.name = name; input.required = !["nbs_code", "municipal_taxation_detail"].includes(name); input.autocomplete = "off";
+    input.id = "native-nfse-" + name.replaceAll("_", "-");
+    if (type === "number") { input.min = "1"; input.max = "99999"; input.step = "1"; }
+    if (type === "text" && pattern) input.pattern = pattern;
+    input.maxLength = name === "description" ? 1000 : name === "source_normative" ? 512 : 160;
+    label.append(input); form.append(label); inputs[name] = input;
+  }
+  /** @type {Record<string, HTMLInputElement>} */
+  const foreignInputs = {};
+  /** @type {Record<string, HTMLLabelElement>} */
+  const foreignLabels = {};
+  for (const [name, labelText, pattern] of [
+    ["taker_country_code", "País do tomador (ISO, duas letras)", "[A-Z]{2}"],
+    ["taker_foreign_postal_code", "Código postal estrangeiro", ""],
+    ["taker_foreign_city", "Cidade no exterior", ""],
+    ["taker_foreign_region", "Estado, província ou região", ""],
+    ["taker_nif", "Identificador fiscal estrangeiro (NIF)", ""],
+    ["taker_no_nif_reason", "Motivo oficial cNaoNIF (0, 1 ou 2)", "[012]"],
+  ]) {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    const input = document.createElement("input");
+    input.type = "text"; input.name = name; input.autocomplete = "off";
+    input.id = "native-nfse-" + name.replaceAll("_", "-");
+    if (pattern) input.pattern = pattern;
+    input.maxLength = name === "taker_nif" ? 40 : 60;
+    foreignInputs[name] = input; foreignLabels[name] = label;
+    label.append(input); form.append(label);
+  }
+  function syncTakerIdentity() {
+    const foreign = identityMode.value !== "br";
+    for (const name of domesticOnly) {
+      const input = inputs[name];
+      input.required = !foreign;
+      if (input.parentElement) input.parentElement.hidden = foreign;
+    }
+    for (const [name, input] of Object.entries(foreignInputs)) {
+      const active = foreign && (
+        (name !== "taker_nif" && name !== "taker_no_nif_reason")
+        || (name === "taker_nif" && identityMode.value === "nif")
+        || (name === "taker_no_nif_reason" && identityMode.value === "no-nif")
+      );
+      input.required = active;
+      foreignLabels[name].hidden = !active;
+    }
+  }
+  identityMode.addEventListener("change", syncTakerIdentity);
+  syncTakerIdentity();
+  const withholding = document.createElement("label");
+  const select = document.createElement("select");
+  select.name = "iss_withheld"; select.required = true;
+  for (const [value, titleText] of [["", "Selecione após revisão"], ["false", "ISS não retido"], ["true", "ISS retido"]]) {
+    const option = document.createElement("option"); option.value = value;
+    option.textContent = titleText; select.append(option);
+  }
+  withholding.append("Retenção do ISS", select);
+  const reviewedLabel = document.createElement("label");
+  const reviewed = document.createElement("input");
+  reviewed.type = "checkbox"; reviewed.required = true;
+  reviewedLabel.append(reviewed, document.createTextNode(
+    " Confirmo a revisão dos dados fiscais, competência, tomador, código de serviço e ISS. A aplicação não presume enquadramento tributário."
+  ));
+  const substitution = document.createElement("fieldset");
+  substitution.id = "national-nfse-substitution";
+  const toggleSubstitution = document.createElement("input");
+  toggleSubstitution.type = "checkbox";
+  toggleSubstitution.id = "national-nfse-substitution-toggle";
+  const toggleLabel = document.createElement("label");
+  toggleLabel.append(toggleSubstitution, document.createTextNode(
+    " Preparar DPS de substituição nacional (nova emissão vinculada à nota original)"
+  ));
+  const originalLabel = document.createElement("label");
+  originalLabel.textContent = "ID da NFS-e original autorizada";
+  const originalInput = document.createElement("input");
+  originalInput.name = "substitution_original_id"; originalInput.type = "text";
+  originalInput.autocomplete = "off"; originalInput.maxLength = 128;
+  originalLabel.append(originalInput);
+  const reasonLabel = document.createElement("label");
+  reasonLabel.textContent = "Código oficial de substituição";
+  const reasonInput = document.createElement("select");
+  reasonInput.name = "substitution_reason_code";
+  for (const code of ["01", "02", "03", "04", "05", "99"]) {
+    const option = document.createElement("option");
+    option.value = code; option.textContent = code;
+    reasonInput.append(option);
+  }
+  reasonLabel.append(reasonInput);
+  const explanationLabel = document.createElement("label");
+  explanationLabel.textContent = "Justificativa fiscal da substituição (15–255 caracteres)";
+  const explanationInput = document.createElement("textarea");
+  explanationInput.name = "substitution_reason_description";
+  explanationInput.minLength = 15; explanationInput.maxLength = 255;
+  explanationLabel.append(explanationInput);
+  const approvalLabel = document.createElement("label");
+  const substitutionApproval = document.createElement("input");
+  substitutionApproval.type = "checkbox";
+  approvalLabel.append(substitutionApproval, document.createTextNode(
+    " Aprovo expressamente a vinculação à nota original, a revisão do motivo e a nova DPS."
+  ));
+  const substitutionHint = document.createElement("p");
+  substitutionHint.className = "empty-state";
+  substitutionHint.textContent = "A substituição nacional é uma nova DPS com a chave original. O NFCore verifica autorização, mesmo emissor, vínculo CANCEL e idempotência. Não reenvie em caso de retorno incerto.";
+  substitution.append(
+    toggleLabel, originalLabel, reasonLabel, explanationLabel,
+    approvalLabel, substitutionHint,
+  );
+  const canSubstitute = bootstrapState.permissions.includes("document.cancel");
+  substitution.hidden = !canSubstitute;
+  const syncSubstitution = () => {
+    const active = canSubstitute && toggleSubstitution.checked;
+    originalInput.required = active;
+    reasonInput.required = active;
+    explanationInput.required = active;
+    substitutionApproval.required = active;
+    originalInput.disabled = !active;
+    reasonInput.disabled = !active;
+    explanationInput.disabled = !active;
+    substitutionApproval.disabled = !active;
+    originalLabel.hidden = !active;
+    reasonLabel.hidden = !active;
+    explanationLabel.hidden = !active;
+    approvalLabel.hidden = !active;
+    substitutionHint.hidden = !active;
+  };
+  toggleSubstitution.addEventListener("change", syncSubstitution);
+  syncSubstitution();
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary"; submit.textContent = "Preparar NFS-e revisada em homologação";
+  const result = document.createElement("p"); result.id = "native-nfse-result";
+  result.setAttribute("role", "status"); result.setAttribute("aria-live", "polite");
+  form.append(withholding, reviewedLabel, substitution, submit, result); article.append(form);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      result.textContent = "Selecione unidade fiscal autorizada em homologação."; return;
+    }
+    const payload = {
+      ...Object.fromEntries(Object.entries(inputs)
+        .filter(([key, input]) => (identityMode.value === "br" || !domesticOnly.has(key))
+          && (!["nbs_code", "municipal_taxation_detail"].includes(key) || Boolean(input.value.trim())))
+        .map(([key, input]) => [key, input.value.trim()])),
+      ...(identityMode.value === "br" ? {} : Object.fromEntries(
+        Object.entries(foreignInputs).filter(([key]) =>
+          (key !== "taker_nif" && key !== "taker_no_nif_reason")
+          || (key === "taker_nif" && identityMode.value === "nif")
+          || (key === "taker_no_nif_reason" && identityMode.value === "no-nif")
+        ).map(([key, input]) => [key, input.value.trim()])
+      )),
+      unit_id: selectedFiscalUnit, environment: "homologation",
+      rule_version: Number(inputs.rule_version.value),
+      iss_withheld: select.value === "true",
+      fiscal_review_approved: reviewed.checked,
+      ...(canSubstitute && toggleSubstitution.checked ? {
+        substitution_original_id: originalInput.value.trim(),
+        substitution_reason_code: reasonInput.value,
+        substitution_reason_description: explanationInput.value.trim(),
+        substitution_human_approval: substitutionApproval.checked,
+      } : {}),
+    };
+    if (!Number.isSafeInteger(payload.rule_version)) {
+      result.textContent = "Informe a versão fiscal inteira."; return;
+    }
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      result.textContent = "Os dados mudaram após tentativa incerta. Consulte o pedido original."; return;
+    }
+    attempt ||= {fingerprint, key: crypto.randomUUID()};
+    submit.disabled = true; result.textContent = "Preparando documento no motor fiscal próprio...";
+    try {
+      const prepared = await api("/v1/portal/operations/prepareNativeNfse", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      operationDocument.value = String(prepared.document_id);
+      result.textContent = "NFS-e preparada: " + String(prepared.document_id)
+        + " (" + String(prepared.numbering_authority || "numeração fiscal durável") + ")."
+        + " Referência preenchida na emissão. Documento não transmitido nem autorizado.";
+      if (prepared.dps_numbering === "reserved_durable"
+        && Number.isSafeInteger(prepared.dps_series)
+        && Number.isSafeInteger(prepared.dps_number)) {
+        result.textContent += " DPS série " + prepared.dps_series
+          + ", número " + prepared.dps_number + " já reservados de forma durável.";
+      }
+      if (prepared.fiscal_policy_state === "review_required_before_sefin") {
+        result.textContent += " BLOQUEIO FISCAL: falta política tributária nacional aprovada e instalada."
+          + " Esta DPS não recebe uma política retroativa: revise e instale a política"
+          + " e prepare NOVO documento com nova referência antes de transmitir."
+          + " Não reutilize a numeração nem retransmita esta preparação bloqueada.";
+      } else if (prepared.fiscal_policy_state === "reviewed_policy_pinned_at_preparation") {
+        result.textContent += " Política revisada vinculada; vigência e integridade"
+          + " serão novamente verificadas antes do envio oficial.";
+      }
+      attempt = null;
+    } catch (error) {
+      result.textContent = (error instanceof Error ? error.message : "Preparação falhou")
+        + " Não gere outra ordem enquanto houver resultado incerto.";
+    } finally { submit.disabled = false; }
+  });
+}
+
+/** National 101101 events use the same authenticated fiscal Portal and provider. */
+/** @param {HTMLElement} article */
+function appendNationalNfseCancellation(article) {
+  const ops = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("document.cancel")
+    || !Array.isArray(ops) || !ops.includes("cancelNationalNfse")
+    || selectedFiscalEnvironment !== "homologation") return;
+  const form = document.createElement("form");
+  form.id = "national-nfse-cancellation";
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = "Cancelar NFS-e Nacional — evento oficial 101101";
+  const hint = document.createElement("p");
+  hint.className = "empty-state";
+  hint.textContent = "A nota original deve estar autorizada e possuir XML fiscal assinado. A ação registra autorização humana, reivindica o cancelamento em banco e envia apenas um evento assinado. Resposta incerta exige consulta oficial, nunca novo POST.";
+  const referenceLabel = document.createElement("label");
+  referenceLabel.textContent = "ID do documento autorizado no NFCore";
+  const reference = document.createElement("input");
+  reference.type = "text"; reference.required = true;
+  reference.maxLength = 128; reference.autocomplete = "off";
+  referenceLabel.append(reference);
+  const codeLabel = document.createElement("label");
+  codeLabel.textContent = "Motivo fiscal oficial";
+  const code = document.createElement("select");
+  for (const [value, label] of [
+    ["1", "1 — Erro na emissão"],
+    ["2", "2 — Serviço não prestado"],
+    ["9", "9 — Outros"],
+  ]) {
+    const option = document.createElement("option");
+    option.value = value; option.textContent = label; code.append(option);
+  }
+  codeLabel.append(code);
+  const descriptionLabel = document.createElement("label");
+  descriptionLabel.textContent = "Justificativa (15–255 caracteres)";
+  const description = document.createElement("textarea");
+  description.minLength = 15; description.maxLength = 255;
+  description.required = true; descriptionLabel.append(description);
+  const approveLabel = document.createElement("label");
+  const approve = document.createElement("input");
+  approve.type = "checkbox"; approve.required = true;
+  approveLabel.append(approve, document.createTextNode(
+    " Confirmo a decisão humana de cancelar a NFS-e original no ambiente autorizado."
+  ));
+  const button = document.createElement("button");
+  button.type = "submit"; button.className = "primary";
+  button.textContent = "Registrar e transmitir cancelamento 101101";
+  const result = document.createElement("p");
+  result.id = "national-nfse-cancellation-result";
+  result.setAttribute("role", "status");
+  result.setAttribute("aria-live", "polite");
+  form.append(
+    heading, hint, referenceLabel, codeLabel,
+    descriptionLabel, approveLabel, button, result,
+  );
+  article.append(form);
+  let submitted = false;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (submitted || !form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      result.textContent = "Selecione uma unidade fiscal autorizada."; return;
+    }
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: "homologation",
+      document_id: reference.value.trim(), human_approval: approve.checked,
+      reason_code: code.value, reason_description: description.value.trim(),
+    };
+    submitted = true;
+    button.disabled = true;
+    result.textContent = "Registrando decisão e verificando evento oficial assinado...";
+    try {
+      const response = await api("/v1/portal/operations/cancelNationalNfse", {
+        method: "POST",
+        headers: {
+          "X-CSRF-Token": csrfToken(), "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify(payload),
+      });
+      result.textContent = response.official_fiscal_confirmation
+        ? "Cancelamento confirmado pelo evento oficial assinado. Evidência arquivada."
+        : "Cancelamento ainda não confirmado. Consulte antes de qualquer nova ação.";
+    } catch (error) {
+      result.textContent = (error instanceof Error ? error.message : "Evento não confirmado")
+        + " Não reenvie. Reabra o documento e reconcilie o status oficial.";
+    }
+  });
+}
+
+/** Consult an uncertain national 101101 without any new provider POST. */
+/** @param {HTMLElement} article */
+function appendNationalNfseCancellationRecovery(article) {
+  const ops = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("reconciliation.execute")
+    || !Array.isArray(ops) || !ops.includes("reconcileNationalNfseCancellation")
+    || selectedFiscalEnvironment !== "homologation") return;
+  const form = document.createElement("form");
+  form.id = "national-nfse-cancellation-recovery";
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = "Conciliar cancelamento nacional 101101";
+  const info = document.createElement("p");
+  info.className = "empty-state";
+  info.textContent = "Para um cancelamento de resultado incerto, execute somente a consulta oficial do evento existente. A operação não retransmite a solicitação nem altera uma nota sem prova fiscal assinada.";
+  const documentLabel = document.createElement("label");
+  documentLabel.textContent = "ID da NFS-e original no NFCore";
+  const documentInput = document.createElement("input");
+  documentInput.type = "text"; documentInput.required = true;
+  documentInput.maxLength = 128; documentInput.autocomplete = "off";
+  documentLabel.append(documentInput);
+  const button = document.createElement("button");
+  button.type = "submit"; button.className = "primary";
+  button.textContent = "Consultar evento nacional existente (somente leitura)";
+  const status = document.createElement("p");
+  status.id = "national-nfse-cancellation-recovery-result";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  form.append(heading, info, documentLabel, button, status);
+  article.append(form);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity() || !selectedFiscalUnit) return;
+    button.disabled = true;
+    status.textContent = "Consultando a confirmação oficial do evento...";
+    try {
+      const result = await api("/v1/portal/operations/reconcileNationalNfseCancellation", {
+        method: "POST",
+        headers: {
+          "X-CSRF-Token": csrfToken(),
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          unit_id: selectedFiscalUnit, environment: "homologation",
+          document_id: documentInput.value.trim(),
+        }),
+      });
+      status.textContent = result.official_fiscal_confirmation
+        ? "Evento 101101 confirmado e arquivado. Cancelamento concluído."
+        : "Sem confirmação oficial. Mantenha o pedido original e não reenvie o cancelamento.";
+    } catch (error) {
+      status.textContent = (error instanceof Error ? error.message : "Consulta indisponível")
+        + " Nenhum reenvio fiscal será realizado.";
+    } finally { button.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendExtremaNfsePreparation(article) {
+  if (!bootstrapState?.permissions.includes("configuration.write")
+    || !bootstrapState.permissions.includes("document.issue")
+    || !["owner", "admin"].includes(bootstrapState.role)) return;
+  const info = document.createElement("p");
+  info.className = "empty-state";
+  info.textContent = "Somente para emitentes de Extrema/MG (NFS-e WebISS 2.02/RTC). Unidades de outros municípios usam o formulário de NFS-e acima. Preparação fiscal somente em homologação, com revisão humana explícita. Preparar um RPS não é emitir uma NFS-e. Sem certificado A1 e vínculo municipal aprovados, a transmissão permanece bloqueada.";
+  article.append(info);
+  const form = document.createElement("form");
+  form.id = "extrema-nfse-preparation";
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = "Preparar serviço fiscal revisado — Extrema";
+  form.append(heading);
+  /** @type {Record<string, HTMLInputElement>} */
+  const inputs = {};
+  /** @type {Array<[string, string, string, string, boolean]>} */
+  const fields = [
+    ["source_id", "Referência única do serviço aprovado", "text", "", true],
+    ["competence_date", "Competência do serviço", "date", "", true],
+    ["taker_cnpj", "CNPJ do tomador", "text", "[0-9]{14}", true],
+    ["taker_name", "Razão social do tomador", "text", "", true],
+    ["service_code", "Código municipal da lista de serviços", "text", "", true],
+    ["description", "Descrição detalhada do serviço", "text", "", true],
+    ["gross_amount", "Valor bruto (R$, duas casas decimais)", "text", "[0-9]+\\.[0-9]{2}", true],
+    ["deduction_amount", "Deduções (R$, duas casas decimais)", "text", "[0-9]+\\.[0-9]{2}", true],
+    ["iss_rate_fraction", "Alíquota de ISS em fração (ex.: 0.0300 = 3%)", "text", "0(\\.[0-9]{1,4})?|1(\\.0{1,4})?", true],
+    ["exigibilidade_iss", "Exigibilidade ISS (código 1–7)", "text", "[1-7]", true],
+    ["incidence_municipality", "Município de incidência (IBGE)", "text", "3125101", true],
+    ["nbs_code", "Código NBS validado", "text", "[0-9]{9}", true],
+    ["rtc_operation_indicator", "Código da operação IBS/CBS", "text", "[0-9]{6}", true],
+    ["rtc_cst", "CST IBS/CBS validado", "text", "[0-9]{3}", true],
+    ["rtc_tax_class", "cClassTrib IBS/CBS validada", "text", "[0-9]{6}", true],
+    ["rule_reference", "Identificador da regra fiscal aprovada e fonte normativa", "text", "", true],
+    ["rule_version", "Versão publicada da regra", "number", "", true],
+    ["rps_series", "Série do RPS", "number", "", true],
+  ];
+  for (const [name, title, type, pattern, required] of fields) {
+    const label = document.createElement("label");
+    label.textContent = title;
+    const field = document.createElement("input");
+    field.name = name;
+    field.id = "extrema-" + name.replaceAll("_", "-");
+    field.type = type;
+    field.required = required;
+    if (pattern && type === "text") field.pattern = pattern;
+    if (name === "rps_series") { field.min = "0"; field.max = "99999"; field.step = "1"; }
+    if (name === "rule_version") { field.min = "1"; field.max = "99999"; field.step = "1"; }
+    if (name === "incidence_municipality") field.value = "3125101";
+    field.autocomplete = "off";
+    if (["source_id", "description", "rule_reference"].includes(name)) field.maxLength = name === "description" ? 1000 : 256;
+    inputs[name] = field;
+    label.append(field); form.append(label);
+  }
+  /** @type {Record<string, HTMLSelectElement>} */
+  const decisions = {};
+  for (const [name, title] of [
+    ["iss_withheld", "ISS retido pelo tomador (conforme parecer)"],
+    ["incentive_fiscal", "Incentivo fiscal aplicável e aprovado"],
+  ]) {
+    const label = document.createElement("label");
+    const select = document.createElement("select");
+    select.name = name; select.required = true;
+    for (const [value, text] of [["", "Selecione após revisão"], ["false", "Não"], ["true", "Sim"]]) {
+      const option = document.createElement("option"); option.value = value;
+      option.textContent = text; select.append(option);
+    }
+    label.append(title, select); decisions[name] = select; form.append(label);
+  }
+  const attestationLabel = document.createElement("label");
+  const attestation = document.createElement("input");
+  attestation.type = "checkbox"; attestation.required = true;
+  attestationLabel.append(
+    attestation,
+    document.createTextNode(" Confirmo que revisei a competência, tomador, serviço, imposto e códigos RTC com a regra fiscal indicada. A aplicação não decide tributos por mim."),
+  );
+  const result = document.createElement("p");
+  result.id = "extrema-preparation-result";
+  result.setAttribute("role", "status");
+  result.setAttribute("aria-live", "polite");
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = "Preparar RPS em homologação";
+  form.append(attestationLabel, submit, result);
+  article.append(form);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      result.textContent = "Selecione uma unidade habilitada no ambiente de homologação.";
+      return;
+    }
+    const payload = {
+      unit_id: selectedFiscalUnit,
+      environment: "homologation",
+      ...Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, value.value.trim()])),
+      iss_withheld: decisions.iss_withheld.value === "true",
+      incentive_fiscal: decisions.incentive_fiscal.value === "true",
+      rule_version: Number(inputs.rule_version.value),
+      rps_series: Number(inputs.rps_series.value),
+      fiscal_review_approved: attestation.checked,
+    };
+    if (![payload.rule_version, payload.rps_series].every(Number.isSafeInteger)) {
+      result.textContent = "Informe série e versão fiscal válidas."; return;
+    }
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      result.textContent = "O conteúdo mudou. Consulte o documento anterior antes de criar outra tentativa.";
+      return;
+    }
+    attempt ||= {fingerprint, key: crypto.randomUUID()};
+    submit.disabled = true;
+    result.textContent = "Preparando e reservando RPS no armazenamento fiscal canônico...";
+    try {
+      const output = await api("/v1/portal/operations/prepareExtremaNfse", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      result.textContent = "RPS preparado: " + String(output.document_id)
+        + ". Série " + String(output.rps_series) + ", número " + String(output.rps_number)
+        + ". Estado: " + String(output.status)
+        + ". NÃO é autorização municipal. Use a emissão governada com a referência e depois a conciliação.";
+      attempt = null;
+      form.reset();
+    } catch (error) {
+      result.textContent = (error instanceof Error ? error.message : "Falha de preparação")
+        + " Preserve a referência e não gere outro pedido sem verificar o estado.";
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendExtremaCancellation(article) {
+  const operations = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("document.cancel")
+    || !Array.isArray(operations) || !operations.includes("cancelExtremaNfse")) return;
+  const form = document.createElement("form");
+  form.id = "extrema-cancel-form";
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = "Cancelar NFS-e de Extrema (homologação)";
+  const explain = document.createElement("p");
+  explain.textContent = "Utilize somente a referência de uma nota autorizada pelo WebISS. O NFCore conferirá o XML original e o CNPJ da unidade. Resposta incerta exige consulta; nunca repita o cancelamento automaticamente.";
+  const refLabel = document.createElement("label");
+  refLabel.textContent = "Referência original da NFS-e autorizada";
+  const ref = document.createElement("input");
+  ref.required = true; ref.maxLength = 128; ref.autocomplete = "off";
+  refLabel.append(ref);
+  const reasonLabel = document.createElement("label");
+  reasonLabel.textContent = "Código oficial do motivo do cancelamento";
+  const reason = document.createElement("select"); reason.required = true;
+  for (const [code, title] of [
+    ["", "Selecione após análise fiscal"], ["1", "1"], ["2", "2"],
+    ["3", "3"], ["4", "4"], ["5", "5"],
+  ]) {
+    const opt = document.createElement("option"); opt.value = code;
+    opt.textContent = title; reason.append(opt);
+  }
+  reasonLabel.append(reason);
+  const approval = document.createElement("input");
+  approval.type = "checkbox"; approval.required = true;
+  const approvalLabel = document.createElement("label");
+  approvalLabel.append(approval, document.createTextNode(
+    " Conferi a nota original, o motivo oficial, a identidade e a autorização humana para o evento irreversível.",
+  ));
+  const send = document.createElement("button");
+  send.type = "submit"; send.className = "primary";
+  send.textContent = "Solicitar cancelamento governado";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
+  form.append(heading, explain, refLabel, reasonLabel, approvalLabel, send, status);
+  article.append(form);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      status.textContent = "Escolha a unidade habilitada em homologação.";
+      return;
+    }
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+      document_id: ref.value.trim(), cancellation_code: reason.value,
+      human_approval: approval.checked,
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      status.textContent = "Há um cancelamento pendente com conteúdo diferente. Consulte o estado original antes de alterar.";
+      return;
+    }
+    attempt ||= {fingerprint, key: crypto.randomUUID()};
+    send.disabled = true; status.textContent = "Revisando a nota, o certificado e o evento fiscal...";
+    try {
+      const response = await api("/v1/portal/operations/cancelExtremaNfse", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      status.textContent = response.official_fiscal_confirmation
+        ? "Cancelamento municipal confirmado. Consulte o XML arquivado."
+        : "O WebISS rejeitou ou não confirmou o cancelamento. Consulte o estado antes de outra tentativa.";
+      attempt = null;
+    } catch (error) {
+      status.textContent = (error instanceof Error ? error.message : "Cancelamento não confirmado")
+        + " Resultado incerto: não envie outra solicitação sem conciliar com o WebISS.";
+    } finally { send.disabled = false; }
+  });
+}
+
+/** Reviewed municipal operation surfaces use the same session/CSRF/UoW as the API.
+ * Never infer provider readiness or submit a second mutation after an uncertain result.
+ */
+/**
+ * @typedef {Object} ReviewedMunicipalWebSpec
+ * @property {string} title
+ * @property {"mutation"|"recovery"} kind
+ * @property {Array<[string, string]>} fields
+ * @property {string[]} [codes]
+ * @property {string} [reason]
+ * @property {string} [reasonLabel]
+ * @property {number} [min]
+ * @property {number} [max]
+ */
+/** @type {Readonly<Record<string, ReviewedMunicipalWebSpec>>} */
+const reviewedMunicipalWebActions = Object.freeze({
+  cancelOsascoNfse: {
+    title: "Cancelar NFS-e — Osasco RTC", kind: "mutation",
+    fields: [["document_id", "ID da NFS-e original autorizada"]],
+    reason: "cancellation_reason", reasonLabel: "Justificativa de cancelamento (1–500 caracteres)",
+    min: 1, max: 500,
+  },
+  substituteOsascoNfse: {
+    title: "Substituição — Osasco RTC (cancelamento tipo S)", kind: "mutation",
+    fields: [["original_id", "ID da NFS-e original autorizada"],
+      ["replacement_id", "ID do RPS substituto já preparado"]],
+    reason: "cancellation_reason", reasonLabel: "Justificativa fiscal revisada (1–500 caracteres)",
+    min: 1, max: 500,
+  },
+  cancelSantanaNfse: {
+    title: "Cancelar NFS-e — Santana de Parnaíba Simpliss", kind: "mutation",
+    fields: [["document_id", "ID da NFS-e original autorizada"]],
+    codes: ["1", "2", "9"], reason: "reason_description",
+    reasonLabel: "Descrição fiscal revisada (15–255 caracteres)", min: 15, max: 255,
+  },
+  substituteSantanaNfse: {
+    title: "Substituir NFS-e — Santana de Parnaíba Simpliss", kind: "mutation",
+    fields: [["original_id", "ID da NFS-e original autorizada"],
+      ["replacement_id", "ID da nova DPS previamente preparada"]],
+    codes: ["01", "02", "03", "04", "05", "99"], reason: "reason_description",
+    reasonLabel: "Justificativa fiscal revisada (15–255 caracteres)", min: 15, max: 255,
+  },
+  inspectCajamarNfseCancellation: {
+    title: "Investigar cancelamento — Cajamar GeisWeb", kind: "recovery",
+    fields: [["document_id", "ID da nota original"]],
+  },
+  reconcileSantanaNfseCancellation: {
+    title: "Conciliar cancelamento — Santana Simpliss", kind: "recovery",
+    fields: [["document_id", "ID da nota original"]],
+  },
+  reconcileSantanaNfseSubstitution: {
+    title: "Conciliar substituição — Santana Simpliss", kind: "recovery",
+    fields: [["original_id", "ID da nota original"],
+      ["replacement_id", "ID da nova DPS"]],
+  },
+  reconcileJundiaiNfseCancellation: {
+    title: "Conciliar cancelamento — Jundiaí GissOnline", kind: "recovery",
+    fields: [["document_id", "ID da nota original"]],
+  },
+  reconcileGuarulhosNfseCancellation: {
+    title: "Conciliar cancelamento — Guarulhos GissOnline", kind: "recovery",
+    fields: [["document_id", "ID da nota original"]],
+  },
+});
+
+/** @param {HTMLElement} article @param {keyof typeof reviewedMunicipalWebActions} operation */
+function appendReviewedMunicipalWebAction(article, operation) {
+  const spec = reviewedMunicipalWebActions[operation];
+  if (!spec) return;
+  const configured = bootstrapState?.projection.configured_fiscal_operations;
+  if (!Array.isArray(configured) || !configured.includes(operation)) return;
+  const recovery = spec.kind === "recovery";
+  const permissions = bootstrapState?.permissions || [];
+  if (recovery && !permissions.includes("reconciliation.execute")) return;
+  if (!recovery && !permissions.includes("document.cancel")) return;
+  if (!recovery && operation.startsWith("substitute")
+    && !permissions.includes("document.issue")) return;
+
+  const form = document.createElement("form");
+  form.id = "reviewed-municipal-" + operation;
+  form.className = "panel-form";
+  const title = document.createElement("h3"); title.textContent = spec.title;
+  const help = document.createElement("p");
+  help.textContent = recovery
+    ? "Consulta oficial somente leitura. Um estado pendente não confirma o evento nem autoriza repetir a transmissão."
+    : "Conferir a nota original e o vínculo fiscal antes de autorizar. Se o retorno for incerto, NÃO retransmita: use a reconciliação ou consulte o histórico. Preparar e transmitir são etapas diferentes.";
+  form.append(title, help);
+  /** @type {Record<string, HTMLInputElement>} */
+  const inputs = {};
+  for (const [key, caption] of spec.fields) {
+    const label = document.createElement("label"); label.textContent = caption;
+    const input = document.createElement("input");
+    input.type = "text"; input.required = true; input.maxLength = 128;
+    input.autocomplete = "off"; input.name = key; label.append(input);
+    inputs[key] = input; form.append(label);
+  }
+  /** @type {HTMLSelectElement | null} */
+  let reasonCode = null;
+  if (spec.codes) {
+    const label = document.createElement("label");
+    label.textContent = "Código oficial do motivo (confira o contrato municipal)";
+    reasonCode = document.createElement("select"); reasonCode.required = true;
+    for (const code of ["", ...spec.codes]) {
+      const item = document.createElement("option");
+      item.value = code;
+      item.textContent = code ? "Código " + code : "Selecione o código revisado";
+      reasonCode.append(item);
+    }
+    label.append(reasonCode); form.append(label);
+  }
+  /** @type {HTMLTextAreaElement | null} */
+  let reason = null;
+  if (spec.reason) {
+    const label = document.createElement("label");
+    label.textContent = spec.reasonLabel || "Justificativa fiscal revisada";
+    reason = document.createElement("textarea");
+    reason.required = true; reason.minLength = spec.min || 1; reason.maxLength = spec.max || 500;
+    reason.rows = 3; label.append(reason); form.append(label);
+  }
+  /** @type {HTMLInputElement | null} */
+  let approved = null;
+  if (!recovery) {
+    const label = document.createElement("label");
+    approved = document.createElement("input");
+    approved.type = "checkbox"; approved.required = true;
+    label.append(approved, document.createTextNode(
+      " Validei emitente, competência, documentos, motivo e autorizo esta operação fiscal."
+    ));
+    form.append(label);
+  }
+  const submit = document.createElement("button");
+  submit.className = "primary"; submit.type = "submit";
+  submit.textContent = operation === "inspectCajamarNfseCancellation"
+    ? "Consultar nota original (sem retransmitir)"
+    : recovery ? "Consultar confirmação municipal" : "Autorizar operação fiscal";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
+  form.append(submit, status); article.append(form);
+
+  let attempted = false;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity() || (!recovery && attempted)) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      status.textContent = "Selecione uma unidade fiscal autorizada de homologação.";
+      return;
+    }
+    /** @type {Record<string, string | boolean>} */
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+    };
+    for (const [key, input] of Object.entries(inputs)) payload[key] = input.value.trim();
+    if (reasonCode) payload.reason_code = reasonCode.value;
+    if (reason && spec.reason) payload[spec.reason] = reason.value.trim();
+    if (!recovery) payload.human_approval = approved?.checked === true;
+    if (payload.original_id && payload.replacement_id
+      && payload.original_id === payload.replacement_id) {
+      status.textContent = "Nota original e documento substituto devem ser diferentes.";
+      return;
+    }
+    const key = crypto.randomUUID();
+    if (!recovery) attempted = true;
+    submit.disabled = true;
+    status.textContent = recovery
+      ? "Consultando o retorno oficial sem retransmitir o evento..."
+      : "Enviando uma única solicitação autorizada. Resultado incerto exige conciliação.";
+    try {
+      const reply = await api("/v1/portal/operations/" + operation, {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": key},
+        body: JSON.stringify(payload),
+      });
+      status.textContent = reply.official_fiscal_confirmation === true
+        ? "Confirmação fiscal oficial registrada. Consulte XML e histórico do documento."
+        : "Operação pendente ou não confirmada. Consulte a reconciliação; não retransmita.";
+      if (reply.recovery_required === true) {
+        status.textContent += " Recuperação oficial necessária.";
+      }
+      if (operation === "inspectCajamarNfseCancellation") {
+        if (reply.query_status === "invoice_found") {
+          status.textContent += " Nota localizada; isso não comprova cancelamento.";
+        } else if (reply.query_status === "invoice_query_error") {
+          status.textContent += " Consulta municipal sem confirmação da nota.";
+          if (typeof reply.rejection_code === "string") {
+            status.textContent += " Código municipal: " + reply.rejection_code + ".";
+          }
+        }
+        if (typeof reply.entry_id === "string") {
+          status.textContent += " Referência da evidência arquivada: " + reply.entry_id + ".";
+        }
+      }
+    } catch (error) {
+      status.textContent = (error instanceof Error ? error.message : "Resultado incerto")
+        + (recovery ? " Consulta indisponível." :
+          " Pode ter sido recebido. NÃO retransmita; concilie primeiro.");
+    } finally {
+      if (recovery) submit.disabled = false;
+    }
+  });
+}
+
+/** Governed Cajamar cancellation on the SAME authenticated fiscal Portal.
+ * @param {HTMLElement} article
+ */
+function appendCajamarCancellation(article) {
+  const operations = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("document.cancel")
+    || !Array.isArray(operations) || !operations.includes("cancelCajamarNfse")) return;
+  const form = document.createElement("form");
+  form.id = "cajamar-cancellation-form";
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = "Cancelar NFS-e de Cajamar (homologação)";
+  const notice = document.createElement("p");
+  notice.textContent = "O cancelamento direto é admitido até dia 10 do mês seguinte à competência. Fora do prazo, siga o processo administrativo municipal; o NFCore não substituirá a decisão do Fisco. Resposta incerta não autoriza retransmissão.";
+  const refLabel = document.createElement("label");
+  refLabel.textContent = "Referência da NFS-e original";
+  const ref = document.createElement("input");
+  ref.required = true; ref.maxLength = 128; ref.autocomplete = "off";
+  refLabel.append(ref);
+  const motiveLabel = document.createElement("label");
+  motiveLabel.textContent = "Motivo fiscal permitido (Decreto nº 7.311/2024)";
+  const motive = document.createElement("select");
+  motive.required = true;
+  for (const [code, title] of [
+    ["", "Selecione o motivo legal"],
+    ["service_not_provided", "Serviço não prestado"],
+    ["duplicate_invoice", "NFS-e emitida em duplicidade"],
+    ["incorrect_taker", "Erro de identificação do tomador"],
+    ["incorrect_amount", "Erro no valor da NFS-e"],
+  ]) {
+    const opt = document.createElement("option");
+    opt.value = code; opt.textContent = title; motive.append(opt);
+  }
+  motiveLabel.append(motive);
+  const approvedLabel = document.createElement("label");
+  const approved = document.createElement("input");
+  approved.type = "checkbox"; approved.required = true;
+  approvedLabel.append(approved, document.createTextNode(
+    " Verifiquei o emitente, a nota original, sua situação e autorizo esta operação fiscal.",
+  ));
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = "Solicitar cancelamento GeisWeb";
+  const result = document.createElement("p");
+  result.setAttribute("role", "status"); result.setAttribute("aria-live", "polite");
+  form.append(heading, notice, refLabel, motiveLabel, approvedLabel, submit, result);
+  article.append(form);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      result.textContent = "Selecione unidade autorizada de homologação."; return;
+    }
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+      document_id: ref.value.trim(), cancellation_reason: motive.value,
+      human_approval: approved.checked,
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      result.textContent = "Pedido fiscal pendente com conteúdo diferente. Consulte o original."; return;
+    }
+    attempt ||= {fingerprint, key: crypto.randomUUID()};
+    submit.disabled = true;
+    result.textContent = "Conferindo prova original e transmitindo um único cancelamento...";
+    try {
+      const reply = await api("/v1/portal/operations/cancelCajamarNfse", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      result.textContent = reply.official_fiscal_confirmation
+        ? "Cancelamento Cajamar confirmado. Evento arquivado no documento original."
+        : reply.recovery_required === true
+          ? "Resultado municipal incerto. Nota em investigação; NÃO retransmita."
+          : "A prefeitura rejeitou o pedido. Consulte o evento fiscal antes de outra ação.";
+      attempt = null;
+    } catch (error) {
+      result.textContent = (error instanceof Error ? error.message : "Cancelamento não confirmado")
+        + " Não retransmita: consulte o histórico e reconcilie o estado do pedido.";
+    } finally { submit.disabled = false; }
+  });
+}
+
+/** Human-reviewed Jundiaí GissOnline v2.04 events on the existing fiscal Portal.
+ * @param {HTMLElement} article
+ * @param {"cancelJundiaiNfse"|"substituteJundiaiNfse"|"cancelGuarulhosNfse"|"substituteGuarulhosNfse"} operation
+ */
+function appendJundiaiFiscalEvent(article, operation) {
+  const available = bootstrapState?.projection.configured_fiscal_operations;
+  const substitution = operation.startsWith("substitute");
+  const guarulhos = operation.includes("Guarulhos");
+  const city = guarulhos ? "Guarulhos" : "Jundiaí";
+  const formPrefix = guarulhos ? "guarulhos" : "jundiai";
+  if (!bootstrapState?.permissions.includes("document.cancel")
+    || (substitution && !bootstrapState?.permissions.includes("document.issue"))
+    || !Array.isArray(available) || !available.includes(operation)) return;
+  const form = document.createElement("form");
+  form.id = formPrefix + (substitution ? "-substitute-form" : "-cancel-form");
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = substitution
+    ? "Revisar substituição — " + city + " GissOnline 2.04"
+    : "Cancelar NFS-e — " + city + " GissOnline 2.04";
+  const notice = document.createElement("p");
+  notice.textContent = substitution
+    ? "Confira a NFS-e autorizada e um RPS substituto previamente preparado. A primeira etapa cancela a nota original; a emissão do substituto é separada, após confirmação oficial. O vínculo não representa substituição municipal atômica."
+    : "A nota original deve estar autorizada. A confirmação municipal é verificada por XML oficial; se o retorno for incerto, não retransmita o cancelamento.";
+  /** @param {string} text */
+  function reference(text) {
+    const label = document.createElement("label");
+    label.textContent = text;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.required = true;
+    input.maxLength = 128;
+    input.autocomplete = "off";
+    label.append(input); form.append(label);
+    return input;
+  }
+  const original = reference("ID da nota fiscal original autorizada");
+  const replacement = substitution ? reference("ID do RPS substituto preparado") : null;
+  const codeLabel = document.createElement("label");
+  codeLabel.textContent = "Código oficial de cancelamento GissOnline";
+  const code = document.createElement("select");
+  code.required = true;
+  for (const [value, label] of [
+    ["", "Escolha o código fiscal revisado"],
+    ["1", "Código de cancelamento 1"],
+    ["2", "Código de cancelamento 2"],
+    ["4", "Código de cancelamento 4"],
+  ]) {
+    const option = document.createElement("option");
+    option.value = value; option.textContent = label; code.append(option);
+  }
+  codeLabel.append(code);
+  const approvalLabel = document.createElement("label");
+  const approval = document.createElement("input");
+  approval.type = "checkbox"; approval.required = true;
+  approvalLabel.append(approval, document.createTextNode(
+    " Conferi o emitente, o documento original, o código e autorizo esta operação fiscal."
+  ));
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = substitution ? "Solicitar revisão de substituição" : "Cancelar nota original";
+  const output = document.createElement("p");
+  output.setAttribute("role", "status"); output.setAttribute("aria-live", "polite");
+  form.append(heading, notice, codeLabel, approvalLabel, submit, output);
+  article.append(form);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      output.textContent = "Selecione uma unidade fiscal autorizada em homologação."; return;
+    }
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+      ...(substitution
+        ? {original_id: original.value.trim(), replacement_id: replacement?.value.trim() || ""}
+        : {document_id: original.value.trim()}),
+      reason_code: code.value, human_approval: approval.checked,
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      output.textContent = "Já existe um evento pendente. Não altere nem retransmita a solicitação.";
+      return;
+    }
+    attempt ||= {fingerprint, key: crypto.randomUUID()};
+    submit.disabled = true;
+    output.textContent = "Registrando intenção fiscal durável e consultando confirmação municipal...";
+    try {
+      const reply = await api("/v1/portal/operations/" + operation, {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      output.textContent = reply.official_fiscal_confirmation
+        ? "Cancelamento oficialmente confirmado. Consulte o XML arquivado."
+        : "Cancelamento não confirmado. Consulte o histórico antes de qualquer nova operação.";
+    } catch (error) {
+      output.textContent = (error instanceof Error ? error.message : "Resultado incerto")
+        + " O evento pode ter sido recebido; não o retransmita sem conciliação.";
+    }
+  });
+}
+
+/** Barueri PMB004 v4.4 municipal events, over the existing authenticated Portal.
+ * The operator enters the original durable IDs and legally reviewed reason.
+ * The server validates the taxpayer, original authorization, scope and source.
+ * @param {HTMLElement} article
+ * @param {"cancelBarueriNfse"|"substituteBarueriNfse"} operation
+ */
+function appendBarueriFiscalEvent(article, operation) {
+  const available = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("document.cancel")
+    || (operation === "substituteBarueriNfse"
+        && !bootstrapState?.permissions.includes("document.issue"))
+    || !Array.isArray(available) || !available.includes(operation)) return;
+  const substitute = operation === "substituteBarueriNfse";
+  const form = document.createElement("form");
+  form.id = substitute ? "barueri-substitution-form" : "barueri-cancellation-form";
+  form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = substitute
+    ? "Substituir NFS-e de Barueri — PMB004 v4.4"
+    : "Cancelar NFS-e de Barueri — PMB004 v4.4";
+  const notice = document.createElement("p");
+  notice.textContent = substitute
+    ? "A nota original deve estar autorizada. Prepare um RPS substituto revisado antes desta operação. O evento municipal é assíncrono: o recebimento do lote não comprova substituição. Consulte a reconciliação, nunca reenvie um resultado incerto."
+    : "A nota original precisa estar autorizada. O cancelamento municipal é assíncrono e exige uma justificativa fiscal revisada. Resultado incerto deve ser consultado, não retransmitido.";
+
+  /** @param {string} title @param {number} max */
+  function reference(title, max) {
+    const label = document.createElement("label");
+    label.textContent = title;
+    const input = document.createElement("input");
+    input.type = "text"; input.required = true; input.maxLength = max;
+    input.autocomplete = "off";
+    label.append(input); form.append(label);
+    return input;
+  }
+  const original = reference("ID da NFS-e original autorizada", 128);
+  const replacement = substitute
+    ? reference("ID do RPS substituto previamente preparado", 128) : null;
+  const reasonLabel = document.createElement("label");
+  reasonLabel.textContent = substitute
+    ? "Código de justificativa da substituição (layout oficial v4.4)"
+    : "Código legal de cancelamento";
+  const reason = document.createElement("select");
+  reason.required = true;
+  const codes = substitute
+    ? [
+        ["", "Selecione o código legal revisado"],
+        ["1", "Código 1"], ["2", "Código 2"], ["3", "Código 3"],
+        ["4", "Código 4"], ["5", "Código 5"], ["9", "Código 9"],
+      ]
+    : [
+        ["", "Selecione o código legal revisado"],
+        ["01", "Motivo 01"], ["02", "Motivo 02"],
+      ];
+  for (const [code, text] of codes) {
+    const item = document.createElement("option");
+    item.value = code; item.textContent = text; reason.append(item);
+  }
+  reasonLabel.append(reason);
+  const explanationLabel = document.createElement("label");
+  explanationLabel.textContent = "Justificativa fiscal escrita";
+  const explanation = document.createElement("textarea");
+  explanation.required = true; explanation.maxLength = 180; explanation.rows = 3;
+  explanationLabel.append(explanation);
+  const approvalLabel = document.createElement("label");
+  const approved = document.createElement("input");
+  approved.type = "checkbox"; approved.required = true;
+  approvalLabel.append(approved, document.createTextNode(
+    " Conferi o emitente, competência, documentos, motivo legal e autorizo esta operação fiscal."
+  ));
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = substitute
+    ? "Solicitar substituição PMB004" : "Solicitar cancelamento PMB004";
+  const result = document.createElement("p");
+  result.setAttribute("role", "status");
+  result.setAttribute("aria-live", "polite");
+  form.append(heading, notice, reasonLabel, explanationLabel, approvalLabel, submit, result);
+  article.append(form);
+
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      result.textContent = "Selecione uma unidade fiscal autorizada de homologação.";
+      return;
+    }
+    const payload = substitute
+      ? {
+          unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+          original_id: original.value.trim(),
+          replacement_id: replacement?.value.trim() || "",
+          substitution_justification_code: reason.value,
+          cancellation_reason: explanation.value.trim(),
+          human_approval: approved.checked,
+        }
+      : {
+          unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+          document_id: original.value.trim(), reason_code: reason.value,
+          cancellation_reason: explanation.value.trim(),
+          human_approval: approved.checked,
+        };
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      result.textContent = "Não altere uma solicitação já enviada ou de resultado incerto. Concilie a nota original.";
+      return;
+    }
+    attempt ||= {fingerprint, key: crypto.randomUUID()};
+    submit.disabled = true;
+    result.textContent = "Registrando o evento fiscal durável e transmitindo uma única remessa...";
+    try {
+      const reply = await api("/v1/portal/operations/" + operation, {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      result.textContent = reply.official_fiscal_confirmation
+        ? "Evento oficialmente confirmado e arquivado."
+        : "Remessa registrada, confirmação fiscal ainda pendente. Vá à reconciliação de Barueri. Não envie um segundo evento.";
+    } catch (error) {
+      result.textContent = (error instanceof Error ? error.message : "Resultado fiscal incerto")
+        + " A remessa pode ter sido aceita: não retransmita. Consulte a reconciliação de Barueri.";
+    }
+    // Never automatically re-enable a destructive event button after
+    // a network error, timeout, or asynchronous acceptance.
+  });
+}
+
+/** Read-only official status/list/download reconciliation for Barueri events.
+ * @param {HTMLElement} article
+ */
+function appendBarueriEventReconciliation(article) {
+  const available = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("reconciliation.execute")
+    || !Array.isArray(available)
+    || !available.includes("reconcileBarueriNfseCancellation")) return;
+  const form = document.createElement("form");
+  form.id = "barueri-event-reconciliation-form"; form.className = "panel-form";
+  const title = document.createElement("h3");
+  title.textContent = "Conciliar cancelamento ou substituição — Barueri";
+  const help = document.createElement("p");
+  help.textContent = "Consulta somente leitura do evento municipal já transmitido. A nota é alterada apenas quando o arquivo oficial comprovar o resultado, inclusive a nota substituta.";
+  const label = document.createElement("label");
+  label.textContent = "ID da NFS-e original";
+  const original = document.createElement("input");
+  original.required = true; original.maxLength = 128; original.autocomplete = "off";
+  label.append(original);
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = "Consultar retorno oficial de Barueri";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
+  form.append(title, help, label, submit, status); article.append(form);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      status.textContent = "Selecione uma unidade fiscal autorizada de homologação.";
+      return;
+    }
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+      document_id: original.value.trim(),
+    };
+    // A new key permits another READ-ONLY status refresh when a previous
+    // consultation returned pending. It never submits another municipal event.
+    const queryKey = crypto.randomUUID();
+    submit.disabled = true;
+    status.textContent = "Consultando status, retorno e comprovante fiscal vinculado ao RPS...";
+    try {
+      const outcome = await api("/v1/portal/operations/reconcileBarueriNfseCancellation", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": queryKey},
+        body: JSON.stringify(payload),
+      });
+      status.textContent = outcome.official_fiscal_confirmation
+        ? "Evento fiscal confirmado: " + String(outcome.status)
+          + ". Consulte o XML e o histórico dos documentos."
+        : "Evento pendente: " + String(outcome.status)
+          + ". A Prefeitura ainda não confirmou o resultado.";
+    } catch (error) {
+      status.textContent = error instanceof Error
+        ? error.message : "Consulta oficial indisponível. O estado fiscal foi preservado.";
+    } finally { submit.disabled = false; }
+  });
+}
+
+/** Portal-side review for Cajamar 7.311/2024, never a fake SOAP substitution.
+ * @param {HTMLElement} article
+ */
+function appendCajamarSubstitutionReview(article) {
+  const operations = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("document.issue")
+    || !bootstrapState?.permissions.includes("document.cancel")
+    || !Array.isArray(operations)
+    || !operations.includes("reviewCajamarSubstitution")) return;
+
+  const form = document.createElement("form");
+  form.id = "cajamar-substitution-review-form";
+  form.className = "panel-form";
+  const title = document.createElement("h3");
+  title.textContent = "Analisar substituição de NFS-e — Cajamar";
+  const help = document.createElement("p");
+  help.textContent = "A substituição é realizada no sistema eletrônico da Prefeitura, não pelo SOAP GeisWeb. A competência, o tomador e o valor do serviço não podem mudar; o prazo regular é dia 10 do mês seguinte à competência.";
+  const originalLabel = document.createElement("label");
+  originalLabel.textContent = "ID da NFS-e original autorizada";
+  const original = document.createElement("input");
+  original.required = true; original.maxLength = 128; original.autocomplete = "off";
+  originalLabel.append(original);
+  const replacementLabel = document.createElement("label");
+  replacementLabel.textContent = "ID do documento substituto preparado (não transmitido)";
+  const replacement = document.createElement("input");
+  replacement.required = true; replacement.maxLength = 128; replacement.autocomplete = "off";
+  replacementLabel.append(replacement);
+  const reviewLabel = document.createElement("label");
+  const review = document.createElement("input");
+  review.type = "checkbox"; review.required = true;
+  reviewLabel.append(review, document.createTextNode(
+    " Confirmei a identidade, o vínculo entre os documentos e a análise fiscal humana.",
+  ));
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = "Validar substituição municipal";
+  const result = document.createElement("p");
+  result.setAttribute("role", "status"); result.setAttribute("aria-live", "polite");
+  const official = document.createElement("a");
+  official.className = "ghost";
+  official.textContent = "Serviços fiscais oficiais de Cajamar";
+  official.href = "https://cajamar.sp.gov.br/fazenda/servicos-online/";
+  official.target = "_blank"; official.rel = "noopener noreferrer";
+  form.append(title, help, originalLabel, replacementLabel, reviewLabel, submit, result, official);
+  article.append(form);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      result.textContent = "Selecione uma unidade fiscal autorizada em homologação.";
+      return;
+    }
+    submit.disabled = true;
+    result.textContent = "Conferindo os dois documentos, as restrições e o prazo municipal...";
+    try {
+      const response = await api("/v1/portal/operations/reviewCajamarSubstitution", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken()},
+        body: JSON.stringify({
+          unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+          original_id: original.value.trim(), replacement_id: replacement.value.trim(),
+          human_approval: review.checked,
+        }),
+      });
+      result.textContent = response.status === "MUNICIPAL_PORTAL_SUBSTITUTION_REQUIRED"
+        ? `Pré-análise interna aprovada até ${response.deadline}. Execute no portal oficial e registre a comprovação da prefeitura; nenhuma substituição fiscal foi transmitida.`
+        : "Resultado municipal não confirmado. Revise o procedimento.";
+    } catch (error) {
+      result.textContent = error instanceof Error
+        ? error.message : "Pré-análise indisponível; a NFS-e original não foi alterada.";
+    } finally { submit.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendExtremaSubstitution(article) {
+  const operations = bootstrapState?.projection.configured_fiscal_operations;
+  if (!bootstrapState?.permissions.includes("document.cancel")
+    || !bootstrapState?.permissions.includes("document.issue")
+    || !Array.isArray(operations) || !operations.includes("substituteExtremaNfse")) return;
+  const form = document.createElement("form");
+  form.id = "extrema-substitution-form"; form.className = "panel-form";
+  const heading = document.createElement("h3");
+  heading.textContent = "Substituir NFS-e de Extrema";
+  const help = document.createElement("p");
+  help.textContent = "A nota antiga deve estar AUTORIZADA, e o novo RPS já PREPARADO e revisado na mesma unidade. A transação WebISS substitui as duas notas em uma operação SOAP; em caso de resposta incerta, não reenvie.";
+  const oldLabel = document.createElement("label");
+  oldLabel.textContent = "Documento original autorizado";
+  const oldRef = document.createElement("input");
+  oldRef.required = true; oldRef.maxLength = 128; oldLabel.append(oldRef);
+  const newLabel = document.createElement("label");
+  newLabel.textContent = "Documento substituto preparado";
+  const newRef = document.createElement("input");
+  newRef.required = true; newRef.maxLength = 128; newLabel.append(newRef);
+  const reasonLabel = document.createElement("label");
+  reasonLabel.textContent = "Código fiscal do cancelamento substitutivo";
+  const code = document.createElement("select"); code.required = true;
+  for (const [v, label] of [["", "Motivo validado"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]]) {
+    const choice = document.createElement("option");
+    choice.value = v; choice.textContent = label; code.append(choice);
+  }
+  reasonLabel.append(code);
+  const attestationLabel = document.createElement("label");
+  const attestation = document.createElement("input");
+  attestation.type = "checkbox"; attestation.required = true;
+  attestationLabel.append(attestation, document.createTextNode(
+    " Aprovo o cancelamento da nota original e a nova emissão no mesmo ato, após conferir as duas referências, o tomador e a regra tributária.",
+  ));
+  const button = document.createElement("button");
+  button.type = "submit"; button.className = "primary";
+  button.textContent = "Solicitar substituição validada";
+  const status = document.createElement("p");
+  status.setAttribute("aria-live", "polite"); status.setAttribute("role", "status");
+  form.append(heading, help, oldLabel, newLabel, reasonLabel, attestationLabel, button, status);
+  article.append(form);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      status.textContent = "Selecione unidade e homologação antes de substituir."; return;
+    }
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+      original_id: oldRef.value.trim(), replacement_id: newRef.value.trim(),
+      cancellation_code: code.value, human_approval: attestation.checked,
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      status.textContent = "Há uma solicitação anterior com outros dados. Concilie antes de alterar.";
+      return;
+    }
+    attempt ||= {fingerprint, key: crypto.randomUUID()};
+    button.disabled = true;
+    status.textContent = "Validando o documento antigo, a nova nota e as permissões fiscais...";
+    try {
+      const output = await api("/v1/portal/operations/substituteExtremaNfse", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      status.textContent = output.official_fiscal_confirmation
+        ? "Substituição confirmada no WebISS: original " + String(output.original_status)
+          + " e substituta " + String(output.replacement_status) + "."
+        : "Substituição não confirmada. Concilie a resposta oficial antes de alterar notas.";
+      attempt = null;
+    } catch (error) {
+      status.textContent = (error instanceof Error ? error.message : "Substituição pendente")
+        + " Não reenvie uma substituição incerta; consulte o WebISS.";
+    } finally { button.disabled = false; }
+  });
 }
 
 /** @param {HTMLElement} article */
@@ -385,11 +1952,73 @@ async function api(path, options = {}) {
       A1_CNPJ_MISMATCH: "O CNPJ do certificado é diferente do CNPJ informado.",
       CERTIFICATE_UNAVAILABLE: "Certificado A1 não localizado para o CNPJ. Acesse Configuração > Certificados.",
       PORTAL_RUNTIME_NOT_READY: "Esta capacidade ainda não está disponível no runtime. Tente novamente após a configuração governada.",
+      DOSSIER_UNAVAILABLE: "Dossiê indisponível neste ambiente.",
+      DOSSIER_SCOPE_FORBIDDEN: "Dossiê reservado ao contador designado em homologação.",
+      DOSSIER_EVIDENCE_INVALID: "Fonte desatualizada ou inválida. Atualize as fontes e consulte novamente.",
+      INVALID_DOSSIER_REQUEST: "Selecione um achado vinculado à fonte atual.",
       BROWSER_AUTHORITY_REJECTED: "Organização e permissões são definidas pela sessão. Remova campos de autoridade do pedido.",
       INVALID_PREPARED_DOCUMENT: "Referência inválida ou documento ainda não preparado neste escopo. Confira e corrija o campo.",
+      NATIVE_SALE_INVALID_FACTS_OR_CONFIGURATION: "Confira destinatário, valores, pagamentos e configuração fiscal da venda. Nenhum documento foi preparado por esta tentativa.",
+      NATIVE_SALE_CONTENT_CONFLICT: "Esta referência ou tentativa já possui dados diferentes, ou a configuração mudou. Consulte o documento antes de continuar.",
+      NATIVE_SALE_UNIT_FORBIDDEN: "Você não tem permissão para preparar vendas nesta unidade.",
       MISSING_IDEMPOTENCY_KEY: "O pedido precisa de um identificador de tentativa para ser processado com segurança.",
+      INVALID_EXTREMA_PREPARATION: "Dados fiscais de Extrema inconsistentes. Verifique o cadastro, valores, competência e classificação RTC.",
+      EXTREMA_FISCAL_REVIEW_REQUIRED: "Preparação reservada ao responsável autorizado pela revisão fiscal. Solicite aprovação administrativa.",
+      EXTREMA_PREPARATION_CONFLICT: "Esta referência já possui um RPS com dados diferentes. Preserve o pedido original.",
+      NATIVE_NFSE_INVALID_REQUEST: "Formulário de NFS-e incompleto ou com campos em formato inválido. Confira todos os campos obrigatórios e tente de novo.",
+      NATIVE_NFSE_REVIEW_REQUIRED: "Só o proprietário ou administrador pode preparar NFS-e, e é preciso marcar a confirmação de revisão fiscal.",
+      NATIVE_NFSE_UNIT_FORBIDDEN: "Você não tem permissão para emitir ou configurar documentos nesta unidade.",
+      NATIVE_NFSE_PROVIDER_NOT_CONFIGURED: "Nenhum emissor de NFS-e está configurado para o município desta unidade. Configure o provedor antes de preparar.",
+      NATIVE_NFSE_CONTENT_CONFLICT: "Esta referência já foi usada com dados diferentes. Use uma nova referência ou consulte o documento existente.",
+      NATIVE_NFSE_PREPARATION_STATE_CONFLICT: "O documento desta referência já avançou e não pode ser preparado de novo. Consulte o andamento dele.",
+      NATIVE_NFSE_INVALID_FISCAL_FACTS: "Os dados fiscais foram recusados. Confira competência, município (IBGE com 7 dígitos), código de tributação nacional (6 dígitos), valores com 2 casas decimais, ISS, tomador e a política tributária revisada. Nada foi preparado.",
+      A1_STATUS_HOMOLOGATION_ONLY: "A verificação do certificado está disponível apenas no ambiente de homologação.",
+      A1_STATUS_UNVERIFIABLE: "Não foi possível confirmar a leitura do certificado armazenado. Envie o certificado novamente.",
+      CERTIFICATE_TOO_LARGE: "O arquivo do certificado é grande demais. Envie o arquivo .pfx ou .p12 original.",
+      INVALID_CERTIFICATE_CONTENT_TYPE: "Envio do certificado em formato inesperado. Recarregue a página e tente de novo.",
+      INVALID_A1_UPLOAD: "Dados do envio do certificado inválidos. Confira a unidade, o CNPJ e o ambiente de homologação.",
+      CAPABILITY_AUTHORITY_NOT_CONFIGURED: "Esta capacidade ainda não foi habilitada para a sua organização.",
+      CAPABILITY_OR_PROFILE_NOT_CONFIGURED: "Capacidade ou perfil fiscal ainda não configurado para esta unidade.",
+      FISCAL_ARTIFACT_KIND_INVALID: "Tipo de arquivo fiscal inválido. Escolha XML autorizado, DANFE ou PDF auxiliar.",
+      FISCAL_ARTIFACT_REFERENCE_INVALID: "Referência do documento inválida para download.",
+      FISCAL_ARTIFACT_READER_NOT_CONFIGURED: "O download de arquivos fiscais ainda não está disponível neste ambiente.",
+      FISCAL_RECOVERY_NOT_READY: "A recuperação de documentos ainda não está disponível neste ambiente.",
+      INVALID_SURFACE_FILTER: "Filtro de pesquisa inválido. Ajuste os filtros e tente de novo.",
+      INVALID_UNIT: "Unidade inválida. Selecione uma unidade autorizada.",
+      PORTAL_FORBIDDEN: "Você não tem permissão para esta ação nesta unidade.",
+      UNKNOWN_PORTAL_OPERATION: "Operação não reconhecida. Recarregue a página.",
+      UNKNOWN_PORTAL_SURFACE: "Tela não reconhecida. Recarregue a página.",
+      PORTAL_SECRET_BOUNDARY_VIOLATION: "A resposta foi bloqueada por proteção de dados sensíveis. Nenhum segredo foi exibido. Avise o suporte.",
+      FISCAL_GOVERNANCE_INVALID: "Confira o cadastro fiscal, a política vigente e os campos obrigatórios.",
+      FISCAL_GOVERNANCE_CONFLICT: "A revisão ou o vínculo mudou. Consulte a versão atual antes de continuar.",
+      FISCAL_GOVERNANCE_MODULE_DENIED: "O módulo de cadastro fiscal não está habilitado nesta unidade.",
+      FISCAL_BINDING_DENIED: "Este vínculo não pertence à unidade fiscal autorizada.",
+      ACCOUNTANT_REQUIRED: "A decisão exige contador designado para esta unidade.",
+      FISCAL_REGISTRY_MFA_UNAVAILABLE: "O serviço de segurança para revisão fiscal está indisponível.",
+      FISCAL_PROFILE_REQUIRED: "Cadastre o perfil fiscal do emitente antes de declarar o regime federal.",
+      FISCAL_PROFILE_CONFLICT: "O perfil fiscal mudou desde que a tela foi aberta. Recarregue a página e tente de novo.",
+      INVALID_FISCAL_PROFILE: "Dados do perfil fiscal inválidos. Confira os campos e o CRT escolhido.",
+      FISCAL_PROFILE_FORBIDDEN: "Só o dono ou um administrador pode alterar o perfil fiscal desta unidade.",
+      FEDERAL_REGIME_INVALID: "Regime, data de início ou evidência inválidos. O regime precisa combinar com o CRT do perfil e a data deve ser posterior à declaração atual.",
+      FEDERAL_REGIME_CONFLICT: "Esta tentativa já foi usada com dados diferentes. Recarregue a página e tente de novo.",
+      EGRESS_FORBIDDEN: "Apenas a administração da plataforma pode alterar destinos externos.",
+      EGRESS_RUNTIME_NOT_READY: "A gestão de destinos externos ainda não está disponível neste ambiente.",
+      INVALID_EGRESS_DECISION: "Pedido de destino externo inválido. Confira o endereço e a validade.",
+      MFA_INVALID_CODE: "Código incorreto ou já usado. Confira o horário do celular e digite o código atual do app.",
+      MFA_CHALLENGE_INVALID: "O tempo para digitar o código acabou ou houve tentativas demais. Entre de novo com e-mail e senha.",
+      MFA_RATE_LIMITED: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+      MFA_ALREADY_ENROLLED: "O app autenticador já está ativo nesta conta.",
+      MFA_ENROLLMENT_REQUIRED: "Sua conta exige o app autenticador. Ative-o para continuar.",
+      STEP_UP_REQUIRED: "Esta ação precisa do código atual do app autenticador.",
+      INVALID_MFA_PAYLOAD: "Digite o código de 6 dígitos do app.",
     };
     const code = detail && typeof detail === "object" && typeof detail.code === "string" ? detail.code : "";
+    if (code === "STEP_UP_REQUIRED" && !options.stepUpRetried) {
+      if (await requestStepUp()) return api(path, {...options, stepUpRetried: true});
+      if (path.endsWith("/accounting-dossier/candidates")) {
+        throw Object.assign(new Error("Confirmação de segurança cancelada."), {status:403, body});
+      }
+    }
     const translated = messages[/** @type {keyof typeof messages} */ (code)];
     const message = translated || (detail && typeof detail === "object" && typeof detail.message === "string"
       ? detail.message
@@ -468,6 +2097,17 @@ function text(value) {
   return String(value);
 }
 
+/** Local wall-clock time with its UTC offset, e.g. 2026-11-19T22:43:30-03:00.
+ * @param {Date} date */
+function localIsoWithOffset(date) {
+  const pad = (/** @type {number} */ n) => String(Math.trunc(Math.abs(n))).padStart(2, "0");
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? "+" : "-";
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    + `${sign}${pad(offset / 60)}:${pad(offset % 60)}`;
+}
+
 /** @param {unknown} value */
 function tone(value) {
   const normalized = text(value).toUpperCase();
@@ -489,7 +2129,7 @@ function fieldLabel(key) {
     fiscal_operations_configured: "Operações fiscais configuradas",
     configured_fiscal_operations: "Operações fiscais disponíveis", onboarding_stage: "Etapa de configuração",
     basic_onboarding_complete: "Configuração básica concluída", customer_configuration_mode: "Modo de configuração",
-    customer_configuration_operations: "Comandos de configuração", unit_id: "Unidade", environment: "Ambiente",
+    customer_configuration_operations: "Comandos de configuração", unit_id: "Unidade", display_name: "Nome", environments: "Ambientes habilitados", environment: "Ambiente",
     record_type: "Tipo de registro", entry_id: "Identificador na fila", operation: "Operação",
     status: "Estado registrado", attempt_count: "Tentativas", created_at: "Criado em",
     available_at: "Próxima tentativa a partir de", fiscal_confirmation: "Confirmação fiscal",
@@ -515,7 +2155,7 @@ const termLabels = {
   versioned: "Versionado", audited: "Auditado", session_authority: "Autoridade da sessão", scoped: "Com escopo",
   homologation: "Homologação", production: "Produção", capability: "capacidade",
   owner: "Proprietário", admin: "Administrador", manager: "Gerente", operator: "Operador", viewer: "Leitor",
-  auditor: "Auditor", support: "Suporte", billing: "Cobrança", fiscal_operator: "Operador fiscal", platform_admin: "Administrador da plataforma",
+  auditor: "Auditor", accountant: "Contador", support: "Suporte", billing: "Cobrança", fiscal_operator: "Operador fiscal", platform_admin: "Administrador da plataforma",
   human_approval_required: "Aguardando aprovação humana", blocked_external: "Bloqueado por dependência externa",
   ready: "Pronto", approved: "Aprovado", pending: "Pendente", failed: "Falhou", active: "Ativo", disabled: "Desabilitado",
   registered: "Registrado", registrado: "Registrado", configured: "Configurado", not_configured: "Não configurado",
@@ -527,6 +2167,12 @@ function shown(value) {
   if (value === true) return "Sim";
   if (value === false) return "Não";
   if (Array.isArray(value)) return value.map(shown).join(", ");
+  if (value && typeof value === "object") {
+    // Never show raw JSON: a unit shows its name, other objects become "Rótulo: valor".
+    const record = /** @type {Record<string, unknown>} */ (value);
+    if (typeof record.display_name === "string" && record.display_name) return record.display_name;
+    return Object.entries(record).map(([key, item]) => `${fieldLabel(key)}: ${shown(item)}`).join("; ");
+  }
   if (typeof value === "string" && value) {
     const found = termLabels[value.toLowerCase()];
     if (found) return found;
@@ -591,11 +2237,17 @@ function fiscalRowElement(row) {
       artifact.rel = "noopener noreferrer";
     }
     wrapper.append(artifact);
-    if (kind === "authorized_xml") {
+    if (row.auxiliary_pdf_status === "MUNICIPAL_PRINT_HOMOLOGATION_UNAVAILABLE") {
+      const notice = document.createElement("p");
+      notice.textContent = "O GeisWeb não disponibiliza impressão oficial em homologação. "
+        + "O XML autorizado permanece disponível; não é gerado um DANFSe nacional fictício.";
+      wrapper.append(notice);
+    }
+    if (kind === "authorized_xml" && row.auxiliary_pdf_available === true) {
       const danfe = document.createElement("a");
       danfe.className = "ghost";
-      danfe.textContent = "Visualizar DANFE/PDF";
-      danfe.href = `/v1/portal/documents/${encodeURIComponent(reference)}/artifacts/danfe?${new URLSearchParams({
+      danfe.textContent = "Visualizar documento auxiliar (DANFE/DANFCe/DANFSe)";
+      danfe.href = `/v1/portal/documents/${encodeURIComponent(reference)}/artifacts/auxiliary_pdf?${new URLSearchParams({
         unit_id: unit, environment,
       })}`;
       danfe.target = "_blank";
@@ -1120,8 +2772,8 @@ async function renderCheckoutAdmin() {
 /** @param {string} viewId */
 /** @type {Record<string, {operation:string, permission:string, fields:[string,string,string][]}>} */
 const customerForms = {
-  certificates: {operation: "configureCertificates", permission: "certificate.manage", fields: [["reference_id", "Referência governada (sem material secreto)", "text"], ["kind", "Tipo: certificate, csc ou credentials", "text"], ["provider_id", "Provedor (opcional para certificado)", "optional"]]},
-  providers: {operation: "configureProviders", permission: "integration.manage", fields: [["binding_id", "ID do vínculo", "text"], ["document_kind", "Documento: nfe, nfce ou nfse", "text"], ["state_code", "UF", "text"], ["municipality_ibge_code", "Município IBGE (NFS-e)", "optional"], ["operation", "Operação: authorize, query, cancel, inutilize ou status", "text"], ["provider_id", "Provider", "text"], ["enabled", "Vínculo habilitado", "checkbox"]]},
+  certificates: {operation: "configureCertificates", permission: "certificate.manage", fields: [["reference_id", "Referência governada (sem material secreto)", "text"], ["kind", "Tipo de referência", "choice:certificate=Certificado digital A1|csc=CSC da NFC-e|credentials=Credenciais do provedor"], ["provider_id", "Provedor (opcional para certificado)", "optional"]]},
+  providers: {operation: "configureProviders", permission: "integration.manage", fields: [["binding_id", "ID do vínculo", "text"], ["document_kind", "Documento", "choice:nfe=NF-e (55)|nfce=NFC-e (65)|nfse=NFS-e"], ["state_code", "UF", "text"], ["municipality_ibge_code", "Município IBGE (NFS-e)", "optional"], ["operation", "Operação", "choice:authorize=Autorização|query=Consulta|cancel=Cancelamento|inutilize=Inutilização|status=Status do serviço"], ["provider_id", "Provider", "text"], ["enabled", "Vínculo habilitado", "checkbox"]]},
   webhooks: {operation: "configureWebhooks", permission: "integration.manage", fields: [["destination_id", "ID do destino", "text"], ["url", "HTTPS público com path explícito, sem query ou credenciais", "url"], ["enabled", "Solicitar entrega após aprovação da plataforma", "checkbox"]]},
   integrations: {operation: "configureIntegrations", permission: "integration.manage", fields: [["module_id", "ID do módulo", "text"], ["enabled", "Módulo habilitado", "checkbox"]]},
   settings: {operation: "configureSettings", permission: "configuration.write", fields: [["policy_id", "ID da política", "text"], ["provider_id", "Provider", "text"], ["connect_timeout_seconds", "Timeout de conexão (segundos)", "number"], ["read_timeout_seconds", "Timeout de leitura (segundos)", "number"], ["max_attempts", "Máximo de tentativas", "number"], ["base_delay_seconds", "Espera inicial (segundos)", "number"], ["max_delay_seconds", "Espera máxima (segundos)", "number"], ["jitter_ratio", "Jitter (0 a 1)", "number"], ["circuit_failure_threshold", "Falhas para abrir circuito", "number"], ["circuit_recovery_seconds", "Recuperação do circuito (segundos)", "number"], ["circuit_success_threshold", "Sucessos para fechar circuito", "number"]]},
@@ -1130,6 +2782,21 @@ const customerForms = {
 /** @param {HTMLFormElement} form @param {string} key @param {string} label @param {string} kind @returns {HTMLInputElement} */
 function configurationInput(form, key, label, kind) {
   const wrapper = document.createElement("label"); wrapper.textContent = label;
+  if (kind.startsWith("choice:")) {
+    // Fixed technical values shown with Portuguese labels; the payload keeps the canonical value.
+    const select = document.createElement("select"); select.name = key;
+    select.id = `configuration-${key}`; select.required = true;
+    const placeholder = document.createElement("option");
+    placeholder.value = ""; placeholder.textContent = "Selecione"; placeholder.disabled = true; placeholder.selected = true;
+    select.append(placeholder);
+    for (const pair of kind.slice("choice:".length).split("|")) {
+      const [value, text] = pair.split("=");
+      const option = document.createElement("option"); option.value = value; option.textContent = text;
+      select.append(option);
+    }
+    wrapper.append(select); form.append(wrapper);
+    return /** @type {HTMLInputElement} */ (/** @type {unknown} */ (select));
+  }
   const input = document.createElement("input"); input.name = key;
   input.id = `configuration-${key}`; input.type = kind === "optional" ? "text" : kind;
   input.required = kind !== "optional" && kind !== "checkbox";
@@ -1164,7 +2831,47 @@ function appendA1UploadForm(article) {
   submit.textContent = "Armazenar A1 com segurança";
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  form.append(submit, status);
+  const check = document.createElement("button");
+  check.type = "button";
+  check.className = "secondary";
+  check.textContent = "Verificar A1 armazenado";
+  const statusUrl = () => (
+    "/v1/portal/certificates/a1/status"
+    + "?unit_id=" + encodeURIComponent(selectedFiscalUnit)
+    + "&environment=homologation"
+    + "&issuer_cnpj=" + encodeURIComponent(cnpj.value)
+  );
+  check.addEventListener("click", async () => {
+    if (!cnpj.checkValidity()) {
+      status.textContent = "Informe o CNPJ do emitente com 14 dígitos para consultar o cofre.";
+      return;
+    }
+    if (!selectedFiscalUnit || selectedFiscalEnvironment !== "homologation") {
+      status.textContent = "Selecione a unidade e Homologação para consultar o cofre A1.";
+      return;
+    }
+    check.disabled = true;
+    status.textContent = "Consultando o A1 no cofre da unidade...";
+    try {
+      const evidence = await api(statusUrl());
+      if (evidence.status === "stored") {
+        status.textContent = "A1 recuperável no cofre desta unidade. Validade: "
+          + evidence.expires_at + ". SHA-256: " + evidence.fingerprint_sha256
+          + ". Persistência após reinício e backup ainda exigem comprovação.";
+      } else if (evidence.status === "absent") {
+        status.textContent = "Não há A1 cadastrado neste escopo de empresa/unidade e ambiente."
+          + " Confira o escopo antes de qualquer novo envio.";
+      } else {
+        status.textContent = "O cofre não apresentou uma confirmação verificável.";
+      }
+    } catch {
+      status.textContent = "Não foi possível confirmar o A1 no cofre."
+        + " Não reenvie o certificado antes de investigar o erro.";
+    } finally {
+      check.disabled = false;
+    }
+  });
+  form.append(submit, check, status);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
@@ -1197,7 +2904,23 @@ function appendA1UploadForm(article) {
           password: password.value,
         }),
       });
-      status.textContent = `Certificado A1 armazenado com segurança. Validade: ${result.expires_at}. Identificador de verificação: ${result.fingerprint_sha256}.`;
+      // HTTP 200 is only the write acknowledgement. Confirm separate
+      // scope-bound decryption/readback before claiming the A1 is usable.
+      let readback = null;
+      try {
+        readback = await api(statusUrl());
+      } catch {
+        // The write may have succeeded; never encourage a blind second POST.
+      }
+      if (result.status === "stored" && readback?.status === "stored"
+          && readback.fingerprint_sha256 === result.fingerprint_sha256) {
+        status.textContent = "A1 gravado e recuperado nesta unidade. Validade: "
+          + readback.expires_at + ". SHA-256: " + readback.fingerprint_sha256
+          + ". Persistência após reinício e backup ainda não comprovados.";
+      } else {
+        status.textContent = "O envio foi aceito, mas a leitura posterior do A1 não foi comprovada."
+          + " Não repita o envio até verificar o cofre.";
+      }
       file.value = "";
       password.value = "";
     } catch (error) {
@@ -1319,7 +3042,7 @@ function appendEgressReview(article) {
 
 /** @returns {string[]} */
 function assignableUserRoles() {
-  if (bootstrapState?.role === "owner") return ["owner", "admin", "operator", "auditor", "billing"];
+  if (bootstrapState?.role === "owner") return ["owner", "admin", "operator", "auditor", "accountant", "billing"];
   if (bootstrapState?.role === "admin") return ["operator", "auditor", "billing"];
   return [];
 }
@@ -1672,12 +3395,22 @@ function appendRtcProfileRegistration(section) {
   const crtLabel = document.createElement("label");
   crtLabel.textContent = "CRT da NF-e/NFC-e (não confundir com regime federal IRPJ)";
   const crt = document.createElement("select");
+  crt.name = "crt"; crt.required = true;
+  // No default: a silently pre-selected CRT 1 registered Lucro Presumido issuers as Simples.
+  const crtPlaceholder = document.createElement("option");
+  crtPlaceholder.value = ""; crtPlaceholder.textContent = "Selecione o CRT";
+  crtPlaceholder.disabled = true; crtPlaceholder.selected = true;
+  crt.append(crtPlaceholder);
   for (const [code, label] of [["1", "Simples Nacional"], ["2", "Simples com sublimite"],
-    ["3", "Regime normal CRT"], ["4", "MEI"]]) {
+    ["3", "Regime normal (Lucro Presumido ou Lucro Real)"], ["4", "MEI"]]) {
     const option = document.createElement("option");
     option.value = code; option.textContent = label; crt.append(option);
   }
   crtLabel.append(crt);
+  const crtHint = document.createElement("p");
+  crtHint.className = "form-hint";
+  crtHint.textContent = "Lucro Presumido e Lucro Real usam o CRT 3 (Regime normal). O regime federal (Presumido, Real ou Simples) é declarado depois, nesta mesma tela.";
+  crtLabel.append(crtHint);
   const exemptLabel = document.createElement("label");
   const exempt = document.createElement("input");
   exempt.type = "checkbox";
@@ -1786,12 +3519,297 @@ function appendRtcIssuerSummary(article, rows) {
   }
   const pending = document.createElement("p");
   pending.className = "empty-state";
-  pending.textContent = "Regime federal (Lucro Real / Presumido / Simples): sem declaração validada e persistida. O CRT não define sozinho o regime de IRPJ/CSLL.";
+  /** @type {Record<string,string>} */
+  const regimeLabels = {simples_nacional: "Simples Nacional", lucro_presumido: "Lucro Presumido", lucro_real: "Lucro Real"};
+  const regimeStatus = String(issuer.federal_regime_status || "");
+  if (regimeStatus === "declared") {
+    pending.className = "rtc-status";
+    pending.textContent = `Regime federal declarado: ${regimeLabels[String(issuer.federal_income_tax_regime)] || "Não reconhecido"}, desde ${String(issuer.federal_regime_effective_from || "").slice(0, 10)} (versão ${issuer.federal_regime_version}).`;
+  } else if (regimeStatus === "declaration_inconsistent_with_profile") {
+    pending.className = "form-error";
+    pending.textContent = "A declaração do regime federal não corresponde ao perfil fiscal vigente (CNPJ, CRT ou vigência). Revise os dados com a contabilidade.";
+  } else if (regimeStatus === "declaration_invalid") {
+    pending.className = "form-error";
+    pending.textContent = "O histórico do regime federal está inválido. A declaração não pode ser usada até a revisão dos registros.";
+  } else if (regimeStatus === "declaration_scheduled") {
+    pending.textContent = `Regime federal programado para ${String(issuer.federal_regime_effective_from || "").slice(0, 10)}; ainda sem declaração vigente.`;
+  } else {
+    pending.textContent = "Regime federal (Lucro Real / Presumido / Simples): ainda não declarado. O CRT não define sozinho o regime de IRPJ/CSLL.";
+  }
   const calc = document.createElement("p");
   calc.className = "empty-state";
   calc.textContent = "IBS, CBS, IS e classificação CST/cClassTrib: cálculo e tabelas oficiais ainda não certificados para operação. O cadastro inicial exige permissão administrativa; nenhuma emissão ou cálculo fiscal é executado nesta tela.";
-  section.append(pending, calc);
+  section.append(pending);
+  if (configured && bootstrapState?.permissions.includes("configuration.write")
+      && regimeStatus !== "declaration_invalid"
+      && ["1", "2", "3", "4"].includes(String(issuer.crt))) {
+    appendFederalRegimeDeclaration(section, String(issuer.crt));
+  }
+  if (configured && bootstrapState?.permissions.includes("configuration.write")
+      && ["owner", "admin"].includes(bootstrapState.role)
+      && Number.isInteger(Number(issuer.profile_version))) {
+    appendCrtChange(section, String(issuer.crt), Number(issuer.profile_version));
+  }
+  section.append(calc);
   article.append(section);
+}
+
+/** New issuer profile version with another CRT, effective now; history is kept.
+ * @param {HTMLElement} section
+ * @param {string} currentCrt
+ * @param {number} version
+ */
+function appendCrtChange(section, currentCrt, version) {
+  const form = document.createElement("form");
+  form.className = "stacked-form";
+  form.setAttribute("aria-label", "Alterar CRT do emitente");
+  const heading = document.createElement("h3");
+  heading.textContent = "Alterar CRT do emitente";
+  const note = document.createElement("p");
+  note.textContent = "Cria a versão " + (version + 1) + " do perfil fiscal, valendo a partir de agora. A versão atual é encerrada e continua no histórico. Depois, declare o regime federal compatível com o novo CRT.";
+  const label = document.createElement("label");
+  label.textContent = "Novo CRT";
+  const crt = document.createElement("select");
+  crt.name = "new_crt"; crt.required = true;
+  const placeholder = document.createElement("option");
+  placeholder.value = ""; placeholder.textContent = "Selecione o novo CRT";
+  placeholder.disabled = true; placeholder.selected = true;
+  crt.append(placeholder);
+  for (const [code, text] of [["1", "Simples Nacional"], ["2", "Simples com sublimite"],
+    ["3", "Regime normal (Lucro Presumido ou Lucro Real)"], ["4", "MEI"]]) {
+    if (code === currentCrt) continue;
+    const option = document.createElement("option");
+    option.value = code; option.textContent = text; crt.append(option);
+  }
+  label.append(crt);
+  const confirmLabel = document.createElement("label");
+  const confirm = document.createElement("input");
+  confirm.type = "checkbox"; confirm.required = true;
+  confirmLabel.append(confirm, " Confirmo a mudança de CRT conforme orientação do contador.");
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = "Criar nova versão do perfil";
+  const statusLine = document.createElement("p");
+  statusLine.setAttribute("role", "status"); statusLine.className = "form-error";
+  form.append(heading, note, label, confirmLabel, submit, statusLine);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    submit.disabled = true;
+    statusLine.textContent = "Registrando a nova versão do perfil fiscal...";
+    try {
+      await api("/v1/portal/operations/changeFiscalProfileCrt", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": crypto.randomUUID()},
+        body: JSON.stringify({unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+          crt: Number(crt.value), expected_version: version}),
+      });
+      await renderSurface("tax-reform");
+    } catch (error) {
+      statusLine.textContent = error instanceof Error ? error.message : "Mudança de CRT recusada.";
+      submit.disabled = false;
+    }
+  });
+  section.append(form);
+}
+
+/** RTC-02: explicit, dated federal regime declaration (never inferred from CRT).
+ * @param {HTMLElement} section
+ * @param {string} crt
+ */
+function appendFederalRegimeDeclaration(section, crt) {
+  const form = document.createElement("form");
+  form.className = "stacked-form";
+  form.setAttribute("aria-label", "Declarar regime federal");
+  const heading = document.createElement("h3");
+  heading.textContent = "Declarar regime federal (IRPJ/CSLL)";
+  const regimeLabel = document.createElement("label");
+  regimeLabel.textContent = "Regime federal";
+  const regime = document.createElement("select");
+  regime.name = "federal_income_tax_regime";
+  regime.required = true;
+  const placeholder = document.createElement("option");
+  placeholder.value = ""; placeholder.textContent = "Selecione o regime federal";
+  placeholder.disabled = true; placeholder.selected = true;
+  regime.append(placeholder);
+  const simples = ["1", "2", "4"].includes(crt);
+  const choices = simples
+    ? [["simples_nacional", "Simples Nacional"]]
+    : [["lucro_presumido", "Lucro Presumido"], ["lucro_real", "Lucro Real"]];
+  for (const [value, text] of choices) {
+    const option = document.createElement("option");
+    option.value = value; option.textContent = text; regime.append(option);
+  }
+  regimeLabel.append(regime);
+  const startLabel = document.createElement("label");
+  startLabel.textContent = "Vigente desde";
+  const start = document.createElement("input");
+  start.type = "date"; start.required = true;
+  startLabel.append(start);
+  const sourceLabel = document.createElement("label");
+  sourceLabel.textContent = "Referência da evidência do enquadramento (ex.: ECF, registro da opção, parecer do contador)";
+  const source = document.createElement("input");
+  source.required = true; source.maxLength = 1000; source.autocomplete = "off";
+  sourceLabel.append(source);
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary";
+  submit.textContent = "Declarar regime federal";
+  const statusLine = document.createElement("p");
+  statusLine.setAttribute("role", "status");
+  statusLine.className = "form-error";
+  form.append(heading, regimeLabel, startLabel, sourceLabel, submit, statusLine);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const payload = {
+      unit_id: selectedFiscalUnit,
+      environment: selectedFiscalEnvironment,
+      federal_income_tax_regime: regime.value,
+      effective_from: start.value,
+      source_reference: source.value.trim(),
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (!attempt || attempt.fingerprint !== fingerprint) {
+      attempt = {fingerprint, key: crypto.randomUUID()};
+    }
+    submit.disabled = true;
+    statusLine.textContent = "Registrando a declaração do regime federal...";
+    try {
+      await api("/v1/portal/operations/declareFederalRegime", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key},
+        body: JSON.stringify(payload),
+      });
+      attempt = null;
+      await renderSurface("tax-reform");
+    } catch (error) {
+      statusLine.textContent = error instanceof Error
+        ? error.message : "A declaração foi rejeitada. Verifique os dados e as permissões.";
+      submit.disabled = false;
+    }
+  });
+  section.append(form);
+}
+
+/** Native fiscal administration; no consumer CRM or commercial-order interface. */
+function renderFiscalRegistry() {
+  workspace.replaceChildren();
+  const article = panel("Cadastros e revisões fiscais", "Governança fiscal • Homologação");
+  const intro = document.createElement("p");
+  intro.textContent = "Use a unidade fiscal habilitada. Deixe o vínculo externo vazio para um cadastro próprio do NFCore. Uma proposta não autoriza emissão.";
+  const units = bootstrapState?.projection.fiscal_registry_units;
+  if (!Array.isArray(units) || !units.length) {
+    article.append(intro); workspace.append(article); return;
+  }
+  const form = document.createElement("form");
+  form.className = "form-grid";
+  /** @param {string} labelText @param {HTMLElement} control */
+  const field = (labelText, control) => {
+    const label = document.createElement("label");
+    const span = document.createElement("span");
+    span.textContent = labelText; label.append(span, control); form.append(label);
+  };
+  /** @param {HTMLSelectElement} select @param {string} value @param {string} label */
+  const option = (select, value, label) => {
+    const opt = document.createElement("option");
+    opt.value = value; opt.textContent = label; select.append(opt);
+  };
+  const unit = document.createElement("select");
+  for (const value of units) if (typeof value === "string") option(unit, value, value);
+  const binding = document.createElement("input"); binding.autocomplete = "off";
+  binding.placeholder = "Vazio para cadastro nativo";
+  const kind = document.createElement("select");
+  for (const [value, label] of [
+    ["recipient", "Destinatário"], ["product", "Vínculo de produto"], ["service", "Perfil de serviço"],
+    ["review", "Revisão de operação"], ["policy", "Política vigente"],
+  ]) option(kind, value, label);
+  const externalId = document.createElement("input"); externalId.required = true;
+  externalId.autocomplete = "off"; externalId.pattern = "[A-Za-z0-9_-]{1,128}";
+  const action = document.createElement("select"); option(action, "query", "Consultar");
+  if (bootstrapState?.permissions.includes("configuration.write")) {
+    option(action, "propose", "Registrar proposta");
+  }
+  if (bootstrapState?.role === "accountant") {
+    option(action, "approve", "Aprovar"); option(action, "reject", "Rejeitar");
+    option(action, "revoke", "Revogar");
+  }
+  const version = document.createElement("input"); version.type = "number";
+  version.min = "0"; version.step = "1"; version.max = "2147483646";
+  const evidence = document.createElement("input"); evidence.autocomplete = "off";
+  evidence.pattern = "[A-Za-z0-9_-]{1,128}";
+  const expiry = document.createElement("input"); expiry.type = "datetime-local";
+  const facts = document.createElement("textarea"); facts.rows = 9;
+  facts.autocomplete = "off"; facts.spellcheck = false;
+  facts.placeholder = "Fatos fiscais no formato JSON do contrato v1. Não inclua credenciais.";
+  const confirmation = document.createElement("input"); confirmation.type = "checkbox";
+  field("Unidade fiscal", unit); field("ID do vínculo externo (opcional)", binding);
+  field("Tipo de cadastro", kind); field("Identificador fiscal/comercial opaco", externalId);
+  field("Ação", action); field("Versão (vazia para consulta atual; 0 para novo)", version);
+  field("Referência de evidência fiscal (para decisão)", evidence);
+  field("Validade da proposta ou decisão", expiry);
+  field("Fatos fiscais estruturados — somente para proposta", facts);
+  field("Confirmo a ação e os dados fiscais exibidos", confirmation);
+  const submit = document.createElement("button"); submit.type = "submit";
+  submit.textContent = "Executar ação fiscal"; form.append(submit);
+  const status = document.createElement("p"); status.setAttribute("role", "status");
+  const result = document.createElement("pre"); result.setAttribute("aria-label", "Resultado fiscal");
+  article.append(intro, form, status, result); workspace.append(article);
+  let retryBody = "", retryKey = "";
+  const sync = () => {
+    const query = action.value === "query";
+    const propose = action.value === "propose";
+    version.required = !query; expiry.disabled = query; expiry.required = !query;
+    evidence.disabled = query || propose; evidence.required = !query && !propose;
+    facts.disabled = !propose; facts.required = propose;
+    confirmation.disabled = query; confirmation.required = !query;
+    if (query) { confirmation.checked = false; }
+  };
+  action.addEventListener("change", sync); sync();
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const query = action.value === "query";
+    if (!query && kind.value === "policy") {
+      status.textContent = "Políticas são instaladas pela autoridade fiscal; aqui são somente consultadas."; return;
+    }
+    try {
+      /** @type {Record<string, unknown>} */
+      const request = {contract_version: "nfcore.sales-governance/v1",
+        kind: kind.value, external_id: externalId.value.trim()};
+      if (query) {
+        if (version.value && version.value !== "0") request.version = Number(version.value);
+      } else {
+        request.expected_version = Number(version.value);
+        request.action = action.value;
+        request.expires_at = new Date(expiry.value).toISOString();
+        request.evidence = action.value === "propose" ? null : evidence.value.trim();
+        request.data = action.value === "propose" ? JSON.parse(facts.value) : null;
+      }
+      const body = JSON.stringify({unit_id: unit.value,
+        binding_id: binding.value.trim() || null, request});
+      if (retryBody !== body) { retryBody = body; retryKey = crypto.randomUUID(); }
+      submit.disabled = true; status.textContent = "Consultando a autoridade fiscal...";
+      const response = await api("/v1/portal/fiscal-registry/" + (query ? "query" : "change"), {
+        method: "POST", headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": retryKey}, body,
+      });
+      result.textContent = JSON.stringify(response, null, 2);
+      if (typeof response?.version === "number") version.value = String(response.version);
+      if (typeof response?.expires_at === "string") {
+        const end = new Date(response.expires_at);
+        if (Number.isFinite(end.getTime())) {
+          expiry.value = new Date(end.getTime() - end.getTimezoneOffset() * 60000)
+            .toISOString().slice(0, 16);
+        }
+      }
+      retryBody = ""; retryKey = ""; facts.value = ""; confirmation.checked = false;
+      status.textContent = query ? "Consulta concluída." : "Alteração registrada. Nenhuma emissão realizada.";
+    } catch (error) {
+      result.textContent = "";
+      status.textContent = error instanceof SyntaxError ? "JSON inválido. Confira os fatos fiscais." : errorMessage(error);
+    } finally { submit.disabled = false; }
+  });
 }
 
 /** @param {string} viewId */
@@ -1834,6 +3852,10 @@ async function renderSurface(viewId) {
     await renderCheckoutAdmin();
     return;
   }
+  if (viewId === "fiscal-registry") {
+    renderFiscalRegistry();
+    return;
+  }
   workspace.replaceChildren();
   const article = panel(descriptions[viewId] || label);
   if (scopedViews.has(viewId)) appendFiscalFilters(article, viewId);
@@ -1872,6 +3894,14 @@ async function renderSurface(viewId) {
     loading.remove();
     if (viewId === "tax-reform") {
       appendRtcIssuerSummary(article, rows);
+      if (bootstrapState?.permissions.includes("audit.read")) {
+        appendOpportunityRadar(article);
+        appendQuarterlySimulation(article);
+        appendAnnualRegimeComparison(article);
+        appendAccountingReviewLookup(article);
+        appendHistoricalAudit(article);
+        if (bootstrapState?.role === "accountant") appendAccountingDossier(article);
+      }
     } else {
       article.append(grid);
     }
@@ -1900,6 +3930,35 @@ async function renderSurface(viewId) {
     if (viewId === "users") appendUserAdministration(article, rows);
     if (viewId === "errors" || viewId === "reconciliation") appendCognitiveAdvisor(article, viewId);
     if (["inutilizations", "documents", "issuances", "reconciliation"].includes(viewId)) await appendFiscalRecovery(article);
+    if (viewId === "issuances") appendNativeSalePreparation(article);
+    if (viewId === "issuances") appendNativeNfsePreparation(article);
+    if (viewId === "issuances") appendNationalNfseCancellation(article);
+    if (viewId === "issuances") appendNationalNfseCancellationRecovery(article);
+    if (viewId === "issuances") appendExtremaNfsePreparation(article);
+    if (viewId === "issuances") appendExtremaCancellation(article);
+    if (viewId === "issuances") appendCajamarCancellation(article);
+    if (viewId === "issuances") appendJundiaiFiscalEvent(article, "cancelJundiaiNfse");
+    if (viewId === "issuances") appendJundiaiFiscalEvent(article, "substituteJundiaiNfse");
+    if (viewId === "issuances") appendJundiaiFiscalEvent(article, "cancelGuarulhosNfse");
+    if (viewId === "issuances") appendJundiaiFiscalEvent(article, "substituteGuarulhosNfse");
+    if (viewId === "issuances") appendBarueriFiscalEvent(article, "cancelBarueriNfse");
+    if (viewId === "issuances") appendBarueriFiscalEvent(article, "substituteBarueriNfse");
+    if (viewId === "issuances" || viewId === "reconciliation") appendBarueriEventReconciliation(article);
+    if (viewId === "issuances") {
+      appendReviewedMunicipalWebAction(article, "cancelOsascoNfse");
+      appendReviewedMunicipalWebAction(article, "substituteOsascoNfse");
+      appendReviewedMunicipalWebAction(article, "cancelSantanaNfse");
+      appendReviewedMunicipalWebAction(article, "substituteSantanaNfse");
+    }
+    if (viewId === "issuances" || viewId === "reconciliation") {
+      appendReviewedMunicipalWebAction(article, "inspectCajamarNfseCancellation");
+      appendReviewedMunicipalWebAction(article, "reconcileSantanaNfseCancellation");
+      appendReviewedMunicipalWebAction(article, "reconcileSantanaNfseSubstitution");
+      appendReviewedMunicipalWebAction(article, "reconcileJundiaiNfseCancellation");
+      appendReviewedMunicipalWebAction(article, "reconcileGuarulhosNfseCancellation");
+    }
+    if (viewId === "issuances") appendExtremaSubstitution(article);
+    if (viewId === "issuances") appendCajamarSubstitutionReview(article);
     if (viewId === "inutilizations") appendInutilizationForm(article);
     if (["documents", "issuances", "reconciliation"].includes(viewId)) appendFiscalActions(article);
     if (scopedViews.has(viewId) && viewId !== "capabilities") {
@@ -2355,7 +4414,13 @@ function appendBlingReview(article) {
         }
       }
       if (!result.order?.document_id && !result.order?.changed_snapshot_sha256 && !result.order?.deleted) {
-        if (result.preparation?.configured) appendBlingPreparation(output, result, path, () => form.requestSubmit());
+        if (result.preparation?.configured) {
+          appendBlingPreparation(output, result, path, () => form.requestSubmit());
+        } else {
+          const pendingPolicy = document.createElement("p");
+          pendingPolicy.textContent = "Política fiscal desta empresa e unidade ainda não configurada. A preparação de NF-e fica bloqueada até o cadastro de uma política aprovada; nenhuma regra de outro estabelecimento será reutilizada.";
+          output.append(pendingPolicy);
+        }
         const documentLabel = document.createElement("label"); documentLabel.textContent = "Documento fiscal preparado no NFCore";
         const documentId = document.createElement("input"); documentId.type = "text"; documentLabel.append(documentId);
         const confirmLabel = document.createElement("label");
@@ -2509,10 +4574,236 @@ async function bootstrap() {
     applyBootstrap(state);
   } catch (error) {
     const status = error instanceof Error && "status" in error ? error.status : null;
-    if (status === 401) showLogin();
+    if (passwordResetErrorCode(error) === "MFA_ENROLLMENT_REQUIRED") await showMfa(null, "enroll");
+    else if (status === 401) showLogin();
     else showLogin(error instanceof Error ? error.message : "Portal indisponível");
   }
 }
+
+/** @type {{challenge: string|null, purpose: "enroll"|"verify"}|null} */
+let mfaState = null;
+
+/** @param {unknown} error */
+function errorMessage(error) {
+  return error instanceof Error ? error.message : "Não foi possível concluir.";
+}
+
+/** Code typed by the user: digits for the app, or a recovery code. @param {string} value */
+function cleanCode(value) {
+  return value.trim().replace(/\s+/g, "");
+}
+
+/** @param {string|null} challenge @param {"enroll"|"verify"} purpose */
+async function showMfa(challenge, purpose) {
+  mfaState = {challenge, purpose};
+  loginView.hidden = false;
+  appShell.hidden = true;
+  loginForm.hidden = true;
+  passwordResetRequestForm.hidden = true;
+  passwordResetCompleteForm.hidden = true;
+  mfaRecovery.hidden = true;
+  mfaForm.hidden = false;
+  mfaStatus.textContent = "";
+  mfaCode.value = "";
+  const enrolling = purpose === "enroll";
+  mfaEnroll.hidden = !enrolling;
+  mfaRecoveryHint.hidden = enrolling;
+  const rememberRow = mfaRemember.closest("label");
+  if (rememberRow) rememberRow.hidden = challenge === null;
+  mfaIntro.textContent = enrolling
+    ? "Para proteger certificados e emissões, ative o app autenticador. É rápido e só precisa ser feito uma vez."
+    : "Digite o código de 6 dígitos do seu app autenticador.";
+  if (enrolling) {
+    mfaQr.hidden = true;
+    mfaSecret.textContent = "…";
+    try {
+      const setup = await api("/v1/auth/mfa/enroll/start", {
+        method: "POST",
+        headers: challenge ? {} : {"X-CSRF-Token": csrfToken()},
+        body: JSON.stringify(challenge ? {challenge} : {}),
+      });
+      mfaSecret.textContent = String(setup.secret_base32 || "").replace(/(.{4})/g, "$1 ").trim();
+      if (typeof setup.qr_data_uri === "string" && setup.qr_data_uri.startsWith("data:image/svg+xml")) {
+        mfaQr.src = setup.qr_data_uri;
+        mfaQr.hidden = false;
+      }
+    } catch (error) {
+      mfaStatus.textContent = errorMessage(error);
+    }
+  }
+  mfaCode.focus();
+}
+
+/** @param {HTMLElement} list @param {unknown} codes */
+function renderRecoveryCodes(list, codes) {
+  list.replaceChildren(...(Array.isArray(codes) ? codes : []).map((code) => {
+    const item = document.createElement("li");
+    item.textContent = String(code);
+    return item;
+  }));
+}
+
+async function finishMfa() {
+  mfaState = null;
+  mfaForm.hidden = true;
+  mfaRecovery.hidden = true;
+  loginForm.hidden = false;
+  await bootstrap();
+}
+
+mfaForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!mfaState) return;
+  mfaStatus.textContent = "";
+  const code = cleanCode(mfaCode.value);
+  const {challenge, purpose} = mfaState;
+  try {
+    if (purpose === "enroll") {
+      const result = await api("/v1/auth/mfa/enroll/confirm", {
+        method: "POST",
+        headers: challenge ? {} : {"X-CSRF-Token": csrfToken()},
+        body: JSON.stringify(challenge
+          ? {challenge, code, remember_device: mfaRemember.checked}
+          : {code}),
+      });
+      mfaForm.hidden = true;
+      renderRecoveryCodes(mfaRecoveryList, result.recovery_codes);
+      mfaRecovery.hidden = false;
+      mfaRecoveryDone.focus();
+    } else {
+      await api("/v1/auth/mfa/verify", {
+        method: "POST",
+        body: JSON.stringify({challenge, code, remember_device: mfaRemember.checked}),
+      });
+      await finishMfa();
+    }
+  } catch (error) {
+    mfaStatus.textContent = errorMessage(error);
+    if (passwordResetErrorCode(error) === "MFA_CHALLENGE_INVALID") {
+      mfaState = null;
+      mfaForm.hidden = true;
+      showRegularLogin();
+      showLogin(errorMessage(error));
+    }
+  }
+});
+
+mfaRecoveryDone.addEventListener("click", () => { void finishMfa(); });
+mfaCancel.addEventListener("click", () => {
+  mfaState = null;
+  mfaForm.hidden = true;
+  showRegularLogin();
+  showLogin();
+});
+
+/** Ask for a fresh code before a sensitive action. @returns {Promise<boolean>} */
+function requestStepUp() {
+  return new Promise((resolve) => {
+    stepUpCode.value = "";
+    stepUpStatus.textContent = "";
+    /** @param {boolean} confirmed */
+    const done = (confirmed) => {
+      stepUpForm.removeEventListener("submit", submit);
+      stepUpCancel.removeEventListener("click", cancel);
+      stepUpDialog.removeEventListener("cancel", cancel);
+      if (stepUpDialog.open) stepUpDialog.close();
+      resolve(confirmed);
+    };
+    /** @param {Event} event */
+    const submit = async (event) => {
+      event.preventDefault();
+      try {
+        await api("/v1/auth/mfa/step-up", {
+          method: "POST",
+          headers: {"X-CSRF-Token": csrfToken()},
+          body: JSON.stringify({code: cleanCode(stepUpCode.value)}),
+          stepUpRetried: true,
+        });
+        done(true);
+      } catch (error) {
+        stepUpStatus.textContent = errorMessage(error);
+      }
+    };
+    const cancel = () => done(false);
+    stepUpForm.addEventListener("submit", submit);
+    stepUpCancel.addEventListener("click", cancel);
+    stepUpDialog.addEventListener("cancel", cancel);
+    stepUpDialog.showModal();
+    stepUpCode.focus();
+  });
+}
+
+async function refreshSecurity() {
+  securityStatus.textContent = "";
+  for (const button of [securityEnroll, securityCodes, securityDevices, securityPolicy]) button.hidden = true;
+  try {
+    const [status, me] = await Promise.all([api("/v1/auth/mfa/status"), api("/v1/auth/me")]);
+    const enrolled = status.enrolled === true;
+    securitySummary.textContent = enrolled
+      ? `App autenticador ativo. Códigos de recuperação restantes: ${Number(status.recovery_codes_remaining) || 0}.`
+      : status.required
+        ? "O app autenticador é obrigatório para o seu perfil e ainda não foi ativado."
+        : "O app autenticador é opcional para o seu perfil, mas recomendado.";
+    securityEnroll.hidden = enrolled;
+    securityCodes.hidden = !enrolled;
+    securityDevices.hidden = !enrolled;
+    const owner = me && me.account && me.account.role === "owner";
+    securityPolicy.hidden = !owner || !enrolled;
+    securityPolicy.dataset.requireAll = status.tenant_requires_all ? "true" : "false";
+    securityPolicy.textContent = status.tenant_requires_all
+      ? "Deixar o app opcional para quem não emite nem gerencia"
+      : "Exigir app autenticador de todos";
+  } catch (error) {
+    const status = error instanceof Error && "status" in error ? error.status : null;
+    securitySummary.textContent = status === 404
+      ? "O app autenticador ainda não foi ativado neste ambiente."
+      : errorMessage(error);
+  }
+}
+
+securityAction.addEventListener("click", async () => {
+  securityCodesList.hidden = true;
+  securityDialog.showModal();
+  await refreshSecurity();
+});
+securityClose.addEventListener("click", () => securityDialog.close());
+securityEnroll.addEventListener("click", async () => {
+  securityDialog.close();
+  await showMfa(null, "enroll");
+});
+securityCodes.addEventListener("click", async () => {
+  try {
+    const result = await api("/v1/auth/mfa/recovery-codes", {method: "POST", headers: {"X-CSRF-Token": csrfToken()}});
+    renderRecoveryCodes(securityCodesList, result.recovery_codes);
+    securityCodesList.hidden = false;
+    securityStatus.textContent = "Novos códigos gerados. Os anteriores deixaram de valer. Guarde estes em local seguro.";
+  } catch (error) {
+    securityStatus.textContent = errorMessage(error);
+  }
+});
+securityDevices.addEventListener("click", async () => {
+  try {
+    await api("/v1/auth/mfa/forget-devices", {method: "POST", headers: {"X-CSRF-Token": csrfToken()}});
+    securityStatus.textContent = "Pronto: os navegadores lembrados vão pedir o código no próximo acesso.";
+  } catch (error) {
+    securityStatus.textContent = errorMessage(error);
+  }
+});
+securityPolicy.addEventListener("click", async () => {
+  const requireAll = securityPolicy.dataset.requireAll !== "true";
+  try {
+    await api("/v1/auth/mfa/policy", {
+      method: "POST", headers: {"X-CSRF-Token": csrfToken()},
+      body: JSON.stringify({require_all: requireAll}),
+    });
+    await refreshSecurity();
+    securityStatus.textContent = requireAll
+      ? "Agora todos da empresa precisam do app autenticador."
+      : "O app voltou a ser opcional para quem não emite nem gerencia (dono, administradores e quem emite continuam obrigados).";
+  } catch (error) {
+    securityStatus.textContent = errorMessage(error);
+  }
+});
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -2520,8 +4811,12 @@ loginForm.addEventListener("submit", async (event) => {
   const email = loginEmail.value;
   const password = loginPassword.value;
   try {
-    await api("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    const result = await api("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
     loginPassword.value = "";
+    if (result && typeof result === "object" && result.mfa && typeof result.mfa.challenge === "string") {
+      await showMfa(result.mfa.challenge, result.mfa.purpose === "enroll" ? "enroll" : "verify");
+      return;
+    }
     await bootstrap();
   } catch (error) {
     showLogin(error instanceof Error ? error.message : "Falha ao autenticar");
@@ -2645,6 +4940,13 @@ operationForm.addEventListener("submit", async (event) => {
     if (mutation) {
       status.textContent = "Resposta registrada. O recibo do pedido não confirma autorização fiscal. Confira o estado do documento em Emissões.";
       if (typeof result.reference_id === "string") status.textContent += ` Referência: ${result.reference_id}.`;
+      const evidence = result.operation_result;
+      if (evidence && typeof evidence === "object") {
+        if (typeof evidence.status === "string") status.textContent += ` Estado fiscal: ${evidence.status}.`;
+        if (typeof evidence.rejection_reason === "string") status.textContent += ` Código de rejeição: ${evidence.rejection_reason}.`;
+        if (typeof evidence.rejection_message === "string") status.textContent += ` Motivo: ${evidence.rejection_message}.`;
+        if (evidence.recovery_required === true) status.textContent += " Resultado incerto: reconcilie antes de retransmitir.";
+      }
     } else {
       status.textContent = `Resultado da consulta: ${typeof result.status === "string" ? result.status : "não informado"}.`;
       if (typeof result.access_key === "string") status.textContent += ` Chave: ${result.access_key}.`;
@@ -2776,4 +5078,820 @@ function renderCognitiveAnswer(target, answer) {
     note.textContent = `${answer.disclaimer} Requer aprovação humana.`;
     target.append(note);
   }
+}
+
+/** @param {HTMLElement} article */
+function appendOpportunityRadar(article) {
+  const form = document.createElement("form");
+  const heading = document.createElement("h3");
+  heading.textContent = "Radar de oportunidades fiscais";
+  const label = document.createElement("label");
+  label.textContent = "Competência";
+  const month = document.createElement("input");
+  month.type = "month";
+  month.required = true;
+  label.append(month);
+  const submit = document.createElement("button");
+  submit.textContent = "Consultar oportunidades da unidade";
+  const result = document.createElement("div");
+  result.setAttribute("role", "status");
+  form.append(heading, label, submit, result);
+  article.append(form);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedFiscalUnit) { result.textContent = "Selecione uma unidade."; return; }
+    submit.disabled = true;
+    month.disabled = true;
+    result.textContent = "Consultando catálogos e atos revisados…";
+    try {
+      const unit = selectedFiscalUnit;
+      const environment = selectedFiscalEnvironment;
+      const competence = month.value + "-01";
+      const report = await api("/v1/portal/cognitive/economy/opportunity-radar", {
+        method: "POST", headers: {"X-CSRF-Token": csrfToken()},
+        body: JSON.stringify({unit_id: unit, environment, competence}),
+      });
+      if (unit !== selectedFiscalUnit || environment !== selectedFiscalEnvironment) return;
+      const list = document.createElement("ul");
+      for (const item of report.opportunities) {
+        const row = document.createElement("li");
+        const amount = item.estimated_cents === null ? "sem estimativa" :
+          (item.estimated_cents / 100).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+        row.textContent = (item.legal_act || item.state_normative_reference || item.program_code || item.benefit_id) + " — " + amount;
+        appendAccountingReview(row, {unit_id: unit, environment, competence,
+          target: {kind: "benefit", source: item.source, benefit_id: item.benefit_id}},
+        (/** @type {any} */ subject) => subject.benefit_digest === item.benefit_digest &&
+          subject.snapshot_digest === item.snapshot_digest && subject.estimated_cents === item.estimated_cents);
+        list.append(row);
+      }
+      const names = {federal: "Federal", state: "Estadual", municipal: "Municipal", public_signals: "Anistias e editais"};
+      const statuses = {insufficient_basis: "faltam dados revisados", no_reviewed_catalog: "sem catálogo revisado",
+        advisory: "consultado", review_required: "revisão necessária", unavailable: "indisponível",
+        partial_or_unavailable: "fontes incompletas"};
+      for (const [source, value] of Object.entries(report.coverage)) {
+        const row = document.createElement("li");
+        row.textContent = (Reflect.get(names, source) || source) + " — " +
+          (Reflect.get(statuses, value.status) || value.status) + (value.coverage_truncated ? " (consulta limitada)" : "");
+        list.append(row);
+      }
+      for (const signal of report.public_signals) {
+        const row = document.createElement("li");
+        row.textContent = signal.category + " — " + signal.source + " (publicação para revisão)";
+        list.append(row);
+      }
+      result.replaceChildren(document.createTextNode(report.opportunities.length + " oportunidade(s) para revisão."), list);
+    } catch (error) {
+      result.textContent = error instanceof Error ? error.message : "Radar indisponível.";
+    } finally { submit.disabled = false; month.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendQuarterlySimulation(article) {
+  const form = document.createElement("form");
+  const heading = document.createElement("h3");
+  heading.textContent = "Simulação de Lucro Presumido e Lucro Real";
+  const label = document.createElement("label");
+  label.textContent = "Trimestre de 2026";
+  const quarter = document.createElement("select");
+  for (const [i, start] of ["01", "04", "07", "10"].entries()) {
+    quarter.add(new Option((i + 1) + "º trimestre", "2026-" + start + "-01"));
+  }
+  label.append(quarter);
+  const action = document.createElement("button");
+  action.textContent = "Simular trimestre";
+  const result = document.createElement("div");
+  result.setAttribute("role", "status");
+  form.append(heading, label, action, result);
+  article.append(form);
+  const money = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"});
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!selectedFiscalUnit) { result.textContent = "Selecione uma unidade."; return; }
+    action.disabled = quarter.disabled = true;
+    result.textContent = "Consultando a base revisada…";
+    try {
+      const report = await api("/v1/portal/cognitive/economy/quarterly-simulation", {
+        method: "POST", headers: {"X-CSRF-Token": csrfToken()},
+        body: JSON.stringify({unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+          competence: quarter.value}),
+      });
+      if (report.status === "insufficient_basis") {
+        result.textContent = "Falta uma base contábil revisada para esta unidade e trimestre.";
+        return;
+      }
+      const list = document.createElement("ul");
+      for (const [name, values] of [["Lucro Presumido", report.lucro_presumido], ["Lucro Real", report.lucro_real]]) {
+        const row = document.createElement("li");
+        row.textContent = name + " · IRPJ " + money.format(values.irpj / 100) +
+          " · Adicional " + money.format(values.additional_irpj / 100) + " · CSLL " + money.format(values.csll / 100);
+        list.append(row);
+      }
+      for (const month of report.months) {
+        const row = document.createElement("li");
+        row.textContent = month.competence.slice(0, 7) + " · PIS/Cofins cumulativos " +
+          money.format(month.cumulative.pis / 100) + " / " + money.format(month.cumulative.cofins / 100) +
+          " · Saldos não cumulativos " + money.format(month.noncumulative.pis_balance / 100) + " / " +
+          money.format(month.noncumulative.cofins_balance / 100) + " · Saldos simulados IBS/CBS " +
+          money.format(month.regular_vat.ibs_balance / 100) + " / " + money.format(month.regular_vat.cbs_balance / 100);
+        list.append(row);
+      }
+      result.replaceChildren(document.createTextNode("Cenários consultivos · Revisão " + report.review_reference), list);
+    } catch (error) {
+      result.textContent = error instanceof Error ? error.message : "Simulação indisponível.";
+    } finally { action.disabled = quarter.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendAnnualRegimeComparison(article) {
+  const form = document.createElement("form");
+  const heading = document.createElement("h3");
+  heading.textContent = "Comparador anual de regimes tributários";
+  const note = document.createElement("p");
+  note.textContent = "Cenários revisados de 2026, não exercício encerrado: Simples Nacional, Lucro Presumido e Lucro Real trimestral. Valores consultivos, não apuração oficial nem opção fiscal.";
+  const limits = document.createElement("details");
+  const limitTitle = document.createElement("summary");
+  limitTitle.textContent = "Limites do comparador";
+  const limitText = document.createElement("p");
+  limitText.textContent = "Empresa estabelecida até janeiro de 2025; receitas ordinárias nacionais por competência e abaixo do sublimite ICMS/ISS. Não contempla majoração de presunção, compensação de prejuízos, outras receitas tributáveis, benefícios automáticos nem Lucro Real anual. Evidências vinculadas não equivalem a aprovação contábil.";
+  limits.append(limitTitle, limitText);
+  const action = document.createElement("button");
+  action.textContent = "Comparar regimes de 2026";
+  const result = document.createElement("div");
+  result.setAttribute("role", "status");
+  form.append(heading, note, limits, action, result);
+  article.append(form);
+  const money = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"});
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!selectedFiscalUnit) { result.textContent = "Selecione uma unidade."; return; }
+    const unit = selectedFiscalUnit;
+    const environment = selectedFiscalEnvironment;
+    action.disabled = true;
+    result.textContent = "Consultando cenários anuais revisados…";
+    try {
+      const report = await api("/v1/portal/cognitive/economy/annual-regime-comparison", {
+        method: "POST", headers: {"X-CSRF-Token": csrfToken()},
+        body: JSON.stringify({unit_id: unit, environment, competence: "2026-01-01"}),
+      });
+      if (unit !== selectedFiscalUnit || environment !== selectedFiscalEnvironment) {
+        result.textContent = "";
+        return;
+      }
+      if (report.status !== "compared") {
+        result.textContent = "Falta base revisada comparável para o ano e a unidade.";
+        appendAccountingReview(result, {unit_id: unit, environment, competence: "2026-01-01",
+          target: {kind: "annual_comparison"}}, () => false);
+        return;
+      }
+      const names = [
+        ["simples_nacional", "Simples Nacional"],
+        ["lucro_presumido", "Lucro Presumido"],
+        ["lucro_real", "Lucro Real trimestral"],
+      ];
+      const list = document.createElement("ul");
+      for (const [key, name] of names) {
+        const row = document.createElement("li");
+        row.textContent = name + " · Carga anual " +
+          money.format(report.scenarios.baseline.annual_tax_cents[key] / 100) +
+          " · Variação margem " + money.format(report.sensitivity_tax_delta_cents.margin[key] / 100) +
+          " · Variação folha " + money.format(report.sensitivity_tax_delta_cents.payroll[key] / 100);
+        list.append(row);
+      }
+      const candidate = names.filter(([key]) => report.recommendation.candidates.includes(key))
+        .map(([, name]) => name).join(" / ");
+      const baseline = report.scenarios.baseline;
+      const summary = document.createElement("p");
+      summary.textContent = (report.recommendation.status === "tie"
+        ? "Empate técnico — revisão contábil obrigatória: " : "Menor carga estimada: ") + candidate +
+        ". Sujeita a revisão contábil. Receita anual " + money.format(baseline.revenue_cents / 100) +
+        " · Folha " + money.format(baseline.payroll_cents / 100) +
+        " · Resultado contábil " + money.format(baseline.real_accounting_result_cents / 100) +
+        " · Margem " + (baseline.accounting_margin_bps / 100).toLocaleString("pt-BR") + "%" +
+        " · Folha qualificada " + (baseline.qualifying_payroll_bps / 100).toLocaleString("pt-BR") + "%";
+      const registry = document.createElement("p");
+      const registered = Object.entries(report.registered_regime_by_month);
+      registry.textContent = "Regime cadastrado por competência: " + registered.map(([period, regime]) =>
+        period.slice(0, 7) + " " + (names.find(([key]) => key === regime)?.[1] || regime)).join("; ");
+      const snapshot = document.createElement("p");
+      snapshot.textContent = "Snapshot revisado: versão " + report.snapshot.version +
+        " · SHA-256 " + report.snapshot.digest + " · " + report.source_mode;
+      const breakdown = document.createElement("details");
+      const breakdownTitle = document.createElement("summary");
+      breakdownTitle.textContent = "Tributos externos e RTC bruto por cenário";
+      breakdown.append(breakdownTitle);
+      const externalFields = [
+        ["icms", "ICMS"], ["iss", "ISS"], ["employer_contributions", "Patronal"],
+        ["other_mandatory_taxes", "Outros"], ["rtc_net_increment", "RTC líquido incremental"],
+      ];
+      for (const [scenarioKey, scenarioName] of [["baseline", "Base"], ["margin", "Margem"], ["payroll", "Folha"]]) {
+        const scenario = report.scenarios[scenarioKey];
+        const section = document.createElement("p");
+        section.textContent = scenarioName + " · Margem " +
+          (scenario.accounting_margin_bps / 100).toLocaleString("pt-BR") + "% · Folha qualificada " +
+          (scenario.qualifying_payroll_bps / 100).toLocaleString("pt-BR") + "% · RTC bruto IBS " +
+          money.format(scenario.months.reduce((/** @type {number} */ sum, /** @type {any} */ m) => sum + m.gross_rtc.ibs_balance, 0) / 100) +
+          " / CBS " + money.format(scenario.months.reduce((/** @type {number} */ sum, /** @type {any} */ m) => sum + m.gross_rtc.cbs_balance, 0) / 100) +
+          " (exibido separadamente, não somado novamente).";
+        breakdown.append(section);
+        for (const [key, name] of names) {
+          const line = document.createElement("p");
+          line.textContent = name + ": " + externalFields.map(([field, label]) =>
+            label + " " + money.format(scenario.months.reduce((/** @type {number} */ sum, /** @type {any} */ m) => sum + m.outside[key][field], 0) / 100)).join(" · ");
+          breakdown.append(line);
+        }
+      }
+      const sensitivity = document.createElement("p");
+      sensitivity.textContent = "Ranking nos cenários alternativos: " +
+        (report.recommendation.sensitivity_stable ? "estável" : "variável — revisar margem e folha");
+      result.replaceChildren(summary, registry, snapshot, sensitivity, list, breakdown);
+      appendAccountingReview(result, {unit_id: unit, environment, competence: "2026-01-01",
+        target: {kind: "annual_comparison"}},
+      (/** @type {any} */ subject) => subject.snapshot?.digest === report.snapshot.digest);
+    } catch (error) {
+      if (unit !== selectedFiscalUnit || environment !== selectedFiscalEnvironment) {
+        result.textContent = "";
+        return;
+      }
+      result.textContent = error instanceof Error ? error.message : "Comparação indisponível.";
+    } finally { action.disabled = false; }
+  });
+}
+
+/**
+ * T13 — decisions on the current server-resolved evidence, not fiscal execution.
+ * @param {HTMLElement} parent
+ * @param {{unit_id:string,environment:string,competence:string,target:Record<string,string>}} selection
+ * @param {((subject:any)=>boolean)|null} matchesDisplayed
+ */
+function appendAccountingReview(parent, selection, matchesDisplayed) {
+  const panel = document.createElement("section");
+  const title = document.createElement("h4");
+  title.textContent = "Aprovação contábil auditável";
+  const note = document.createElement("p");
+  note.textContent = "Parecer humano vinculado às evidências atuais. Não autoriza emissão, opção tributária ou pagamento.";
+  const load = document.createElement("button");
+  load.type = "button";
+  load.textContent = "Consultar decisão contábil";
+  const result = document.createElement("div");
+  result.setAttribute("role", "status");
+  panel.append(title, note, load, result);
+  parent.append(panel);
+  const active = () => panel.isConnected && selection.unit_id === selectedFiscalUnit &&
+    selection.environment === selectedFiscalEnvironment;
+  /** @param {Record<string,any>} body */
+  const request = (body) => api("/v1/portal/cognitive/economy/accounting-review", {
+    method: "POST", headers: {"X-CSRF-Token": csrfToken()}, body: JSON.stringify(body),
+  });
+  const labels = {pending: "Aguardando parecer", approved: "Aprovado pelo contador",
+    rejected: "Rejeitado", revoked: "Revogado", stale: "Evidência alterada — novo parecer necessário",
+    insufficient_basis: "Base insuficiente — nenhuma decisão válida"};
+  /** @param {any} report */
+  function render(report) {
+    if (!active()) return;
+    if (report.subject && matchesDisplayed && !matchesDisplayed(report.subject)) {
+      result.textContent = "As evidências mudaram. Consulte novamente o resultado fiscal antes de decidir.";
+      return;
+    }
+    const state = document.createElement("p");
+    state.textContent = Reflect.get(labels, report.status) || "Estado indisponível";
+    const evidence = document.createElement("p");
+    evidence.textContent = "Versão da decisão: " + report.current_version + " · Evidência SHA-256 " +
+      (report.subject_digest || "indisponível") + " · Resultado SHA-256 " +
+      (report.subject?.result_digest || "indisponível");
+    const history = document.createElement("ul");
+    /** @param {any[]} events */
+    function addEvents(events) {
+      for (const item of events) {
+        const row = document.createElement("li");
+        row.textContent = "v" + item.event_version + " · " + Reflect.get(labels, item.decision) +
+          " · " + new Date(item.recorded_at).toLocaleString("pt-BR") + " · Conta " + item.actor_id +
+          " · Referência profissional declarada " + item.professional_reference +
+          " · Parecer " + item.opinion_reference + " · " + item.rationale +
+          " · SHA-256 " + item.event_digest;
+        history.append(row);
+      }
+    }
+    addEvents(report.history);
+    result.replaceChildren(state, evidence, history);
+    if (report.subject?.kind === "benefit") {
+      const subject = report.subject;
+      const references = document.createElement("p");
+      references.textContent = "Benefício " + subject.benefit_id + " · versão " + subject.benefit_version +
+        " · SHA-256 " + subject.benefit_digest + " · Snapshot " + subject.snapshot_id +
+        " v" + subject.snapshot_version + " · SHA-256 " + subject.snapshot_digest;
+      const sources = document.createElement("ul");
+      const candidate = subject.candidate || {};
+      const citations = candidate.legal_citations || (candidate.citation ? [candidate.citation] : []);
+      for (const citation of citations) {
+        const item = document.createElement("li");
+        item.textContent = citation.act + " · " + citation.provision + " · " +
+          citation.source_url + " · SHA-256 " + citation.source_sha256;
+        sources.append(item);
+      }
+      const context = document.createElement("p");
+      context.textContent = "Revisão dos fatos: " + (candidate.fact_review_reference || "consulte o dossiê") +
+        " · Estimativa: " + (subject.estimated_cents === null ? "não quantificada" :
+          (subject.estimated_cents / 100).toLocaleString("pt-BR", {style: "currency", currency: "BRL"}));
+      result.prepend(references, context, sources);
+      const terms = candidate.issuance_application;
+      if (terms) {
+        const box = document.createElement("section");
+        const heading = document.createElement("h5");
+        heading.textContent = "Termos revisados para aplicação ICMS na NF-e";
+        const rule = terms.sale_rule, rates = rule.outcome.nfe_rates, benefit = rates.icms_benefit;
+        const fields = [
+          ["Código cBenef", benefit.code], ["Regra / versão", rule.rule_id + " / " + rule.version],
+          ["Norma", rule.source_normative], ["CST / CFOP", rule.outcome.icms_code + " / " + rule.outcome.cfop],
+          ["UF origem / destino", rule.selector.state_code + " / " + rule.selector.destination_state_code],
+          ["NCM / perfil do destinatário", rule.selector.ncm_prefix + " / " + rule.selector.recipient_profile],
+          ["Emissor / versão", terms.issuer_profile_id + " / " + terms.issuer_profile_version],
+          ["Produto / perfil / versão", terms.product_id + " / " + terms.product_profile_id + " / " + terms.product_profile_version],
+          ["Vigência", rule.effective_from + " até " + rule.effective_to],
+          ["ICMS / redução da base (%)", rates.icms_rate + " / " + (rates.icms_reduction_rate ?? "não aplicável")],
+          ["Desoneração / motivo / dedução", (benefit.deson_rate ?? "não aplicável") + " / " +
+            (benefit.deson_reason ?? "não aplicável") + " / " + (benefit.deduct_deson === true ? "sim" : "não")],
+          ["Diferimento (%)", benefit.deferral_rate ?? "não aplicável"],
+          ["PIS / Cofins (%) e base", rates.pis_rate + " / " + rates.cofins_rate + " · " + rates.pis_base + " / " + rates.cofins_base],
+          ["Referência de aplicação", terms.application_reference],
+        ];
+        const rows = document.createElement("ul");
+        for (const [label, value] of fields) {
+          const item = document.createElement("li");
+          item.textContent = label + ": " + value;
+          rows.append(item);
+        }
+        const limit = document.createElement("p");
+        limit.textContent = "Somente NF-e em homologação, operação interna e produto nacional, sem limite acumulado declarado. Parecer não substitui os gates da emissão fiscal.";
+        box.append(heading, rows, limit);
+        result.prepend(box);
+      }
+    }
+    if (report.next_before_version) {
+      const older = document.createElement("button");
+      older.type = "button";
+      older.textContent = "Carregar decisões anteriores";
+      let cursor = report.next_before_version;
+      older.addEventListener("click", async () => {
+        older.disabled = true;
+        try {
+          const page = await request({...selection, before_version: cursor});
+          if (!active()) return;
+          if (page.current_version !== report.current_version || page.subject_digest !== report.subject_digest) {
+            result.textContent = "O histórico mudou. Consulte novamente.";
+            return;
+          }
+          addEvents(page.history);
+          cursor = page.next_before_version;
+          if (!cursor) older.remove();
+        } catch (error) {
+          older.textContent = errorMessage(error);
+        } finally { older.disabled = false; }
+      });
+      result.append(older);
+    }
+    if (!report.can_decide || !matchesDisplayed) return;
+    const fields = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    legend.textContent = "Registrar parecer com confirmação MFA";
+    const decision = document.createElement("select");
+    decision.setAttribute("aria-label", "Decisão contábil");
+    const choices = report.status === "approved" ? [["revoked", "Revogar aprovação"]] :
+      [["approved", "Aprovar parecer"], ["rejected", "Rejeitar"]];
+    for (const [value, label] of choices) decision.add(new Option(label, value));
+    const professional = document.createElement("input");
+    professional.maxLength = 128;
+    professional.placeholder = "Ex.: CRC-SP/123456";
+    const opinion = document.createElement("input");
+    opinion.maxLength = 128;
+    opinion.placeholder = "Identificador do parecer";
+    const rationale = document.createElement("textarea");
+    rationale.maxLength = 2000;
+    rationale.minLength = 10;
+    /** @param {string} text @param {HTMLElement} input */
+    function labeled(text, input) {
+      const label = document.createElement("label");
+      label.textContent = text;
+      label.append(input);
+      return label;
+    }
+    const save = document.createElement("button");
+    save.type = "button";
+    save.textContent = "Registrar decisão";
+    const feedback = document.createElement("p");
+    feedback.setAttribute("role", "alert");
+    fields.append(legend, labeled("Decisão", decision),
+      labeled("Referência profissional (declarada, não verificada)", professional),
+      labeled("Referência do parecer", opinion), labeled("Fundamentação", rationale), save, feedback);
+    result.append(fields);
+    let requestId = crypto.randomUUID();
+    let lastCommand = "";
+    save.addEventListener("click", async () => {
+      if (!active()) return;
+      if (!professional.value.trim() || !opinion.value.trim() || rationale.value.trim().length < 10) {
+        feedback.textContent = "Informe a referência profissional, o parecer e a fundamentação (mínimo 10 caracteres).";
+        return;
+      }
+      const command = {decision: decision.value, subject_digest: report.subject_digest,
+        expected_version: report.current_version, opinion_reference: opinion.value.trim(),
+        professional_reference: professional.value.trim(), rationale: rationale.value.trim()};
+      const fingerprint = JSON.stringify(command);
+      if (lastCommand && lastCommand !== fingerprint) requestId = crypto.randomUUID();
+      lastCommand = fingerprint;
+      save.disabled = load.disabled = true;
+      try {
+        const updated = await request({...selection, command: {...command, request_id: requestId}});
+        if (active()) render(updated);
+      } catch (error) {
+        if (active()) feedback.textContent = errorMessage(error);
+      } finally { save.disabled = load.disabled = false; }
+    });
+  }
+  load.addEventListener("click", async () => {
+    if (!active()) return;
+    load.disabled = true;
+    result.textContent = "Consultando decisão e evidências atuais…";
+    try {
+      render(await request(selection));
+    } catch (error) {
+      if (active()) result.textContent = errorMessage(error);
+    } finally { load.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendAccountingReviewLookup(article) {
+  const form = document.createElement("form");
+  const heading = document.createElement("h3");
+  heading.textContent = "Histórico de pareceres contábeis";
+  const competence = document.createElement("input");
+  competence.type = "month";
+  competence.required = true;
+  competence.setAttribute("aria-label", "Competência do parecer");
+  const source = document.createElement("select");
+  source.setAttribute("aria-label", "Origem do parecer");
+  for (const [value, label] of [["annual_comparison", "Comparador anual"], ["federal", "Federal"],
+    ["state", "Estadual"], ["municipal", "Municipal"]]) source.add(new Option(label, value));
+  const benefit = document.createElement("input");
+  benefit.setAttribute("aria-label", "Identificador do benefício");
+  benefit.maxLength = 128;
+  benefit.hidden = true;
+  source.addEventListener("change", () => {
+    benefit.hidden = source.value === "annual_comparison";
+    benefit.required = !benefit.hidden;
+  });
+  const button = document.createElement("button");
+  button.textContent = "Localizar histórico";
+  const result = document.createElement("div");
+  form.append(heading, competence, source, benefit, button, result);
+  article.append(form);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!selectedFiscalUnit) { result.textContent = "Selecione uma unidade."; return; }
+    result.replaceChildren();
+    /** @type {Record<string,string>} */
+    const target = source.value === "annual_comparison" ? {kind: "annual_comparison"} :
+      {kind: "benefit", source: source.value, benefit_id: benefit.value.trim()};
+    appendAccountingReview(result, {unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+      competence: competence.value + "-01", target}, null);
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendAccountingDossier(article) {
+  if (selectedFiscalEnvironment !== "homologation") return;
+  if (bootstrapState?.projection?.accounting_dossier_available !== true) {
+    const unavailable = document.createElement("p");
+    unavailable.textContent = "Dossiê contábil indisponível neste ambiente.";
+    unavailable.setAttribute("role", "status");
+    article.append(unavailable);
+    return;
+  }
+  const form = document.createElement("form");
+  const heading = document.createElement("h3");
+  heading.textContent = "Dossiê contábil para revisão";
+  const note = document.createElement("p");
+  note.textContent = "Simulação interna: PDF para assinatura humana, Excel, XMLs originais e manifesto de integridade. Não reconhece crédito nem autoriza operação fiscal.";
+  const monthLabel = document.createElement("label");
+  monthLabel.textContent = "Competência do dossiê";
+  const month = document.createElement("input");
+  month.type = "month";
+  month.required = true;
+  monthLabel.append(month);
+  const consult = document.createElement("button");
+  consult.type = "button";
+  consult.textContent = "Consultar achados para dossiê";
+  const choiceLabel = document.createElement("label");
+  choiceLabel.textContent = "Achado para revisão";
+  const choice = document.createElement("select");
+  choice.required = true;
+  choice.disabled = true;
+  choiceLabel.append(choice);
+  const submit = document.createElement("button");
+  submit.textContent = "Exportar dossiê PDF/Excel/XML";
+  submit.disabled = true;
+  const feedback = document.createElement("p");
+  feedback.setAttribute("role", "status");
+  form.append(heading, note, monthLabel, consult, choiceLabel, submit, feedback);
+  article.append(form);
+  /** @type {{version: number, digest: string}|null} */
+  let source = null;
+  let generation = 0;
+  const unit = selectedFiscalUnit;
+  const active = () => form.isConnected && selectedFiscalUnit === unit
+    && selectedFiscalEnvironment === "homologation";
+  const clear = () => {
+    source = null;
+    choice.replaceChildren();
+    choice.disabled = true;
+    submit.disabled = true;
+  };
+  month.addEventListener("change", () => { generation++; clear(); feedback.textContent = ""; });
+  consult.addEventListener("click", async () => {
+    if (!active() || !month.reportValidity()) return;
+    const request = ++generation;
+    clear();
+    consult.disabled = true;
+    feedback.textContent = "Conferindo fontes revisadas...";
+    try {
+      const result = await api("/v1/portal/cognitive/economy/accounting-dossier/candidates", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrfToken()},
+        body: JSON.stringify({unit_id: unit, environment: "homologation", competence: month.value + "-01"})
+      });
+      if (!active() || request !== generation) return;
+      source = result.source;
+      for (const finding of result.candidates) {
+        const option = document.createElement("option");
+        option.value = finding.finding_id;
+        const cents = String(finding.estimated_cents);
+        if (!/^\d+$/.test(cents)) throw new Error("Valor do achado inválido.");
+        const amount = BigInt(cents);
+        const reais = (amount / 100n).toLocaleString("pt-BR");
+        const fraction = String(amount % 100n).padStart(2, "0");
+        option.textContent = String(finding.tax).toUpperCase() + " | R$ " + reais + "," + fraction
+          + " (" + cents + " centavos) | " + finding.finding_id.slice(0, 12);
+        choice.append(option);
+      }
+      choice.disabled = submit.disabled = !choice.options.length;
+      feedback.textContent = choice.options.length ? "Fonte revisada em " + result.as_of + ". Selecione o achado e exporte." : "Nenhum achado revisável nesta competência.";
+    } catch (error) {
+      if (active() && request === generation) {
+        clear();
+        feedback.textContent = error instanceof Error && "status" in error && error.status === 404
+          ? "Dossiê indisponível neste ambiente." : errorMessage(error);
+      }
+    } finally {
+      if (active()) consult.disabled = false;
+    }
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!active() || !source || !choice.value || !month.reportValidity()) return;
+    const request = ++generation;
+    const body = JSON.stringify({
+      unit_id: unit, environment: "homologation", competence: month.value + "-01",
+      finding_id: choice.value, source_version: source.version, source_digest: source.digest
+    });
+    submit.disabled = consult.disabled = month.disabled = choice.disabled = true;
+    feedback.textContent = "Gerando pacote e verificando integridade...";
+    try {
+      const send = () => fetch("/v1/portal/cognitive/economy/accounting-dossier/export", {
+        credentials: "same-origin", method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRF-Token": csrfToken()}, body
+      });
+      let response = await send();
+      if (response.status === 403) {
+        const detail = await response.json().catch(() => ({}));
+        if (detail.detail?.code === "STEP_UP_REQUIRED") {
+          if (!active() || request !== generation) return;
+          if (!await requestStepUp()) {
+            if (active() && request === generation) feedback.textContent = "Confirmação de segurança cancelada. Nenhum dossiê foi baixado.";
+            return;
+          }
+          if (!active() || request !== generation) return;
+          response = await send();
+        }
+      }
+      if (!response.ok) {
+        if (response.status === 409) {
+          clear();
+          throw new Error("Fonte desatualizada ou inválida. Atualize as fontes e consulte novamente.");
+        }
+        if (response.status === 503 || response.status === 404) {
+          clear();
+          throw new Error("Dossiê indisponível neste ambiente.");
+        }
+        if (response.status === 401) throw new Error("Sessão expirada. Entre novamente.");
+        throw new Error("Dossiê bloqueado. Confira a autorização e a confirmação de segurança.");
+      }
+      if (response.headers.get("content-type")?.split(";")[0] !== "application/zip") {
+        throw new Error("Formato de dossiê inválido. Nenhum arquivo foi baixado.");
+      }
+      const blob = await response.blob();
+      if (!active() || request !== generation) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = "nfcore-dossie.zip";
+      form.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      feedback.textContent = "Dossiê exportado. Revisão e assinatura do contador ainda pendentes.";
+    } catch (error) {
+      if (active() && request === generation) feedback.textContent = errorMessage(error);
+    } finally {
+      if (active() && request === generation) {
+        consult.disabled = month.disabled = false;
+        choice.disabled = submit.disabled = !source || !choice.options.length;
+      }
+    }
+  });
+}
+
+/** @param {HTMLElement} article */
+function appendHistoricalAudit(article) {
+  const form = document.createElement("form");
+  const heading = document.createElement("h3");
+  heading.textContent = "Auditoria histórica de 60 meses";
+  const note = document.createElement("p");
+  note.textContent = "XMLs NF-e/NFC-e e apurações revisadas de PIS, Cofins e ICMS. Indícios de pagamento indevido não são créditos reconhecidos. Meses sem documentação permanecem indisponíveis.";
+  const label = document.createElement("label");
+  label.textContent = "Última competência encerrada";
+  const end = document.createElement("input");
+  end.type = "month";
+  end.required = true;
+  const now = new Date();
+  const current = new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit"}).formatToParts(now);
+  const year = Number(current.find(x => x.type === "year")?.value);
+  const month = Number(current.find(x => x.type === "month")?.value);
+  const previous = new Date(Date.UTC(year, month - 2, 1));
+  end.max = previous.toISOString().slice(0, 7);
+  end.value = end.max;
+  label.append(end);
+  const submit = document.createElement("button");
+  submit.textContent = "Auditar histórico de 60 meses";
+  const feedback = document.createElement("p");
+  feedback.setAttribute("role", "status");
+  const output = document.createElement("div");
+  form.append(heading, note, label, submit, feedback, output);
+  article.append(form);
+  const formatter = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
+  /** @param {number|null|undefined} value */
+  const money = value => value == null ? "Não disponível" : formatter.format(value / 100);
+  const taxNames = {pis:"PIS", cofins:"Cofins", icms:"ICMS"};
+  const states = {reviewed_scope:"Base revisada no recorte", partial_basis:"Cobertura parcial",
+    issuer_history_unavailable:"Cadastro histórico indisponível", issuer_history_changed:"Cadastro histórico alterado",
+    missing:"Sem evidências", insufficient_basis:"Base insuficiente", payment_unconfirmed:"Pagamento não conciliado",
+    duplicate_receipt_in_window:"Comprovante duplicado na janela", mixed_difference:"Divergências mistas",
+    potential_undue_payment:"Indício de pagamento indevido", no_difference:"Sem diferença no recorte",
+    unresolved:"Tratamento não resolvido", possible_underassessment:"Possível insuficiência de apuração",
+    assessment_difference_payment_unconfirmed:"Divergência sem pagamento comprovado",
+    document_cancelled:"Documento cancelado", document_unresolved:"Situação documental não resolvida"};
+  const reasons = {monophase_downstream:"Monofásico (revenda)", icms_substituted:"ICMS-ST substituído",
+    icms_final_advance:"Antecipação final", pis_cofins_base_divergence:"Base de PIS/Cofins",
+    reviewed_no_adjustment:"Sem ajuste no recorte revisado", unresolved_treatment:"Tratamento não resolvido",
+    xml_assessment_mismatch:"XML e apuração divergentes", document_cancelled:"Documento cancelado",
+    document_unresolved:"Situação não resolvida"};
+  /** @param {string} value */
+  const status = value => Reflect.get(states, value) || "Estado indisponível";
+  /** @param {any} body */
+  const query = body => api("/v1/portal/cognitive/economy/historical-audit", {
+    method:"POST", headers:{"X-CSRF-Token":csrfToken()}, body:JSON.stringify(body),
+  });
+  let generation = 0;
+  end.addEventListener("change", () => {
+    generation++;
+    output.replaceChildren();
+    feedback.textContent = "Consulte a nova janela.";
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!selectedFiscalUnit) { feedback.textContent = "Selecione uma unidade."; return; }
+    const unit = selectedFiscalUnit, environment = selectedFiscalEnvironment;
+    const competence = end.value + "-01";
+    const token = ++generation;
+    const active = () => token === generation && form.isConnected &&
+      unit === selectedFiscalUnit && environment === selectedFiscalEnvironment;
+    const body = {unit_id:unit, environment, competence};
+    submit.disabled = end.disabled = true;
+    feedback.textContent = "Consultando evidências revisadas…";
+    output.replaceChildren();
+    try {
+      const report = await query(body);
+      if (!active()) return;
+      feedback.textContent = report.window_start.slice(0,7) + " a " + report.window_end.slice(0,7) +
+        " · " + report.reviewed_months + "/60 competências reconciliadas no recorte · " + status(report.status);
+      const totals = document.createElement("ul");
+      for (const [tax, value] of Object.entries(/** @type {Record<string,any>} */ (report.partial_totals_by_tax))) {
+        const li = document.createElement("li");
+        li.textContent = Reflect.get(taxNames, tax) + " · Indícios em competências classificadas: " +
+          money(value.paid_candidate_cents) + " · " + value.classified_months + "/60 meses. Não constitui saldo recuperável.";
+        totals.append(li);
+      }
+      output.append(totals);
+      const table = document.createElement("table");
+      const caption = document.createElement("caption");
+      caption.textContent = "Competências e evidências";
+      table.append(caption);
+      const head = document.createElement("thead"), hr = document.createElement("tr");
+      for (const text of ["Competência", "Situação", "XMLs / itens", "Detalhes"]) {
+        const th = document.createElement("th");
+        th.scope = "col"; th.textContent = text; hr.append(th);
+      }
+      head.append(hr); table.append(head);
+      const tbody = document.createElement("tbody");
+      const detailBox = document.createElement("section");
+      let detailGeneration = 0;
+      for (const entry of report.months) {
+        const tr = document.createElement("tr");
+        for (const text of [entry.competence.slice(0,7), status(entry.status),
+          entry.document_count == null ? "—" : entry.document_count + " / " + entry.item_count]) {
+          const td = document.createElement("td"); td.textContent = text; tr.append(td);
+        }
+        const actionCell = document.createElement("td");
+        if (entry.snapshot) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "Detalhar " + entry.competence.slice(0,7);
+          actionCell.append(button);
+          button.addEventListener("click", () => {
+            if (!active()) return;
+            const detailToken = ++detailGeneration;
+            const title = document.createElement("h4");
+            title.textContent = "Apuração " + entry.competence.slice(0,7);
+            const evidence = document.createElement("p");
+            evidence.textContent = "Versão " + entry.snapshot.version + " · SHA-256 " + entry.snapshot.digest +
+              " · Revisão " + entry.review_reference + " · Evidência até " + entry.as_of;
+            const groups = document.createElement("ul");
+            for (const g of entry.groups) {
+              const li = document.createElement("li");
+              li.textContent = Reflect.get(taxNames,g.tax) + ": declarado " + money(g.declared_cents) +
+                " · principal pago documentado " + money(g.observed_paid_cents) +
+                " · devido no recorte revisado " + money(g.reviewed_due_cents) +
+                " · indício " + money(g.paid_candidate_cents) + " · " + status(g.status) +
+                " · " + (g.collection === "das_components" ? "Componente do DAS" : "Recolhimento direto");
+              groups.append(li);
+            }
+            const pageBox = document.createElement("div");
+            pageBox.setAttribute("role","status");
+            const more = document.createElement("button");
+            more.type = "button";
+            more.textContent = "Próxima página de itens";
+            more.hidden = true;
+            detailBox.replaceChildren(title,evidence,groups,pageBox,more);
+            /** @param {number} page */
+            async function load(page) {
+              more.disabled = true;
+              pageBox.textContent = "Consultando itens e fontes…";
+              try {
+                const data = await query({...body, detail:{month:entry.competence,page,
+                  snapshot_digest:entry.snapshot.digest,window_digest:report.window_digest}});
+                if (!active() || detailToken !== detailGeneration) return;
+                const list = document.createElement("ul");
+                for (const item of data.rows) {
+                  const li = document.createElement("li");
+                  const text = document.createElement("p");
+                  text.textContent = "Chave " + item.access_key + " · " +
+                    (item.item_number == null ? (Reflect.get(reasons,item.reason) || item.reason) :
+                      "Item " + item.item_number + " · NCM " + item.ncm + " · CFOP " + item.cfop +
+                      " · " + Reflect.get(taxNames,item.tax) + " · " + (Reflect.get(reasons,item.reason) || item.reason) +
+                      " · apurado " + money(item.declared_cents) + " · devido revisado " + money(item.reviewed_due_cents) +
+                      " · diferença " + money(item.difference_cents) + " · " + status(item.status) +
+                      " · indício " + money(item.paid_candidate_cents));
+                  const ref = document.createElement("p");
+                  ref.textContent = "XML SHA-256 " + item.xml_sha256 + " · Situação " + item.status_reference +
+                    (item.assessment_reference ? " · Apuração " + item.assessment_reference : "");
+                  li.append(text,ref);
+                  for (const citation of [item.citation,item.base_citation]) {
+                    if (!citation) continue;
+                    const source = document.createElement("p");
+                    source.textContent = citation.act + " · " + citation.provision + " · " +
+                      citation.source_url + " · SHA-256 " + citation.source_sha256;
+                    li.append(source);
+                  }
+                  list.append(li);
+                }
+                const pageLabel = document.createElement("p");
+                pageLabel.textContent = "Página " + (data.page+1) + " de " + entry.pages;
+                pageBox.replaceChildren(pageLabel,list);
+                more.hidden = data.next_page == null;
+                more.onclick = () => { if (data.next_page != null) void load(data.next_page); };
+              } catch (error) {
+                if (active() && detailToken === detailGeneration) {
+                  pageBox.textContent = errorMessage(error) + " Consulte novamente a janela se as evidências mudaram.";
+                  more.hidden = true;
+                }
+              } finally { more.disabled = false; }
+            }
+            if (entry.pages) void load(0);
+            else pageBox.textContent = "Sem itens documentados nesta competência.";
+          });
+        } else actionCell.textContent = "—";
+        tr.append(actionCell); tbody.append(tr);
+      }
+      table.append(tbody); output.append(table,detailBox);
+    } catch (error) {
+      if (active()) feedback.textContent = errorMessage(error);
+    } finally { submit.disabled = end.disabled = false; }
+  });
 }

@@ -409,6 +409,7 @@ def test_audit_failure_rolls_back_value_version_and_command_receipt(database, mo
     assert mutate(http, "configureIntegrations", values, key="atomic-command").status_code == 200
 
 
+@pytest.mark.filterwarnings("error:The 'alias' attribute with value 'tenant_id' was provided")
 def test_concurrent_expected_version_has_one_winner(database):
     # Sessions are independent; both contend on the same canonical partition.
     clients = [client(database), client(database)]

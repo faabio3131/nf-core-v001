@@ -10,14 +10,22 @@ import base64
 import hashlib
 import json
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import datetime
 
 from lxml import etree
 
+from kordena_fiscal.application.authorized_issuance import (
+    MEDIA_TYPE as APPROVAL_MEDIA_TYPE,
+)
+from kordena_fiscal.application.authorized_issuance import (
+    current_issuance_claims,
+    proof_bytes,
+)
 from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
 from kordena_fiscal.documents import CanonicalFiscalDocument, to_canonical_json
-from kordena_fiscal.domain import ElectronicInvoiceModel, FiscalValidationError
+from kordena_fiscal.domain import ElectronicInvoiceModel, FiscalDocumentKind, FiscalValidationError
 from kordena_fiscal.issuance.nfe_builder import NfeSaleOptions, build_nfe_sale
 from kordena_fiscal.lifecycle import (
     FiscalDocumentState,
@@ -55,6 +63,13 @@ def prepare_nfe_sale(
     commit_preparation: Callable[[FiscalUnitOfWork, str], None] | None = None,
 ) -> str:
     """Commit a complete signed preparation, or replay its durable identity."""
+    if document.document_kind not in {FiscalDocumentKind.NFE, FiscalDocumentKind.NFCE}:
+        raise FiscalValidationError("sale preparation requires NF-e or NFC-e")
+    model = (
+        ElectronicInvoiceModel.NFCE
+        if document.document_kind is FiscalDocumentKind.NFCE
+        else ElectronicInvoiceModel.NFE
+    )
     if type(series) is not int or not 0 <= series <= 999:
         raise FiscalValidationError("NF-e series must be between 0 and 999")
     if now.tzinfo is None or now.utcoffset() is None:
@@ -73,7 +88,7 @@ def prepare_nfe_sale(
     fingerprint = hashlib.sha256(snapshot).hexdigest()
     key = build_issuance_key(document)
     state_machine = FiscalStateMachine()
-    with factory() as uow:
+    with ExitStack() as approval_stack, factory() as uow:
         reservation = uow.idempotency.reserve(key, fingerprint, document.document_id)
         persisted_id = reservation.attempt.document_id
         if reservation.replay:
@@ -87,6 +102,9 @@ def prepare_nfe_sale(
                 commit_preparation(uow, persisted_id)
                 uow.commit()
             return persisted_id
+        claims = approval_stack.enter_context(
+            current_issuance_claims(factory, document.scope, json.loads(snapshot)["document"], now),
+        )
         if certificate is None:
             raise FiscalValidationError("certificate material is not configured")
         validate_a1_for_issuer(
@@ -94,7 +112,7 @@ def prepare_nfe_sale(
         )
         number = uow.sequences.reserve_next(
             FiscalSequenceKey.from_scope(
-                document.scope, model=ElectronicInvoiceModel.NFE, series=series
+                document.scope, model=model, series=series, issuer_cnpj=document.issuer.cnpj.value,
             ),
             FiscalSequencePolicy(),
         )
@@ -106,7 +124,7 @@ def prepare_nfe_sale(
                 state_ibge_code=municipality[:2],
                 issued_at=document.issued_at,
                 issuer_cnpj=document.issuer.cnpj,
-                model=ElectronicInvoiceModel.NFE,
+                model=model,
                 series=series,
                 invoice_number=number.number,
                 emission_type=1,
@@ -164,7 +182,30 @@ def prepare_nfe_sale(
                     retention=RetentionPolicyMetadata("nfcore-nfe-preparation", 1),
                 )
             )
+        if claims:
+            uow.archive.append(FiscalArchiveEntry.build(
+                scope=document.scope, document_reference=document.document_id,
+                kind=FiscalArchiveKind.OTHER,
+                content=proof_bytes(claims, fingerprint, signed),
+                media_type=APPROVAL_MEDIA_TYPE, archived_at=now,
+                retention=RetentionPolicyMetadata("nfcore-nfe-preparation", 1),
+            ))
         if commit_preparation is not None:
             commit_preparation(uow, document.document_id)
         uow.commit()
+    # RTC-RFB-07: official-calculator comparison only after the preparation is
+    # durable; opt-in by environment, never raises, never changes the document.
+    from kordena_fiscal.application.rtc_shadow_recorder import (
+        record_rtc_shadow,
+        shadow_clients_from_env,
+    )
+
+    try:
+        simples, regime_regular = shadow_clients_from_env()
+    except Exception:  # misconfigured shadow must not affect issuance  # noqa: BLE001
+        simples = regime_regular = None
+    record_rtc_shadow(
+        factory, document, model=str(int(model)), occurred_at=now,
+        simples=simples, regime_regular=regime_regular,
+    )
     return document.document_id

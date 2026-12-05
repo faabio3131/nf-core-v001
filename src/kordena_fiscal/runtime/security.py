@@ -103,10 +103,10 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_security_headers)
 
 
-# The delegated IRON A1 upload enforces its own single-origin, credential-less
-# CORS contract (NFCORE_IRON_A1_ALLOWED_ORIGIN) inside the router. The global
+# The delegated A1 upload route enforces its own single-origin, credential-less
+# CORS contract (its configured allowed origin) inside the router. The global
 # credentialed portal CORS policy must neither answer nor widen it.
-IRON_A1_UPLOAD_PATH = "/v1/iron/a1/upload"
+DELEGATED_A1_UPLOAD_PATH = "/v1/iron/a1/upload"
 
 
 class PathScopedCORSMiddleware:
@@ -117,7 +117,7 @@ class PathScopedCORSMiddleware:
         self.cors = CORSMiddleware(app, **cors_options)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope.get("path") == IRON_A1_UPLOAD_PATH:
+        if scope["type"] == "http" and scope.get("path") == DELEGATED_A1_UPLOAD_PATH:
             await self.app(scope, receive, send)
             return
         await self.cors(scope, receive, send)

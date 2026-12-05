@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -30,6 +31,7 @@ from kordena_fiscal.runtime.observability import (
     TraceContext,
 )
 from kordena_fiscal.security.human_identity import HumanIdentityService
+from kordena_fiscal.security.human_mfa import HumanMfaService
 from kordena_fiscal.security.human_recovery import PasswordRecoveryService
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 from kordena_fiscal.web.cakto_checkout import create_cakto_checkout_router
@@ -127,6 +129,10 @@ _OPERATION_PATHS: tuple[tuple[str, str, int, bool], ...] = (
     ("/v1/capabilities/query", "queryCapabilities", 200, False),
     ("/v1/inutilizations", "inutilizeFiscalRange", 202, True),
     ("/v1/issuances", "issueFiscalDocument", 202, True),
+    ("/v1/sales/preparations", "prepareSalesSource", 200, True),
+    ("/v1/fiscal-registry/records/query", "readGovernedFiscalRecord", 200, False),
+    ("/v1/fiscal-registry/records/proposals", "proposeGovernedFiscalRecord", 200, True),
+    ("/v1/sales/governed-preparations", "prepareGovernedSalesSource", 200, True),
     ("/v1/queries", "queryFiscalDocument", 200, False),
     ("/v1/reconciliations", "reconcileFiscalOperation", 200, True),
 )
@@ -257,14 +263,17 @@ def _metric_http_method(method: str) -> str:
 
 def create_app(
     *,
+    public_docs: bool = True,
     security: BridgeSecurityBoundary | None = None,
     executor: BridgeRequestExecutor | None = None,
     human_identity: HumanIdentityService | None = None,
+    human_mfa: HumanMfaService | None = None,
     human_login_completed: Callable[[str, datetime], None] | None = None,
     password_recovery: PasswordRecoveryService | None = None,
     password_reset_delivery: PasswordResetDelivery | None = None,
     password_reset_completed: Callable[[str, datetime], None] | None = None,
     portal_executor: HumanPortalExecutor | None = None,
+    accounting_dossier_available: bool = False,
     certificate_vault: EncryptedA1Vault | None = None,
     iron_a1_database: PostgresFiscalDatabase | None = None,
     iron_a1_allowed_origin: str | None = None,
@@ -283,6 +292,8 @@ def create_app(
     cognitive_router: APIRouter | None = None,
     command_commercial_router: APIRouter | None = None,
     command_operational_usage_router: APIRouter | None = None,
+    fiscal_registry_router: APIRouter | None = None,
+    fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
 ) -> FastAPI:
     """Create the web adapter without granting fiscal authority by default."""
 
@@ -290,6 +301,9 @@ def create_app(
         title="FM NFCORE Bridge API",
         version="1.0.0",
         description="Web-first HTTP adapter for FM NFCORE fiscal infrastructure.",
+        docs_url="/docs" if public_docs else None,
+        redoc_url="/redoc" if public_docs else None,
+        openapi_url="/openapi.json" if public_docs else None,
     )
 
     http_metrics = runtime_metrics if runtime_metrics is not None else MetricsRegistry()
@@ -383,11 +397,15 @@ def create_app(
         context_from_request=lambda request: _context(request, idempotency_required=False),
     ))
 
+    if fiscal_registry_router is not None:
+        app.include_router(fiscal_registry_router)
+
     if human_identity is not None:
         app.include_router(
             create_human_auth_router(
                 human_identity,
                 on_login=human_login_completed,
+                mfa=human_mfa,
             )
         )
         platform_surfaces = tuple(
@@ -410,7 +428,10 @@ def create_app(
                 human_identity,
                 portal_executor,
                 platform_surfaces=platform_surfaces,
+                accounting_dossier_available=accounting_dossier_available,
+                fiscal_registry_unit_enabled=fiscal_registry_unit_enabled,
                 certificate_vault=certificate_vault,
+                mfa=human_mfa,
             )
         )
         if pricing_administration is not None:
@@ -488,7 +509,7 @@ def create_app(
         operation_id: str,
         success_status: int,
         idempotency_required: bool,
-    ) -> Callable[[Request, dict[str, Any]], Awaitable[JSONResponse]]:
+    ) -> Callable[..., Awaitable[JSONResponse]]:
         async def endpoint(
             request: Request,
             payload: Annotated[dict[str, Any], Body()],
@@ -515,6 +536,50 @@ def create_app(
                 headers={"X-Correlation-Id": authorized.correlation_id},
             )
 
+        if operation_id in {
+            "readGovernedFiscalRecord", "proposeGovernedFiscalRecord",
+            "prepareGovernedSalesSource",
+        }:
+            async def governed_endpoint(request: Request) -> JSONResponse:
+                from kordena_fiscal.runtime.sale_facts import _unique
+                from kordena_fiscal.runtime.sales_governance import MAX_CONTENT
+
+                context = _context(request, idempotency_required=idempotency_required)
+                if security is None or executor is None:
+                    raise HttpContractError(
+                        503, "RUNTIME_NOT_READY", "Bridge dependencies unavailable",
+                        context.correlation_id,
+                    )
+                authorized = security.authorize(operation_id=operation_id, context=context)
+                raw = bytearray()
+                async for chunk in request.stream():
+                    raw.extend(chunk)
+                    if len(raw) > MAX_CONTENT:
+                        raise HttpContractError(
+                            413, "FISCAL_GOVERNANCE_TOO_LARGE", "Request exceeds limit",
+                            context.correlation_id,
+                        )
+                try:
+                    payload = json.loads(raw, object_pairs_hook=_unique)
+                    if not isinstance(payload, dict):
+                        raise ValueError("invalid object")
+                except (ValueError, TypeError, RecursionError) as exc:
+                    raise HttpContractError(
+                        400, "FISCAL_GOVERNANCE_INVALID", "Invalid fiscal request",
+                        context.correlation_id,
+                    ) from exc
+                result = executor.execute(
+                    operation_id=operation_id, authorized=authorized, payload=payload,
+                    idempotency_key=context.idempotency_key,
+                )
+                return JSONResponse(
+                    status_code=result.status_code or success_status, content=dict(result.body),
+                    headers={"X-Correlation-Id": authorized.correlation_id,
+                             "Cache-Control": "no-store"},
+                )
+
+            governed_endpoint.__name__ = operation_id
+            return governed_endpoint
         endpoint.__name__ = operation_id
         return endpoint
 

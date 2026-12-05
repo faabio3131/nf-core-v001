@@ -11,9 +11,9 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Annotated, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Annotated, Any, Protocol, runtime_checkable
 from uuid import uuid4
 
 from fastapi import APIRouter, Body, HTTPException, Request, status
@@ -29,9 +29,15 @@ from kordena_fiscal.security.human_identity import (
     HumanIdentityService,
     PortalPermission,
 )
-from kordena_fiscal.signing.contracts import FiscalSigningError
+from kordena_fiscal.signing.contracts import (
+    FiscalSigningError,
+    InvalidCertificateMaterialError,
+)
 from kordena_fiscal.vault.encrypted_a1 import A1VaultUnavailable, EncryptedA1Vault
 from kordena_fiscal.web.human_auth import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE
+
+if TYPE_CHECKING:
+    from kordena_fiscal.security.human_mfa import HumanMfaService
 
 
 @runtime_checkable
@@ -95,15 +101,54 @@ _OPERATION_PERMISSIONS: dict[str, PortalPermission] = {
     "configureIntegrations": PortalPermission.INTEGRATION_MANAGE,
     "configureSettings": PortalPermission.CONFIGURATION_WRITE,
     "registerFiscalProfile": PortalPermission.CONFIGURATION_WRITE,
+    "declareFederalRegime": PortalPermission.CONFIGURATION_WRITE,
+    "changeFiscalProfileCrt": PortalPermission.CONFIGURATION_WRITE,
+    "prepareExtremaNfse": PortalPermission.CONFIGURATION_WRITE,
+    "prepareNativeNfse": PortalPermission.DOCUMENT_ISSUE,
+    "reviewNativeSale": PortalPermission.DOCUMENT_ISSUE,
+    "prepareNativeSale": PortalPermission.DOCUMENT_ISSUE,
     "createUser": PortalPermission.USER_MANAGE,
     "updateUser": PortalPermission.USER_MANAGE,
     "issueFiscalDocument": PortalPermission.DOCUMENT_ISSUE,
     "queryFiscalDocument": PortalPermission.DOCUMENT_QUERY,
     "queryArchiveReference": PortalPermission.DOCUMENT_QUERY,
     "cancelFiscalDocument": PortalPermission.DOCUMENT_CANCEL,
+    "cancelExtremaNfse": PortalPermission.DOCUMENT_CANCEL,
+    "cancelCajamarNfse": PortalPermission.DOCUMENT_CANCEL,
+    "cancelOsascoNfse": PortalPermission.DOCUMENT_CANCEL,
+    "cancelBarueriNfse": PortalPermission.DOCUMENT_CANCEL,
+    "substituteBarueriNfse": PortalPermission.DOCUMENT_CANCEL,
+    "reconcileBarueriNfseCancellation": PortalPermission.RECONCILIATION_EXECUTE,
+    "cancelJundiaiNfse": PortalPermission.DOCUMENT_CANCEL,
+    "cancelGuarulhosNfse": PortalPermission.DOCUMENT_CANCEL,
+    "substituteJundiaiNfse": PortalPermission.DOCUMENT_CANCEL,
+    "substituteGuarulhosNfse": PortalPermission.DOCUMENT_CANCEL,
+    "cancelSantanaNfse": PortalPermission.DOCUMENT_CANCEL,
+    "cancelNationalNfse": PortalPermission.DOCUMENT_CANCEL,
+    "inspectCajamarNfseCancellation": PortalPermission.RECONCILIATION_EXECUTE,
+    "reconcileNationalNfseCancellation": PortalPermission.RECONCILIATION_EXECUTE,
+    "substituteSantanaNfse": PortalPermission.DOCUMENT_CANCEL,
+    "reconcileSantanaNfseCancellation": PortalPermission.RECONCILIATION_EXECUTE,
+    "reconcileSantanaNfseSubstitution": PortalPermission.RECONCILIATION_EXECUTE,
+    "reconcileJundiaiNfseCancellation": PortalPermission.RECONCILIATION_EXECUTE,
+    "reconcileGuarulhosNfseCancellation": PortalPermission.RECONCILIATION_EXECUTE,
+    "substituteOsascoNfse": PortalPermission.DOCUMENT_CANCEL,
+    "substituteExtremaNfse": PortalPermission.DOCUMENT_CANCEL,
+    "reviewCajamarSubstitution": PortalPermission.DOCUMENT_CANCEL,
     "inutilizeFiscalRange": PortalPermission.DOCUMENT_INUTILIZE,
     "reconcileFiscalOperation": PortalPermission.RECONCILIATION_EXECUTE,
 }
+
+# Approved step-up list: A1, regime/CRT, users (role changes). The A1 upload and
+# the production egress decision have their own routes and are checked there.
+STEP_UP_OPERATIONS = frozenset({
+    "configureCertificates",
+    "registerFiscalProfile",
+    "declareFederalRegime",
+    "changeFiscalProfileCrt",
+    "createUser",
+    "updateUser",
+})
 
 _IDEMPOTENT_MUTATIONS = {
     "onboardUnit",
@@ -113,10 +158,36 @@ _IDEMPOTENT_MUTATIONS = {
     "configureIntegrations",
     "configureSettings",
     "registerFiscalProfile",
+    "declareFederalRegime",
+    "changeFiscalProfileCrt",
+    "prepareExtremaNfse",
+    "prepareNativeNfse",
+    "prepareNativeSale",
     "createUser",
     "updateUser",
     "issueFiscalDocument",
     "cancelFiscalDocument",
+    "cancelExtremaNfse",
+    "cancelCajamarNfse",
+    "cancelOsascoNfse",
+    "cancelBarueriNfse",
+    "substituteBarueriNfse",
+    "reconcileBarueriNfseCancellation",
+    "cancelJundiaiNfse",
+    "cancelGuarulhosNfse",
+    "substituteJundiaiNfse",
+    "substituteGuarulhosNfse",
+    "cancelSantanaNfse",
+    "cancelNationalNfse",
+    "reconcileNationalNfseCancellation",
+    "inspectCajamarNfseCancellation",
+    "substituteSantanaNfse",
+    "reconcileSantanaNfseCancellation",
+    "reconcileSantanaNfseSubstitution",
+    "reconcileJundiaiNfseCancellation",
+    "reconcileGuarulhosNfseCancellation",
+    "substituteOsascoNfse",
+    "substituteExtremaNfse",
     "inutilizeFiscalRange",
     "reconcileFiscalOperation",
 }
@@ -259,12 +330,32 @@ def create_portal_router(
     executor: HumanPortalExecutor | None,
     *,
     platform_surfaces: tuple[str, ...] = (),
+    accounting_dossier_available: bool = False,
+    fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
     certificate_vault: EncryptedA1Vault | None = None,
+    mfa: HumanMfaService | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal", tags=["human-portal"])
 
     def authority(request: Request) -> AuthenticatedHuman:
-        return _authenticated(request, identity, now=datetime.now(UTC))
+        auth = _authenticated(request, identity, now=datetime.now(UTC))
+        if (
+            mfa is not None and mfa.required_for(auth.account)
+            and not mfa.is_enrolled(auth.account.account_id)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"code": "MFA_ENROLLMENT_REQUIRED",
+                        "message": "Ative o app autenticador para continuar"},
+            )
+        return auth
+
+    def step_up(auth: AuthenticatedHuman) -> None:
+        if mfa is not None and not mfa.has_recent_step_up(auth.session_id, datetime.now(UTC)):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"code": "STEP_UP_REQUIRED", "message": "Confirme o código do app"},
+            )
 
     def require_executor() -> HumanPortalExecutor:
         if executor is None:
@@ -277,10 +368,59 @@ def create_portal_router(
             )
         return executor
 
+    @router.get("/certificates/a1/status")
+    def inspect_a1(
+        request: Request,
+        response: Response,
+        unit_id: str,
+        issuer_cnpj: str,
+        environment: FiscalEnvironment = FiscalEnvironment.HOMOLOGATION,
+    ) -> dict[str, str]:
+        """Confirm current vault readback for the authenticated fiscal scope.
+
+        The endpoint never sends PKCS#12 bytes, password, storage path or
+        decryption key to the browser. No mutation or fiscal operation occurs.
+        """
+        auth = authority(request)
+        _authorized(auth, PortalPermission.CERTIFICATE_MANAGE, unit_id=unit_id)
+        response.headers["Cache-Control"] = "no-store"
+        if environment is not FiscalEnvironment.HOMOLOGATION:
+            raise HTTPException(
+                status_code=400, detail={"code": "A1_STATUS_HOMOLOGATION_ONLY"}
+            )
+        if certificate_vault is None:
+            raise HTTPException(
+                status_code=503, detail={"code": "A1_VAULT_UNAVAILABLE"}
+            )
+        scope = ExecutionScope(
+            tenant_id=auth.tenant_id, unit_id=unit_id,
+            environment=environment, correlation_id=uuid4().hex,
+            host_namespace="fm-nfcore",
+        )
+        try:
+            evidence = certificate_vault.inspect(
+                scope=scope, issuer_cnpj=issuer_cnpj,
+            )
+        except (A1VaultUnavailable, FiscalValidationError, InvalidCertificateMaterialError):
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "A1_STATUS_UNVERIFIABLE",
+                        "message": "Não foi possível confirmar a leitura do certificado"},
+            ) from None
+        if evidence is None:
+            return {"status": "absent"}
+        return {
+            "status": "stored",
+            "issuer_cnpj": evidence.issuer_cnpj,
+            "expires_at": evidence.expires_at.isoformat(),
+            "fingerprint_sha256": evidence.certificate_fingerprint_sha256,
+        }
+
     @router.post("/certificates/a1")
     async def upload_a1(request: Request) -> dict[str, str]:
         auth = authority(request)
         _csrf(request, identity, auth)
+        step_up(auth)
         if certificate_vault is None:
             raise HTTPException(
                 status_code=503,
@@ -327,6 +467,7 @@ def create_portal_router(
             evidence = certificate_vault.provision(
                 scope=scope, issuer_cnpj=issuer_cnpj,
                 pkcs12_bytes=certificate, password=password,
+                actor=auth.account.account_id,
             )
         except FiscalSigningError as exc:
             # Preflight failures are not FiscalValidationError; they used to escape as HTTP 500.
@@ -363,7 +504,7 @@ def create_portal_router(
         """Serve immutable fiscal files to the same authorized human session."""
         auth = authority(request)
         _authorized(auth, PortalPermission.DOCUMENT_QUERY, unit_id=unit_id)
-        if kind not in {"authorized_xml", "danfe"}:
+        if kind not in {"authorized_xml", "danfe", "auxiliary_pdf"}:
             raise HTTPException(400, detail={"code": "FISCAL_ARTIFACT_KIND_INVALID"})
         if not 1 <= len(document_reference) <= 256:
             raise HTTPException(400, detail={"code": "FISCAL_ARTIFACT_REFERENCE_INVALID"})
@@ -391,6 +532,10 @@ def create_portal_router(
         auth = authority(request)
         _authorized(auth, PortalPermission.PORTAL_READ)
         projection = dict(require_executor().snapshot(authority=auth))
+        # Informational only. The service still authenticates every operation.
+        projection["accounting_dossier_available"] = (
+            accounting_dossier_available and auth.account.role.value == "accountant"
+        )
         available = projection.get("available_surfaces")
         if isinstance(available, (list, tuple)):
             normalized = [
@@ -405,6 +550,30 @@ def create_portal_router(
                 for platform_surface in platform_surfaces:
                     if platform_surface not in normalized:
                         normalized.append(platform_surface)
+            registry_units: list[str] = []
+            authorized_units = projection.get("authorized_units")
+            if (
+                fiscal_registry_unit_enabled is not None
+                and isinstance(authorized_units, list)
+                and (
+                    PortalPermission.CONFIGURATION_WRITE in auth.permissions
+                    or (auth.account.role.value == "accountant"
+                        and auth.account.unit_ids is not None)
+                )
+            ):
+                for item in authorized_units:
+                    if not isinstance(item, dict):
+                        continue
+                    unit_id = item.get("unit_id")
+                    if (
+                        isinstance(unit_id, str)
+                        and (auth.account.unit_ids is None or unit_id in auth.account.unit_ids)
+                        and fiscal_registry_unit_enabled(auth.tenant_id, unit_id)
+                    ):
+                        registry_units.append(unit_id)
+                if registry_units and "fiscal-registry" not in normalized:
+                    normalized.append("fiscal-registry")
+            projection["fiscal_registry_units"] = sorted(set(registry_units))
             projection["available_surfaces"] = normalized
         _safe_payload(projection)
         unit_ids = sorted(auth.account.unit_ids) if auth.account.unit_ids is not None else None
@@ -538,6 +707,8 @@ def create_portal_router(
             )
         _authorized(auth, permission, unit_id=unit_id)
         _csrf(request, identity, auth)
+        if operation_id in STEP_UP_OPERATIONS:
+            step_up(auth)
         idempotency_key = request.headers.get("Idempotency-Key")
         if operation_id in _IDEMPOTENT_MUTATIONS and not (idempotency_key or "").strip():
             raise HTTPException(
@@ -598,6 +769,7 @@ def create_portal_router(
         if not auth.account.platform_admin:
             raise HTTPException(403, detail={"code": "EGRESS_FORBIDDEN"})
         _csrf(request, identity, auth)
+        step_up(auth)
         _reject_browser_authority(payload)
         if set(payload) - {"url", "expires_at", "expected_version"}:
             raise HTTPException(400, detail={"code": "INVALID_EGRESS_DECISION"})
