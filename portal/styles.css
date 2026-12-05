@@ -443,10 +443,10 @@ button.danger { background: rgba(128, 34, 55, .38); color: #ffdbe1; border-color
 .badge.danger { background: rgba(251,113,133,.08); color: #ff9cac; border-color: rgba(251,113,133,.22); }
 .badge.neutral { background: rgba(145,168,191,.08); color: #b8cadb; border-color: rgba(145,168,191,.18); }
 
-.grid-list { display: grid; gap: 8px; }
+.grid-list { display: grid; gap: 8px; container-type: inline-size; }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(120px, .65fr) auto;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, .8fr);
   gap: 14px;
   align-items: center;
   padding: 13px 14px;
@@ -455,7 +455,18 @@ button.danger { background: rgba(128, 34, 55, .38); color: #ffdbe1; border-color
   background: rgba(8, 18, 31, .44);
 }
 .row:hover { border-color: rgba(37,99,255,.30); background: rgba(12,31,54,.66); }
-.row strong, .row span { min-width: 0; overflow-wrap: anywhere; }
+.row strong, .row span { min-width: 0; overflow-wrap: break-word; word-break: normal; }
+.row .badge { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: break-word; justify-self: start; }
+.row.projection-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.projection-value { white-space: normal; }
+.plan-prices { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
+.plan-price-option { min-width: 0; padding: 12px; border: 1px solid var(--line-soft); border-radius: 9px; }
+@container (max-width: 560px) {
+  .row, .row.projection-row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+}
+@media (max-width: 620px) {
+  .row.projection-row { grid-template-columns: minmax(0, 1fr); }
+}
 .row strong { color: #e9f1f8; font-size: 13px; }
 .state { font-size: 11px; color: var(--muted); }
 
@@ -1002,6 +1013,10 @@ html[data-theme="light"] .rtc-status { color: #153453; }
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-md);
 }
+.bling-operations-queue:empty,
+.bling-operations-jobs:empty,
+.bling-provider-recovery:empty,
+.bling-operations > p:empty { display: none; }
 .bling-operation-row {
   display: flex;
   align-items: center;
