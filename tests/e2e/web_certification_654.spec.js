@@ -150,7 +150,7 @@ for (const [width,height] of [[1920,1080],[1366,768],[768,1024],[390,844]]) {
       await expect(card).toContainText(price.price_id);
       await expect(card).not.toContainText("published_pricing_catalog");
       await expect(card).not.toContainText("nfcore-total-feature-parity");
-      await expect(card.locator("dt")).not.toContainText(/^(plan id|edition id|price id|currency|cadence|base amount|per document amount|setup amount|current|catalog version|source)$/);
+      await expect(card.locator("dt").filter({hasText:/^(plan id|edition id|price id|currency|cadence|base amount|per document amount|setup amount|current|catalog version|source)$/})).toHaveCount(0);
       await card.locator("summary").click();
     }
     await geometry(page);

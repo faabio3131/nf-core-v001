@@ -4020,7 +4020,7 @@ async function renderSurface(viewId) {
     if (["billing", "plans", "usage"].includes(viewId)) {
       const notice = document.createElement("p");
       notice.className = "empty-state";
-      notice.textContent = "Estado lido das autoridades comerciais canônicas do NFCore. Gateways externos permanecem adaptadores e não definem assinatura, plano, direitos de acesso ou uso.";
+      notice.textContent = "Estado lido das autoridades comerciais canônicas do NFCore. Provedores externos permanecem adaptadores e não definem assinatura, plano, direitos de acesso ou uso.";
       article.append(notice);
     }
     if (configurationViews.has(viewId)) {
