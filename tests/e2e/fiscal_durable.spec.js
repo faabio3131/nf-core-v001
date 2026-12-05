@@ -21,8 +21,16 @@ test("five fiscal views show durable authorized state and explicit capability bl
     await expect(page.locator("#workspace")).not.toContainText("LEGACY-UNSCOPED");
   }
   await page.getByRole("button", {name: "Capacidades", exact: true}).click();
-  await expect(page.locator("#workspace")).toContainText("CAPABILITY_AUTHORITY_NOT_CONFIGURED");
+  // Preserve the exact backend denial contract while requiring a localized UI.
+  const capabilityResponse = await page.request.get(`${origin}/v1/portal/surfaces/capabilities?unit_id=unit-a&environment=homologation`);
+  expect(capabilityResponse.ok()).toBe(true);
+  const capabilityRows = (await capabilityResponse.json()).rows;
+  expect(capabilityRows.length).toBeGreaterThan(0);
+  expect(capabilityRows.every((row) => row.status === "blocked" && row.code === "CAPABILITY_AUTHORITY_NOT_CONFIGURED")).toBe(true);
+  await expect(page.locator("#workspace")).toContainText("Autoridade de capacidades não configurada");
+  await expect(page.locator("#workspace")).not.toContainText("CAPABILITY_AUTHORITY_NOT_CONFIGURED");
   await expect(page.locator("#workspace")).not.toContainText("HOMOLOGATION_READY");
+  await expect(page.locator("#workspace")).not.toContainText("Pronto para homologação");
 });
 
 test("owner can select a permitted unit while operator cannot request another unit", async ({page}) => {
