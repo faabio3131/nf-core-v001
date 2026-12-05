@@ -2137,6 +2137,15 @@ function fieldLabel(key) {
     support_delivery: "Canal de atendimento", production: "Produção", document_id: "Documento",
     document_reference: "Referência do documento", readiness: "Prontidão", state: "Estado", code: "Código",
     version: "Versão", operational_verification: "Verificação operacional", reference_id: "Referência",
+    accounting_dossier_available: "Dossiê contábil disponível", fiscal_registry_units: "Unidades com cadastro fiscal",
+    production_state: "Estado da produção", tenant_id: "Identificador da organização", surface: "Área",
+    document_kind: "Tipo de documento", capability_version: "Versão da capacidade", actions: "Ações declaradas",
+    effective_from: "Vigente a partir de", effective_to: "Vigente até", metric_id: "Indicador de uso",
+    used: "Utilizado", limit: "Limite", remaining: "Saldo", period_start: "Início do período", period_end: "Fim do período",
+    entitlement_ids: "Direitos de acesso", subscription_id: "Assinatura", plan_id: "Plano",
+    edition_id: "Edição", price_id: "Identificador do preço", currency: "Moeda", cadence: "Periodicidade",
+    base_amount: "Valor da assinatura", per_document_amount: "Valor por documento", setup_amount: "Taxa de implantação",
+    current: "Plano atual", catalog_version: "Versão do catálogo", source: "Fonte",
   };
   return labels[/** @type {keyof typeof labels} */ (key)] || key.replaceAll("_", " ");
 }
@@ -2160,6 +2169,41 @@ const termLabels = {
   ready: "Pronto", approved: "Aprovado", pending: "Pendente", failed: "Falhou", active: "Ativo", disabled: "Desabilitado",
   registered: "Registrado", registrado: "Registrado", configured: "Configurado", not_configured: "Não configurado",
   enabled: "Habilitado", true: "Sim", false: "Não",
+  basic_setup_complete: "Configuração básica concluída", commercial_provisioning_required: "Provisionamento comercial necessário",
+  restricted: "Restrito", onboarding: "Configuração inicial", onboarded: "Cadastrada",
+  querycapabilities: "Consultar capacidades", cancelnationalnfse: "Cancelar NFS-e nacional",
+  reconcilenationalnfsecancellation: "Conciliar cancelamento de NFS-e nacional",
+  reviewcajamarsubstitution: "Revisar substituição de NFS-e de Cajamar",
+  cancelextremanfse: "Cancelar NFS-e de Extrema", cancelcajamarnfse: "Cancelar NFS-e de Cajamar",
+  cancelosasconfse: "Cancelar NFS-e de Osasco", cancelbaruerinfse: "Cancelar NFS-e de Barueri",
+  canceljundiainfse: "Cancelar NFS-e de Jundiaí", cancelguarulhosnfse: "Cancelar NFS-e de Guarulhos",
+  cancelsantananfse: "Cancelar NFS-e de Santana de Parnaíba",
+  substituteosasconfse: "Substituir NFS-e de Osasco", substitutebaruerinfse: "Substituir NFS-e de Barueri",
+  substitutejundiainfse: "Substituir NFS-e de Jundiaí", substituteguarulhosnfse: "Substituir NFS-e de Guarulhos",
+  substitutesantananfse: "Substituir NFS-e de Santana de Parnaíba", substituteextremanfse: "Substituir NFS-e de Extrema",
+  inspectcajamarnfsecancellation: "Consultar cancelamento de NFS-e de Cajamar",
+  reconcilesantananfsecancellation: "Conciliar cancelamento de NFS-e de Santana de Parnaíba",
+  reconcilesantananfsesubstitution: "Conciliar substituição de NFS-e de Santana de Parnaíba",
+  reconcilejundiainfsecancellation: "Conciliar cancelamento de NFS-e de Jundiaí",
+  reconcileguarulhosnfsecancellation: "Conciliar cancelamento de NFS-e de Guarulhos",
+  reconcilebaruerinfsecancellation: "Conciliar cancelamento de NFS-e de Barueri",
+  preparesalessource: "Preparar origem da venda", readgovernedfiscalrecord: "Consultar cadastro fiscal governado",
+  proposegovernedfiscalrecord: "Propor cadastro fiscal governado",
+  capability_authority_not_configured: "Autoridade de capacidades não configurada",
+  capability_or_profile_not_configured: "Capacidade ou perfil fiscal não configurado",
+  capability_not_declared: "Capacidade não declarada", contract_only: "Somente contrato",
+  declared: "Declarada", not_declared: "Não declarada", blocked: "Bloqueado",
+  homologation_ready: "Pronto para homologação", production_approved: "Produção aprovada",
+  nfe: "NF-e", nfce: "NFC-e", nfse: "NFS-e", query: "Consulta", authorize: "Autorização",
+  cancel: "Cancelamento", inutilize: "Inutilização", reconcile: "Conciliação", issue: "Emissão",
+  "cognitive.input_tokens": "Tokens de entrada da IA", "cognitive.output_tokens": "Tokens de saída da IA",
+  "cognitive.requests": "Solicitações à IA", documents: "Documentos",
+  within_quota: "Dentro da cota", quota_reached: "Cota atingida", unmetered: "Sem limite definido",
+  operational_evidence_required: "Evidência operacional necessária", support_configuration: "Configuração de suporte",
+  configured_internal: "Configurado internamente", not_authorized_by_portal: "Não autorizado pelo Portal",
+  monthly: "Mensal", quarterly: "Trimestral", semiannual: "Semestral", annual: "Anual", one_time: "Pagamento único",
+  "nfcore-total-feature-parity": "Paridade integral de funcionalidades",
+  canonical_subscription: "Assinatura canônica", published_pricing_catalog: "Catálogo de preços publicado",
 };
 
 /** @param {unknown} value @returns {string} */
@@ -2208,11 +2252,59 @@ function rowElement(row) {
   return wrapper;
 }
 
+/** Present projection fields by their semantic label, never by positional values.
+ * @param {string} key @param {unknown} value */
+function projectionFieldRow(key, value) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "row projection-row";
+  const label = document.createElement("strong"); label.textContent = fieldLabel(key);
+  const field = document.createElement("span");
+  field.className = typeof value === "boolean" || /(^|_)(state|status|readiness)$/.test(key)
+    ? `badge ${tone(value)}` : "state projection-value";
+  field.textContent = friendlyValue(value);
+  wrapper.append(label, field);
+  return wrapper;
+}
+
+/** Format the exact canonical decimal string for display, without recalculation.
+ * @param {unknown} value @param {unknown} currency */
+function planAmountLabel(value, currency) {
+  if (typeof value !== "string" || !/^\d+\.\d{2}$/.test(value)) return shown(value);
+  const [whole, fraction] = value.split(".");
+  const amount = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + fraction;
+  return currency === "BRL" ? "R$ " + amount : `${shown(currency)} ${amount}`;
+}
+
+/** One card per canonical price, including monthly and annual options.
+ * Presentation only: never group, drop or recalculate subscription options.
+ * @param {Record<string, unknown>} row */
+function planPriceRow(row) {
+  const planNames = /** @type {Record<string,string>} */ ({
+    starter: "Starter", pro: "Pro", business: "Business", enterprise: "Enterprise",
+  });
+  const displayName = row.display_name || planNames[text(row.plan_id)] || row.plan_id;
+  const amount = planAmountLabel(row.base_amount, row.currency);
+  const card = rowElement({item: displayName, context: amount, status: row.cadence});
+  card.classList.add("plan-card");
+  card.dataset.planId = text(row.plan_id);
+  card.dataset.priceId = text(row.price_id);
+  card.dataset.editionId = text(row.edition_id);
+  // Keep technical identifiers intact; localize the business-facing projection only.
+  const display = {...row,
+    plan_id: planNames[text(row.plan_id)] || row.plan_id,
+    currency: row.currency === "BRL" ? "Real brasileiro (R$)" : row.currency,
+    base_amount: amount,
+    per_document_amount: planAmountLabel(row.per_document_amount, row.currency),
+    setup_amount: planAmountLabel(row.setup_amount, row.currency),
+  };
+  return appendRecordDetails(card, display);
+}
+
 /** @param {Record<string, unknown>} row */
 function fiscalRowElement(row) {
   const primary = row.document_id || row.document_reference || row.source_id || row.entry_id || row.reference_id || row.binding_id || row.destination_id || row.module_id || row.policy_id || row.document_kind || "Registro";
-  const state = row.readiness || row.state || row.status || row.kind || "registrado";
-  const display = {registro: primary, escopo: `${text(row.unit_id)} · ${text(row.environment)} · ${text(row.record_type || row.code || "capability")}`, state};
+  const state = row.status === "not_declared" ? row.status : row.readiness || row.state || row.status || row.kind || "registrado";
+  const display = {registro: primary, escopo: `${text(row.unit_id)} · ${shown(row.environment)} · ${shown(row.record_type || row.code || "capability")}`, state};
   const wrapper = appendRecordDetails(rowElement(display), row);
   // Render artifact actions only when this authorized scope actually contains
   // an immutable PDF or XML entry. An issuance attempt is not an authorized note.
@@ -2305,7 +2397,7 @@ function renderOverview() {
     empty.textContent = "A API não retornou projeções operacionais para este escopo.";
     grid.append(empty);
   } else {
-    for (const [key, value] of visible) grid.append(rowElement({ item: fieldLabel(key), value, status: value }));
+    for (const [key, value] of visible) grid.append(projectionFieldRow(key, value));
   }
   article.append(grid);
 
@@ -2704,7 +2796,7 @@ async function renderCheckoutAdmin() {
     planLabel.append(planInput);
 
     const entitlementLabel = document.createElement("label");
-    entitlementLabel.textContent = "Entitlements (separados por vírgula)";
+    entitlementLabel.textContent = "Direitos de acesso (separados por vírgula)";
     const entitlementInput = document.createElement("input");
     entitlementInput.required = true;
     entitlementInput.autocomplete = "off";
@@ -2940,7 +3032,14 @@ function appendCustomerConfiguration(article, viewId, rows) {
       || !configured.includes(spec.operation) || !selectedFiscalUnit) return;
   const form = document.createElement("form"); form.id = "customer-configuration-form";
   const intro = document.createElement("p");
-  intro.textContent = "Alteração governada neste escopo. Informe a versão atual (0 para cadastro novo). Cadastro não comprova material secreto resolvido, entrega ou homologação. Webhook alterado aguarda nova aprovação da plataforma.";
+  const contextHelp = /** @type {Record<string,string>} */ ({
+    certificates: "Cadastre somente a referência governada do certificado ou credencial.",
+    providers: "O vínculo do provedor permanece sujeito à configuração e aos gates fiscais vigentes.",
+    webhooks: "Webhook alterado aguarda nova aprovação da plataforma.",
+    integrations: "O módulo de integração permanece sujeito à configuração e às permissões vigentes.",
+    settings: "A política de configuração permanece sujeita aos controles vigentes.",
+  });
+  intro.textContent = "Alteração governada neste escopo. Informe a versão atual (0 para cadastro novo). Cadastro não comprova material secreto resolvido, entrega ou homologação. " + (contextHelp[viewId] || "");
   form.append(intro);
   const revision = configurationInput(form, "expected_version", "Versão atual", "number");
   revision.min = "0"; revision.step = "1"; revision.value = "0";
@@ -3881,6 +3980,14 @@ async function renderSurface(viewId) {
       empty.className = "empty-state";
       empty.textContent = scopedViews.has(viewId) ? "Nenhum registro nesta página do escopo autorizado." : "Nenhum registro disponível neste escopo autorizado.";
       grid.append(empty);
+    } else if (viewId === "plans") {
+      for (const row of rows) grid.append(planPriceRow(row));
+    } else if (viewId === "onboarding") {
+      for (const row of rows) {
+        for (const [key, value] of Object.entries(row)) {
+          if (key !== "available_surfaces") grid.append(projectionFieldRow(key, value));
+        }
+      }
     } else {
       for (const row of rows) {
         const entry = scopedViews.has(viewId) || viewId === "support"
@@ -3913,13 +4020,14 @@ async function renderSurface(viewId) {
     if (["billing", "plans", "usage"].includes(viewId)) {
       const notice = document.createElement("p");
       notice.className = "empty-state";
-      notice.textContent = "Estado lido das autoridades comerciais canônicas do NFCore. Gateways externos permanecem adaptadores e não definem assinatura, plano, entitlement ou uso.";
+      notice.textContent = "Estado lido das autoridades comerciais canônicas do NFCore. Provedores externos permanecem adaptadores e não definem assinatura, plano, direitos de acesso ou uso.";
       article.append(notice);
     }
     if (configurationViews.has(viewId)) {
       const notice = document.createElement("p");
       notice.className = "form-error";
-      notice.textContent = "Referência cadastrada não comprova segredo resolvido, entrega, homologação ou produção. Webhooks exigem aprovação vigente da plataforma.";
+      notice.textContent = "Referência cadastrada não comprova segredo resolvido, entrega, homologação ou produção."
+        + (viewId === "webhooks" ? " Webhooks exigem aprovação vigente da plataforma." : "");
       appendCustomerConfiguration(article, viewId, rows);
       if (viewId === "certificates") appendA1UploadForm(article);
       if (viewId === "integrations") appendBlingReview(article);
@@ -3995,6 +4103,7 @@ function appendBlingOperationsPanel(article, onReview) {
   const heading = document.createElement("h3"); heading.textContent = "Centro de Operações Bling";
   const summary = document.createElement("p"); summary.className = "empty-state";
   summary.textContent = "Consultando instalações da unidade autorizada...";
+  summary.setAttribute("role", "status");
   const setup = document.createElement("div"); setup.className = "bling-setup";
   const setupTitle = document.createElement("h4");
   setupTitle.textContent = "Conectar empresa Bling";
@@ -4066,6 +4175,14 @@ function appendBlingOperationsPanel(article, onReview) {
   let connected = false;
   const canMutate = bootstrapState?.permissions?.includes("document.issue") === true;
 
+  // Invalidate outstanding queue reads and remove stale or empty operational panels.
+  function clearOperationalProjection() {
+    generation++; active = ""; connected = false; cursor = null; next = null; providerCursor = null;
+    installation.replaceChildren(); webhookUrl.value = ""; metrics.textContent = "";
+    list.replaceChildren(); jobs.replaceChildren(); provider.replaceChildren();
+    controls.hidden = true; oauthConnect.disabled = true; mappingSave.disabled = true;
+  }
+
   /** @param {HTMLElement} box @param {string} value */
   const notice = (box, value) => {
     box.replaceChildren();
@@ -4097,6 +4214,7 @@ function appendBlingOperationsPanel(article, onReview) {
     const currentGeneration = ++generation;
     const prefix = `/v1/portal/integrations/bling/installations/${encodeURIComponent(active)}`;
     notice(list, "Carregando fila operacional...");
+    jobs.replaceChildren(); metrics.textContent = "";
     try {
       const [page, health, jobPage] = await Promise.all([
         api(`${prefix}/orders?limit=25${current ? `&cursor=${encodeURIComponent(current)}` : ""}`),
@@ -4142,7 +4260,9 @@ function appendBlingOperationsPanel(article, onReview) {
       jobs.replaceChildren();
       const jobTitle = document.createElement("h4"); jobTitle.textContent = "Processamento e falhas";
       jobs.append(jobTitle);
-      for (const job of Array.isArray(jobPage.rows) ? jobPage.rows : []) {
+      const jobRows = Array.isArray(jobPage.rows) ? jobPage.rows : [];
+      if (!jobRows.length) notice(jobs, "Nenhum processamento registrado nesta instalação.");
+      for (const job of jobRows) {
         const line = document.createElement("p");
         line.textContent = `${job.operation} · ${job.status} · tentativas ${job.attempt_count}`;
         jobs.append(line);
@@ -4206,10 +4326,8 @@ function appendBlingOperationsPanel(article, onReview) {
       installation.append(option);
     }
     if (!records.length) {
-      active = ""; connected = false;
+      clearOperationalProjection();
       summary.textContent = "Nenhuma empresa Bling cadastrada. Selecione o vínculo fiscal e cadastre a empresa para conectar.";
-      controls.hidden = true;
-      oauthConnect.disabled = true; mappingSave.disabled = true;
       return;
     }
     controls.hidden = false;
@@ -4328,7 +4446,7 @@ function appendBlingOperationsPanel(article, onReview) {
   const unitId = selectedFiscalUnit || units[0]?.unit_id;
   if (!unitId) {
     summary.textContent = "Selecione uma unidade fiscal autorizada para consultar o Bling.";
-    setup.hidden = true; controls.hidden = true;
+    setup.hidden = true; clearOperationalProjection();
     return;
   }
   void (async () => {
@@ -4360,8 +4478,8 @@ function appendBlingOperationsPanel(article, onReview) {
     try {
       await loadInstallations();
     } catch {
+      clearOperationalProjection();
       summary.textContent = "Painel multi-tenant indisponível. A revisão legada permanece sujeita às permissões e à configuração existentes.";
-      controls.hidden = true;
     }
   })();
 }

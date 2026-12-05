@@ -138,7 +138,7 @@ test("billing plans and usage remain read-only canonical projections", () => {
   assert.match(script, /billing.*Cobrança/);
   assert.match(script, /plans.*Planos/);
   assert.match(script, /autoridades comerciais canônicas do NFCore/);
-  assert.match(script, /Gateways externos permanecem adaptadores/);
+  assert.match(script, /Provedores externos permanecem adaptadores e não definem assinatura, plano, direitos de acesso ou uso/);
   assert.doesNotMatch(script, /updateSubscription|setBillingStatus|recordUsage/);
 });
 
