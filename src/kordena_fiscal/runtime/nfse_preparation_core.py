@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
+from zoneinfo import ZoneInfo
 
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
@@ -102,7 +103,8 @@ class NfseReviewedPolicyPin:
 
     def __post_init__(self) -> None:
         if (
-            not isinstance(self.policy_id, str) or not self.policy_id.strip()
+            not isinstance(self.policy_id, str) or not 1 <= len(self.policy_id) <= 63
+            or self.policy_id != self.policy_id.strip()
             or type(self.version) is not int or self.version < 1
             or not isinstance(self.digest, str)
             or re.fullmatch(r"[a-f0-9]{64}", self.digest) is None
@@ -138,6 +140,26 @@ class NfsePreparationPlan:
         return municipal_original
 
 
+def governed_civil_date(instant: datetime) -> date:
+    """Canonical Brazilian fiscal civil date; never trust the caller's offset as authority."""
+    if not isinstance(instant, datetime) or instant.tzinfo is None or instant.utcoffset() is None:
+        raise FiscalValidationError("Fiscal instant must be timezone-aware")
+    return instant.astimezone(ZoneInfo("America/Sao_Paulo")).date()
+
+
+def governed_service_gross(amount: Decimal) -> Decimal:
+    """Validate exact cents and normalize equivalent BRL amounts before fingerprinting."""
+    if (
+        not isinstance(amount, Decimal) or not amount.is_finite()
+        or not Decimal("0") < amount <= Decimal("999999999.99")
+    ):
+        raise FiscalValidationError("Invalid governed service gross")
+    cents = amount.quantize(Decimal(".01"))
+    if amount != cents:
+        raise FiscalValidationError("Governed service gross requires exact cents")
+    return cents
+
+
 def plan_nfse_preparation(
     app: FiscalApplicationService,
     material: NfsePreparationMaterial,
@@ -153,6 +175,11 @@ def plan_nfse_preparation(
     The historical Portal path supplies explicit human-reviewed amounts and may
     replay prior material. Its ordinary fallback and municipal behavior remain.
     """
+    current_civil_date = governed_civil_date(now)
+    if not isinstance(material, NfsePreparationMaterial) or (
+        required_policy is not None and not isinstance(required_policy, NfseReviewedPolicyPin)
+    ):
+        raise FiscalValidationError("Invalid NFS-e preparation material")
     scope, profile = material.scope, material.issuer
     source, document_id = material.source, material.document_id
     competence, issued_at = material.competence_date, material.issued_at
@@ -269,6 +296,7 @@ def plan_nfse_preparation(
         }, competence, source_type=source.source_type, source_id=source.source_id)
         treatment = policy.treatment if policy is not None else None
     if required_policy is not None:
+        gross = governed_service_gross(gross)
         if (
             policy is None or policy.policy_id != required_policy.policy_id
             or policy.version != required_policy.version or policy.digest != required_policy.digest
@@ -282,11 +310,13 @@ def plan_nfse_preparation(
             or deductions != Decimal("0") or not isinstance(taker_address, FiscalAddress)
             or taker.tax_id is None or profile.tax_regime is TaxRegimeCode.MEI
             or not profile.is_effective_at(now)
-            or competence > now.date()
-            or now.date() < treatment.effective_from
-            or (treatment.effective_to is not None and now.date() >= treatment.effective_to)
+            or issued_at > now or competence > governed_civil_date(issued_at)
+            or competence > current_civil_date
+            or current_civil_date < treatment.effective_from
+            or (treatment.effective_to is not None and current_civil_date >= treatment.effective_to)
         ):
             raise FiscalValidationError("Service treatment outside reviewed ordinary preparation")
+        deductions = Decimal("0.00")
         iss = (gross * Decimal(treatment.iss_rate) / 100).quantize(
             Decimal(".01"), rounding=ROUND_HALF_UP,
         )
