@@ -69,7 +69,7 @@ test("authenticated portal loads governed tenant context and real surface", asyn
   ]);
 
   await page.goto("/");
-  await expect(page.getByText("tenant-e2e · owner")).toBeVisible();
+  await expect(page.getByText("tenant-e2e · Proprietário")).toBeVisible();
   await expect(page.locator("#critical-state-title")).toHaveText("Bloqueado por dependência externa");
   await page.getByRole("button", { name: "Documentos" }).click();
   await expect(page.locator(".grid-list .row strong").filter({hasText: "DOC-E2E-1"})).toBeVisible();
@@ -283,7 +283,7 @@ test("mobile overview does not overflow the viewport", async ({ page, context })
   ]);
 
   await page.goto("/");
-  await expect(page.getByText("nfcore-staging-e2e · owner")).toBeVisible();
+  await expect(page.getByText("nfcore-staging-e2e · Proprietário")).toBeVisible();
 
   const geometry = await page.evaluate(() => {
     const doc = document.documentElement;
@@ -345,7 +345,7 @@ test("mobile overview keeps premium header compact", async ({ page, context }) =
   ]);
 
   await page.goto("/");
-  await expect(page.getByText("nfcore-staging-e2e · owner")).toBeVisible();
+  await expect(page.getByText("nfcore-staging-e2e · Proprietário")).toBeVisible();
 
   const geometry = await page.evaluate(() => {
     const sidebar = document.querySelector(".sidebar");
@@ -384,7 +384,7 @@ test("mobile overview keeps premium header compact", async ({ page, context }) =
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(391);
   }
   await page.setViewportSize({ width: 320, height: 844 });
-  await expect(page.locator("#authority-context")).toHaveText("nfcore-staging-e2e · owner");
+  await expect(page.locator("#authority-context")).toHaveText("nfcore-staging-e2e · Proprietário");
   for (const id of ["authority-context", "theme-toggle", "security-action", "logout-action"]) {
     const element = page.locator("#" + id);
     await expect(element).toBeVisible();

@@ -223,11 +223,37 @@ main {
   padding: 34px 40px 42px;
 }
 .topbar {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  align-items: end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
   margin-bottom: 22px;
+}
+.topbar > div { min-width: 0; }
+.topbar h1 { overflow-wrap: break-word; }
+.top-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+  gap: 9px;
+  align-items: center;
+}
+.top-actions > * { min-width: 0; max-width: 100%; }
+.top-actions button { white-space: nowrap; }
+/* At intermediate widths, give the complete organization identifier its own
+   track. The title is above the actions, never displaced by a tall chip. */
+@media (min-width: 1400px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) minmax(700px, 1.5fr); align-items: center; gap: 24px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .top-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .top-actions .environment-control { grid-column: 1 / -1; width: 100%; }
+  .top-actions button { padding-inline: 8px; font-size: 13px; }
+}
+/* Narrow tablets need room for the full authority label across platform fonts. */
+@media (min-width: 761px) and (max-width: 900px) {
+  .shell { grid-template-columns: 224px minmax(0, 1fr); }
+  main { padding-inline: 20px; }
+  .top-actions .environment-control { font-size: 15px; padding-inline: 12px; overflow-wrap: anywhere; }
 }
 .eyebrow {
   margin: 0 0 7px;
@@ -242,7 +268,7 @@ h1 { margin-bottom: 0; font-size: clamp(30px, 4vw, 46px); line-height: 1; letter
 h2 { font-size: 21px; letter-spacing: -.025em; }
 h3 { font-size: 15px; }
 p { color: var(--muted-strong); line-height: 1.62; }
-.top-actions, .dialog-actions { display: flex; gap: 9px; align-items: center; }
+.dialog-actions { display: flex; gap: 9px; align-items: center; }
 .topbar,
 .top-actions,
 .product-banner,
@@ -256,7 +282,6 @@ p { color: var(--muted-strong); line-height: 1.62; }
   min-width: 0;
   max-width: 100%;
 }
-.environment-control,
 .product-banner h2,
 .product-banner p,
 .mission-strip span {
@@ -282,7 +307,7 @@ button.primary:hover { background: linear-gradient(135deg, #3f7cff, #2359e7); }
 button.ghost, .environment-control { background: rgba(15, 39, 71, .72); color: #dbe7f3; }
 button.ghost:hover, .environment-control:hover { border-color: #3d6284; background: #173153; }
 button.danger { background: rgba(128, 34, 55, .38); color: #ffdbe1; border-color: rgba(251,113,133,.34); }
-.environment-control { display: inline-flex; align-items: center; gap: 8px; }
+.environment-control { display: block; min-width: 0; max-width: 100%; line-height: 1.35; white-space: normal; overflow-wrap: break-word; }
 .environment-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 4px rgba(245,158,11,.09); }
 
 .product-banner {
@@ -539,6 +564,8 @@ dialog::backdrop { background: rgba(2,7,13,.75); backdrop-filter: blur(7px); }
     min-width: 0;
     overflow-x: hidden;
     grid-template-columns: minmax(0, 1fr);
+    /* Keep the navigation row at its intrinsic height even on short pages. */
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .sidebar {
     position: static;
@@ -633,7 +660,6 @@ dialog::backdrop { background: rgba(2,7,13,.75); backdrop-filter: blur(7px); }
   }
   .topbar {
     align-items: stretch;
-    flex-direction: column;
     gap: 4px;
     margin-bottom: 11px;
   }
@@ -661,7 +687,7 @@ dialog::backdrop { background: rgba(2,7,13,.75); backdrop-filter: blur(7px); }
     min-height: 24px;
     padding: 2px 8px;
     font-size: 13px;
-    line-height: 1.2;
+    line-height: 1.35;
     white-space: normal;
     overflow-wrap: anywhere;
   }
