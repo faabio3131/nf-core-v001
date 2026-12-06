@@ -14,7 +14,7 @@ const baseProjection = {
   basic_onboarding_complete:true, capability_readiness_configured:true,
   configured_fiscal_operations:["queryCapabilities","inutilizeFiscalRange"],
   customer_configuration_operations:["configureSettings"],
-  available_surfaces:["overview","inutilizations","users","usage","onboarding"],
+  available_surfaces:["overview","inutilizations","users","usage","onboarding","environments"],
   fiscal_registry_units:[], unit_scope:"all",
 };
 // Exact backend contract of HumanAdministrationService.list_users.
@@ -43,7 +43,8 @@ async function fixture(page,{projection=baseProjection,permissions=["portal.read
       tenant_id:tenant,unit_ids:null,role:"owner",permissions,supported_documents:["nfe","nfce","nfse"],projection,
     }});
     const view=url.pathname.split("/").pop();
-    const rows={users,usage,onboarding:[projection]}[view]||[];
+    const rows={users,usage,onboarding:[projection],
+      environments:[{unit_id:"matriz",environment:"homologation",enabled:true}]}[view]||[];
     return route.fulfill({json:{surface:view,rows}});
   });
   await page.goto("/");
@@ -128,4 +129,13 @@ test("P3-04 Uso formats counts in PT-BR without altering identifiers or payloads
   await expect(page.locator("#workspace")).not.toContainText("750000");
   // Read-only: the browser only issued GETs (asserted in the route handler).
   expect(seen.some(path=>path.startsWith("/v1/portal/surfaces/usage"))).toBe(true);
+});
+
+test("O-01 Ambientes: a boolean badge always names its field",async({page})=>{
+  await fixture(page);
+  await openView(page,"environments","Ambientes");
+  const card=page.locator("#workspace .grid-list .row").first();
+  await expect(card.locator(".badge")).toHaveText("Habilitado: Sim");
+  await expect(card.locator("strong")).toHaveText("matriz");
+  await expect(card.locator(".state")).toHaveText("Homologação");
 });
