@@ -2364,7 +2364,9 @@ function rowElement(row) {
   context.textContent = text(secondary[1]);
   const badge = document.createElement("span");
   badge.className = `badge ${tone(state[1])}`;
-  badge.textContent = displayField(state[0], state[1]);
+  // A yes/no badge is meaningless without its field name (#654 O-01, Ambientes).
+  badge.textContent = typeof state[1] === "boolean"
+    ? `${fieldLabel(state[0])}: ${displayField(state[0], state[1])}` : displayField(state[0], state[1]);
   context.textContent = displayField(secondary[0], secondary[1]);
   if (context.textContent === badge.textContent) context.textContent = "";
   wrapper.append(strong, context, badge);
