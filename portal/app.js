@@ -2180,6 +2180,7 @@ function fieldLabel(key) {
     base_amount: "Valor da assinatura", per_document_amount: "Valor por documento", setup_amount: "Taxa de implantação",
     current: "Plano atual", catalog_version: "Versão do catálogo", source: "Fonte",
     account_id: "Identificador da conta", email: "E-mail", role: "Papel",
+    mutable: "Editável", activation: "Ativação",
     unit_ids: "Unidades", enabled: "Habilitado", platform_admin: "Administrador da plataforma",
     updated_at: "Atualizado em", occurred_at: "Ocorrido em", event_id: "Identificador do evento",
     target_type: "Tipo de objeto", target_id: "Identificador do objeto", correlation_id: "Identificador de correlação", action: "Ação",
@@ -2299,6 +2300,9 @@ function localizedTemporal(value) {
 /** Render only known semantic fields, not arbitrary identifier or free-text strings.
  * @param {string} key @param {unknown} value */
 function displayField(key, value) {
+  if (key === "activation" && value === "password_recovery") return "Recuperação de senha";
+  if (["used", "limit", "remaining", "attempt_count", "unit_count"].includes(key)
+    && typeof value === "number" && Number.isSafeInteger(value)) return value.toLocaleString("pt-BR");
   if (key === "plan_id" && typeof value === "string" && Object.hasOwn(billingPlanLabels, value)) {
     return billingPlanLabels[value];
   }
@@ -2319,11 +2323,6 @@ function billingRow(row) {
 function userRow(row) {
   return appendRecordDetails(rowElement({item:row.display_name || row.email || "Usuário",
     context:row.role, status:row.enabled === true ? "enabled" : row.enabled === false ? "disabled" : "Estado não informado"}), row);
-}
-
-/** @param {unknown} value */
-function friendlyValue(value) {
-  return shown(value);
 }
 
 /** @param {Record<string, unknown>} row */
@@ -2358,7 +2357,8 @@ function projectionFieldRow(key, value) {
   const field = document.createElement("span");
   field.className = typeof value === "boolean" || /(^|_)(state|status|readiness)$/.test(key)
     ? `badge ${tone(value)}` : "state projection-value";
-  field.textContent = friendlyValue(value);
+  field.textContent = key === "fiscal_registry_units" && Array.isArray(value) && value.length === 0
+    ? "Nenhuma" : displayField(key, value);
   wrapper.append(label, field);
   return wrapper;
 }
@@ -3472,7 +3472,7 @@ async function appendFiscalRecovery(article) {
 function appendInutilizationForm(article) {
   const notice = document.createElement("p");
   notice.setAttribute("role", "status");
-  notice.textContent = "Estado da fila não confirma inutilização fiscal. Cadastro, envio ou resposta HTTP não substituem protocolo e evidência oficial. Produção exige autoridade específica do backend.";
+  notice.textContent = "Estado da fila não confirma inutilização fiscal. Cadastro, envio ou resposta HTTP não substituem protocolo e evidência oficial. Produção exige autoridade específica do servidor.";
   notice.textContent += " Se a resposta for interrompida, mantenha a página aberta. Após recarregar, consulte o estado fiscal antes de iniciar outra solicitação.";
   article.append(notice);
   const operations = bootstrapState?.projection.configured_fiscal_operations;

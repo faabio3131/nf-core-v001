@@ -35,10 +35,11 @@ const billing={subscription_id:"synthetic-subscription-id",plan_id:"starter",sta
     "reconciliation","usage.documents","support.premium","future.entitlement"],
   period_start:timestamp, period_end:"2026-11-25T22:19:24+00:00",source:"canonical_subscription"};
 const user={account_id:"synthetic-account-id",email:"owner@example.test",role:"owner",
-  unit_ids:["other"],enabled:true,platform_admin:false,version:0,mutable:false};
+  unit_ids:["other"],enabled:true,platform_admin:false,version:0,mutable:false,activation:"password_recovery"};
 const audit={event_id:"synthetic-event",occurred_at:timestamp,action:"organization.onboarded",
   target_type:"organization",target_id:"synthetic-org",correlation_id:"synthetic-correlation",unit_id:"other"};
 const rowsByView={onboarding:[projection],billing:[billing],users:[user],audit:[audit],
+  usage:[{metric_id:"000750000",used:540000,limit:750000,remaining:210000}],
   environments:[{unit_id:"other",environment:"homologation",enabled:true}]};
 const fullPermissions=["portal.read","configuration.write","document.issue","integration.manage","billing.read","audit.read"];
 test.use({timezoneId:"America/Sao_Paulo"});
@@ -258,4 +259,26 @@ test("G-04 no preparation or profile request without required permission",async(
   await expect(page.locator("#workspace")).toHaveAttribute("aria-busy","false");
   await expect(page.locator("#extrema-nfse-preparation")).toHaveCount(0);
   expect(profileReads).toBe(0);
+});
+
+test("four residual presentation defects preserve canonical identifiers", async ({page}) => {
+  await fixture(page, {permissions:fullPermissions});
+  const workspace = page.locator("#workspace");
+  const unitsRow = workspace.locator(".projection-row").filter({hasText:"Unidades com cadastro fiscal"});
+  await expect(unitsRow.locator("span")).toHaveText("Nenhuma");
+
+  await openView(page, "users", "Usuários");
+  await workspace.locator("summary").first().click();
+  await expect(workspace.locator("dt").filter({hasText:/^Editável$/})).toBeVisible();
+  await expect(workspace.locator("dt").filter({hasText:/^Ativação$/}).locator("+ dd")).toHaveText("Recuperação de senha");
+
+  await openView(page, "inutilizations", "Inutilização");
+  await expect(workspace).toContainText("Produção exige autoridade específica do servidor.");
+
+  await openView(page, "usage", "Uso");
+  await workspace.locator("summary").first().click();
+  for (const [label, value] of [["Indicador de uso","000750000"], ["Utilizado","540.000"],
+    ["Limite","750.000"], ["Saldo","210.000"]]) {
+    await expect(workspace.getByText(label,{exact:true}).locator("+ dd")).toHaveText(value);
+  }
 });
