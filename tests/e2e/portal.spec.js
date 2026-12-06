@@ -618,7 +618,7 @@ test("RTC-02 owner declares Lucro Presumido explicitly and reads persisted statu
   await form.locator("input[type=date]").fill("2026-01-01");
   await form.locator("input[autocomplete=off]").fill("ECF synthetic evidence");
   await form.getByRole("button", {name: "Declarar regime federal"}).click();
-  await expect(page.getByText("Regime federal declarado: Lucro Presumido, desde 2026-01-01 (versão 1).")).toBeVisible();
+  await expect(page.getByText("Regime federal declarado: Lucro Presumido, desde 01/01/2026 (versão 1).")).toBeVisible();
 });
 
 test("radar uses selected unit and shows missing estimates and coverage", async ({page, context}) => {
