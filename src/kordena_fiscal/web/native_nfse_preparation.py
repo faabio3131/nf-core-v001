@@ -6,8 +6,6 @@ claim can choose the tenant, provider, A1, signed XML, numbering or environment.
 from __future__ import annotations
 
 import hashlib
-import json
-import os
 import re
 from collections.abc import Mapping
 from dataclasses import replace
@@ -18,9 +16,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from kordena_fiscal.application.service import FiscalApplicationService
-from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
-from kordena_fiscal.compliance.nfse_preaudit import nfse_preaudit
-from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation
+from kordena_fiscal.archive import RetentionPolicyMetadata
 from kordena_fiscal.control_plane.service import ControlPlaneNotFoundError
 from kordena_fiscal.domain import (
     BrazilianJurisdiction,
@@ -28,43 +24,31 @@ from kordena_fiscal.domain import (
     Cpf,
     ExecutionScope,
     FiscalAddress,
-    FiscalDocumentKind,
     FiscalEnvironment,
     FiscalValidationError,
-    Money,
     SourceReference,
-    TaxRegimeCode,
-)
-from kordena_fiscal.gateway.mg_nfse_channel_guard import (
-    require_mg_national_channel_eligibility,
-)
-from kordena_fiscal.gateway.municipal_sp_routing import (
-    require_guarulhos_nfse_channel,
-    require_sp_municipal_nfse_issuance_permitted,
 )
 from kordena_fiscal.gateway.nfse_nacional_homologation import (
     NACIONAL_HOMOLOGATION_PROVIDER_ID,
 )
-from kordena_fiscal.gateway.sp4_municipal_canonical import Sp4OriginalRps
 from kordena_fiscal.issuance import (
-    NfseAuthorizationRequest,
-    NfseCanonicalDocument,
     NfseForeignAddress,
     NfseNationalSubstitution,
-    NfseServiceLine,
     NfseServiceTaker,
 )
-from kordena_fiscal.issuance.sp4_original_rps_archive import (
-    build_sp4_original_from_reservation,
-)
 from kordena_fiscal.lifecycle.idempotency import IdempotencyConflictError
-from kordena_fiscal.numbering import FiscalNumberReservation
 from kordena_fiscal.persistence.ports import (
     FiscalUnitOfWorkFactory,
     PersistenceConflictError,
     PersistenceStateError,
 )
-from kordena_fiscal.runtime.native_nfse_policy import resolve_national_treatment
+from kordena_fiscal.runtime.nfse_preparation_core import (
+    NfsePreparationMaterial,
+    NfseReviewedFacts,
+    pin_reviewed_nfse_policy,
+    plan_nfse_preparation,
+    validate_nfse_preparation_plan,
+)
 from kordena_fiscal.security.human_identity import (
     AuthenticatedHuman,
     HumanAuthorizationError,
@@ -119,18 +103,10 @@ _STRING_FIELDS = (
         "substitution_human_approval",
     }
 )
-_BARUERI_PROVIDER = "barueri-pmb004-homologation"
-_CAJAMAR_PROVIDER = "cajamar-geisweb-homologation"
-_OSASCO_PROVIDER = "osasco-rtc-homologation"
-_JUNDIAI_PROVIDER = "jundiai-giss-v2-homologation"
-_GUARULHOS_PROVIDER = "guarulhos-giss-v2-homologation"
-_SANTANA_PROVIDER = "santana-simpliss-v1-homologation"
-_SANTANA_IBGE = "3547304"
 _CENTS = re.compile(r"(?:0|[1-9][0-9]{0,8})\.[0-9]{2}\Z")
 _TAKER = re.compile(r"(?:[0-9]{11}|[0-9]{14})\Z")
 _DIGITS_6 = re.compile(r"[0-9]{6}\Z")
 _DIGITS_7 = re.compile(r"[0-9]{7}\Z")
-_DIGITS_9 = re.compile(r"[0-9]{9}\Z")
 
 
 def _error(status_code: int, code: str) -> HTTPException:
@@ -291,157 +267,30 @@ def prepare_native_nfse(
             )
         if profile is None:
             raise FiscalValidationError("Issuer fiscal profile is not effective")
-        provider = app.resolve_configured_provider_id(
-            scope=scope, document_kind=FiscalDocumentKind.NFSE,
-            jurisdiction=profile.address.jurisdiction,
-            operation=ConfiguredFiscalOperation.AUTHORIZE.value,
-        )
-        municipal_barueri = provider == _BARUERI_PROVIDER
-        municipal_cajamar = provider == _CAJAMAR_PROVIDER
-        municipal_osasco = provider == _OSASCO_PROVIDER
-        municipal_jundiai = provider == _JUNDIAI_PROVIDER
-        municipal_guarulhos = provider == _GUARULHOS_PROVIDER
-        require_guarulhos_nfse_channel(
-            issuer_jurisdiction=profile.address.jurisdiction,
-            tax_regime=profile.tax_regime, competence_date=competence,
-            provider_id=provider,
-        )
-        # A national provider binding is necessary, not sufficient: for MG-W1
-        # cities, the federal/municipal channel and competence must be valid
-        # before recording READY_TO_TRANSMIT or reserving any fiscal number.
-        # Replays preserve immutable prior facts; the deterministic gateway
-        # repeats this negative gate before reading A1 or calling SEFIN.
-        if previous is None and provider == NACIONAL_HOMOLOGATION_PROVIDER_ID:
-            require_mg_national_channel_eligibility(
-                jurisdiction=profile.address.jurisdiction,
-                tax_regime=profile.tax_regime,
-                competence_date=competence,
-                national_taxation_code=payload["national_taxation_code"],
-            )
-        municipal_sp = (
-            municipal_barueri or municipal_cajamar
-            or municipal_osasco or municipal_jundiai or municipal_guarulhos
-        )
-        if (
-            provider not in (NACIONAL_HOMOLOGATION_PROVIDER_ID, _SANTANA_PROVIDER)
-            and not municipal_sp
-        ):
-            raise FiscalValidationError("Configured NFS-e provider is not supported")
-        if provider == _SANTANA_PROVIDER and (
-            profile.address.jurisdiction.state_code != "SP"
-            or profile.address.jurisdiction.municipality_ibge_code != _SANTANA_IBGE
-        ):
-            raise FiscalValidationError("Santana Simpliss requires its exact issuer city")
-        if provider == _SANTANA_PROVIDER and not _DIGITS_9.fullmatch(
-            str(payload.get("nbs_code", ""))
-        ):
-            raise FiscalValidationError("Santana requires reviewed NBS 2.0 nine-digit code")
-        # Santana's Simpliss is municipal even though its payload reuses the
-        # national DPS schema. Do not bypass the same federal Simples/MEI cutoffs.
-        if provider == _SANTANA_PROVIDER and previous is None:
-            require_sp_municipal_nfse_issuance_permitted(
-                issuer_jurisdiction=profile.address.jurisdiction,
-                tax_regime=profile.tax_regime, competence_date=competence,
-            )
-        if municipal_sp:
-            expected_city = (
-                "3505708" if municipal_barueri else
-                "3509205" if municipal_cajamar else
-                "3534401" if municipal_osasco else
-                "3525904" if municipal_jundiai else "3518800"
-            )
-            if (
-                profile.address.jurisdiction.state_code != "SP"
-                or profile.address.jurisdiction.municipality_ibge_code != expected_city
-                or not isinstance(taker_address, FiscalAddress)
-            ):
-                raise FiscalValidationError(
-                    "Municipal NFS-e requires issuer city and complete taker address"
-                )
-            require_sp_municipal_nfse_issuance_permitted(
-                issuer_jurisdiction=profile.address.jurisdiction,
-                tax_regime=profile.tax_regime, competence_date=competence,
-            )
-        policy = None
-        treatment = previous.document.national_tax_treatment if previous else None
-        if previous is None and provider == NACIONAL_HOMOLOGATION_PROVIDER_ID:
-            policy = resolve_national_treatment(os.environ, scope, {
-                "issuer_profile_id": profile.profile_id,
-                "issuer_profile_version": profile.version,
-                "issuer_cnpj": profile.cnpj.value,
-                "issuer_tax_regime": int(profile.tax_regime),
-                "issuer_municipality_ibge": profile.address.jurisdiction.municipality_ibge_code,
-                "service_state_code": service_jurisdiction.state_code,
-                "service_municipality_ibge": service_jurisdiction.municipality_ibge_code,
-                "national_taxation_code": payload["national_taxation_code"],
-                "municipal_service_code": payload["municipal_service_code"],
-                "taker_country": (
-                    taker_address.country_code
-                    if isinstance(taker_address, NfseForeignAddress) else "BR"
+        plan = plan_nfse_preparation(
+            app,
+            NfsePreparationMaterial(
+                scope=scope, issuer=profile, document_id=document_id, source=source,
+                issued_at=previous.document.issued_at if previous else now,
+                competence_date=competence, taker=taker, taker_reference=taker_reference,
+                facts=NfseReviewedFacts(
+                    service_jurisdiction=service_jurisdiction,
+                    national_taxation_code=payload["national_taxation_code"],
+                    municipal_service_code=payload["municipal_service_code"],
+                    description=payload["description"], gross_amount=gross,
+                    deduction_amount=deductions, iss_amount=iss,
+                    iss_withheld=payload["iss_withheld"],
+                    source_normative=payload["source_normative"].strip(),
+                    rule_version=payload["rule_version"],
+                    nbs_code=payload.get("nbs_code"),
+                    municipal_taxation_detail=payload.get("municipal_taxation_detail"),
                 ),
-                "iss_withheld": payload["iss_withheld"],
-                "nbs_code": payload.get("nbs_code"),
-                "municipal_taxation_detail": payload.get("municipal_taxation_detail"),
-                "source_normative": payload["source_normative"].strip(),
-                "rule_version": payload["rule_version"],
-            }, competence, source_type=source.source_type, source_id=source.source_id)
-            treatment = policy.treatment if policy is not None else None
-        if treatment is not None and provider != NACIONAL_HOMOLOGATION_PROVIDER_ID:
-            raise FiscalValidationError("National decision cannot change municipal treatment")
-        # Estimativa (2) and BH ato cooperado (1) are explicitly permitted
-        # by a scoped, reviewed policy to avoid ISS highlighting.
-        no_iss_highlight = treatment is not None and (
-            treatment.special_regime_code == "2" or (
-                profile.address.jurisdiction.municipality_ibge_code == "3106200"
-                and treatment.special_regime_code == "1"
-            )
+            ),
+            now=now, previous=previous,
         )
-        # For MEI the national invoice is taxable but ISS is collected in the
-        # fixed DAS-SIMEI, never assessed or highlighted per service invoice.
-        # The canonical document itself rejects any nonzero ISS or retention.
-        mei_national = (
-            provider == NACIONAL_HOMOLOGATION_PROVIDER_ID
-            and profile.tax_regime is TaxRegimeCode.MEI
-        )
-        ordinary_taxable = not mei_national and (
-            treatment is None or (
-                treatment.iss_taxation_code == "1" and not no_iss_highlight
-            )
-        )
-        if ordinary_taxable and iss <= 0:
-            raise FiscalValidationError("Taxable service requires positive reviewed ISS")
-        if no_iss_highlight and (
-            iss > 0 or payload["iss_withheld"]
-        ):
-            raise FiscalValidationError("Reviewed special regime cannot highlight or withhold ISS")
-        # BH documentary deductions are checked by NfseCanonicalDocument,
-        # including direct API/gateway paths; no Portal-only fiscal rule.
-        if profile.tax_regime is TaxRegimeCode.SIMPLES_NACIONAL_EXCESS_SUBLIMIT and (
-            provider != NACIONAL_HOMOLOGATION_PROVIDER_ID
-            or treatment is None or treatment.simples_assessment_code is None
-        ):
-            raise FiscalValidationError("Simples sublimit requires an approved national decision")
-        issued_at = previous.document.issued_at if previous else now
-        profile = previous.document.issuer if previous else profile
-        line = NfseServiceLine(
-            line_number=1,
-            municipal_service_code=payload["municipal_service_code"],
-            national_taxation_code=payload["national_taxation_code"],
-            description=payload["description"],
-            gross_amount=Money(gross), deduction_amount=Money(deductions),
-            iss_amount=Money(iss), iss_withheld=payload["iss_withheld"],
-            source_normative=payload["source_normative"].strip(),
-            rule_version=payload["rule_version"],
-            nbs_code=payload.get("nbs_code"),
-            municipal_taxation_detail=payload.get("municipal_taxation_detail"),
-        )
-        document = NfseCanonicalDocument(
-            document_id=document_id, scope=scope, source=source,
-            issued_at=issued_at, competence_date=competence, issuer=profile,
-            service_jurisdiction=service_jurisdiction, services=(line,),
-            service_taker_reference=taker_reference,
-            service_taker=taker, national_tax_treatment=treatment,
-        )
+        document, provider, policy = plan.document, plan.provider_id, plan.policy
+        treatment = document.national_tax_treatment
+        municipal_sp = plan.municipal_rps_series is not None
         if _SUBSTITUTION_FIELDS.issubset(payload):
             if provider != NACIONAL_HOMOLOGATION_PROVIDER_ID:
                 raise FiscalValidationError("Replacement DPS requires national provider")
@@ -470,51 +319,20 @@ def prepare_native_nfse(
                 reason_description=payload["substitution_reason_description"],
                 approval_reference=key,
             ))
-        if provider == NACIONAL_HOMOLOGATION_PROVIDER_ID:
-            from kordena_fiscal.issuance.nfse_dps_builder import validate_sefin_dps_input
-            validate_sefin_dps_input(document)
-        nfse_preaudit(NfseAuthorizationRequest.build(document))
-        # Browser cannot choose provider, series or sequence. The same UoW
-        # reserves a city's original RPS without creating a second counter.
-        def municipal_original(
-            prepared: NfseAuthorizationRequest,
-            reserved: FiscalNumberReservation,
-        ) -> Sp4OriginalRps:
-            return build_sp4_original_from_reservation(
-                prepared, reserved, rps_series=(
-                    "" if municipal_barueri else
-                    "NF" if municipal_cajamar else "R1"
-                ),
-            )
-
+        plan = replace(plan, document=document)
+        validate_nfse_preparation_plan(plan)
         if policy is not None:
-            # Pin the deployed configuration version in the same scoped durable
-            # authority already used by sale policies. A version cannot mutate.
-            policy_key = "native-nfse-policy:" + hashlib.sha256(json.dumps(
-                [policy.policy_id, policy.version]
-            ).encode()).hexdigest()
+            # Keep the existing Portal transaction boundary. The generic
+            # preparation will combine policy and source reservations in 2b-3.
             with factory() as uow:
-                replay = uow.commercial.reserve_configuration_command(
-                    scope, policy_key, policy.digest,
-                )
-                if replay is None:
-                    uow.archive.append(FiscalArchiveEntry.build(
-                        scope=scope, document_reference=policy_key,
-                        kind=FiscalArchiveKind.OTHER, content=policy.content,
-                        media_type="application/vnd.nfcore.nfse-fiscal-policy.v1+json",
-                        archived_at=now,
-                        retention=RetentionPolicyMetadata("nfcore-fiscal-policy", 1),
-                    ))
-                uow.commercial.complete_configuration_command(
-                    scope, policy_key, {"sha256": policy.digest},
-                )
+                pin_reviewed_nfse_policy(uow, scope, policy, now=now)
                 uow.commit()
 
         result = app.prepare_nfse_authorization(
             document, occurred_at=now,
             retention=RetentionPolicyMetadata("nfcore-fiscal-archive", 1),
-            sp4_original_builder=municipal_original if municipal_sp else None,
-            sp4_rps_series=1 if municipal_sp else None,
+            sp4_original_builder=plan.sp4_original_builder,
+            sp4_rps_series=plan.sp4_rps_series,
             deduction_evidence=policy.deduction_evidence if policy is not None else (),
         )
         return {
