@@ -34,6 +34,7 @@ _NFSE_ACTIONS = frozenset(
         FiscalActionCapability.CANCEL,
         FiscalActionCapability.RECONCILE,
         FiscalActionCapability.ARCHIVE_REFERENCE,
+        FiscalActionCapability.PREPARE,
     }
 )
 
@@ -83,6 +84,7 @@ IRON_CONTRACT_DESCRIPTOR = ProductContractPackDescriptor(
     pack_id=IRON_PACK_ID,
     host_namespace=IRON_HOST_NAMESPACE,
     version="1",
+    bridge_extensions=frozenset({"fiscal.service.prepare"}),
     use_cases=(
         IRON_MEMBERSHIP_BILLING,
         IRON_RECURRING_MEMBERSHIP_BILLING,

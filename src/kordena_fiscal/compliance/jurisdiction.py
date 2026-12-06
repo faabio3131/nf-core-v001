@@ -44,6 +44,7 @@ class FiscalActionCapability(StrEnum):
     CONTINGENCY = "contingency"
     RECONCILE = "reconcile"
     ARCHIVE_REFERENCE = "archive_reference"
+    PREPARE = "prepare"
 
 
 def _required(value: str, field_name: str, max_length: int = 256) -> str:
