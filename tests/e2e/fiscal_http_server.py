@@ -73,6 +73,12 @@ def build_app(database):
         app = build_trial_app()
         app.mount("/", StaticFiles(directory=ROOT / "portal", html=True), name="trial-portal")
         return app
+    if os.environ.get("NFCORE_E2E_SCENARIOS") == "1":
+        from web_scenarios_pg_fixture import build_scenarios_app
+
+        app = build_scenarios_app()
+        app.mount("/", StaticFiles(directory=ROOT / "portal", html=True), name="scenario-portal")
+        return app
     fixture.seed(database)
     configuration_fixture.seed(database)
     service = FiscalApplicationService(database)

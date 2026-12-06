@@ -2183,6 +2183,7 @@ function fieldLabel(key) {
     unit_ids: "Unidades", enabled: "Habilitado", platform_admin: "Administrador da plataforma",
     updated_at: "Atualizado em", occurred_at: "Ocorrido em", event_id: "Identificador do evento",
     target_type: "Tipo de objeto", target_id: "Identificador do objeto", correlation_id: "Identificador de correlação", action: "Ação",
+    mutable: "Alteração permitida", activation: "Forma de ativação", created: "Criado agora", replay: "Repetição idempotente",
   };
   return labels[/** @type {keyof typeof labels} */ (key)] || key.replaceAll("_", " ");
 }
@@ -2242,13 +2243,15 @@ const termLabels = {
   "nfcore-total-feature-parity": "Paridade integral de funcionalidades",
   canonical_subscription: "Assinatura canônica", published_pricing_catalog: "Catálogo de preços publicado",
   trial: "Período de teste", grace: "Prazo de tolerância", suspended: "Suspensa", canceled: "Cancelada",
+  password_recovery: "Recuperação de senha",
 };
 
 /** @param {unknown} value @returns {string} */
 function shown(value) {
   if (value === true) return "Sim";
   if (value === false) return "Não";
-  if (Array.isArray(value)) return value.map(shown).join(", ");
+  // An empty list is an explicit state, never a blank cell (#654 P3-03). All callers are display-only.
+  if (Array.isArray(value)) return value.length ? value.map(shown).join(", ") : "Nenhum item";
   if (value && typeof value === "object") {
     // Never show raw JSON: a unit shows its name, other objects become "Rótulo: valor".
     const record = /** @type {Record<string, unknown>} */ (value);
@@ -2280,6 +2283,18 @@ const temporalFields = new Set(["created_at", "updated_at", "occurred_at", "avai
   "period_start", "period_end", "effective_from", "effective_to", "competence_date",
   "expires_at", "issued_at", "starts_at", "ends_at"]);
 
+/** Explicit empty states per field; the generic fallback lives in shown(). */
+const emptyListLabels = /** @type {Record<string,string>} */ ({
+  fiscal_registry_units: "Nenhuma unidade com cadastro fiscal",
+  enabled_environments: "Nenhum ambiente habilitado", environments: "Nenhum ambiente habilitado",
+  authorized_units: "Nenhuma unidade autorizada", unit_ids: "Nenhuma unidade",
+  configured_fiscal_operations: "Nenhuma operação fiscal disponível",
+  customer_configuration_operations: "Nenhum comando de configuração",
+});
+/** Quantity fields only. Identifiers, codes, versions and canonical amounts stay verbatim. */
+const countFields = new Set(["used", "limit", "remaining", "unit_count", "attempt_count"]);
+const countFormat = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 0});
+
 /** Display a civil date without timezone shift, or an ISO instant in browser local time.
  * No alteration of source values, payloads, chronological ordering or audit precision.
  * @param {string} value */
@@ -2296,9 +2311,21 @@ function localizedTemporal(value) {
   return new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"medium"}).format(date);
 }
 
+/** The server stores the regime start as America/Sao_Paulo midnight; its calendar day is
+ * the civil date in the ISO text itself. Never re-project it into the browser time zone.
+ * @param {unknown} value */
+function civilDateLabel(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)
+    ? localizedTemporal(value.slice(0, 10)) : "data não informada";
+}
+
 /** Render only known semantic fields, not arbitrary identifier or free-text strings.
  * @param {string} key @param {unknown} value */
 function displayField(key, value) {
+  if (Array.isArray(value) && !value.length && Object.hasOwn(emptyListLabels, key)) return emptyListLabels[key];
+  if (key === "unit_ids" && value === null) return "Todas as unidades autorizadas";
+  if ((key === "limit" || key === "remaining") && value === null) return "Sem limite definido";
+  if (countFields.has(key) && typeof value === "number" && Number.isSafeInteger(value)) return countFormat.format(value);
   if (key === "plan_id" && typeof value === "string" && Object.hasOwn(billingPlanLabels, value)) {
     return billingPlanLabels[value];
   }
@@ -2321,11 +2348,6 @@ function userRow(row) {
     context:row.role, status:row.enabled === true ? "enabled" : row.enabled === false ? "disabled" : "Estado não informado"}), row);
 }
 
-/** @param {unknown} value */
-function friendlyValue(value) {
-  return shown(value);
-}
-
 /** @param {Record<string, unknown>} row */
 function rowElement(row) {
   const wrapper = document.createElement("div");
@@ -2342,7 +2364,9 @@ function rowElement(row) {
   context.textContent = text(secondary[1]);
   const badge = document.createElement("span");
   badge.className = `badge ${tone(state[1])}`;
-  badge.textContent = displayField(state[0], state[1]);
+  // A yes/no badge is meaningless without its field name (#654 O-01, Ambientes).
+  badge.textContent = typeof state[1] === "boolean"
+    ? `${fieldLabel(state[0])}: ${displayField(state[0], state[1])}` : displayField(state[0], state[1]);
   context.textContent = displayField(secondary[0], secondary[1]);
   if (context.textContent === badge.textContent) context.textContent = "";
   wrapper.append(strong, context, badge);
@@ -2358,7 +2382,7 @@ function projectionFieldRow(key, value) {
   const field = document.createElement("span");
   field.className = typeof value === "boolean" || /(^|_)(state|status|readiness)$/.test(key)
     ? `badge ${tone(value)}` : "state projection-value";
-  field.textContent = friendlyValue(value);
+  field.textContent = displayField(key, value);
   wrapper.append(label, field);
   return wrapper;
 }
@@ -3472,7 +3496,7 @@ async function appendFiscalRecovery(article) {
 function appendInutilizationForm(article) {
   const notice = document.createElement("p");
   notice.setAttribute("role", "status");
-  notice.textContent = "Estado da fila não confirma inutilização fiscal. Cadastro, envio ou resposta HTTP não substituem protocolo e evidência oficial. Produção exige autoridade específica do backend.";
+  notice.textContent = "Estado da fila não confirma inutilização fiscal. Cadastro, envio ou resposta HTTP não substituem protocolo e evidência oficial. A produção exige autorização específica concedida pelo NFCore.";
   notice.textContent += " Se a resposta for interrompida, mantenha a página aberta. Após recarregar, consulte o estado fiscal antes de iniciar outra solicitação.";
   article.append(notice);
   const operations = bootstrapState?.projection.configured_fiscal_operations;
@@ -3720,7 +3744,7 @@ function appendRtcIssuerSummary(article, rows) {
   const regimeStatus = String(issuer.federal_regime_status || "");
   if (regimeStatus === "declared") {
     pending.className = "rtc-status";
-    pending.textContent = `Regime federal declarado: ${regimeLabels[String(issuer.federal_income_tax_regime)] || "Não reconhecido"}, desde ${String(issuer.federal_regime_effective_from || "").slice(0, 10)} (versão ${issuer.federal_regime_version}).`;
+    pending.textContent = `Regime federal declarado: ${regimeLabels[String(issuer.federal_income_tax_regime)] || "Não reconhecido"}, desde ${civilDateLabel(issuer.federal_regime_effective_from)} (versão ${issuer.federal_regime_version}).`;
   } else if (regimeStatus === "declaration_inconsistent_with_profile") {
     pending.className = "form-error";
     pending.textContent = "A declaração do regime federal não corresponde ao perfil fiscal vigente (CNPJ, CRT ou vigência). Revise os dados com a contabilidade.";
@@ -3728,7 +3752,7 @@ function appendRtcIssuerSummary(article, rows) {
     pending.className = "form-error";
     pending.textContent = "O histórico do regime federal está inválido. A declaração não pode ser usada até a revisão dos registros.";
   } else if (regimeStatus === "declaration_scheduled") {
-    pending.textContent = `Regime federal programado para ${String(issuer.federal_regime_effective_from || "").slice(0, 10)}; ainda sem declaração vigente.`;
+    pending.textContent = `Regime federal programado para ${civilDateLabel(issuer.federal_regime_effective_from)}; ainda sem declaração vigente.`;
   } else {
     pending.textContent = "Regime federal (Lucro Real / Presumido / Simples): ainda não declarado. O CRT não define sozinho o regime de IRPJ/CSLL.";
   }
