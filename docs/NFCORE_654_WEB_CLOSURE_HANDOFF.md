@@ -1,6 +1,6 @@
 # #654 — Fechamento da certificação Web: P3, investigações e cenários isolados
 
-**CURRENT — 06/12/2026 BRT:** PR #659 integrada na main; PR #663 publicada na production; **WEB_CERTIFICATION_PASS / OWNER_ACCEPTED**. Cron congelado no último preflight; **CRON_RELEASE_PENDING / PREFLIGHT_INCOMPLETE**. Ver checkpoint de continuidade abaixo. O texto de investigação e os testes abaixo preservam a evidência histórica da candidata; não devem ser executados novamente por mera leitura.
+**CURRENT — 06/12/2026 BRT:** PR #659 integrada na main; PR #663 publicada na production; **WEB_CERTIFICATION_PASS / OWNER_ACCEPTED**. **CRON_RELEASE_PASS** às 13:35:05 BRT. Freeze ausente; ciclo natural e invariância da produção comprovados. O checkpoint anterior permanece histórico; ver encerramento ao final. O texto de investigação e os testes abaixo preservam a evidência histórica da candidata; não devem ser executados novamente por mera leitura.
 
 **Base histórica da candidata #659:**
 Base: main `9c23a773f31487fa9c7e5b03969402ca1220aab0`; production `cfc5b2df653a0d77419bca4c788b88037517fc20`.
@@ -107,3 +107,24 @@ Canal: SSH administrativo existente para a Contabo; host e identidade conferidos
 - A1: não promover paridade de registros cifrados e integridade do backup a prova de descriptografia, custódia externa ou recuperação criptográfica.
 - Não alterar estados/IDs/ordem/percentuais dos 59 itens ou do BUILD. Esta reconciliação é documental, sem novos testes de runtime ou autorização implícita de merge/deploy. #639 e #653 também modificam documentos canônicos; reconciliar aditivamente quando suas candidatas forem retomadas.
 - Certificação independente integral pelo Claude Code permanece obrigatória após concluir a construção interna V1.
+
+## Encerramento operacional — 06/12/2026 13:35:05 BRT
+
+**Estado final: WEB_CERTIFICATION_PASS / OWNER_ACCEPTED / CRON_RELEASE_PASS.** As etapas 1–5 da sequência anterior foram concluídas; a etapa 6 fica liberada no escopo do ADR aprovado. Evidências registradas em [#654](https://github.com/faabio3131/nf-core-v001/issues/654#issuecomment-7460861696) e [#447](https://github.com/faabio3131/nf-core-v001/issues/447#issuecomment-7460862237).
+
+| Controle | Evidência observada | Estado |
+|---|---|---|
+| Identidade e concorrência | checkout, marker, HEAD remoto, árvore e scripts canônicos iguais; lock exclusivo reconfirmado | PASS |
+| Causa do preflight anterior | consulta Compose omitira overlays `compose.worker.opt-in.yml` e `compose.worker.host-db.override.yml`, perfil `worker-authorized` e referência da identidade existente; nenhuma inconsistência produtiva | RESOLVIDA SEM ALTERAÇÃO |
+| Compose efetivo | API, Portal e Worker: hashes efetivos iguais aos registrados nos respectivos containers; identidade do Worker montada somente leitura | 3/3 PASS |
+| Saúde e rollback | API, Portal, Worker e PostgreSQL saudáveis; Worker sem restart; imagens correntes e anteriores certificadas 3/3 | PASS |
+| Schema | guard canônico `--assert-current-production`: READ_ONLY CURRENT, no migration needed; política conhecida 1–26/Cakto 3 não implica instalação v24–26. Fiscal v23/Cakto v3 preservados | PASS |
+| Backup | `nfcore-20261206-152624.dump` checksum conferido, TOC 243; restore isolado da #663 registrado anteriormente, não repetido | PASS |
+| Liberação | cron canônico */5, lock oficial mantido durante retirada exclusiva do freeze, às 13:33:41 BRT | PASS |
+| Ciclo natural | 13:35 BRT; processo cron→sh→flock→deploy.sh, PIDs 2259659/2259667/2259669, observado até término; FETCH_HEAD atualizado 13:35:01 | PASS |
+| Invariância | mesmo SHA production/checkout/origin/marker `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff`, snapshots de ID/imagem/RestartCount/StartedAt dos 4 containers iguais; log sem delta; smoke local e HTTPS PASS | PASS |
+| Pós-ciclo | consulta independente exit 0: freeze ausente, cron ativo, 4/4 healthy, sem conteúdo .failed-sha, FETCH_HEAD confirmado; último log FROZEN anterior (13:30:01 BRT) | PASS |
+
+**Limites da evidência:** journal administrativo não acessível pela sessão. O processo natural foi observado por árvore de processos e término, FETCH_HEAD e invariância; não se capturou diretamente o código de saída do processo cron. O shell monitorador saiu 1 por CR residual do transporte PowerShell após emitir os marcadores PASS (não uma falha do deploy). A verificação independente posterior saiu 0. Nenhum serviço foi recriado, nenhuma configuração/cron/credencial alterada, nenhuma migration aplicada. O freeze não precisa ser removido novamente. Não promover os checks do cron a homologação fiscal externa, recuperabilidade criptográfica A1 ou certificação integral da V1.
+
+**Próxima fatia:** UIR-001 1C-2b-1 sobre main certificada, [ADR-UIR-002 aprovado e integrado #649](https://github.com/faabio3131/nf-core-v001/pull/649#issuecomment-7416345570). Somente PREPARE distinto de ISSUE, extensão `fiscal.service.prepare`, packs autorizados, preflight fail-closed, queryCapabilities/schema v2 e testes sintéticos/negativos. Manifesto conserva indisponibilidade da rota. Matriz real vazia. Não antecipar 2b-2..5, não tocar nas PRs concorrentes ou em produção. Exigir CI própria e gates de revisão/merge por SHA. #661 e #662 permanecem independentes; auditoria integral pelo Claude Code após construção interna.
