@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from kordena_fiscal.compliance import FiscalActionCapability
-from kordena_fiscal.domain import FiscalDocumentKind, FiscalValidationError
+from kordena_fiscal.domain import FiscalDocumentKind, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.operations import FiscalOperationKind
 from kordena_fiscal.verticals import VerticalModuleRegistry
 
@@ -158,6 +158,32 @@ def validate_product_mutation_preflight(
         )
     if request.scope_headers["X-FM-Host-Namespace"].strip().lower() != request.host_namespace:
         raise ProductMutationPreflightError("scope host namespace does not match request")
+    if request.fiscal_action == FiscalActionCapability.PREPARE:
+        # This is the first generic-service preparation admission boundary,
+        # not an alternative authority for issuance or other document families.
+        if (
+            request.fiscal_action is not FiscalActionCapability.PREPARE
+            or request.document_kind is not FiscalDocumentKind.NFSE
+            or not isinstance(request.operation_kind, FiscalOperationKind)
+            or request.operation_kind not in {
+                FiscalOperationKind.MEMBERSHIP,
+                FiscalOperationKind.SUBSCRIPTION,
+                FiscalOperationKind.SERVICE,
+                FiscalOperationKind.RECURRING_CHARGE,
+                FiscalOperationKind.SAAS_BILLING,
+            }
+            or request.scope_headers["X-FM-Environment"] != FiscalEnvironment.HOMOLOGATION.value
+            or not registry.host_allows_extension(
+                request.host_namespace, "fiscal.service.prepare"
+            )
+        ):
+            raise ProductMutationPreflightError("service preparation scope is not admitted")
+        if (
+            request.fiscal_binding_resolved is not True
+            or request.capability_granted is not True
+            or request.readiness_granted is not True
+        ):
+            raise ProductMutationPreflightError("service preparation authorities are required")
     if not request.idempotency_key.strip():
         raise ProductMutationPreflightError("idempotency key is required for mutation")
     if not request.fiscal_binding_resolved:

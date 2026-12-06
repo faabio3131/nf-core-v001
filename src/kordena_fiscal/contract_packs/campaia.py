@@ -34,6 +34,7 @@ _NFSE_ACTIONS = frozenset(
         FiscalActionCapability.CANCEL,
         FiscalActionCapability.RECONCILE,
         FiscalActionCapability.ARCHIVE_REFERENCE,
+        FiscalActionCapability.PREPARE,
     }
 )
 
@@ -74,6 +75,7 @@ CAMPAIA_CONTRACT_DESCRIPTOR = ProductContractPackDescriptor(
     pack_id=CAMPAIA_PACK_ID,
     host_namespace=CAMPAIA_HOST_NAMESPACE,
     version="1",
+    bridge_extensions=frozenset({"fiscal.service.prepare"}),
     use_cases=(CAMPAIA_SERVICE_BILLING, CAMPAIA_SAAS_BILLING),
     description=(
         "CampaIA own service/SaaS billing contract pack. Contains no private CampaIA "
