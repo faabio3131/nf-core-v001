@@ -31,3 +31,7 @@ repositórios consumidores externos ou alterações nas frentes concorrentes.
 - Recibo de origem selado por SHA-256 em reserva independente no ledger existente, na mesma UoW. Replay confere conteúdo e fingerprint da reserva, sem recalcular política ou capability histórica pela matriz atual. Não altera recibos legados nem DDL.
 - Testes de remoção/adulteração dos sete campos de proveniência, inclusive capability_version válida sintaticamente, e mudança de capability atual com replay histórico íntegro.
 - Recibo de serviço pré-selo não é promovido automaticamente: falha fechado se a prova estiver ausente. Nenhuma capability real foi liberada; não há migração/reparo automático de histórico. O selo verifica coerência entre registros, não é uma assinatura externa nem defesa contra administrador capaz de adulterar todo o banco.
+
+## Jornadas dos packs e revisão — delta candidato
+
+- Cinco use cases reais (Iron 3/CampaIA 2) e pack sintético, revisão humana via HTTP com sessão/CSRF e prova de MFA recente sintética, dois tomadores, negativos por use case e revogação. Preservadas as extensões reais: proposta S2S só no pack fixture com registro injetado no router humano; packs reais provisionados por humano conforme ADR §4. Vendas/Kordena sem extensão negados. Provas aguardam execução.
