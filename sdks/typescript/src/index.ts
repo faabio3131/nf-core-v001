@@ -35,6 +35,18 @@ export class FmFiscalClient {
     return this.send("/v1/capabilities/query", body, correlationId);
   }
 
+  prepareService(
+    body: string,
+    correlationId: string,
+    idempotencyKey: string,
+    causationId?: string,
+  ): Promise<BridgeResponse> {
+    if (this.scope.environment !== "HOMOLOGATION" || !idempotencyKey.trim()) {
+      throw new Error("Service preparation requires homologation and an idempotency key");
+    }
+    return this.send("/v1/services/preparations", body, correlationId, idempotencyKey, causationId);
+  }
+
   issue(
     body: string,
     correlationId: string,

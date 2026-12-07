@@ -24,6 +24,11 @@ from kordena_fiscal.archive import (
     FiscalArchiveVerifier,
     RetentionPolicyMetadata,
 )
+from kordena_fiscal.compliance import (
+    CapabilityReadinessError,
+    CapabilityReadinessService,
+    FiscalActionCapability,
+)
 from kordena_fiscal.compliance.cajamar_municipal_legal import (
     validate_cajamar_automatic_cancellation,
 )
@@ -402,6 +407,9 @@ def _cajamar_policy_now() -> datetime:
     return datetime.now(UTC)
 
 
+GOVERNED_SERVICE_DOCUMENT_PREFIX = "native-service-"
+
+
 class FiscalApplicationService:
     """Host-neutral application boundary with explicit transactional state changes.
 
@@ -417,7 +425,9 @@ class FiscalApplicationService:
         state_machine: FiscalStateMachine | None = None,
         reconciliation: FiscalReconciliationEngine | None = None,
         metrics: MetricsRegistry | None = None,
+        capability_readiness: CapabilityReadinessService | None = None,
     ) -> None:
+        self._capability_readiness = capability_readiness
         self._metrics = metrics
         self._uow_factory = uow_factory
         self._state_machine = state_machine or FiscalStateMachine()
@@ -1467,6 +1477,33 @@ class FiscalApplicationService:
             expected, profile = legacy_national_receipt_context(xml, key, request)
         validate_national_nfse_xml(xml, key, expected=expected, schema_profile=profile)
 
+    def _require_governed_service_issue(
+        self, uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
+        request: AuthorizationRequest | NfseAuthorizationRequest, occurred_at: datetime,
+    ) -> None:
+        """Independent ISSUE gate, using immutable archived origin, before any I/O."""
+        if not document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX):
+            return
+        if (
+            not isinstance(request, NfseAuthorizationRequest)
+            or scope.environment is not FiscalEnvironment.HOMOLOGATION
+            or self._capability_readiness is None
+        ):
+            raise CapabilityReadinessError("Governed service ISSUE authority is unavailable")
+        archived = self._load_prepared_from_uow(uow, scope, document_id)
+        if (
+            not isinstance(archived, NfseAuthorizationRequest)
+            or archived.document.document_id != document_id
+            or archived.request_fingerprint != request.request_fingerprint
+            or archived.document.scope.identity_partition_key != scope.identity_partition_key
+        ):
+            raise PersistenceStateError("Governed service issuance archive mismatch")
+        self._capability_readiness.require_action(
+            jurisdiction=archived.document.issuer.address.jurisdiction,
+            document_kind=FiscalDocumentKind.NFSE, environment=scope.environment,
+            instant=occurred_at, action=FiscalActionCapability.ISSUE,
+        )
+
     def authorize_prepared_document(
         self,
         *,
@@ -1503,6 +1540,9 @@ class FiscalApplicationService:
             # by today's schema profile or execute a new provider preparation.
             with self._uow_factory() as preview:
                 preview.lifecycle.assert_scope(document_id, scope)
+                self._require_governed_service_issue(
+                    preview, scope, document_id, request, occurred_at,
+                )
                 before = preview.lifecycle.get(document_id)
                 ready = before is not None and before.state is FiscalDocumentState.READY_TO_TRANSMIT
             if ready:
@@ -1510,6 +1550,7 @@ class FiscalApplicationService:
 
         with ExitStack() as approval_stack, self._uow_factory() as uow:
             uow.lifecycle.assert_scope(document_id, scope)
+            self._require_governed_service_issue(uow, scope, document_id, request, occurred_at)
             attempts = uow.idempotency.attempts(request.idempotency_key)
             if not attempts:
                 raise PersistenceStateError("durable issuance reservation is required")

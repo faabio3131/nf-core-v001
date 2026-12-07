@@ -975,6 +975,87 @@
           }
         }
       }
+    },
+    "/v1/services/preparations": {
+      "post": {
+        "operationId": "prepareServiceSource",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/service-preparation.schema.json#/$defs/request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/service-preparation.schema.json#/$defs/response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "description": "Corpo de governança superior a 1 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "summary": "Prepare governed NFS-e service facts (homologation only; no transmission)",
+        "description": "Conditional on authenticated exact scope, registered pack/use case, approved human review, pinned policy, and explicit PREPARE. ISSUE requires a separate declaration. Default capability matrix grants neither action.",
+        "x-runtime-availability": "conditional"
+      }
     }
   },
   "security": [

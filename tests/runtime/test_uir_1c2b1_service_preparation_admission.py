@@ -416,9 +416,74 @@ def test_real_query_endpoint_matches_schema_and_does_not_enable_preparation_rout
         }).validate(body)
     spec = json.loads((ROOT / "contracts/v2/openapi.json").read_text(encoding="utf-8"))
     manifest = json.loads((ROOT / "contracts/v2/manifest.json").read_text(encoding="utf-8"))
-    assert "/v1/services/preparations" not in spec["paths"]
-    assert not any(
-        getattr(route, "path", "") == "/v1/services/preparations" for route in app.routes
+    # 1C-2b-4: exposure of the contract is not an operational grant.
+    from kordena_fiscal.runtime.service_preparation_handler import build_service_preparation_handler
+
+    route_path = "/v1/services/preparations"
+    operation = spec["paths"][route_path]["post"]
+    assert operation["operationId"] == "prepareServiceSource"
+    assert operation["x-runtime-availability"] == "conditional"
+    assert any(
+        getattr(route, "path", "") == route_path
+        and "POST" in (getattr(route, "methods", None) or ())
+        for route in app.routes
     )
+    assert manifest["prepared_issuance"]["service_preparation"]["availability"] == "conditional"
+    payload = json.loads(
+        (ROOT / "contracts/v2/examples/prepareServiceSource.request.json").read_text("utf-8")
+    )
+    payload["use_case_id"] = _case(FiscalOperationKind.MEMBERSHIP)
+    mutation_headers = headers | {"Idempotency-Key": "conditional-service-preparation"}
+    with TestClient(app, base_url="https://nfcore.test") as client:
+        unauthenticated = client.post(
+            route_path, json=payload,
+            headers=mutation_headers | {"Authorization": "Bearer invalid-synthetic-secret"},
+        )
+        assert unauthenticated.status_code == 401
+        assert unauthenticated.json()["code"] == "WORKLOAD_AUTHENTICATION_FAILED"
+        unauthorized = client.post(route_path, json=payload, headers=mutation_headers)
+        assert unauthorized.status_code == 403
+        assert unauthorized.json()["code"] == "WORKLOAD_AUTHORIZATION_FAILED"
+    assert _contents(filename) == before
+
+    # A correctly authenticated service grant still cannot override the
+    # actual empty capability matrix, even with the handler configured.
+    service_credential = WorkloadCredentialRecord.from_secret(
+        credential_id="synthetic-service-preparation",
+        caller=replace(caller, capabilities=frozenset({EXTENSION})),
+        secret=SECRET,
+        valid_from=actual_now - timedelta(hours=1),
+        expires_at=actual_now + timedelta(hours=1),
+    )
+    authenticator = WorkloadAuthenticator((service_credential,))
+    default_readiness = CapabilityReadinessService(
+        JurisdictionCapabilityMatrix(CAPABILITY_DECLARATIONS),
+    )
+    configured_path = CanonicalFiscalOperationPath(
+        FiscalApplicationService(db, capability_readiness=default_readiness),
+        handlers={"prepareServiceSource": build_service_preparation_handler(
+            db, authenticator=authenticator, packs=registry, readiness=default_readiness,
+            registry_key=bytes(range(32)), clock=lambda: actual_now, environ={},
+        )},
+    )
+    configured_app = create_app(
+        security=CanonicalBridgeSecurityBoundary(
+            authenticator=authenticator,
+            authorizer=S2SAuthorizer(
+                bindings=configured_path, audit_sink=InMemorySecurityAuditSink(),
+                pack_registry=registry,
+            ),
+        ),
+        executor=CanonicalBridgeRequestExecutor(configured_path, pack_registry=registry),
+    )
+    with TestClient(configured_app, base_url="https://nfcore.test") as client:
+        blocked = client.post(
+            route_path, json=payload,
+            headers=mutation_headers | {
+                "X-FM-Workload-Credential-Id": "synthetic-service-preparation",
+            },
+        )
+    assert blocked.status_code == 403
+    assert blocked.json()["code"] == "SERVICE_PREPARATION_SCOPE_DENIED"
     assert manifest["prepared_issuance"]["unavailable_preparation"]["status"] == "indispon\u00edvel"
     assert _contents(filename) == before

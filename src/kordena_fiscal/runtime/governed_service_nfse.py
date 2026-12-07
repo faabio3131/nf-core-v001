@@ -6,11 +6,13 @@ must be revalidated within the same transaction as the source/command reservatio
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from kordena_fiscal.application.service import FiscalApplicationService
@@ -104,9 +106,27 @@ def parse_service_review(data: dict[str, object]) -> ReviewedServiceApproval:
     )
 
 
+def validate_service_recipient_email(value: str) -> str:
+    """Validate optional contact fact without treating it as an approval."""
+    if not isinstance(value, str) or len(value) > 254 or value.count("@") != 1:
+        raise FiscalValidationError("Invalid service recipient email")
+    local, domain = value.split("@")
+    if (
+        not 1 <= len(local) <= 64 or local.startswith(".") or local.endswith(".")
+        or ".." in local
+        or re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+", local) is None
+        or re.fullmatch(
+            r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+"
+            r"[A-Za-z]{2,63}", domain,
+        ) is None
+    ):
+        raise FiscalValidationError("Invalid service recipient email")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class GovernedServiceIntent:
-    """Typed internal facts. Parsing the external JSON remains a later gate."""
+    """Typed internal facts shared by the strict ingress parser and executor."""
 
     service: GovernedReference
     review: GovernedReference
@@ -115,6 +135,7 @@ class GovernedServiceIntent:
     description: str
     gross_amount: Money
     taker: NfseServiceTaker
+    recipient_email: str | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -127,6 +148,8 @@ class GovernedServiceIntent:
             or not isinstance(self.taker, NfseServiceTaker)
         ):
             raise FiscalValidationError("Invalid governed service intent")
+        if self.recipient_email is not None:
+            validate_service_recipient_email(self.recipient_email)
 
 
 def validate_governed_service_facts(
@@ -175,6 +198,26 @@ def validate_governed_service_facts(
     return gross, occurrence_civil_date
 
 
+class ServiceReviewReferenceError(FiscalValidationError):
+    """The referenced reusable service review or catalog record is unavailable."""
+
+
+class ServiceReviewConflictError(PersistenceConflictError):
+    """The approved review no longer matches the effective fiscal authorities."""
+
+
+def _approved_service_record(
+    registry: GovernedRegistry, kind: str, ref: GovernedReference, *,
+    now: datetime, lock: bool,
+) -> dict[str, Any]:
+    try:
+        return registry.approved(kind, ref.external_id, ref.version, ref.pin, now=now, lock=lock)
+    except PersistenceConflictError as exc:
+        raise ServiceReviewConflictError(str(exc)) from exc
+    except FiscalValidationError as exc:
+        raise ServiceReviewReferenceError(str(exc)) from exc
+
+
 def plan_governed_service_nfse(
     *,
     factory: FiscalUnitOfWorkFactory,
@@ -212,15 +255,16 @@ def plan_governed_service_nfse(
         require_registry_module(uow, scope)
         registry = GovernedRegistry(uow, scope, host.tenant_id, host.unit_id, registry_key)
         # Read-only by default; the atomic executor holds the same UoW and CAS locks.
-        review = parse_service_review(registry.approved(
-            "review", intent.review.external_id, intent.review.version, intent.review.pin,
-            now=now, lock=lock_reviews,
-        ))
+        try:
+            review = parse_service_review(_approved_service_record(
+                registry, "review", intent.review, now=now, lock=lock_reviews,
+            ))
+        except FiscalValidationError as exc:
+            raise ServiceReviewReferenceError(str(exc)) from exc
         if review.service != intent.service or review.use_case_id != intent.use_case_id:
-            raise PersistenceConflictError("Service review does not match service or use case")
-        service = registry.approved(
-            "service", intent.service.external_id, intent.service.version, intent.service.pin,
-            now=now, lock=lock_reviews,
+            raise ServiceReviewConflictError("Service review does not match service or use case")
+        service = _approved_service_record(
+            registry, "service", intent.service, now=now, lock=lock_reviews,
         )
         if intent.description != service["description"] or service["iss_withheld"] is not False:
             raise FiscalValidationError("Commercial service facts differ from reviewed service")
@@ -234,7 +278,7 @@ def plan_governed_service_nfse(
             or profile.scope.identity_partition_key != scope.identity_partition_key
             or profile.address.jurisdiction != snapshot.jurisdiction
         ):
-            raise PersistenceConflictError("Current scoped issuer differs from service review")
+            raise ServiceReviewConflictError("Current scoped issuer differs from service review")
         # Do not silently use today's issuer for a historical competence.
         # For the occurrence's civil day use the factual instant. Otherwise
         # require one profile throughout the explicit competence day.
@@ -251,7 +295,7 @@ def plan_governed_service_nfse(
                 unit_id=scope.unit_id, environment=scope.environment, instant=instant,
             )
             if effective != profile:
-                raise PersistenceConflictError("Competence requires a distinct fiscal review")
+                raise ServiceReviewConflictError("Competence requires a distinct fiscal review")
 
     if lock_reviews and unit_of_work is not None:
         unit_of_work.lock_service_preparation_provider(scope, profile.address.jurisdiction)
@@ -267,17 +311,20 @@ def plan_governed_service_nfse(
         nbs_code=service.get("nbs_code"),
         municipal_taxation_detail=service.get("municipal_taxation_detail"),
     )
-    plan = plan_nfse_preparation(
-        FiscalApplicationService(factory),
-        NfsePreparationMaterial(
-            scope=scope, issuer=profile, document_id=document_id,
-            source=operation.operation_reference, issued_at=operation.occurred_at,
-            competence_date=intent.competence_date, taker=taker,
-            taker_reference=("cnpj:" if isinstance(taker.tax_id, Cnpj) else "cpf:")
-            + taker.tax_id.value,
-            facts=facts,
-        ),
-        now=now, required_policy=review.policy, environ=environ, unit_of_work=unit_of_work,
-    )
+    try:
+        plan = plan_nfse_preparation(
+            FiscalApplicationService(factory),
+            NfsePreparationMaterial(
+                scope=scope, issuer=profile, document_id=document_id,
+                source=operation.operation_reference, issued_at=operation.occurred_at,
+                competence_date=intent.competence_date, taker=taker,
+                taker_reference=("cnpj:" if isinstance(taker.tax_id, Cnpj) else "cpf:")
+                + taker.tax_id.value,
+                facts=facts,
+            ),
+            now=now, required_policy=review.policy, environ=environ, unit_of_work=unit_of_work,
+        )
+    except PersistenceConflictError as exc:
+        raise ServiceReviewConflictError(str(exc)) from exc
     validate_nfse_preparation_plan(plan)
     return plan

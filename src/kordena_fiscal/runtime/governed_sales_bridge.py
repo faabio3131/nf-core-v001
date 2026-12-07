@@ -72,7 +72,7 @@ def build_governed_handlers(
                     assert command is not None
                     receipt = record_change(
                         registry(uow), request, actor=envelope["actor"], key=command,
-                        human=False, now=now,
+                        human=False, now=now, pack_registry=pack_registry,
                     )
                     uow.commit()
                     return public_receipt(receipt)
