@@ -41,10 +41,18 @@ export class FmFiscalClient {
     idempotencyKey: string,
     causationId?: string,
   ): Promise<BridgeResponse> {
-    if (this.scope.environment !== "HOMOLOGATION" || !idempotencyKey.trim()) {
-      throw new Error("Service preparation requires homologation and an idempotency key");
+    if (this.scope.environment !== "HOMOLOGATION") {
+      throw new Error("Service preparation requires homologation");
     }
-    return this.send("/v1/services/preparations", body, correlationId, idempotencyKey, causationId);
+    const correlation = serviceHeader(correlationId, "correlationId");
+    if (correlation === "unknown") throw new Error("correlationId must not be unknown");
+    return this.send(
+      "/v1/services/preparations",
+      body,
+      correlation,
+      serviceHeader(idempotencyKey, "idempotencyKey"),
+      causationId === undefined ? undefined : serviceHeader(causationId, "causationId"),
+    );
   }
 
   issue(
@@ -94,3 +102,11 @@ export class FmFiscalClient {
 
 // Webhook signature verification should use the platform's constant-time HMAC-SHA256 primitive.
 // The SDK deliberately does not embed provider selection, tax rules, readiness promotion, or DB access.
+
+function serviceHeader(value: string, field: string): string {
+  const normalized = value.trim();
+  if (!normalized || [...normalized].length > 256) {
+    throw new Error(`${field} must contain 1 to 256 characters`);
+  }
+  return normalized;
+}

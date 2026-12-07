@@ -374,6 +374,7 @@
           "pattern": "^native-service-[a-f0-9]{40}$"
         },
         "status": {
+          "description": "Current durable lifecycle state, including on replay after issuance; not limited to preparation.",
           "enum": [
             "draft",
             "validating",
@@ -397,9 +398,11 @@
           "type": "boolean"
         },
         "transmitted": {
+          "description": "This preparation request never transmits a fiscal document, even when replay returns an advanced lifecycle state.",
           "const": false
         },
         "fiscal_authorization": {
+          "description": "Preparation and replay do not grant or infer fiscal authorization; ISSUE is separate.",
           "const": "not_inferred_from_preparation"
         },
         "provenance": {

@@ -608,6 +608,12 @@ def create_app(
             tags=["bridge"],
         )
 
+    # Build included-router dependency schemas before accepting concurrent requests.
+    # FastAPI lazily builds these contexts on first dispatch; on Python 3.11
+    # its Pydantic warning-filter context is process-global, not thread-local.
+    # OpenAPI generation materializes the route contexts synchronously, even
+    # when public documentation endpoints are disabled.
+    app.openapi()
     return app
 
 
