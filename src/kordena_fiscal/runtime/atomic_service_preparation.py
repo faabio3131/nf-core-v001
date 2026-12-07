@@ -17,7 +17,7 @@ from kordena_fiscal.application.service import (
 from kordena_fiscal.archive import FiscalArchiveKind, RetentionPolicyMetadata
 from kordena_fiscal.compliance import CapabilityReadinessService
 from kordena_fiscal.contract_packs import ProductContractPackRegistry
-from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.domain import ExecutionScope, FiscalValidationError
 from kordena_fiscal.gateway.nfse_nacional_homologation import NACIONAL_HOMOLOGATION_PROVIDER_ID
 from kordena_fiscal.issuance import NfseAuthorizationRequest
 from kordena_fiscal.operations import FiscalOperationSnapshot
@@ -133,6 +133,51 @@ def _provenance(
     )
 
 
+def _provenance_seal_key(source_key: str) -> str:
+    """Independent reserved receipt key in the existing commercial ledger."""
+    return "bridge-service-provenance:" + source_key.rsplit(":", 1)[1]
+
+
+def _provenance_seal(receipt: Mapping[str, object]) -> dict[str, str]:
+    # Seal the exact canonical receipt, not today's capability/policy.
+    # Its digest is also the independent reservation fingerprint.
+    digest = hashlib.sha256(
+        json.dumps(dict(receipt), sort_keys=True, separators=(",", ":")).encode(),
+    ).hexdigest()
+    return {"schema": "nfcore.service-provenance/v1", "receipt_sha256": digest}
+
+
+def _pin_provenance_seal(
+    uow: FiscalUnitOfWork, scope: ExecutionScope, source_key: str,
+    receipt: Mapping[str, object],
+) -> None:
+    seal = _provenance_seal(receipt)
+    key = _provenance_seal_key(source_key)
+    existing = uow.commercial.reserve_configuration_command(scope, key, seal["receipt_sha256"])
+    if existing is not None:
+        raise PersistenceStateError("Unexpected existing service provenance seal")
+    uow.commercial.complete_configuration_command(scope, key, seal)
+
+
+def _require_provenance_seal(
+    uow: FiscalUnitOfWork, scope: ExecutionScope, source_key: str,
+    receipt: Mapping[str, object],
+) -> None:
+    key = _provenance_seal_key(source_key)
+    seal = _provenance_seal(receipt)
+    if uow.commercial.configuration_receipt(scope, key) != seal:
+        # Do not backfill from an unverified historical source receipt.
+        raise PersistenceStateError("Service preparation provenance seal mismatch")
+    try:
+        original = uow.commercial.reserve_configuration_command(
+            scope, key, seal["receipt_sha256"],
+        )
+    except PersistenceConflictError as exc:
+        raise PersistenceStateError("Service preparation provenance reservation mismatch") from exc
+    if original != seal:
+        raise PersistenceStateError("Service preparation provenance reservation mismatch")
+
+
 def _replay(
     uow: FiscalUnitOfWork, app: FiscalApplicationService, authorized: AuthorizedFiscalRequest,
     receipt: Mapping[str, object], expected_document_id: str,
@@ -142,6 +187,7 @@ def _replay(
     if document_id != expected_document_id or not isinstance(document_id, str):
         raise PersistenceStateError("Service preparation receipt identity mismatch")
     scope = authorized.scope
+    _require_provenance_seal(uow, scope, source_key, receipt)
     uow.lifecycle.assert_scope(document_id, scope)
     state = uow.lifecycle.get(document_id)
     prepared = app._load_prepared_from_uow(uow, scope, document_id)
@@ -257,6 +303,7 @@ def prepare_governed_service_nfse(
             "capability_version": snapshot.capability_version,
             "request_fingerprint": result.request.request_fingerprint,
         }
+        _pin_provenance_seal(uow, scope, source_key, receipt)
         for key in (source_key, *other_keys):
             uow.commercial.complete_configuration_command(scope, key, receipt)
         # Read the canonical archive before committing; both first response

@@ -25,3 +25,9 @@ Base certificada: main `83363acac0d337fb38f2206b01ae4c1eda7b8d6e`, PR #668, árv
 
 Matriz real permanece vazia. Sem deploy, transmissão real, DDL/migrações,
 repositórios consumidores externos ou alterações nas frentes concorrentes.
+
+## Proveniência histórica — delta candidato
+
+- Recibo de origem selado por SHA-256 em reserva independente no ledger existente, na mesma UoW. Replay confere conteúdo e fingerprint da reserva, sem recalcular política ou capability histórica pela matriz atual. Não altera recibos legados nem DDL.
+- Testes de remoção/adulteração dos sete campos de proveniência, inclusive capability_version válida sintaticamente, e mudança de capability atual com replay histórico íntegro.
+- Recibo de serviço pré-selo não é promovido automaticamente: falha fechado se a prova estiver ausente. Nenhuma capability real foi liberada; não há migração/reparo automático de histórico. O selo verifica coerência entre registros, não é uma assinatura externa nem defesa contra administrador capaz de adulterar todo o banco.
