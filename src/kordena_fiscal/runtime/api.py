@@ -333,7 +333,9 @@ def create_runtime_app(
         or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
     ):
         if resolved.environment.value not in {"development", "test", "staging"}:
-            raise RuntimeConfigurationError("Fiscal registry requires non-production durable runtime")
+            raise RuntimeConfigurationError(
+                "Fiscal registry requires non-production durable runtime",
+            )
         from .sales_governance import load_registry_key
 
         registry_key = load_registry_key(os.environ)
