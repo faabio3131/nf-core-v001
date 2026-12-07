@@ -26,6 +26,10 @@ class JurisdictionCapabilityNotDeclaredError(JurisdictionCapabilityError):
     """No effective rule matches; distinct from ambiguity or insufficient readiness."""
 
 
+class JurisdictionCapabilityAmbiguityError(JurisdictionCapabilityError):
+    """Multiple equally authoritative declarations; no safe resolution."""
+
+
 class FiscalCapabilityLevel(IntEnum):
     """Technical readiness level; never implies legal homologation unless explicit."""
 
@@ -222,7 +226,7 @@ class JurisdictionCapabilityMatrix:
         best_rank = max(rule.rank for rule in matches)
         winners = [rule for rule in matches if rule.rank == best_rank]
         if len(winners) != 1:
-            raise JurisdictionCapabilityError("ambiguous jurisdiction capability resolution")
+            raise JurisdictionCapabilityAmbiguityError("ambiguous jurisdiction capability resolution")
         selected = winners[0]
         if selected.capability_level < minimum_level:
             raise JurisdictionCapabilityError(

@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 
 from kordena_fiscal.application.service import (
+    GOVERNED_SERVICE_DOCUMENT_PREFIX,
     DurablePreparedAuthorization,
     FiscalApplicationService,
 )
-from kordena_fiscal.archive import RetentionPolicyMetadata
+from kordena_fiscal.archive import FiscalArchiveKind, RetentionPolicyMetadata
 from kordena_fiscal.compliance import CapabilityReadinessService
 from kordena_fiscal.contract_packs import ProductContractPackRegistry
 from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.gateway.nfse_nacional_homologation import NACIONAL_HOMOLOGATION_PROVIDER_ID
 from kordena_fiscal.issuance import NfseAuthorizationRequest
 from kordena_fiscal.operations import FiscalOperationSnapshot
 from kordena_fiscal.persistence.ports import (
@@ -32,9 +35,29 @@ from .governed_service_nfse import (
     plan_governed_service_nfse,
     validate_governed_service_facts,
 )
-from .nfse_preparation_core import pin_reviewed_nfse_policy
+from .nfse_preparation_core import pin_reviewed_nfse_policy, reviewed_nfse_policy_reference
 from .sales_governance import MODULE_ID, exact_binding, require_registry_module
 from .service_preparation_admission import validate_service_preparation_admission
+
+
+@dataclass(frozen=True, slots=True)
+class ServicePreparationProvenance:
+    """Only opaque, durable and scope-checked preparation facts."""
+
+    issuer_profile_id: str
+    issuer_profile_version: int
+    service_version: int
+    service_review_version: int
+    policy_id: str
+    policy_version: int
+    policy_sha256: str
+    provider_id: str
+    capability_version: str
+
+
+@dataclass(frozen=True, slots=True)
+class DurableServicePreparation(DurablePreparedAuthorization):
+    provenance: ServicePreparationProvenance
 
 
 def _fingerprint(
@@ -64,11 +87,57 @@ def _fingerprint(
     ).hexdigest()
 
 
+def _provenance(
+    uow: FiscalUnitOfWork, prepared: NfseAuthorizationRequest,
+    receipt: Mapping[str, object], intent: GovernedServiceIntent,
+) -> ServicePreparationProvenance:
+    document = prepared.document
+    treatment = document.national_tax_treatment
+    policy_id = receipt.get("policy_id")
+    policy_version = receipt.get("policy_version")
+    digest = receipt.get("policy_sha256")
+    provider = receipt.get("provider_id")
+    capability = receipt.get("capability_version")
+    if (
+        not isinstance(policy_id, str) or not 1 <= len(policy_id) <= 63
+        or type(policy_version) is not int or policy_version < 1
+        or not isinstance(digest, str) or re.fullmatch(r"[a-f0-9]{64}", digest) is None
+        or treatment is None or treatment.policy_id is None
+        or not treatment.policy_id.startswith(policy_id + ":")
+        or digest != treatment.policy_sha256
+        or provider != NACIONAL_HOMOLOGATION_PROVIDER_ID
+        or not isinstance(capability, str)
+        or re.fullmatch(r"r[1-9][0-9]*-[a-f0-9]{16}", capability) is None
+    ):
+        raise PersistenceStateError("Service preparation receipt metadata invalid")
+    policy_key = reviewed_nfse_policy_reference(policy_id, policy_version)
+    scope = document.scope
+    pinned = uow.commercial.configuration_receipt(scope, policy_key)
+    entries = [
+        entry for entry in uow.archive.list_for_document(scope, policy_key)
+        if entry.kind is FiscalArchiveKind.OTHER
+        and entry.media_type == "application/vnd.nfcore.nfse-fiscal-policy.v1+json"
+    ]
+    if (
+        pinned != {"sha256": digest} or len(entries) != 1
+        or hashlib.sha256(entries[0].content).hexdigest() != digest
+    ):
+        raise PersistenceStateError("Service preparation policy archive mismatch")
+    return ServicePreparationProvenance(
+        issuer_profile_id=document.issuer.profile_id,
+        issuer_profile_version=document.issuer.version,
+        service_version=intent.service.version,
+        service_review_version=intent.review.version,
+        policy_id=policy_id, policy_version=policy_version, policy_sha256=digest,
+        provider_id=NACIONAL_HOMOLOGATION_PROVIDER_ID, capability_version=capability,
+    )
+
+
 def _replay(
     uow: FiscalUnitOfWork, app: FiscalApplicationService, authorized: AuthorizedFiscalRequest,
     receipt: Mapping[str, object], expected_document_id: str,
     source_key: str, fingerprint: str, intent: GovernedServiceIntent, binding: str,
-) -> DurablePreparedAuthorization:
+) -> DurableServicePreparation:
     document_id = receipt.get("document_id")
     if document_id != expected_document_id or not isinstance(document_id, str):
         raise PersistenceStateError("Service preparation receipt identity mismatch")
@@ -94,7 +163,9 @@ def _replay(
     attempts = uow.idempotency.attempts(prepared.idempotency_key)
     if not attempts or attempts[-1].document_id != document_id:
         raise PersistenceStateError("Service preparation receipt has no durable attempt")
-    return DurablePreparedAuthorization(attempts[-1], state, prepared, True)
+    return DurableServicePreparation(
+        attempts[-1], state, prepared, True, _provenance(uow, prepared, receipt, intent),
+    )
 
 
 def prepare_governed_service_nfse(
@@ -110,7 +181,7 @@ def prepare_governed_service_nfse(
     registry_key: bytes,
     now: datetime,
     environ: Mapping[str, str] | None = None,
-) -> DurablePreparedAuthorization:
+) -> DurableServicePreparation:
     """Revalidate, reserve, number and archive within one canonical transaction."""
     validate_governed_service_facts(authorized, operation, intent, now)
     scope = authorized.scope
@@ -132,7 +203,7 @@ def prepare_governed_service_nfse(
             scope, host, binding, operation.operation_reference, idempotency_key,
         )
         fingerprint = _fingerprint(source_key, operation, intent)
-        document_id = "native-service-" + source_key.rsplit(":", 1)[1][:40]
+        document_id = GOVERNED_SERVICE_DOCUMENT_PREFIX + source_key.rsplit(":", 1)[1][:40]
         original = uow.commercial.reserve_configuration_command(scope, source_key, fingerprint)
         for key in other_keys:
             prior = uow.commercial.reserve_configuration_command(scope, key, fingerprint)

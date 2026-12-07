@@ -396,13 +396,18 @@ def validate_nfse_preparation_plan(plan: NfsePreparationPlan) -> None:
     nfse_preaudit(NfseAuthorizationRequest.build(plan.document))
 
 
+def reviewed_nfse_policy_reference(policy_id: str, version: int) -> str:
+    """Stable reference shared by pinning and the immutable receipt projection."""
+    return "native-nfse-policy:" + hashlib.sha256(json.dumps(
+        [policy_id, version]
+    ).encode()).hexdigest()
+
+
 def pin_reviewed_nfse_policy(
     uow: FiscalUnitOfWork, scope: ExecutionScope, policy: ReviewedNfsePolicy, *, now: datetime,
 ) -> None:
     """Use the existing durable policy identity; transaction ownership stays with caller."""
-    policy_key = "native-nfse-policy:" + hashlib.sha256(json.dumps(
-        [policy.policy_id, policy.version]
-    ).encode()).hexdigest()
+    policy_key = reviewed_nfse_policy_reference(policy.policy_id, policy.version)
     replay = uow.commercial.reserve_configuration_command(scope, policy_key, policy.digest)
     if replay is None:
         uow.archive.append(FiscalArchiveEntry.build(
