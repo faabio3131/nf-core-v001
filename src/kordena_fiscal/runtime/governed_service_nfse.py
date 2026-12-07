@@ -7,6 +7,7 @@ must be revalidated within the same transaction as the source/command reservatio
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -26,7 +27,11 @@ from kordena_fiscal.domain import (
 from kordena_fiscal.domain.primitives import _required_text
 from kordena_fiscal.issuance import NfseServiceTaker
 from kordena_fiscal.operations import FiscalOperationSnapshot
-from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory, PersistenceConflictError
+from kordena_fiscal.persistence.ports import (
+    FiscalUnitOfWork,
+    FiscalUnitOfWorkFactory,
+    PersistenceConflictError,
+)
 from kordena_fiscal.security.s2s import AuthorizedFiscalRequest
 
 from .governed_sale_review import reference
@@ -124,21 +129,13 @@ class GovernedServiceIntent:
             raise FiscalValidationError("Invalid governed service intent")
 
 
-def plan_governed_service_nfse(
-    *,
-    factory: FiscalUnitOfWorkFactory,
+def validate_governed_service_facts(
     authorized: AuthorizedFiscalRequest,
-    packs: ProductContractPackRegistry,
-    readiness: CapabilityReadinessService,
     operation: FiscalOperationSnapshot,
     intent: GovernedServiceIntent,
-    idempotency_key: str,
-    document_id: str,
-    registry_key: bytes,
     now: datetime,
-    environ: Mapping[str, str] | None = None,
-) -> NfsePreparationPlan:
-    """Read existing canonical authorities and use the same planner as the Portal."""
+) -> tuple[Decimal, date]:
+    # Validate immutable commercial facts before both replay and new preparation.
     if (
         not isinstance(authorized, AuthorizedFiscalRequest)
         or not isinstance(operation, FiscalOperationSnapshot)
@@ -175,29 +172,55 @@ def plan_governed_service_nfse(
     _validate_jurisdiction(
         taker.address.jurisdiction.state_code, taker.address.jurisdiction.municipality_ibge_code,
     )
+    return gross, occurrence_civil_date
+
+
+def plan_governed_service_nfse(
+    *,
+    factory: FiscalUnitOfWorkFactory,
+    authorized: AuthorizedFiscalRequest,
+    packs: ProductContractPackRegistry,
+    readiness: CapabilityReadinessService,
+    operation: FiscalOperationSnapshot,
+    intent: GovernedServiceIntent,
+    idempotency_key: str,
+    document_id: str,
+    registry_key: bytes,
+    now: datetime,
+    environ: Mapping[str, str] | None = None,
+    unit_of_work: FiscalUnitOfWork | None = None,
+    lock_reviews: bool = False,
+) -> NfsePreparationPlan:
+    """Read existing canonical authorities and use the same planner as the Portal."""
+    if lock_reviews and unit_of_work is None:
+        raise FiscalValidationError("Review locks require an active unit of work")
+    gross, occurrence_civil_date = validate_governed_service_facts(
+        authorized, operation, intent, now,
+    )
+    taker = intent.taker
+    assert isinstance(taker.tax_id, (Cnpj, Cpf))
     scope = authorized.scope
     snapshot = validate_service_preparation_admission(
         authorized, unit_of_work_factory=factory, registry=packs, readiness=readiness,
         use_case_id=intent.use_case_id, operation_kind=operation.operation_kind,
-        idempotency_key=idempotency_key, instant=now,
+        idempotency_key=idempotency_key, instant=now, unit_of_work=unit_of_work,
     )
     host = authorized.host_scope
     if host is None:
         raise FiscalValidationError("Bound host scope required")
-    with factory() as uow:
+    with (nullcontext(unit_of_work) if unit_of_work is not None else factory()) as uow:
         require_registry_module(uow, scope)
         registry = GovernedRegistry(uow, scope, host.tenant_id, host.unit_id, registry_key)
-        # No CAS or other write in this planning slice. The mutation must lock
-        # and revalidate these same references when 1C-2b-3 is implemented.
+        # Read-only by default; the atomic executor holds the same UoW and CAS locks.
         review = parse_service_review(registry.approved(
             "review", intent.review.external_id, intent.review.version, intent.review.pin,
-            now=now,
+            now=now, lock=lock_reviews,
         ))
         if review.service != intent.service or review.use_case_id != intent.use_case_id:
             raise PersistenceConflictError("Service review does not match service or use case")
         service = registry.approved(
             "service", intent.service.external_id, intent.service.version, intent.service.pin,
-            now=now,
+            now=now, lock=lock_reviews,
         )
         if intent.description != service["description"] or service["iss_withheld"] is not False:
             raise FiscalValidationError("Commercial service facts differ from reviewed service")
@@ -230,6 +253,8 @@ def plan_governed_service_nfse(
             if effective != profile:
                 raise PersistenceConflictError("Competence requires a distinct fiscal review")
 
+    if lock_reviews and unit_of_work is not None:
+        unit_of_work.lock_service_preparation_provider(scope, profile.address.jurisdiction)
     facts = NfseReviewedFacts(
         service_jurisdiction=_validate_jurisdiction(
             service["state_code"], service["municipality_ibge_code"],
@@ -252,7 +277,7 @@ def plan_governed_service_nfse(
             + taker.tax_id.value,
             facts=facts,
         ),
-        now=now, required_policy=review.policy, environ=environ,
+        now=now, required_policy=review.policy, environ=environ, unit_of_work=unit_of_work,
     )
     validate_nfse_preparation_plan(plan)
     return plan

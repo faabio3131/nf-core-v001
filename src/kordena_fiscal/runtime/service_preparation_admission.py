@@ -8,6 +8,7 @@ The future mutation must repeat the relevant checks in its transaction.
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from datetime import datetime
 
 from kordena_fiscal.compliance import (
@@ -28,7 +29,7 @@ from kordena_fiscal.control_plane.capability import (
 )
 from kordena_fiscal.domain import FiscalDocumentKind, FiscalEnvironment
 from kordena_fiscal.operations import FiscalOperationKind
-from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 from kordena_fiscal.security.s2s import AuthorizedFiscalRequest, FiscalCapability
 
 
@@ -42,6 +43,7 @@ def validate_service_preparation_admission(
     operation_kind: FiscalOperationKind,
     idempotency_key: str,
     instant: datetime,
+    unit_of_work: FiscalUnitOfWork | None = None,
 ) -> CapabilityReadinessSnapshot:
     """Admit an exact, authenticated NFS-e preparation context, without mutation."""
 
@@ -72,7 +74,7 @@ def validate_service_preparation_admission(
     if not granted:
         raise ProductMutationPreflightError("service preparation capability is not granted")
     pack = registry.require_for_host(namespace)
-    with unit_of_work_factory() as uow:
+    with (nullcontext(unit_of_work) if unit_of_work is not None else unit_of_work_factory()) as uow:
         binding = uow.bindings.resolve(host)
         resolved = binding.to_execution_scope(
             environment=scope.environment, correlation_id=scope.correlation_id,
@@ -84,7 +86,9 @@ def validate_service_preparation_admission(
         host_namespace=namespace, tenant_id=scope.tenant_id, unit_id=scope.unit_id,
         environment=scope.environment, document_kind=FiscalDocumentKind.NFSE, instant=instant,
     )
-    jurisdiction = resolve_capability_jurisdiction(unit_of_work_factory, context=context)
+    jurisdiction = resolve_capability_jurisdiction(
+        unit_of_work_factory, context=context, unit_of_work=unit_of_work,
+    )
     snapshot = readiness.require_action(
         jurisdiction=jurisdiction, document_kind=context.document_kind,
         environment=context.environment, instant=context.instant,

@@ -168,6 +168,7 @@ def plan_nfse_preparation(
     previous: NfseAuthorizationRequest | None = None,
     required_policy: NfseReviewedPolicyPin | None = None,
     environ: Mapping[str, str] | None = None,
+    unit_of_work: FiscalUnitOfWork | None = None,
 ) -> NfsePreparationPlan:
     """Resolve canonical routing and treatment; build, but do not reserve anything.
 
@@ -202,6 +203,7 @@ def plan_nfse_preparation(
         scope=scope, document_kind=FiscalDocumentKind.NFSE,
         jurisdiction=profile.address.jurisdiction,
         operation=ConfiguredFiscalOperation.AUTHORIZE.value,
+        **({} if unit_of_work is None else {"unit_of_work": unit_of_work}),
     )
     if required_policy is not None and provider != NACIONAL_HOMOLOGATION_PROVIDER_ID:
         raise FiscalValidationError("Governed service preparation requires exact National provider")
@@ -307,6 +309,7 @@ def plan_nfse_preparation(
             treatment.iss_taxation_code != "1" or treatment.special_regime_code != "0"
             or treatment.iss_rate is None or treatment.deduction_documents
             or treatment.municipal_benefit_id is not None or facts.iss_withheld
+            or not isinstance(deductions, Decimal) or not deductions.is_finite()
             or deductions != Decimal("0") or not isinstance(taker_address, FiscalAddress)
             or taker.tax_id is None or profile.tax_regime is TaxRegimeCode.MEI
             or not profile.is_effective_at(now)

@@ -1,0 +1,21 @@
+# NFCore V1 — UIR-001 1C-2b-3: preparação atômica interna NFS-e
+
+## Base e delimitação
+
+Base certificada: main `1ce8d0dc22f431b9387806f76d4cd1c6f32c2a36` (PR #666), árvore `1365cf38b881ed8cf00873f3ae30c5dad77899f3`. CI pós-merge [#47719580365](https://github.com/faabio3131/nf-core-v001/actions/runs/47719580365) e [governança #47719580340](https://github.com/faabio3131/nf-core-v001/actions/runs/47719580340) SUCCESS. Autorização do proprietário [#666](https://github.com/faabio3131/nf-core-v001/pull/666#issuecomment-7467505371) e [certificação #447](https://github.com/faabio3131/nf-core-v001/issues/447#issuecomment-7468003969). ADR-UIR-002 §3, §5, §10 e §17.
+
+## Implementação
+
+- Executor interno tipado `prepare_governed_service_nfse`: valida fatos imutáveis e usa uma única UoW para a revalidação, reserva origem/comando, pin da política, reserva DPS, arquivo e lifecycle. Nenhuma nova autoridade de numeração ou de aprovação. O planejamento read-only não pode ser usado como prova de autorização de escrita.
+- A aplicação fiscal possui um estágio canônico que recebe a UoW ativa sem fazer commit; o wrapper público existente mantém sua própria transação. O executor interno chama o mesmo estágio, sem reproduzir regras de numeração, arquivo ou lifecycle.
+- PostgreSQL: locks de linha FOR SHARE nas autoridades persistidas (organização, unidade, binding, perfil, módulo, provider) e CAS existente nos heads do registry. SQLite: BEGIN IMMEDIATE. As leituras de admissão, perfil, revisão e provider podem receber a mesma UoW. Revalidação da credencial usa a mesma autoridade WorkloadAuthenticator do ingresso (snapshot de verificação já existente, não uma nova autoridade de credenciais); validade/revogação/identidade verificadas novamente.
+- Origem canônica independente da chave de retry: namespace, partição fiscal, binding, identidade externa e referência comercial. Fingerprint inclui fatos normalizados, modelo, versões/pins e competência. Chave de comando e alias são reservados no ledger comercial existente; nenhum DDL. A chave de fonte legada de venda e sua chave de comando permanecem byte a byte compatíveis. A referência interna explícita `legacy-sales-snapshot` com snapshot SHA-256 bruto deriva o alias antigo; referências legadas derivadas/ambíguas são recusadas. Não inferir correspondência entre fontes com referências diferentes. O fence de comando preserva também a partição histórica do ledger.
+- Recibo com origem, fingerprint, documento, binding, versões/pins de revisão e serviço, perfil, política/digest, provider e versão de capability. Replay valida autoridade atual e integridade do recibo e arquivo; não recalcula decisão histórica a partir de política/revisão atuais. Mesmo documento e DPS para novas chaves de retry; fatos/modelos divergentes conflitam. Alias obrigatório ausente no replay falha fechado. Erro antes de commit reverte inclusive numeração e arquivo.
+- Testes novos: rollback após estágio fiscal, corrida de dois comandos e corrida com reserva legada, conflitos bidirecionais e handler legado real NF-e/NFC-e, replay após ausência de política, credencial/readiness, valores equivalentes, planejamento sem reserva, P3 R2 (erro exato, dedução Decimal não finita, perfil sucessor em competência anterior). Nenhuma asserção anterior removida.
+- Sem alteração do schema, matrix/capability real, contratos, SDK, rotas, flags, A1, Cakto, ambiente produtivo ou demais PRs. Não transmitir documento. O ingresso público, integração humana e tradução de erros permanecem 2b-4.
+
+## Evidências e gates
+
+A candidata permanece em construção/revisão até a CI e governança do HEAD exato, revisão segregada e T2 efetiva. Testes locais sintéticos e suas contagens serão reconciliados na descrição e comentários da PR. PostgreSQL local usa banco descartável dedicado, nunca o banco de produção. Não transferir o status verde da base para a nova candidata.
+
+Próximo gate: CI integral Linux (incluindo PostgreSQL real, frontend e Playwright), revisão independente e autorização expressa de merge. A certificação pós-merge é obrigatória antes de avançar à 1C-2b-4. Não antecipar 2b-4 nem auditoria integral V1, nem realizar deploy. Production preservada em `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff`. AGENTS.md permanece na frente segregada #664.
