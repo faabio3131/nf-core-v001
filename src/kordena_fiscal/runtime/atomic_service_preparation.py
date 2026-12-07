@@ -217,14 +217,14 @@ def prepare_governed_service_nfse(
             authorized, scope=prepared_scope, correlation_id=prepared_scope.correlation_id,
         )
         if original is not None:
-            result = _replay(
+            replayed = _replay(
                 uow, app, prepared_authority, original, document_id,
                 source_key, fingerprint, intent, binding,
             )
             for key in other_keys:
                 uow.commercial.complete_configuration_command(scope, key, original)
             uow.commit()
-            return result
+            return replayed
         plan = plan_governed_service_nfse(
             factory=factory, authorized=prepared_authority, packs=packs, readiness=readiness,
             operation=replace(operation, scope=prepared_scope), intent=intent,

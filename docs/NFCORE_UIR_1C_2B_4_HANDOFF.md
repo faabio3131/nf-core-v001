@@ -34,3 +34,13 @@ nenhuma rota nova exposta prematuramente. Sem alegação de cobertura real.
 P3 da #667 continuam rastreados até 2b-5. PR Draft, CI própria e revisão
 segregada obrigatórias. Sem deploy, alterações de flags, migrations,
 transmissão, merge, início de 2b-5 ou mudanças nas PRs concorrentes.
+
+## Bridge HTTP candidate
+
+- Route, composition, v2 request/response schema, example, manifest and SDKs now wired.
+- Existing registry configuration supplies the same secret authority; no production flag or capability added.
+- HTTP tests use exact authenticated scope, pinned approval, real SQLite and isolated PostgreSQL test schema.
+- Simulated pending provider verifies separate ISSUE and no duplicate dispatch. No external fiscal calls.
+- Default deny, malformed facts, IBGE mismatch, duplicate JSON, pins and replay conflicts are asserted.
+- Historical 1C-2b-1 route-absence assertions retained pending explicit authorization to update them for 1C-2b-4. No green CI claim until every check passes.
+- Draft only, no merge/deploy. Full Claude Code review remains required before certification.

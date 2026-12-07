@@ -47,7 +47,7 @@ def municipality_catalog() -> Mapping[str, tuple[str, str]]:
         if list(records) != sorted(records):
             raise ValueError("catalog ordering")
         return MappingProxyType(records)
-    except (OSError, ValueError, FiscalValidationError) as exc:
+    except (OSError, ValueError) as exc:
         raise MunicipalityCatalogUnavailableError(
             "Verified municipality catalog unavailable",
         ) from exc
