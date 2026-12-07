@@ -226,7 +226,9 @@ class JurisdictionCapabilityMatrix:
         best_rank = max(rule.rank for rule in matches)
         winners = [rule for rule in matches if rule.rank == best_rank]
         if len(winners) != 1:
-            raise JurisdictionCapabilityAmbiguityError("ambiguous jurisdiction capability resolution")
+            raise JurisdictionCapabilityAmbiguityError(
+                "ambiguous jurisdiction capability resolution",
+            )
         selected = winners[0]
         if selected.capability_level < minimum_level:
             raise JurisdictionCapabilityError(

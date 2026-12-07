@@ -83,6 +83,25 @@ class BridgeClient:
             correlation_id=correlation_id,
         )
 
+    def prepare_service(
+        self,
+        body: bytes,
+        *,
+        correlation_id: str,
+        idempotency_key: str,
+        causation_id: str | None = None,
+    ) -> BridgeResponse:
+        if self._environment != "HOMOLOGATION":
+            raise SDKValidationError("service preparation requires HOMOLOGATION")
+        return self._send(
+            path="/v1/services/preparations",
+            body=body,
+            correlation_id=correlation_id,
+            idempotency_key=_required(idempotency_key, "idempotency_key"),
+            causation_id=causation_id,
+            canonical_environment=True,
+        )
+
     def issue(
         self,
         body: bytes,
@@ -130,6 +149,7 @@ class BridgeClient:
         correlation_id: str,
         idempotency_key: str | None = None,
         causation_id: str | None = None,
+        canonical_environment: bool = False,
     ) -> BridgeResponse:
         correlation = _required(correlation_id, "correlation_id")
         headers = {
@@ -138,7 +158,9 @@ class BridgeClient:
             "X-FM-Host-Namespace": self._host_namespace,
             "X-FM-Tenant-Id": self._tenant_id,
             "X-FM-Unit-Id": self._unit_id,
-            "X-FM-Environment": self._environment,
+            "X-FM-Environment": (
+                self._environment.lower() if canonical_environment else self._environment
+            ),
             "X-Correlation-Id": correlation,
             "Content-Type": "application/json",
         }

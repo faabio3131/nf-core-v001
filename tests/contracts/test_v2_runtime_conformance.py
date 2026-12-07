@@ -269,6 +269,13 @@ def test_runtime_matches_published_example(bridge_factory, monkeypatch, path, op
         return response, client.app.state.contract_error_causes
 
     valid, causes = send(example)
+    if operation == "prepareServiceSource":
+        # This fixture is a sales-only host; the service use case is not granted.
+        assert valid.status_code == 403, valid.text
+        assert not check.is_valid(extra)
+        modified, _ = send(extra)
+        assert modified.status_code == 403, modified.text
+        return
     if operation == "queryCapabilities":
         assert spec["x-runtime-availability"] == "configured"
         assert "200" in spec["responses"] and not check.is_valid(extra)

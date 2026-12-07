@@ -1,4 +1,4 @@
-"""Atomic internal NFS-e service preparation. No HTTP registration or dispatch."""
+"""Atomic NFS-e service preparation. No provider dispatch."""
 
 from __future__ import annotations
 
