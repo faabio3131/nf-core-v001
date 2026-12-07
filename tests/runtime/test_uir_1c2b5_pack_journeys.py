@@ -41,6 +41,7 @@ from kordena_fiscal.domain import (
     HostScope,
 )
 from kordena_fiscal.operations import FiscalOperationKind
+from kordena_fiscal.runtime.bridge_preparation_identity import legacy_bridge_command_key
 from kordena_fiscal.runtime.fiscal_runtime import (
     CanonicalBridgeRequestExecutor,
     CanonicalBridgeSecurityBoundary,
@@ -287,3 +288,43 @@ def test_pack_without_service_extension_is_denied(atomic_world, monkeypatch, nam
     result = web.post(ROUTE, json=_body(world), headers=_host_headers(host, "denied"))
     assert result.status_code == 403, result.text
     assert _counts(world) == before
+
+
+def test_same_unit_cross_host_legacy_command_collision_is_fail_closed(atomic_world, monkeypatch):
+    world = atomic_world
+    host, scope, binding, review_data = _provision(world, "fm.iron")
+    first_web, _ = _web(world, HOST, monkeypatch)
+    other_web, human = _web(world, host, monkeypatch)
+    service = _approved(
+        other_web, human, host, binding, _command("service", "collision-service", SERVICE),
+    )
+    use_case = "fitness-service-billing"
+    review = _approved(other_web, human, host, binding, _command(
+        "review", "collision-review",
+        review_data | {"service_ref": service, "use_case_id": use_case},
+    ))
+    payload = _body(world)
+    first_scope = world["authority"].scope
+    assert first_scope.identity_partition_key != scope.identity_partition_key
+    assert (first_scope.tenant_id, first_scope.unit_id) == (scope.tenant_id, scope.unit_id)
+    first = first_web.post(ROUTE, json=payload, headers=_host_headers(HOST, "shared-key"))
+    assert first.status_code == 200, first.text
+    legacy_key = legacy_bridge_command_key("shared-key")
+    with world["db"]() as uow:
+        receipt = deepcopy(uow.commercial.configuration_receipt(first_scope, legacy_key))
+        assert receipt is not None and receipt["document_id"] == first.json()["document_id"]
+    other = deepcopy(payload)
+    other["use_case_id"] = use_case
+    other["document"]["service_ref"] = service
+    other["review_ref"] = review
+    before = _counts(world)
+    denied = other_web.post(ROUTE, json=other, headers=_host_headers(host, "shared-key"))
+    assert denied.status_code == 409, denied.text
+    assert _counts(world) == before
+    with world["db"]() as uow:
+        assert uow.commercial.configuration_receipt(first_scope, legacy_key) == receipt
+    second = other_web.post(ROUTE, json=other, headers=_host_headers(host, "distinct-key"))
+    assert second.status_code == 200, second.text
+    assert second.json()["document_id"] != first.json()["document_id"]
+    with world["db"]() as uow:
+        assert uow.commercial.configuration_receipt(first_scope, legacy_key) == receipt
