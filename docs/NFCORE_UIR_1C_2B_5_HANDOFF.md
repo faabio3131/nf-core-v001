@@ -34,4 +34,50 @@ repositórios consumidores externos ou alterações nas frentes concorrentes.
 
 ## Jornadas dos packs e revisão — delta candidato
 
-- Cinco use cases reais (Iron 3/CampaIA 2) e pack sintético, revisão humana via HTTP com sessão/CSRF e prova de MFA recente sintética, dois tomadores, negativos por use case e revogação. Preservadas as extensões reais: proposta S2S só no pack fixture com registro injetado no router humano; packs reais provisionados por humano conforme ADR §4. Vendas/Kordena sem extensão negados. Provas aguardam execução.
+- Cinco use cases reais (Iron 3/CampaIA 2) e pack sintético, revisão humana via HTTP com sessão/CSRF e prova de MFA recente sintética, dois tomadores, negativos por use case e revogação. Preservadas as extensões reais: proposta S2S só no pack fixture com registro injetado no router humano; packs reais provisionados por humano conforme ADR §4. Vendas/Kordena sem extensão negados. Provas locais SQLite aprovadas; PostgreSQL isolado ainda depende da CI.
+
+
+## Concorrência e colisão — delta candidato
+
+- Teste real executor NFS-e × handler de preparação NFC-e, com controle
+  positivo de venda válida, política pinada, assinatura de fixture, mesma
+  unidade e alias de origem legado. Barreira concorrente, um único vencedor,
+  um documento e uma tentativa persistidos; nenhuma transmissão.
+- Dois ordenamentos preparação × revogação humana, transações independentes,
+  sincronização sobre os bloqueios reais do registro. Nova origem após
+  revogação negada sem mutação.
+- Dois namespaces vinculados à mesma unidade: colisão de chave legada
+  negada sem mutação, recibo anterior preservado e segunda origem autorizada
+  por chave distinta. Nenhum rehash ou migração dos recibos históricos.
+
+## Evidências locais de construção — 07/12/2026
+
+| SHA testado | Bateria | Resultado observado |
+|---|---|---|
+| 986b61b7 | SDK Python, compatibilidade legada, cinco famílias e replay pós-ISSUE | 21 PASS, 6 SKIP PostgreSQL |
+| 986b61b7 | SDK TypeScript | 3 PASS |
+| 08b885cf | Proveniência e jornadas de packs / revisão humana | 24 PASS, 24 SKIP PostgreSQL |
+| fb362fc0 | Handler legado real, revogação concorrente e colisão entre namespaces | 4 PASS, 4 SKIP PostgreSQL, 16 deselected |
+
+Ruff aprovado nas baterias focadas. As correções de importação/coleção
+local foram feitas sem enfraquecer asserções; para a última bateria,
+PYTHONPATH=src;tests;tests/runtime em Windows. Os skips PostgreSQL decorrem
+da ausência de DSN de teste dedicado, não são aprovação de PostgreSQL.
+Os resultados por SHA não substituem CI integral no HEAD final.
+
+## Matriz dos seis P3 — estado de construção
+
+| P3 | Prova candidata | Gate |
+|---|---|---|
+| 668-1 replay pós-emissão | Schema e HTTP com ISSUE pendente simulado | SQLite PASS; PG/CI pendentes |
+| 668-2 revisão humana e SDK | Jornadas HTTP segregadas e testes de transporte | Local PASS; PG/CI pendentes |
+| 668-3 limites dos SDK | Python e TS, negativos de header | Local PASS; CI pendente |
+| 667-1 proveniência histórica | Selo independente e adulterações/remoções | SQLite PASS; PG/CI pendentes |
+| 667-2 concorrência real | Handler real e revogação nos dois ordenamentos | SQLite PASS; PG/CI pendentes |
+| 667-3 colisão legada | Dois namespaces, mesma unidade | SQLite PASS; PG/CI pendentes |
+
+Status: construção candidata em Draft, não certificada. Antes da retirada
+de Draft: validar CI integral e revisão segregada, atualizar evidências de
+completude e executar T2 efetiva. Merge requer autorização específica no SHA
+auditado; pós-merge precisa de CI própria. Não liberar tráfego, matriz real,
+produção, DDL ou homologação fiscal externa.
