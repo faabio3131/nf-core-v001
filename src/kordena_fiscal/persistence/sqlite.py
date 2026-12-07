@@ -11,7 +11,12 @@ from pathlib import Path
 from types import TracebackType
 from typing import TypeVar
 
-from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.domain import (
+    BrazilianJurisdiction,
+    ExecutionScope,
+    FiscalValidationError,
+    HostScope,
+)
 
 from .bling_installation_schema import (
     BLING_INSTALLATION_NAME,
@@ -686,6 +691,19 @@ class SqliteFiscalUnitOfWork:
     @property
     def secret_bindings(self) -> SqliteSecretBindingStore:
         return self._require(self._secret_bindings, "secret_bindings")
+
+    def lock_service_preparation_authority(
+        self, scope: ExecutionScope, host: HostScope, module_id: str,
+    ) -> None:
+        # BEGIN IMMEDIATE at entry already serializes authority writers.
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("service preparation requires an active transaction")
+
+    def lock_service_preparation_provider(
+        self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
+    ) -> None:
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("service preparation requires an active transaction")
 
     def commit(self) -> None:
         if self._connection is None:

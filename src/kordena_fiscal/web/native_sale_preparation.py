@@ -41,6 +41,10 @@ from kordena_fiscal.persistence.ports import (
     PersistenceConflictError,
     PersistenceStateError,
 )
+from kordena_fiscal.runtime.bridge_preparation_identity import (
+    legacy_bridge_command_key,
+    legacy_bridge_source_key,
+)
 from kordena_fiscal.runtime.native_sale_policy import load_sale_policy
 from kordena_fiscal.runtime.sale_facts import parse_sale_rule, recipient_from_review
 from kordena_fiscal.security.human_identity import (
@@ -176,13 +180,10 @@ def _scoped_sale_operation(
         else:
             # One external commercial source, not one source per document model.
             # All facts/model changes conflict with the immutable reservation.
-            source_identity = hashlib.sha256(
-                json.dumps([*scope.identity_material, source]).encode()
-            ).hexdigest()
+            assert isinstance(source, str)
             command_keys = (
-                "bridge-sale-source:" + source_identity,
-                "bridge-sale-command:"
-                + hashlib.sha256((idempotency_key or "").encode()).hexdigest(),
+                legacy_bridge_source_key(scope, source),
+                legacy_bridge_command_key(idempotency_key or ""),
             )
         # Check durable replay before loading today's policy or A1. The original
         # facts remain authoritative after a policy rotation or catalog update.

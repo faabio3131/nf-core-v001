@@ -430,6 +430,7 @@ class FiscalApplicationService:
         document_kind: FiscalDocumentKind,
         jurisdiction: BrazilianJurisdiction,
         operation: str,
+        unit_of_work: FiscalUnitOfWork | None = None,
     ) -> str:
         from kordena_fiscal.control_plane.commercial import DurableProviderBindingResolver
 
@@ -438,6 +439,7 @@ class FiscalApplicationService:
             document_kind=document_kind,
             jurisdiction=jurisdiction,
             operation=operation,
+            unit_of_work=unit_of_work,
         )
 
     def resolve_scoped_issuer_jurisdiction(
@@ -908,6 +910,36 @@ class FiscalApplicationService:
         deduction_evidence: tuple[tuple[str, bytes], ...] = (),
     ) -> DurablePreparedAuthorization:
         """Atomically reserve, validate and archive one provider-neutral NFS-e request."""
+        with self._uow_factory() as uow:
+            result = self._prepare_nfse_authorization_in_uow(
+                uow, document, occurred_at=occurred_at, retention=retention,
+                extrema_intent_builder=extrema_intent_builder,
+                extrema_rps_series=extrema_rps_series,
+                sp4_original_builder=sp4_original_builder,
+                sp4_rps_series=sp4_rps_series,
+                deduction_evidence=deduction_evidence,
+            )
+            uow.commit()
+            return result
+
+    def _prepare_nfse_authorization_in_uow(
+        self,
+        uow: FiscalUnitOfWork,
+        document: NfseCanonicalDocument,
+        *,
+        occurred_at: datetime,
+        retention: RetentionPolicyMetadata,
+        extrema_intent_builder: Callable[
+            [FiscalNumberReservation], ExtremaRpsIntent
+        ] | None = None,
+        extrema_rps_series: int | None = None,
+        sp4_original_builder: Callable[
+            [NfseAuthorizationRequest, FiscalNumberReservation], Sp4OriginalRps
+        ] | None = None,
+        sp4_rps_series: int | None = None,
+        deduction_evidence: tuple[tuple[str, bytes], ...] = (),
+    ) -> DurablePreparedAuthorization:
+        """Stage canonical preparation; the caller owns the active UoW and commit."""
         if not isinstance(document, NfseCanonicalDocument):
             raise FiscalValidationError("document must be NfseCanonicalDocument")
         if not isinstance(retention, RetentionPolicyMetadata):
@@ -947,220 +979,218 @@ class FiscalApplicationService:
             raise FiscalValidationError("Documentary deductions require National DPS transport")
         expected_evidence = frozenset(item.evidence_sha256 for item in documents)
         validate_deduction_evidence(deduction_evidence, expected_evidence, allow_absent=True)
-        with self._uow_factory() as uow:
-            if document.national_substitution is not None:
-                if extrema_intent_builder is not None or sp4_original_builder is not None:
-                    raise FiscalValidationError("National replacement cannot use municipal RPS")
-                linked = document.national_substitution
-                if uow.lifecycle.get(document.document_id) is None:
-                    old = self._load_prepared_from_uow(
-                        uow, document.scope, linked.original_document_id,
-                    )
-                    old_state = uow.lifecycle.get(linked.original_document_id)
-                    old_attempts = uow.idempotency.attempts(old.idempotency_key)
-                    if (
-                        not isinstance(old, NfseAuthorizationRequest)
-                        or old_state is None
-                        or old_state.state is not FiscalDocumentState.AUTHORIZED
-                        or len(old_attempts) != 1
-                        or old_attempts[0].status is not IssuanceAttemptStatus.AUTHORIZED
-                        or old_attempts[0].result_reference != linked.original_invoice_reference
-                        or old.document.issuer.cnpj != document.issuer.cnpj
-                        or old.document.issuer.address.jurisdiction
-                        != document.issuer.address.jurisdiction
-                        or old.document.competence_date != document.competence_date
-                        or old.document.service_jurisdiction != document.service_jurisdiction
-                    ):
-                        raise PersistenceStateError("National original is no longer replaceable")
-                    self._enforce_louveira_signed_original_window_in_uow(
-                        uow=uow, scope=document.scope,
-                        original_id=linked.original_document_id, requested_at=occurred_at,
-                    )
-            if extrema_intent_builder is None and sp4_original_builder is None:
-                # The National DPS number and issuance reservation belong to one UoW.
-                dps_serial = uow.dps_sequences.reserve(
-                    document, input_fingerprint=build_nfse_request_fingerprint(document),
+        if document.national_substitution is not None:
+            if extrema_intent_builder is not None or sp4_original_builder is not None:
+                raise FiscalValidationError("National replacement cannot use municipal RPS")
+            linked = document.national_substitution
+            if uow.lifecycle.get(document.document_id) is None:
+                old = self._load_prepared_from_uow(
+                    uow, document.scope, linked.original_document_id,
                 )
-                numbered_document = replace(
-                    document, dps_series=dps_serial.series, dps_number=dps_serial.number,
+                old_state = uow.lifecycle.get(linked.original_document_id)
+                old_attempts = uow.idempotency.attempts(old.idempotency_key)
+                if (
+                    not isinstance(old, NfseAuthorizationRequest)
+                    or old_state is None
+                    or old_state.state is not FiscalDocumentState.AUTHORIZED
+                    or len(old_attempts) != 1
+                    or old_attempts[0].status is not IssuanceAttemptStatus.AUTHORIZED
+                    or old_attempts[0].result_reference != linked.original_invoice_reference
+                    or old.document.issuer.cnpj != document.issuer.cnpj
+                    or old.document.issuer.address.jurisdiction
+                    != document.issuer.address.jurisdiction
+                    or old.document.competence_date != document.competence_date
+                    or old.document.service_jurisdiction != document.service_jurisdiction
+                ):
+                    raise PersistenceStateError("National original is no longer replaceable")
+                self._enforce_louveira_signed_original_window_in_uow(
+                    uow=uow, scope=document.scope,
+                    original_id=linked.original_document_id, requested_at=occurred_at,
                 )
-            else:
-                # Municipal WebISS owns the RPS sequence; never allocate a DPS as well.
-                numbered_document = document
-            request = NfseAuthorizationRequest.build(numbered_document)
-            entry = FiscalArchiveEntry.build(
+        if extrema_intent_builder is None and sp4_original_builder is None:
+            # The National DPS number and issuance reservation belong to one UoW.
+            dps_serial = uow.dps_sequences.reserve(
+                document, input_fingerprint=build_nfse_request_fingerprint(document),
+            )
+            numbered_document = replace(
+                document, dps_series=dps_serial.series, dps_number=dps_serial.number,
+            )
+        else:
+            # Municipal WebISS owns the RPS sequence; never allocate a DPS as well.
+            numbered_document = document
+        request = NfseAuthorizationRequest.build(numbered_document)
+        entry = FiscalArchiveEntry.build(
+            scope=document.scope,
+            document_reference=document.document_id,
+            kind=FiscalArchiveKind.OTHER,
+            content=encode_prepared_nfse(request),
+            media_type=NFSE_PREPARED_MEDIA_TYPE,
+            archived_at=occurred_at,
+            retention=retention,
+        )
+        # A reviewed evidence key is allocated once in the existing durable
+        # command ledger, in the SAME transaction as fiscal preparation.
+        # Changing policy version/source/amount cannot allocate it again.
+        for item in documents:
+            allocation = {
+                "document_id": document.document_id,
+                "request_fingerprint": request.request_fingerprint,
+                "evidence_sha256": item.evidence_sha256,
+            }
+            allocation_digest = hashlib.sha256(json.dumps(
+                allocation, sort_keys=True, separators=(",", ":"),
+            ).encode()).hexdigest()
+            # Preserve the original national key namespace; additionally
+            # reserve the evidence digest to prevent aliasing one file as
+            # different document kinds within this issuer/scope.
+            for identity in (item.allocation_identity, ("proof", item.evidence_sha256)):
+                allocation_key = "nfse-deduction:" + hashlib.sha256(json.dumps([
+                    document.scope.host_namespace, document.issuer.cnpj.value, *identity,
+                ], separators=(",", ":")).encode()).hexdigest()
+                previous = uow.commercial.reserve_configuration_command(
+                    document.scope, allocation_key, allocation_digest,
+                )
+                if previous is None:
+                    uow.commercial.complete_configuration_command(
+                        document.scope, allocation_key, allocation,
+                    )
+                elif previous != allocation:
+                    raise PersistenceConflictError("Documentary deduction allocation conflicts")
+        reservation = uow.idempotency.reserve(
+            request.idempotency_key,
+            request.request_fingerprint,
+            document.document_id,
+        )
+        attempt = reservation.attempt
+        current = uow.lifecycle.get(document.document_id)
+        if reservation.replay:
+            if current is None:
+                raise PersistenceStateError("NFS-e replay has no durable lifecycle")
+            uow.lifecycle.assert_scope(document.document_id, document.scope)
+            prepared = self._load_prepared_from_uow(uow, document.scope, document.document_id)
+            if not isinstance(prepared, NfseAuthorizationRequest):
+                raise PersistenceStateError("durable request is not NFS-e")
+            prior_entries = uow.archive.list_for_document(
+                document.scope, document.document_id,
+            )
+            prior_intents = [
+                archived for archived in prior_entries
+                if archived.media_type == EXTREMA_INTENT_MEDIA_TYPE
+            ]
+            prior_originals = [
+                archived for archived in prior_entries
+                if archived.media_type == SP4_ORIGINAL_RPS_MEDIA_TYPE
+            ]
+            if (
+                len(prior_intents) > 1
+                or bool(prior_intents) != (extrema_intent_builder is not None)
+                or len(prior_originals) > 1
+                or bool(prior_originals) != (sp4_original_builder is not None)
+            ):
+                raise PersistenceConflictError(
+                    "Municipal original RPS mode cannot change after reservation"
+                )
+            if prior_originals:
+                decode_sp4_original(
+                    prior_originals[0].content, scope=document.scope, request=prepared,
+                )
+            return DurablePreparedAuthorization(attempt, current, prepared, True)
+        if current is not None:
+            raise PersistenceConflictError("document_id already belongs to an issuance")
+        validate_deduction_evidence(deduction_evidence, expected_evidence)
+        municipal_entry: FiscalArchiveEntry | None = None
+        if extrema_intent_builder is not None:
+            assert extrema_rps_series is not None
+            if (
+                not isinstance(extrema_rps_series, int)
+                or isinstance(extrema_rps_series, bool)
+                or not 0 <= extrema_rps_series <= 99_999
+            ):
+                raise FiscalValidationError("Invalid scoped Extrema RPS series")
+            if (
+                document.scope.environment is not FiscalEnvironment.HOMOLOGATION
+                or not document.scope.host_namespace
+                or document.issuer.address.jurisdiction.municipality_ibge_code
+                != "3125101"
+            ):
+                raise FiscalValidationError(
+                    "Atomic RPS reservation requires scoped Extrema homologation"
+                )
+            key = FiscalSequenceKey.from_scope(
+                document.scope,
+                model=InternalFiscalSequenceStream.NFSE_RPS,
+                series=extrema_rps_series,
+            )
+            numbered = uow.sequences.reserve_next(
+                key, FiscalSequencePolicy(max_number=999_999_999_999_999),
+            )
+            approved_intent = extrema_intent_builder(numbered)
+            validate_extrema_intent(request, approved_intent)
+            municipal_entry = FiscalArchiveEntry.build(
                 scope=document.scope,
                 document_reference=document.document_id,
                 kind=FiscalArchiveKind.OTHER,
-                content=encode_prepared_nfse(request),
-                media_type=NFSE_PREPARED_MEDIA_TYPE,
+                content=encode_extrema_intent(approved_intent),
+                media_type=EXTREMA_INTENT_MEDIA_TYPE,
                 archived_at=occurred_at,
                 retention=retention,
             )
-            # A reviewed evidence key is allocated once in the existing durable
-            # command ledger, in the SAME transaction as fiscal preparation.
-            # Changing policy version/source/amount cannot allocate it again.
-            for item in documents:
-                allocation = {
-                    "document_id": document.document_id,
-                    "request_fingerprint": request.request_fingerprint,
-                    "evidence_sha256": item.evidence_sha256,
-                }
-                allocation_digest = hashlib.sha256(json.dumps(
-                    allocation, sort_keys=True, separators=(",", ":"),
-                ).encode()).hexdigest()
-                # Preserve the original national key namespace; additionally
-                # reserve the evidence digest to prevent aliasing one file as
-                # different document kinds within this issuer/scope.
-                for identity in (item.allocation_identity, ("proof", item.evidence_sha256)):
-                    allocation_key = "nfse-deduction:" + hashlib.sha256(json.dumps([
-                        document.scope.host_namespace, document.issuer.cnpj.value, *identity,
-                    ], separators=(",", ":")).encode()).hexdigest()
-                    previous = uow.commercial.reserve_configuration_command(
-                        document.scope, allocation_key, allocation_digest,
-                    )
-                    if previous is None:
-                        uow.commercial.complete_configuration_command(
-                            document.scope, allocation_key, allocation,
-                        )
-                    elif previous != allocation:
-                        raise PersistenceConflictError("Documentary deduction allocation conflicts")
-            reservation = uow.idempotency.reserve(
-                request.idempotency_key,
-                request.request_fingerprint,
-                document.document_id,
+        elif sp4_original_builder is not None:
+            assert sp4_rps_series is not None
+            key = FiscalSequenceKey.from_scope(
+                document.scope,
+                model=InternalFiscalSequenceStream.NFSE_RPS,
+                series=sp4_rps_series,
             )
-            attempt = reservation.attempt
-            current = uow.lifecycle.get(document.document_id)
-            if reservation.replay:
-                if current is None:
-                    raise PersistenceStateError("NFS-e replay has no durable lifecycle")
-                uow.lifecycle.assert_scope(document.document_id, document.scope)
-                prepared = self._load_prepared_from_uow(uow, document.scope, document.document_id)
-                if not isinstance(prepared, NfseAuthorizationRequest):
-                    raise PersistenceStateError("durable request is not NFS-e")
-                prior_entries = uow.archive.list_for_document(
-                    document.scope, document.document_id,
-                )
-                prior_intents = [
-                    archived for archived in prior_entries
-                    if archived.media_type == EXTREMA_INTENT_MEDIA_TYPE
-                ]
-                prior_originals = [
-                    archived for archived in prior_entries
-                    if archived.media_type == SP4_ORIGINAL_RPS_MEDIA_TYPE
-                ]
-                if (
-                    len(prior_intents) > 1
-                    or bool(prior_intents) != (extrema_intent_builder is not None)
-                    or len(prior_originals) > 1
-                    or bool(prior_originals) != (sp4_original_builder is not None)
-                ):
-                    raise PersistenceConflictError(
-                        "Municipal original RPS mode cannot change after reservation"
-                    )
-                if prior_originals:
-                    decode_sp4_original(
-                        prior_originals[0].content, scope=document.scope, request=prepared,
-                    )
-                uow.commit()
-                return DurablePreparedAuthorization(attempt, current, prepared, True)
-            if current is not None:
-                raise PersistenceConflictError("document_id already belongs to an issuance")
-            validate_deduction_evidence(deduction_evidence, expected_evidence)
-            municipal_entry: FiscalArchiveEntry | None = None
-            if extrema_intent_builder is not None:
-                assert extrema_rps_series is not None
-                if (
-                    not isinstance(extrema_rps_series, int)
-                    or isinstance(extrema_rps_series, bool)
-                    or not 0 <= extrema_rps_series <= 99_999
-                ):
-                    raise FiscalValidationError("Invalid scoped Extrema RPS series")
-                if (
-                    document.scope.environment is not FiscalEnvironment.HOMOLOGATION
-                    or not document.scope.host_namespace
-                    or document.issuer.address.jurisdiction.municipality_ibge_code
-                    != "3125101"
-                ):
-                    raise FiscalValidationError(
-                        "Atomic RPS reservation requires scoped Extrema homologation"
-                    )
-                key = FiscalSequenceKey.from_scope(
-                    document.scope,
-                    model=InternalFiscalSequenceStream.NFSE_RPS,
-                    series=extrema_rps_series,
-                )
-                numbered = uow.sequences.reserve_next(
-                    key, FiscalSequencePolicy(max_number=999_999_999_999_999),
-                )
-                approved_intent = extrema_intent_builder(numbered)
-                validate_extrema_intent(request, approved_intent)
-                municipal_entry = FiscalArchiveEntry.build(
-                    scope=document.scope,
-                    document_reference=document.document_id,
-                    kind=FiscalArchiveKind.OTHER,
-                    content=encode_extrema_intent(approved_intent),
-                    media_type=EXTREMA_INTENT_MEDIA_TYPE,
-                    archived_at=occurred_at,
-                    retention=retention,
-                )
-            elif sp4_original_builder is not None:
-                assert sp4_rps_series is not None
-                key = FiscalSequenceKey.from_scope(
-                    document.scope,
-                    model=InternalFiscalSequenceStream.NFSE_RPS,
-                    series=sp4_rps_series,
-                )
-                municipal_ibge = document.issuer.address.jurisdiction.municipality_ibge_code
-                max_number = (
-                    999_999_999_999_999 if municipal_ibge == "3534401"
-                    else 9_999_999 if municipal_ibge == "3505708"
-                    else 99_999_999
-                )
-                reserved_rps = uow.sequences.reserve_next(
-                    key, FiscalSequencePolicy(max_number=max_number),
-                )
-                original_rps = sp4_original_builder(request, reserved_rps)
-                validate_sp4_original(request, original_rps, reserved_rps)
-                municipal_entry = FiscalArchiveEntry.build(
-                    scope=document.scope,
-                    document_reference=document.document_id,
-                    kind=FiscalArchiveKind.OTHER,
-                    content=encode_sp4_original(request, original_rps, reserved_rps),
-                    media_type=SP4_ORIGINAL_RPS_MEDIA_TYPE,
-                    archived_at=occurred_at,
-                    retention=retention,
-                )
-            current = FiscalStateSnapshot.initial(document.document_id, document.issued_at)
-            uow.lifecycle.add(current, scope=document.scope)
-            for target, reason in (
-                (FiscalDocumentState.VALIDATING, "NFS-e canonical validation started"),
-                (FiscalDocumentState.READY_TO_SIGN, "NFS-e provider-neutral request validated"),
-                (FiscalDocumentState.SIGNING, "NFS-e provider preparation started"),
-                (FiscalDocumentState.READY_TO_TRANSMIT, "NFS-e canonical request archived"),
-            ):
-                updated = self._state_machine.transition(
-                    current,
-                    target,
-                    occurred_at=occurred_at,
-                    reason=reason,
-                    correlation_id=document.scope.correlation_id,
-                )
-                uow.lifecycle.save(updated, expected_version=current.version)
-                current = updated
-            uow.archive.append(entry)
-            for _, raw in deduction_evidence:
-                uow.archive.append(FiscalArchiveEntry.build(
-                    scope=document.scope, document_reference=document.document_id,
-                    kind=FiscalArchiveKind.OTHER, content=raw,
-                    media_type=NFSE_DEDUCTION_EVIDENCE_MEDIA_TYPE,
-                    archived_at=occurred_at, retention=retention,
-                ))
-            if municipal_entry is not None:
-                uow.archive.append(municipal_entry)
-            uow.commit()
-            return DurablePreparedAuthorization(attempt, current, request, False)
+            municipal_ibge = document.issuer.address.jurisdiction.municipality_ibge_code
+            max_number = (
+                999_999_999_999_999 if municipal_ibge == "3534401"
+                else 9_999_999 if municipal_ibge == "3505708"
+                else 99_999_999
+            )
+            reserved_rps = uow.sequences.reserve_next(
+                key, FiscalSequencePolicy(max_number=max_number),
+            )
+            original_rps = sp4_original_builder(request, reserved_rps)
+            validate_sp4_original(request, original_rps, reserved_rps)
+            municipal_entry = FiscalArchiveEntry.build(
+                scope=document.scope,
+                document_reference=document.document_id,
+                kind=FiscalArchiveKind.OTHER,
+                content=encode_sp4_original(request, original_rps, reserved_rps),
+                media_type=SP4_ORIGINAL_RPS_MEDIA_TYPE,
+                archived_at=occurred_at,
+                retention=retention,
+            )
+        current = FiscalStateSnapshot.initial(document.document_id, document.issued_at)
+        uow.lifecycle.add(current, scope=document.scope)
+        for target, reason in (
+            (FiscalDocumentState.VALIDATING, "NFS-e canonical validation started"),
+            (FiscalDocumentState.READY_TO_SIGN, "NFS-e provider-neutral request validated"),
+            (FiscalDocumentState.SIGNING, "NFS-e provider preparation started"),
+            (FiscalDocumentState.READY_TO_TRANSMIT, "NFS-e canonical request archived"),
+        ):
+            updated = self._state_machine.transition(
+                current,
+                target,
+                occurred_at=occurred_at,
+                reason=reason,
+                correlation_id=document.scope.correlation_id,
+            )
+            uow.lifecycle.save(updated, expected_version=current.version)
+            current = updated
+        uow.archive.append(entry)
+        for _, raw in deduction_evidence:
+            uow.archive.append(FiscalArchiveEntry.build(
+                scope=document.scope, document_reference=document.document_id,
+                kind=FiscalArchiveKind.OTHER, content=raw,
+                media_type=NFSE_DEDUCTION_EVIDENCE_MEDIA_TYPE,
+                archived_at=occurred_at, retention=retention,
+            ))
+        if municipal_entry is not None:
+            uow.archive.append(municipal_entry)
+        return DurablePreparedAuthorization(attempt, current, request, False)
+
 
     def load_sp4_original_rps(
         self, scope: ExecutionScope, document_id: str,

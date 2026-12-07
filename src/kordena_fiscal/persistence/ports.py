@@ -409,6 +409,14 @@ class FiscalUnitOfWork(Protocol):
     @property
     def secret_bindings(self) -> SecretBindingStore: ...
 
+    def lock_service_preparation_authority(
+        self, scope: ExecutionScope, host: HostScope, module_id: str,
+    ) -> None: ...
+
+    def lock_service_preparation_provider(
+        self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
+    ) -> None: ...
+
     def __enter__(self) -> Self: ...
 
     def __exit__(

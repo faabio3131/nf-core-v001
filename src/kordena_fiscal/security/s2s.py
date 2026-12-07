@@ -245,6 +245,15 @@ class WorkloadAuthenticator:
             by_id[record.credential_id] = record
         self._by_id = by_id
 
+    def revalidate(self, caller: AuthenticatedCaller, *, now: datetime) -> None:
+        # Recheck the same immutable verifier authority used at ingress.
+        if not isinstance(caller, AuthenticatedCaller):
+            raise WorkloadAuthenticationError("authenticated workload required")
+        record = self._by_id.get(caller.credential_id)
+        if record is None or record.caller != caller.identity:
+            raise WorkloadAuthenticationError("workload authority has changed")
+        record.assert_usable(now)
+
     def authenticate(
         self,
         *,

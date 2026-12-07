@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -17,7 +18,7 @@ from kordena_fiscal.domain import (
     FiscalValidationError,
     HostNamespace,
 )
-from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 
 from .models import AdminPrincipal, ControlPlanePermission
 from .service import ControlPlaneAuthorizationError, ControlPlaneNotFoundError
@@ -75,11 +76,12 @@ def resolve_capability_jurisdiction(
     unit_of_work_factory: FiscalUnitOfWorkFactory,
     *,
     context: CapabilityControlContext,
+    unit_of_work: FiscalUnitOfWork | None = None,
 ) -> BrazilianJurisdiction:
     """Resolve durable jurisdiction for a context already authorized at ingress."""
     if not isinstance(context, CapabilityControlContext):
         raise FiscalValidationError("context must be CapabilityControlContext")
-    with unit_of_work_factory() as uow:
+    with (nullcontext(unit_of_work) if unit_of_work is not None else unit_of_work_factory()) as uow:
         if uow.control_plane.get_organization(context.tenant_id) is None:
             raise CapabilityUnitNotFoundError(
                 f"organization is not onboarded: {context.tenant_id}"
