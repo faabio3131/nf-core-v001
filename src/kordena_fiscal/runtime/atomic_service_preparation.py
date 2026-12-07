@@ -207,9 +207,11 @@ def require_service_lifecycle_origin(
     if document.document_id != expected_id:
         raise WorkloadAuthorizationError("Exact governed service origin required")
     record = uow.commercial.configuration_command_record(scope, source_key)
-    if record is None or record[1] is None:
+    if record is None:
         raise PersistenceStateError("Governed service origin unavailable")
     fingerprint, receipt = record
+    if receipt is None:
+        raise PersistenceStateError("Governed service origin unavailable")
     _require_provenance_seal(uow, scope, source_key, receipt)
     if (
         receipt.get("document_id") != expected_id
