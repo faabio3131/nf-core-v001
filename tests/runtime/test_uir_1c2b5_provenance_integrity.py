@@ -1,7 +1,7 @@
 """Independent historical receipt seal and fail-closed metadata integrity."""
 
 import pytest
-from test_uir_1c2b1_service_preparation_admission import HOST, PREPARE, _readiness
+from test_uir_1c2b1_service_preparation_admission import HOST, NFSE, PREPARE, _readiness
 from test_uir_1c2b1_service_preparation_admission import database as database
 from test_uir_1c2b3_atomic_service_preparation import _counts, _prepare
 from test_uir_1c2b3_atomic_service_preparation import atomic_world as atomic_world
@@ -77,7 +77,7 @@ def test_replay_preserves_original_capability_version_under_current_valid_admiss
     scope = world["authority"].scope
     current = changed_readiness.query(
         jurisdiction=world["profile"].address.jurisdiction,
-        document_kind=first.request.document.document_kind,
+        document_kind=NFSE,
         environment=scope.environment, instant=world["operation"].occurred_at,
     )
     assert current.capability_version != first.provenance.capability_version
