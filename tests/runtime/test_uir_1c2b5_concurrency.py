@@ -26,8 +26,13 @@ from kordena_fiscal.contract_packs import (
     DeclarativeProductFiscalContractPack,
     ProductContractPackRegistry,
 )
-from kordena_fiscal.domain import FiscalAccountBinding, FiscalAccountId, FiscalUnitId
-from kordena_fiscal.domain import Money, SourceReference
+from kordena_fiscal.domain import (
+    FiscalAccountBinding,
+    FiscalAccountId,
+    FiscalUnitId,
+    Money,
+    SourceReference,
+)
 from kordena_fiscal.operations import FiscalOperationTotals
 from kordena_fiscal.persistence.ports import PersistenceConflictError
 from kordena_fiscal.runtime.bridge_preparation_identity import (
