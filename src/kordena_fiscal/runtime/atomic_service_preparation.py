@@ -27,7 +27,12 @@ from kordena_fiscal.persistence.ports import (
     PersistenceConflictError,
     PersistenceStateError,
 )
-from kordena_fiscal.security.s2s import AuthorizedFiscalRequest, WorkloadAuthenticator
+from kordena_fiscal.security.s2s import (
+    AuthorizedFiscalRequest,
+    FiscalCapability,
+    WorkloadAuthenticator,
+    WorkloadAuthorizationError,
+)
 
 from .bridge_preparation_identity import service_preparation_keys
 from .governed_service_nfse import (
@@ -171,6 +176,50 @@ def _require_provenance_seal(
         raise PersistenceStateError("Service preparation provenance seal mismatch")
     if record[0] != seal["receipt_sha256"]:
         raise PersistenceStateError("Service preparation provenance reservation mismatch")
+
+
+def require_service_lifecycle_origin(
+    uow: FiscalUnitOfWork,
+    authorized: AuthorizedFiscalRequest,
+    prepared: NfseAuthorizationRequest,
+    idempotency_key: str,
+) -> None:
+    # Verify the original source/binding and seal without reserving or rewriting it.
+    scope = authorized.scope
+    host = authorized.host_scope
+    document = prepared.document
+    if (
+        host is None
+        or authorized.capability not in {FiscalCapability.ISSUE, FiscalCapability.RECONCILE}
+        or document.scope.identity_partition_key != scope.identity_partition_key
+        or not document.document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX)
+    ):
+        raise WorkloadAuthorizationError("Exact governed service origin required")
+    if authorized.capability is FiscalCapability.ISSUE:
+        # Hold the existing authority rows through the durable dispatch claim.
+        uow.lock_service_preparation_authority(scope, host, MODULE_ID)
+        require_registry_module(uow, scope)
+    binding = exact_binding(uow, scope, host.tenant_id, host.unit_id)
+    source_key, _ = service_preparation_keys(
+        scope, host, binding, document.source, idempotency_key,
+    )
+    expected_id = GOVERNED_SERVICE_DOCUMENT_PREFIX + source_key.rsplit(":", 1)[1][:40]
+    if document.document_id != expected_id:
+        raise WorkloadAuthorizationError("Exact governed service origin required")
+    record = uow.commercial.configuration_command_record(scope, source_key)
+    if record is None or record[1] is None:
+        raise PersistenceStateError("Governed service origin unavailable")
+    fingerprint, receipt = record
+    _require_provenance_seal(uow, scope, source_key, receipt)
+    if (
+        receipt.get("document_id") != expected_id
+        or receipt.get("document_kind") != "nfse"
+        or receipt.get("source_key") != source_key
+        or receipt.get("binding_id") != binding
+        or receipt.get("fingerprint") != fingerprint
+        or receipt.get("request_fingerprint") != prepared.request_fingerprint
+    ):
+        raise PersistenceStateError("Governed service origin inconsistent")
 
 
 def _replay(
