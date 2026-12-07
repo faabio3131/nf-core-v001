@@ -81,3 +81,29 @@ de Draft: validar CI integral e revisão segregada, atualizar evidências de
 completude e executar T2 efetiva. Merge requer autorização específica no SHA
 auditado; pós-merge precisa de CI própria. Não liberar tráfego, matriz real,
 produção, DDL ou homologação fiscal externa.
+
+## Regressao de CI e correcao da inicializacao HTTP (07/12/2026)
+
+CI #47880794089, HEAD 7fee80cdd536f8e7a05fc0a81dd80b227ed9fc17:
+7859 Python PASS, 1 skip preexistente, 1 FAIL na regressao anterior
+test_p02_t03_configuration_surfaces.py::test_concurrent_expected_version_has_one_winner[sqlite].
+Os testes da 1C-2b-5, inclusive PostgreSQL, nao constam entre as falhas.
+O log mostra inicializacao tardia de rotas incluidas no FastAPI e
+UnsupportedFieldAttributeWarning de Pydantic sobre alias tenant_id.
+A implementacao instalada FastAPI 0.139.2 usa warnings.catch_warnings
+no ModelField; em Python 3.11 esse contexto altera filtros globais,
+sujeitos a interferencia entre threads. O teste isolado pre-correcao
+passou; portanto a falha e intermitente e nao uma rejeicao da
+asserção transacional 200/409.
+
+Correcao candidata: materializar schemas/contextos das rotas do
+adaptador create_app por app.openapi() antes da entrega da instancia,
+sem habilitar documentacao publica, alterar RBAC, suprimir avisos ou
+modificar testes existentes. Regressoes locais: 32 PASS, incluindo
+concorrencia e rotas Portal/autenticacao; novo teste com docs desabilitados
+PASS e Ruff PASS. O novo teste exige schema previamente materializado,
+404 nos tres endpoints de documentacao desabilitados e 401 no Portal
+anonimo. CI Linux integral do novo HEAD obrigatoria; a prova local
+nao elimina a necessidade de confirmar o comportamento na CI.
+
+Sem merge/deploy, sem flags, DDL ou operacao fiscal real.
