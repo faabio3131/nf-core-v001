@@ -6,6 +6,7 @@ must be revalidated within the same transaction as the source/command reservatio
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -104,6 +105,24 @@ def parse_service_review(data: dict[str, object]) -> ReviewedServiceApproval:
     )
 
 
+def validate_service_recipient_email(value: str) -> str:
+    """Validate optional contact fact without treating it as an approval."""
+    if not isinstance(value, str) or len(value) > 254 or value.count("@") != 1:
+        raise FiscalValidationError("Invalid service recipient email")
+    local, domain = value.split("@")
+    if (
+        not 1 <= len(local) <= 64 or local.startswith(".") or local.endswith(".")
+        or ".." in local
+        or re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+", local) is None
+        or re.fullmatch(
+            r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+"
+            r"[A-Za-z]{2,63}", domain,
+        ) is None
+    ):
+        raise FiscalValidationError("Invalid service recipient email")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class GovernedServiceIntent:
     """Typed internal facts. Parsing the external JSON remains a later gate."""
@@ -115,6 +134,7 @@ class GovernedServiceIntent:
     description: str
     gross_amount: Money
     taker: NfseServiceTaker
+    recipient_email: str | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -127,6 +147,8 @@ class GovernedServiceIntent:
             or not isinstance(self.taker, NfseServiceTaker)
         ):
             raise FiscalValidationError("Invalid governed service intent")
+        if self.recipient_email is not None:
+            validate_service_recipient_email(self.recipient_email)
 
 
 def validate_governed_service_facts(

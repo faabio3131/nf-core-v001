@@ -55,6 +55,10 @@ def _fingerprint(
         "gross": format(intent.gross_amount.amount, ".2f"),
         "taker": asdict(intent.taker),
     }
+    # Preserve prior fingerprints for requests without an email. An explicit
+    # contact fact, if supplied, is bound to the immutable source fingerprint.
+    if intent.recipient_email is not None:
+        facts["recipient_email"] = intent.recipient_email
     return hashlib.sha256(
         json.dumps(facts, sort_keys=True, separators=(",", ":")).encode(),
     ).hexdigest()
