@@ -107,3 +107,33 @@ anonimo. CI Linux integral do novo HEAD obrigatoria; a prova local
 nao elimina a necessidade de confirmar o comportamento na CI.
 
 Sem merge/deploy, sem flags, DDL ou operacao fiscal real.
+
+
+## Auditoria independente R1 — correções candidatas (07/12/2026)
+
+Parecer R1 no HEAD 1661781: REQUEST_CHANGES, R3/R5 PARTIAL, quatro P3
+CLOSED; proveniência e replay terminal PARTIAL. O adaptador existente já
+comparava o fingerprint na reserva e a parametrização anterior já incluía
+capability_version sintaticamente válida (r9- + 16 hex). A ressalva sobre
+mistura de leitura/reserva procede: agora uma única leitura do par
+(fingerprint, receipt) valida o selo e sua reserva, sem INSERT/UPDATE
+para o selo em replay. A criação atômica permanece inalterada; SQLite e
+PostgreSQL compartilham o adaptador. Nenhuma DDL ou migração.
+
+Provas adicionais: fingerprint persistido divergente com recibo intacto;
+selo ausente/incompleto; capability_version de outra matriz válida com
+selo adulterado e fingerprint original; replay legítimo sem reserva do
+selo. Jornada HTTP de expiração com controle positivo e dois novos
+tomadores/origens, para todos os casos de pack; replay HTTP com resultados
+terminais AUTHORIZED e REJECTED simulados e mesma/nova chave. Nenhuma
+operação fiscal externa. Testes anteriores preservados; CI integral e
+revisão R2 obrigatórias antes de T2 efetiva.
+
+Evidencia local R1: bateria inicial dos tres modulos 40 PASS, 44 SKIP PG,
+4 FAIL exclusivamente por acesso incorreto a connection na fixture nova.
+Corrigido o acesso para a fabrica do banco; reexecucao dos quatro casos
+4 PASS, 4 SKIP PG, 34 deselected. Cobertura local acumulada: 44 casos
+aprovados, sem falha residual conhecida. Nao atribuir uma execucao unica
+verde ao delta: CI integral do SHA publicado obrigatoria. Ruff e diff check
+PASS. AST das oito funcoes de teste anteriores preservado; template de
+PR local de frente concorrente excluido do commit.

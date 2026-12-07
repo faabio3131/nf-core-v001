@@ -50,7 +50,7 @@ from kordena_fiscal.runtime.fiscal_runtime import (
 from kordena_fiscal.runtime.governed_sales_bridge import build_governed_handlers
 from kordena_fiscal.runtime.native_nfse_policy import POLICY_ENV
 from kordena_fiscal.runtime.native_sale_policy import sale_policy_key
-from kordena_fiscal.runtime.sales_governance import CONTRACT
+from kordena_fiscal.runtime.sales_governance import CONTRACT, GovernedRegistry
 from kordena_fiscal.runtime.service_preparation_handler import build_service_preparation_handler
 from kordena_fiscal.security.human_identity import (
     HumanAccount,
@@ -113,13 +113,19 @@ def _provision(world, namespace):
     }
 
 
-def _web(world, host, monkeypatch):
+def _web(world, host, monkeypatch, *, clock=lambda: NOW):
+    class ReviewClock(FixedClock):
+        @classmethod
+        def now(cls, tz=None):
+            instant = clock()
+            return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
+
     for module in (
         "kordena_fiscal.runtime.fiscal_runtime",
         "kordena_fiscal.runtime.governed_sales_bridge",
         "kordena_fiscal.web.fiscal_registry",
     ):
-        monkeypatch.setattr(module + ".datetime", FixedClock)
+        monkeypatch.setattr(module + ".datetime", ReviewClock)
     monkeypatch.setenv(POLICY_ENV, str(world["root"]))
     # Only a test-only descriptor grants S2S proposal, not Iron/CampaIA.
     pack = _pack()
@@ -137,7 +143,7 @@ def _web(world, host, monkeypatch):
     handlers = build_governed_handlers(world["db"], KEY, pack_registry=registry)
     handlers["prepareServiceSource"] = build_service_preparation_handler(
         world["db"], authenticator=auth, packs=registry, readiness=readiness,
-        registry_key=KEY, clock=lambda: NOW, environ={POLICY_ENV: str(world["root"])},
+        registry_key=KEY, clock=clock, environ={POLICY_ENV: str(world["root"])},
     )
     path = CanonicalFiscalOperationPath(app_service, handlers=handlers)
     hasher = ScryptPasswordHasher()
@@ -211,6 +217,7 @@ def _approved(web, human, host, binding, proposal):
     decision = _command(
         proposal["kind"], name, None, action="approve", expected=draft.json()["version"],
     )
+    decision["expires_at"] = proposal["expires_at"]
     forged = web.post(PROPOSE, json=decision, headers=_host_headers(host, "forged-" + name))
     assert forged.status_code == 403, forged.text
     assert _admin(owner, binding, decision, "owner-approve-" + name).status_code == 403
@@ -328,3 +335,52 @@ def test_same_unit_cross_host_legacy_command_collision_is_fail_closed(atomic_wor
     assert second.json()["document_id"] != first.json()["document_id"]
     with world["db"]() as uow:
         assert uow.commercial.configuration_receipt(first_scope, legacy_key) == receipt
+
+
+@pytest.mark.parametrize(("namespace", "use_case", "kind"), CASES)
+def test_expired_review_blocks_two_new_charges_over_http(
+    atomic_world, monkeypatch, namespace, use_case, kind,
+):
+    world = atomic_world
+    host, scope, binding, review_data = _provision(world, namespace)
+    now = NOW
+    web, human = _web(world, host, monkeypatch, clock=lambda: now)
+    service = _approved(
+        web, human, host, binding, _command("service", "expiry-service", SERVICE),
+    )
+    expires = NOW + timedelta(minutes=5)
+    proposal = _command(
+        "review", "expiry-review", review_data | {"service_ref": service, "use_case_id": use_case},
+    )
+    proposal["expires_at"] = expires.isoformat()
+    review = _approved(web, human, host, binding, proposal)
+    payload = _body(world)
+    payload["operation"]["operation_kind"] = kind.value
+    payload["use_case_id"] = use_case
+    payload["document"]["service_ref"] = service
+    payload["review_ref"] = review
+    # Positive control on exactly the same valid review and authenticated host.
+    valid = web.post(ROUTE, json=payload, headers=_host_headers(host, "before-expiry"))
+    assert valid.status_code == 200, valid.text
+    _validate("response", valid.json())
+    # Only the review expires, not the credential or the service record.
+    now = expires + timedelta(seconds=1)
+    with world["db"]() as uow:
+        registry = GovernedRegistry(uow, scope, host.tenant_id, host.unit_id, KEY)
+        record, _ = registry.current("review", review["external_id"])
+        assert record["state"] == "approved" and record["expires_at"] == expires.isoformat()
+        assert registry.approved(
+            "service", service["external_id"], service["version"], service["pin"], now=now,
+        )
+    before = _counts(world)
+    for index, tax_id in enumerate(("52998224725", "12345678909")):
+        body = deepcopy(payload)
+        body["operation"]["operation_reference"]["source_id"] = "expired-charge-" + str(index)
+        body["document"]["recipient"]["tax_id"] = tax_id
+        body["document"]["recipient"]["name"] = "Synthetic Expired Taker " + str(index)
+        _validate("request", body)
+        result = web.post(ROUTE, json=body, headers=_host_headers(host, "expired-" + str(index)))
+        assert result.status_code == 409, result.text
+        assert result.json()["code"] == "SERVICE_REVIEW_REQUIRED"
+        assert tax_id not in result.text
+        assert _counts(world) == before

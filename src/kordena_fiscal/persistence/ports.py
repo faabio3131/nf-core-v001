@@ -217,6 +217,10 @@ class CommercialConfigurationStore(Protocol):
         self, scope: ExecutionScope, command_key: str
     ) -> Mapping[str, object] | None: ...
 
+    def configuration_command_record(
+        self, scope: ExecutionScope, command_key: str
+    ) -> tuple[str, Mapping[str, object] | None] | None: ...
+
     def list_configuration_receipts(
         self, scope: ExecutionScope, prefix: str
     ) -> tuple[Mapping[str, object], ...]: ...

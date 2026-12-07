@@ -165,16 +165,11 @@ def _require_provenance_seal(
 ) -> None:
     key = _provenance_seal_key(source_key)
     seal = _provenance_seal(receipt)
-    if uow.commercial.configuration_receipt(scope, key) != seal:
-        # Do not backfill from an unverified historical source receipt.
+    record = uow.commercial.configuration_command_record(scope, key)
+    # One SELECT checks both stored columns; never reserve/backfill the seal on replay.
+    if record is None or record[1] != seal:
         raise PersistenceStateError("Service preparation provenance seal mismatch")
-    try:
-        original = uow.commercial.reserve_configuration_command(
-            scope, key, seal["receipt_sha256"],
-        )
-    except PersistenceConflictError as exc:
-        raise PersistenceStateError("Service preparation provenance reservation mismatch") from exc
-    if original != seal:
+    if record[0] != seal["receipt_sha256"]:
         raise PersistenceStateError("Service preparation provenance reservation mismatch")
 
 
