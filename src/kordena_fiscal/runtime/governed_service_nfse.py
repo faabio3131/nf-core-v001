@@ -125,7 +125,7 @@ def validate_service_recipient_email(value: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class GovernedServiceIntent:
-    """Typed internal facts. Parsing the external JSON remains a later gate."""
+    """Typed internal facts shared by the strict ingress parser and executor."""
 
     service: GovernedReference
     review: GovernedReference

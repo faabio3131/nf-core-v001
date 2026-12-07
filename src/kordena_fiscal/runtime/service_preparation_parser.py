@@ -52,13 +52,18 @@ class ParsedServicePreparation:
 def _object(
     value: Any, required: set[str], optional: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
-    if not isinstance(value, dict) or not required <= set(value) or set(value) - required - optional:
+    if (
+        not isinstance(value, dict) or not required <= set(value)
+        or set(value) - required - optional
+    ):
         raise FiscalValidationError("Invalid service preparation fields")
     return value
 
 
 def _money(value: Any) -> Money:
-    if not isinstance(value, str) or re.fullmatch(r"(?:0|[1-9][0-9]{0,8})\.[0-9]{2}", value) is None:
+    if not isinstance(value, str) or re.fullmatch(
+        r"(?:0|[1-9][0-9]{0,8})\.[0-9]{2}", value,
+    ) is None:
         raise FiscalValidationError("Service amount requires canonical BRL cents")
     return Money(Decimal(value))
 

@@ -14,12 +14,15 @@ Autorização do proprietário: construção integral 1C-2b-4, sem merge/deploy.
   identidade anterior. Nenhuma informação nova em resposta HTTP ou logs.
 - Validação de nome/UF/IBGE exige autoridade de cadastro injetada, sem
   aceitar apenas prefixos nem consultar serviço externo durante a emissão.
-- Testes de parser e fingerprint adicionados; ainda não certificados.
+- Registro canônico aceita revisão reutilizável de serviço, com checagem
+  de pack/use case, serviço aprovado, perfil efetivo e pin de política,
+  preservando proposta/decisão humana segregada e o validador legado.
+- Testes de parser, fingerprint e revisão adicionados; ainda não certificados.
 
 ## Pendências internas bloqueantes para conclusão
 
-Cadastro nacional oficial versionado, injeção na composição, validação de
-revisão humana reutilizável pelo registro canônico, handler/rota HTTP com
+Cadastro nacional oficial versionado, injeção na composição, prova HTTP
+real da revisão humana reutilizável, handler/rota HTTP com
 autorização e tradução segura de erros, proveniência persistida, ISSUE
 independente, OpenAPI/manifesto/exemplos/schema/SDKs e testes HTTP/PG
 cumulativos. O manifesto atual continua declarando a indisponibilidade;
