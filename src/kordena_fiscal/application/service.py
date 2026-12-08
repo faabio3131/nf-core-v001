@@ -408,6 +408,11 @@ def _cajamar_policy_now() -> datetime:
 
 
 GOVERNED_SERVICE_DOCUMENT_PREFIX = "native-service-"
+NATIVE_SALE_DOCUMENT_PREFIX = "native-sale-"
+GovernedSaleOriginGuard = Callable[
+    [FiscalUnitOfWork, str, bytes | None, bool],
+    tuple[FiscalDocumentKind, BrazilianJurisdiction, datetime],
+]
 GovernedServiceOriginGuard = Callable[
     [FiscalUnitOfWork, NfseAuthorizationRequest, bytes, bool], datetime,
 ]
@@ -1526,6 +1531,59 @@ class FiscalApplicationService:
             instant=validated_at, action=action,
         )
 
+    def _require_sale_lifecycle_action(
+        self, uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
+        request: AuthorizationRequest | NfseAuthorizationRequest, *,
+        action: FiscalActionCapability, origin_guard: GovernedSaleOriginGuard | None,
+    ) -> None:
+        # The prefix only locates the native preparation family. The archived
+        # input, its fingerprint and the source receipt determine the authority.
+        if not document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
+            return
+        from kordena_fiscal.runtime.governed_sale_origin import (
+            SaleOriginClassification,
+            classify_sale_origin,
+        )
+        from kordena_fiscal.security.s2s import WorkloadAuthorizationError
+
+        archived = self._load_prepared_from_uow(uow, scope, document_id)
+        if not isinstance(request, AuthorizationRequest) or archived != request:
+            raise PersistenceStateError("Archived sale authorization differs")
+        classification = classify_sale_origin(uow, scope, document_id)
+        if classification is SaleOriginClassification.PORTAL:
+            return
+        if origin_guard is None or scope.environment is not FiscalEnvironment.HOMOLOGATION:
+            raise WorkloadAuthorizationError("Bound sale lifecycle authority required")
+        if self._capability_readiness is None:
+            raise CapabilityReadinessError("Sale lifecycle readiness unavailable")
+        current = uow.lifecycle.get(document_id)
+        if current is None:
+            raise PersistenceStateError("Sale lifecycle unavailable")
+        first_dispatch = (
+            action is FiscalActionCapability.ISSUE
+            and current.state is FiscalDocumentState.READY_TO_TRANSMIT
+        )
+        kind, jurisdiction, instant = origin_guard(
+            uow, document_id, self._service_registry_key, first_dispatch,
+        )
+        self._capability_readiness.require_action(
+            jurisdiction=jurisdiction, document_kind=kind, environment=scope.environment,
+            instant=instant, action=action,
+        )
+
+    def validate_sale_lifecycle(
+        self, scope: ExecutionScope, document_id: str, *,
+        action: FiscalActionCapability, origin_guard: GovernedSaleOriginGuard | None,
+    ) -> None:
+        """Read-only gate before provider selection or Portal intent persistence."""
+        if document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
+            with self._uow_factory() as uow:
+                uow.lifecycle.assert_scope(document_id, scope)
+                request = self._load_prepared_from_uow(uow, scope, document_id)
+                self._require_sale_lifecycle_action(
+                    uow, scope, document_id, request, action=action, origin_guard=origin_guard,
+                )
+
     def authorize_prepared_document(
         self,
         *,
@@ -1534,6 +1592,7 @@ class FiscalApplicationService:
         gateway: FiscalGatewayClient | NfseGatewayClient,
         occurred_at: datetime,
         governed_origin_guard: GovernedServiceOriginGuard | None = None,
+        sale_origin_guard: GovernedSaleOriginGuard | None = None,
     ) -> DurableAuthorizationOutcome:
         """Claim one prepared attempt durably, then call the validated gateway once.
 
@@ -1577,6 +1636,10 @@ class FiscalApplicationService:
             self._require_governed_service_action(
                 uow, scope, document_id, request, occurred_at,
                 action=FiscalActionCapability.ISSUE, origin_guard=governed_origin_guard,
+            )
+            self._require_sale_lifecycle_action(
+                uow, scope, document_id, request, action=FiscalActionCapability.ISSUE,
+                origin_guard=sale_origin_guard,
             )
             attempts = uow.idempotency.attempts(request.idempotency_key)
             if not attempts:
@@ -1818,6 +1881,7 @@ class FiscalApplicationService:
         client: FiscalOperationsClient,
         occurred_at: datetime,
         retention: RetentionPolicyMetadata,
+        sale_origin_guard: GovernedSaleOriginGuard | None = None,
     ) -> DurableRecoveryOutcome:
         """Recover an uncertain XML authorization from a validated provider query.
 
@@ -1829,7 +1893,14 @@ class FiscalApplicationService:
         request = self.load_prepared_authorization(scope, document_id)
         with self._uow_factory() as uow:
             uow.lifecycle.assert_scope(document_id, scope)
-            attempt = uow.idempotency.attempts(request.idempotency_key)[-1]
+            self._require_sale_lifecycle_action(
+                uow, scope, document_id, request, action=FiscalActionCapability.RECONCILE,
+                origin_guard=sale_origin_guard,
+            )
+            attempts = uow.idempotency.attempts(request.idempotency_key)
+            if not attempts:
+                raise PersistenceStateError("durable XML issuance is required")
+            attempt = attempts[-1]
             if (
                 attempt.document_id != document_id
                 or attempt.request_fingerprint != request.request_fingerprint
@@ -1870,6 +1941,10 @@ class FiscalApplicationService:
         )
         with self._uow_factory() as uow:
             uow.lifecycle.assert_scope(document_id, scope)
+            self._require_sale_lifecycle_action(
+                uow, scope, document_id, request, action=FiscalActionCapability.RECONCILE,
+                origin_guard=sale_origin_guard,
+            )
             latest = uow.idempotency.attempts(attempt.key)[-1]
             current = uow.lifecycle.get(document_id)
             if (

@@ -12,9 +12,11 @@ from typing import Any
 
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import FiscalArchiveKind
+from kordena_fiscal.compliance import CapabilityReadinessError, FiscalActionCapability
 from kordena_fiscal.contract_packs import ProductContractPackDescriptor
 from kordena_fiscal.documents.serialization import _issuer, _product
 from kordena_fiscal.domain import (
+    BrazilianJurisdiction,
     ExecutionScope,
     FiscalDocumentKind,
     FiscalEnvironment,
@@ -23,11 +25,18 @@ from kordena_fiscal.domain import (
     HostScope,
 )
 from kordena_fiscal.gateway import AuthorizationRequest
+from kordena_fiscal.lifecycle import FiscalDocumentState
 from kordena_fiscal.operations import FiscalOperationKind
 from kordena_fiscal.persistence.ports import (
     FiscalUnitOfWork,
     PersistenceConflictError,
     PersistenceStateError,
+)
+
+from kordena_fiscal.security.s2s import (
+    AuthorizedFiscalRequest,
+    FiscalCapability,
+    WorkloadAuthorizationError,
 )
 
 from .bridge_preparation_identity import (
@@ -36,7 +45,13 @@ from .bridge_preparation_identity import (
     legacy_sales_source_id,
 )
 from .governed_sale_review import reference, review_material, sha256, validate_source
-from .sales_governance import MODULE_ID, GovernedRegistry, canonical, require_registry_module
+from .sales_governance import (
+    MODULE_ID,
+    GovernedRegistry,
+    canonical,
+    exact_binding,
+    require_registry_module,
+)
 
 ORIGIN_CONTRACT = "nfcore.governed-sale-origin/v1"
 INPUT_MEDIA_TYPE = "application/vnd.nfcore.preparation-input.v1+json"
@@ -280,3 +295,93 @@ def require_current_governed_sale_review(
         return now
     except FiscalValidationError as exc:
         raise PersistenceConflictError("Current governed sale approval unavailable") from exc
+
+def require_sale_lifecycle_origin(
+    uow: FiscalUnitOfWork, authority: AuthorizedFiscalRequest, document_id: str,
+    registry_key: bytes | None, pack: ProductContractPackDescriptor,
+    clock: Callable[[], datetime], first_dispatch: bool,
+) -> tuple[FiscalDocumentKind, BrazilianJurisdiction, datetime]:
+    """Validate the bound historical source and the independent action.
+
+    The original Bridge form has no authenticated review or binding proof.
+    Its first dispatch is denied; an already claimed transmission may only
+    use the original scoped receipt and an unambiguous persisted binding.
+    Neither historical path can create a new approval or retransmit.
+    """
+    scope, host = authority.scope, authority.host_scope
+    if (
+        host is None
+        or pack.host_namespace != scope.host_namespace
+        or host.namespace != authority.caller.identity.host_namespace
+        or host.namespace.value != scope.host_namespace
+        or scope.environment is not FiscalEnvironment.HOMOLOGATION
+        or authority.capability not in {FiscalCapability.ISSUE, FiscalCapability.RECONCILE}
+        or authority.capability not in authority.caller.identity.capabilities
+        or scope.environment not in authority.caller.identity.environments
+        or not any(
+            grant.tenant_id == host.tenant_id and grant.unit_id == host.unit_id
+            for grant in authority.caller.identity.scope_grants
+        )
+    ):
+        raise WorkloadAuthorizationError("Exact bound sale lifecycle scope required")
+    try:
+        binding = exact_binding(uow, scope, host.tenant_id, host.unit_id)
+    except FiscalValidationError as exc:
+        raise WorkloadAuthorizationError("Exact sale binding required") from exc
+    _, document, kind, source_id = _prepared_sale(uow, scope, document_id)
+    classification = classify_sale_origin(uow, scope, document_id)
+    action = (
+        FiscalActionCapability.ISSUE if authority.capability is FiscalCapability.ISSUE
+        else FiscalActionCapability.RECONCILE
+    )
+    extension = (
+        FiscalCapability.SALE_GOVERNED_PREPARE.value
+        if classification is SaleOriginClassification.GOVERNANCE_REQUIRED
+        else FiscalCapability.SALE_PREPARE.value
+    )
+    if extension not in pack.bridge_extensions:
+        raise WorkloadAuthorizationError("Declared sale preparation extension required")
+    cases = [
+        case for case in pack.use_cases
+        if FiscalOperationKind.SALE in case.operation_kinds and kind in case.document_kinds
+    ]
+    if len(cases) != 1 or action not in cases[0].fiscal_actions:
+        raise CapabilityReadinessError("Independent sale use-case action not declared")
+    if classification is SaleOriginClassification.GOVERNANCE_REQUIRED:
+        if registry_key is None:
+            raise PersistenceStateError("Sale registry authority unavailable")
+        origin = require_governed_sale_origin(
+            uow, scope, document_id, host.tenant_id, host.unit_id, registry_key, pack,
+        )
+        if origin["use_case_id"] != cases[0].use_case_id:
+            raise PersistenceStateError("Historical sale use case differs")
+        if first_dispatch:
+            instant = require_current_governed_sale_review(
+                uow, scope, document_id, host, registry_key, pack, clock,
+            )
+        else:
+            instant = clock()
+    elif classification is SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED:
+        if first_dispatch:
+            raise PersistenceConflictError("Original sale approval requires verification")
+        state = uow.lifecycle.get(document_id)
+        if state is None or state.state is FiscalDocumentState.READY_TO_TRANSMIT:
+            raise PersistenceConflictError("Legacy recovery requires prior transmission")
+        record = uow.commercial.configuration_command_record(
+            scope, legacy_bridge_source_key(scope, source_id),
+        )
+        if record is None or record[1] != {"document_id": document_id}:
+            raise PersistenceStateError("Historical sale receipt unavailable")
+        # The old source ID hides the external identity. Never infer ownership
+        # when several current bindings share the same fiscal unit.
+        bindings = uow.bindings.list_for_fiscal_unit(scope, limit=2)
+        if len(bindings) != 1 or bindings[0].binding_id != binding:
+            raise WorkloadAuthorizationError("Historical sale binding is ambiguous")
+        instant = clock()
+    else:
+        raise WorkloadAuthorizationError("Portal sale is not a Bridge operation")
+    address = document["issuer"]["address"]
+    jurisdiction = BrazilianJurisdiction(
+        address["state_code"], address["municipality_ibge_code"],
+    )
+    return kind, jurisdiction, instant

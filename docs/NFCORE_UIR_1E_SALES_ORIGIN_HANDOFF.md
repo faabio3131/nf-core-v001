@@ -87,3 +87,34 @@ conceder aprovação retroativa ou interromper recuperação legítima de
 transmissão anterior. Não foi alterada a permissão desses documentos neste
 incremento. Nenhuma alteração de produção. Testes adicionados ao pacote
 local não são aprovação antes da CI; o próximo HEAD deve ser validado.
+
+## Incremento — conexão do guard ao ciclo de vida XML
+
+CI #3910 SUCCESS no HEAD 1e6582cbb47e2b72bfaf9de4f809cfac7570e83f,
+8030 Python PASS/1 skip, 127 Playwright, 31 frontend, 3 SDK TS,
+Mypy 512, governança e completude Draft PASS. Não repetir essa execução.
+
+O mesmo serviço de aplicação agora exige contexto S2S confiável para
+venda Bridge: preflight antes da seleção do gateway, verificação na UoW
+do claim e antes/depois de query de recuperação. A decisão de autoridade
+usa o input arquivado e não apenas o prefixo. Portal genuíno mantém sua
+fronteira existente. Nenhum payload pode fornecer authority/pack.
+Revisão original, binding, pack, ação e readiness são exigidos;
+revalidação da revisão corrente somente no primeiro despacho. O guard
+não cria novo ledger, API ou motor.
+
+Decisão candidata conservadora, ainda sujeita a revisão do proprietário:
+origem Bridge histórica ambígua sem prova não permite primeiro despacho.
+Recuperação/replay de transmissão anterior exige recibo legado íntegro,
+binding atual único da unidade, escopo exato e ação declarada; a unicidade
+atual não comprova revisão ou binding original e não permite emissão nova.
+O fluxo raw de preparação pode produzir origem ambígua; sua compatibilidade
+operacional precisa ser resolvida e comprovada antes de merge.
+
+Limitações: seleção/lock exato do provider XML e replay sem dependência
+de configuração atual continuam pendentes; concorrência de alteração
+de catálogo/política, tratamento de erros do Portal, atualização de
+contratos e matriz HTTP positiva/negativa ainda obrigatórios.
+Novos testes diretos verificam que o serviço de aplicação não aceita
+emissão/recuperação sem autoridade. Sem certificação deste delta até CI.
+Não declarar a segunda fatia concluída, não enviar ao Gemini ainda.

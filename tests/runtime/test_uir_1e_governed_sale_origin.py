@@ -209,3 +209,35 @@ def test_current_review_gate_does_not_rewrite_historical_origin(sales_setup, kin
         ) == historical
         assert uow.commercial.configuration_command_record(scope, key) == original
     assert len(calls) == 1
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+def test_governed_application_rejects_direct_issue_and_recovery_without_authority(
+    sales_setup, kind,
+):
+    from kordena_fiscal.application.service import FiscalApplicationService
+    from kordena_fiscal.archive import RetentionPolicyMetadata
+    from kordena_fiscal.gateway import FakeFiscalGateway, FiscalGatewayClient
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway, FiscalOperationsClient
+    from kordena_fiscal.security.s2s import WorkloadAuthorizationError
+
+    db, scope, _web, _request, document_id, _key, _pack, calls = _approved_sale(
+        sales_setup, kind,
+    )
+    app = FiscalApplicationService(db)
+    prepared = app.load_prepared_authorization(scope, document_id)
+    provider = FakeFiscalGateway()
+    query = FakeFiscalOperationsGateway()
+    with pytest.raises(WorkloadAuthorizationError):
+        app.authorize_prepared_document(
+            document_id=document_id, request=prepared,
+            gateway=FiscalGatewayClient(provider), occurred_at=datetime.now(UTC),
+        )
+    with pytest.raises(WorkloadAuthorizationError):
+        app.reconcile_prepared_authorization(
+            scope=scope, document_id=document_id, client=FiscalOperationsClient(query),
+            occurred_at=datetime.now(UTC), retention=RetentionPolicyMetadata("synthetic", 1),
+        )
+    assert provider.calls == query.query_calls == ()
+    with db() as uow:
+        assert uow.lifecycle.get(document_id).state.value == "ready_to_transmit"
+    assert len(calls) == 1
