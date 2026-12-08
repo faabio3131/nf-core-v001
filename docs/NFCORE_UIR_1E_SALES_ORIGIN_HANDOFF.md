@@ -203,3 +203,29 @@ do raw, legado sem evidência e identidade cruzada entre hosts, tenant e unidade
 Confirmar que não há novo caminho de autorização implícita, nem mudança nos
 contratos públicos ou na regra de não retransmissão. Validar evidências de CI
 no SHA final. A auditoria independente não foi executada neste checkpoint.
+
+### Remediação CI #3914 — 08/12/2026
+
+A CI #3914, HEAD `42841c7ec1f085e28d998d7df79c0658582e1bd2`, aprovou Ruff,
+Mypy, governança, completude e referência RFB V0073 (HIT), mas falhou no
+Pytest: 8062 PASS, 10 FAIL, 1 SKIP preexistente. Duas causas distintas:
+
+- 4 casos de colisão venda/serviço e 2 de concorrência usavam um pack
+  sintético somente de serviços, com extensão SALE_PREPARE mas sem casos SALE
+  para NF-e/NFC-e. A autoridade de origem raw exige um único caso declarado.
+  O fixture de teste agora declara os dois casos sintéticos de preparação;
+  o pack original de serviços e os packs reais permanecem inalterados.
+  Preservadas as asserções 409, a corrida com um único vencedor e as contagens
+  de persistência. Novos cenários negativos cobrem ausência e ambiguidade de
+  caso SALE em SQLite/PostgreSQL, para ambos os modelos.
+- 4 casos de replay após rotação esperavam HTTP 200, embora o contrato
+  `POST /v1/issuances` (OpenAPI v2 e executor Bridge) preveja 202 também em
+  replay. A asserção passa a exigir 202 e reforça o estado authorized,
+  replay verdadeiro, recovery_required falso, referência de resultado
+  idêntica, um único despacho e uma única consulta, além do pin imutável.
+
+Este delta altera apenas testes e documentação; nenhuma autoridade, regra
+de negócio, código de produção, contrato HTTP, migration, pack real ou
+workflow é relaxado. A nova CI integral é obrigatória no novo HEAD. Não
+declarar certificação cumulativa, auditoria independente ou fechamento da
+etapa 1E até evidências reais. Manter a PR #671 em Draft; sem merge/deploy.

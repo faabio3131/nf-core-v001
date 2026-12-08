@@ -18,12 +18,11 @@ from test_native_sale import _make_sale_setup
 from test_uir_1c2b1_service_preparation_admission import HOST
 from test_uir_1c2b1_service_preparation_admission import database as database
 from test_uir_1c2b2_shared_nfse_core import KEY
-from test_uir_1c2b3_atomic_service_preparation import _counts, _prepare
+from test_uir_1c2b3_atomic_service_preparation import _counts, _prepare, _sale_and_service_pack
 from test_uir_1c2b3_atomic_service_preparation import atomic_world as atomic_world
 
 from kordena_fiscal.contract_packs import (
     FM_PRODUCT_CONTRACT_PACKS,
-    DeclarativeProductFiscalContractPack,
     ProductContractPackRegistry,
 )
 from kordena_fiscal.domain import (
@@ -42,7 +41,6 @@ from kordena_fiscal.runtime.bridge_preparation_identity import (
 )
 from kordena_fiscal.runtime.sales_governance import GovernedRegistry
 from kordena_fiscal.runtime.sales_preparation import build_sales_preparation_handler
-from kordena_fiscal.security.s2s import FiscalCapability
 
 
 def test_real_legacy_sale_and_service_contend_for_same_source(
@@ -65,13 +63,7 @@ def test_real_legacy_sale_and_service_contend_for_same_source(
     service_path.mkdir()
     world = shared._make_world((db, None), service_path)
     scope = world["authority"].scope
-    pack = admission._pack()
-    pack = DeclarativeProductFiscalContractPack(replace(
-        pack.descriptor,
-        bridge_extensions=pack.descriptor.bridge_extensions | {
-            FiscalCapability.SALE_PREPARE.value,
-        },
-    ))
+    pack = _sale_and_service_pack()
     packs = ProductContractPackRegistry((*FM_PRODUCT_CONTRACT_PACKS, pack))
     handler = build_sales_preparation_handler(db, pack_registry=packs)
     snapshot = "a" * 64

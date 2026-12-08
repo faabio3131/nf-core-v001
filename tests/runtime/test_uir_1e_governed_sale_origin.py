@@ -522,7 +522,12 @@ def test_xml_recovery_preserves_dispatch_provider_after_rotation(sales_setup, ki
     assert recovered.status_code == 200, recovered.text
     assert recovered.json()["status"] == "authorized"
     replay = post(web, "/v1/issuances", body, "issue-replay-after-rotation")
-    assert replay.status_code == 200 and replay.json()["replay"]
+    # The public ISSUE contract always returns 202, including durable replay.
+    assert replay.status_code == 202, replay.text
+    assert replay.json()["replay"] is True
+    assert replay.json()["status"] == "authorized"
+    assert replay.json()["recovery_required"] is False
+    assert replay.json()["result_reference"] == recovered.json()["result_reference"]
     assert len(issue.calls) == len(query.query_calls) == 1
     with db() as uow:
         assert [

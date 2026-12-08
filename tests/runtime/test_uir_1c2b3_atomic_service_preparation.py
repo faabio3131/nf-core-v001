@@ -35,14 +35,15 @@ from test_uir_1c2b2_shared_nfse_core import (
 )
 
 from kordena_fiscal.application.service import FiscalApplicationService
-from kordena_fiscal.compliance import JurisdictionCapabilityError
+from kordena_fiscal.compliance import FiscalActionCapability, JurisdictionCapabilityError
 from kordena_fiscal.contract_packs import (
     FM_PRODUCT_CONTRACT_PACKS,
     DeclarativeProductFiscalContractPack,
     ProductContractPackRegistry,
+    ProductUseCaseDescriptor,
 )
-from kordena_fiscal.domain import FiscalValidationError, Money, SourceReference
-from kordena_fiscal.operations import FiscalOperationTotals
+from kordena_fiscal.domain import FiscalDocumentKind, FiscalValidationError, Money, SourceReference
+from kordena_fiscal.operations import FiscalOperationKind, FiscalOperationTotals
 from kordena_fiscal.persistence.ports import PersistenceConflictError
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.runtime.atomic_service_preparation import prepare_governed_service_nfse
@@ -308,6 +309,59 @@ def test_read_only_planning_does_not_reserve_before_atomic_executor(atomic_world
     assert _prepare(world).request.document.dps_number == 1
 
 
+def _sale_and_service_pack():
+    """Declare synthetic preparation cases without changing the service-only base pack."""
+    pack = _pack()
+    return DeclarativeProductFiscalContractPack(replace(
+        pack.descriptor,
+        bridge_extensions=pack.descriptor.bridge_extensions | {FiscalCapability.SALE_PREPARE.value},
+        use_cases=pack.descriptor.use_cases + tuple(
+            ProductUseCaseDescriptor(
+                use_case_id=kind.value + "-sale",
+                operation_kinds=frozenset({FiscalOperationKind.SALE}),
+                document_kinds=frozenset({kind}),
+                fiscal_actions=frozenset({FiscalActionCapability.PREPARE}),
+            )
+            for kind in (FiscalDocumentKind.NFE, FiscalDocumentKind.NFCE)
+        ),
+    ))
+
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+@pytest.mark.parametrize("case_count", [0, 2])
+def test_raw_origin_requires_unambiguous_sale_use_case(atomic_world, kind, case_count):
+    from kordena_fiscal.runtime.raw_sale_origin import build_raw_sale_origin
+
+    world = atomic_world
+    scope = world["authority"].scope
+    document_kind = FiscalDocumentKind(kind)
+    pack = _sale_and_service_pack().descriptor
+    matching = tuple(
+        case for case in pack.use_cases
+        if FiscalOperationKind.SALE in case.operation_kinds
+        and document_kind in case.document_kinds
+    )
+    assert len(matching) == 1
+    cases = (
+        tuple(case for case in pack.use_cases if case not in matching)
+        if case_count == 0 else
+        pack.use_cases + (replace(matching[0], use_case_id="ambiguous-" + kind),)
+    )
+    pack = replace(pack, use_cases=cases)
+    source = {
+        "tenant_id": HOST.tenant_id, "unit_id": HOST.unit_id, "snapshot_id": "c" * 64,
+        "fingerprint": "d" * 64, "amount_minor": 14700, "currency": "BRL",
+    }
+    before = _counts(world)
+    with world["db"]() as uow:
+        with pytest.raises(FiscalValidationError, match="Explicit raw sale use case required"):
+            build_raw_sale_origin(
+                uow, scope, document_kind, source, "e" * 64,
+                legacy_sales_source_id(HOST, source["snapshot_id"]), "f" * 64, pack,
+            )
+    assert _counts(world) == before
+
+
 @pytest.mark.parametrize("kind", ["nfe", "nfce"])
 def test_real_legacy_handler_cannot_prepare_after_service(atomic_world, kind):
     world = atomic_world
@@ -317,11 +371,7 @@ def test_real_legacy_handler_cannot_prepare_after_service(atomic_world, kind):
     ))
     _prepare(world, operation=operation)
     before = _counts(world)
-    pack = _pack()
-    pack = DeclarativeProductFiscalContractPack(replace(
-        pack.descriptor,
-        bridge_extensions=pack.descriptor.bridge_extensions | {FiscalCapability.SALE_PREPARE.value},
-    ))
+    pack = _sale_and_service_pack()
     handler = build_sales_preparation_handler(
         world["db"], pack_registry=ProductContractPackRegistry((*FM_PRODUCT_CONTRACT_PACKS, pack)),
     )
