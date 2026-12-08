@@ -32,7 +32,6 @@ from kordena_fiscal.persistence.ports import (
     PersistenceConflictError,
     PersistenceStateError,
 )
-
 from kordena_fiscal.security.s2s import (
     AuthorizedFiscalRequest,
     FiscalCapability,
@@ -47,6 +46,7 @@ from .bridge_preparation_identity import (
 from .governed_sale_review import reference, review_material, sha256, validate_source
 from .sales_governance import (
     MODULE_ID,
+    GovernanceModuleDenied,
     GovernedRegistry,
     canonical,
     exact_binding,
@@ -334,6 +334,13 @@ def require_sale_lifecycle_origin(
         FiscalActionCapability.ISSUE if authority.capability is FiscalCapability.ISSUE
         else FiscalActionCapability.RECONCILE
     )
+    state = uow.lifecycle.get(document_id)
+    if (
+        action is FiscalActionCapability.RECONCILE
+        and state is not None
+        and state.state is FiscalDocumentState.READY_TO_TRANSMIT
+    ):
+        raise PersistenceConflictError("Sale recovery requires prior transmission")
     extension = (
         FiscalCapability.SALE_GOVERNED_PREPARE.value
         if classification is SaleOriginClassification.GOVERNANCE_REQUIRED
@@ -356,9 +363,12 @@ def require_sale_lifecycle_origin(
         if origin["use_case_id"] != cases[0].use_case_id:
             raise PersistenceStateError("Historical sale use case differs")
         if first_dispatch:
-            instant = require_current_governed_sale_review(
-                uow, scope, document_id, host, registry_key, pack, clock,
-            )
+            try:
+                instant = require_current_governed_sale_review(
+                    uow, scope, document_id, host, registry_key, pack, clock,
+                )
+            except GovernanceModuleDenied as exc:
+                raise WorkloadAuthorizationError("Sale governance module unavailable") from exc
         else:
             instant = clock()
     elif classification is SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED:

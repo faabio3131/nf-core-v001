@@ -88,7 +88,7 @@ def _lifecycle_reference(
         or not isinstance(request, Mapping)
         or set(request) != {"document_id"}
     ):
-        raise FiscalValidationError("Invalid trusted service lifecycle context")
+        raise FiscalValidationError("Invalid trusted fiscal lifecycle context")
     document_id = _document_reference(request, key)
     if document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
         def sale_guard(
@@ -225,7 +225,8 @@ def build_provider_reconciliation_handler(
         )
         try:
             application.validate_sale_lifecycle(
-                scope, document_id, action=FiscalActionCapability.RECONCILE, origin_guard=sale_guard,
+                scope, document_id, action=FiscalActionCapability.RECONCILE,
+                origin_guard=sale_guard,
             )
             prepared = application.load_prepared_document_authorization(scope, document_id)
             if isinstance(prepared, NfseAuthorizationRequest) and not isinstance(

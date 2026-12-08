@@ -599,6 +599,10 @@ class CanonicalPortalOperationExecutor:
                 payload=payload,
                 idempotency_key=idempotency_key,
             )
+        except WorkloadAuthorizationError as exc:
+            raise HTTPException(
+                status_code=403, detail={"code": "S2S_SALE_LIFECYCLE_REQUIRED"},
+            ) from exc
         except FiscalValidationError as exc:
             raise HTTPException(
                 status_code=400,
@@ -739,6 +743,10 @@ class CanonicalPortalOperationExecutor:
                     "code": "FISCAL_RUNTIME_NOT_READY",
                     "message": "Canonical fiscal execution dependency is not configured",
                 },
+            ) from exc
+        except WorkloadAuthorizationError as exc:
+            raise HTTPException(
+                status_code=403, detail={"code": "S2S_SALE_LIFECYCLE_REQUIRED"},
             ) from exc
         except (PersistenceStateError, PersistenceConflictError) as exc:
             if operation_id != "reviewCajamarSubstitution":

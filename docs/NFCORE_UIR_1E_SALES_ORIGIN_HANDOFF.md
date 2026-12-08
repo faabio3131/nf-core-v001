@@ -118,3 +118,11 @@ contratos e matriz HTTP positiva/negativa ainda obrigatórios.
 Novos testes diretos verificam que o serviço de aplicação não aceita
 emissão/recuperação sem autoridade. Sem certificação deste delta até CI.
 Não declarar a segunda fatia concluída, não enviar ao Gemini ainda.
+
+A complementação de contrato v2, conversão de negação de autoridade
+para HTTP 403 no Portal e cenários HTTP sintéticos foram adicionados.
+Testes propostos: recuperação após revogação, ISSUE e RECONCILE
+independentes, grant wildcard, primeiro despacho negado com prova
+ausente/revogação, legado sem prova e bypass direto da aplicação.
+A recuperação/seleção de provider real e a compatibilidade de modo raw
+continuam pendências; os fakes não são prova de configuração de provider.

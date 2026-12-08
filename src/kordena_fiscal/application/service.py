@@ -1551,6 +1551,8 @@ class FiscalApplicationService:
             raise PersistenceStateError("Archived sale authorization differs")
         classification = classify_sale_origin(uow, scope, document_id)
         if classification is SaleOriginClassification.PORTAL:
+            if origin_guard is not None:
+                raise WorkloadAuthorizationError("Portal sale is not a Bridge operation")
             return
         if origin_guard is None or scope.environment is not FiscalEnvironment.HOMOLOGATION:
             raise WorkloadAuthorizationError("Bound sale lifecycle authority required")

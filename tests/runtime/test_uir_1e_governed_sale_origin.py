@@ -241,3 +241,181 @@ def test_governed_application_rejects_direct_issue_and_recovery_without_authorit
     with db() as uow:
         assert uow.lifecycle.get(document_id).state.value == "ready_to_transmit"
     assert len(calls) == 1
+
+def _sale_lifecycle_client(db, kind, issuance, query, *, actions, exact=True):
+    from datetime import timedelta
+
+    from test_governed_sales_http import HOST, SECRET
+
+    from kordena_fiscal.application.service import FiscalApplicationService
+    from kordena_fiscal.archive import RetentionPolicyMetadata
+    from kordena_fiscal.compliance import (
+        CapabilityReadinessService,
+        FiscalCapabilityLevel,
+        JurisdictionCapabilityMatrix,
+        JurisdictionCapabilityRule,
+        TechnicalValidationMode,
+    )
+    from kordena_fiscal.domain import FiscalDocumentKind, FiscalEnvironment
+    from kordena_fiscal.gateway import FiscalGatewayClient
+    from kordena_fiscal.operations import FiscalOperationsClient
+    from kordena_fiscal.runtime.fiscal_runtime import (
+        CanonicalBridgeRequestExecutor,
+        CanonicalBridgeSecurityBoundary,
+        CanonicalFiscalOperationPath,
+    )
+    from kordena_fiscal.runtime.provider_operation_wiring import build_provider_operation_handlers
+    from kordena_fiscal.security.s2s import (
+        CallerIdentity,
+        FiscalCapability,
+        HostScopeGrant,
+        InMemorySecurityAuditSink,
+        S2SAuthorizer,
+        WorkloadAuthenticator,
+        WorkloadCredentialRecord,
+    )
+    from kordena_fiscal.web import create_app
+
+    now = datetime.now(UTC)
+    hml = FiscalEnvironment.HOMOLOGATION
+    readiness = CapabilityReadinessService(JurisdictionCapabilityMatrix((
+        JurisdictionCapabilityRule(
+            rule_id="synthetic-sale-lifecycle", version=1, state_code="MG",
+            municipality_ibge_code="3106200", document_kind=FiscalDocumentKind(kind),
+            environment=hml, capability_level=FiscalCapabilityLevel.HOMOLOGATION_READY,
+            validation_mode=TechnicalValidationMode.STRICT_REJECTION,
+            effective_from=now - timedelta(days=1), source_normative="synthetic:test-only",
+            capabilities=frozenset(actions),
+        ),
+    )))
+    app = FiscalApplicationService(db, capability_readiness=readiness, service_registry_key=KEY)
+    path = CanonicalFiscalOperationPath(app, handlers=build_provider_operation_handlers(
+        FiscalOperationsClient(query), application=app,
+        prepared_xml_gateway=FiscalGatewayClient(issuance),
+        archive_retention=RetentionPolicyMetadata("synthetic-sale-lifecycle", 1),
+    ))
+    caller = CallerIdentity(
+        "synthetic-sale-lifecycle", HostNamespace(HOST),
+        frozenset({FiscalCapability.ISSUE, FiscalCapability.RECONCILE}),
+        (HostScopeGrant(TENANT, UNIT),) if exact else (HostScopeGrant(),),
+        frozenset({hml}),
+    )
+    credential = WorkloadCredentialRecord.from_secret(
+        credential_id="sales-fixture", caller=caller, secret=SECRET,
+        valid_from=now - timedelta(minutes=1), expires_at=now + timedelta(hours=1),
+    )
+    return TestClient(create_app(
+        security=CanonicalBridgeSecurityBoundary(
+            authenticator=WorkloadAuthenticator((credential,)),
+            authorizer=S2SAuthorizer(bindings=path, audit_sink=InMemorySecurityAuditSink()),
+        ),
+        executor=CanonicalBridgeRequestExecutor(path),
+    ), base_url="https://nfcore.test")
+
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+def test_sale_lifecycle_independent_actions_and_recovery_after_revocation(sales_setup, kind):
+    from test_governed_sales_http import admin
+
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.gateway import FakeFiscalGateway, FakeGatewayMode
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+
+    db, scope, _web, request, document_id, key, _pack, _calls = _approved_sale(
+        sales_setup, kind,
+    )
+    issue, reconcile = FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE
+    issuance, query = FakeFiscalGateway(FakeGatewayMode.PENDING), FakeFiscalOperationsGateway()
+    document = {"document_id": document_id}
+
+    def client(*actions, exact=True):
+        return _sale_lifecycle_client(db, kind, issuance, query, actions=actions, exact=exact)
+
+    denied = post(client(reconcile), "/v1/issuances", document, "deny-issue")
+    assert denied.status_code == 403, denied.text
+    denied = post(client(issue, reconcile, exact=False), "/v1/issuances", document, "wildcard")
+    assert denied.status_code == 403, denied.text
+    denied = post(client(issue, reconcile), "/v1/reconciliations", document, "before-claim")
+    assert denied.status_code == 409, denied.text
+    assert issuance.calls == query.query_calls == ()
+    result = post(client(issue), "/v1/issuances", document, "first-issue")
+    assert result.status_code == 202, result.text
+    assert result.json()["recovery_required"]
+    assert len(issuance.calls) == 1 and not query.query_calls
+    with db() as uow:
+        origin = uow.commercial.configuration_command_record(scope, key)
+    reviewer = human_client(create_fixture_app(db), PortalRole.ACCOUNTANT)
+    revoked = admin(reviewer, "change", command(
+        "review", request["review"]["external_id"], None, action="revoke",
+        expected=request["review"]["version"],
+    ), key="revoke-after-claim")
+    assert revoked.status_code == 200, revoked.text
+    denied = post(client(issue), "/v1/reconciliations", document, "deny-reconcile")
+    assert denied.status_code == 403, denied.text
+    assert not query.query_calls
+    recovered = post(client(reconcile), "/v1/reconciliations", document, "recover")
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["status"] == "authorized"
+    replay = post(client(reconcile), "/v1/reconciliations", document, "recover-replay")
+    assert replay.status_code == 200 and replay.json()["replay"]
+    assert len(issuance.calls) == len(query.query_calls) == 1
+    with db() as uow:
+        assert uow.commercial.configuration_command_record(scope, key) == origin
+
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+@pytest.mark.parametrize("denial", ["revoked", "missing-proof"])
+def test_first_sale_issue_denial_precedes_provider_io(sales_setup, kind, denial):
+    from test_governed_sales_http import admin
+
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.gateway import FakeFiscalGateway
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+
+    db, scope, _web, request, document_id, key, _pack, _calls = _approved_sale(
+        sales_setup, kind,
+    )
+    if denial == "revoked":
+        reviewer = human_client(create_fixture_app(db), PortalRole.ACCOUNTANT)
+        revoked = admin(reviewer, "change", command(
+            "review", request["review"]["external_id"], None, action="revoke",
+            expected=request["review"]["version"],
+        ), key="revoke-before-issue")
+        assert revoked.status_code == 200, revoked.text
+    else:
+        with db() as uow:
+            saved = uow.commercial.configuration_receipt(scope, key)
+            assert saved is not None
+            assert uow.commercial.replace_configuration_receipt(
+                scope, key, saved, {"document_id": document_id},
+            )
+            uow.commit()
+    issuance, query = FakeFiscalGateway(), FakeFiscalOperationsGateway()
+    web = _sale_lifecycle_client(
+        db, kind, issuance, query, actions=(FiscalActionCapability.ISSUE,),
+    )
+    response = post(web, "/v1/issuances", {"document_id": document_id}, "denial")
+    assert response.status_code == (409 if denial == "revoked" else 503), response.text
+    assert issuance.calls == query.query_calls == ()
+    with db() as uow:
+        assert uow.lifecycle.get(document_id).state.value == "ready_to_transmit"
+
+
+def test_unverified_legacy_bridge_cannot_make_first_dispatch(sales_setup):
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.gateway import FakeFiscalGateway
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+
+    db, scope, body, _policies, _calls, _root = sales_setup
+    prepared = _post(_client(db), body)
+    assert prepared.status_code == 200, prepared.text
+    document = {"document_id": prepared.json()["document_id"]}
+    issuance, query = FakeFiscalGateway(), FakeFiscalOperationsGateway()
+    web = _sale_lifecycle_client(
+        db, "nfce", issuance, query, actions=(FiscalActionCapability.ISSUE,),
+    )
+    response = post(web, "/v1/issuances", document, "unverified-first-issue")
+    assert response.status_code == 409, response.text
+    assert issuance.calls == query.query_calls == ()
+    with db() as uow:
+        assert uow.lifecycle.get(document["document_id"]).state.value == "ready_to_transmit"
