@@ -40,6 +40,7 @@ from kordena_fiscal.security.s2s import (
 
 from .bridge_preparation_identity import (
     GOVERNED_SALE_SOURCE_TYPE,
+    RAW_SALE_SOURCE_TYPE,
     legacy_bridge_source_key,
     legacy_sales_source_id,
 )
@@ -62,6 +63,7 @@ class SaleOriginClassification(StrEnum):
 
     GOVERNANCE_REQUIRED = "governance_required"
     LEGACY_BRIDGE_UNVERIFIED = "legacy_bridge_unverified"
+    RAW_BRIDGE_ATTESTED = "raw_bridge_attested"
     PORTAL = "portal"
 
 
@@ -96,13 +98,18 @@ def _prepared_sale(
         source = document["source"]
         source_type = source["source_type"]
         if source_type not in {
-            GOVERNED_SALE_SOURCE_TYPE, "nfcore-bridge-sale", "nfcore-portal-sale",
+            GOVERNED_SALE_SOURCE_TYPE, RAW_SALE_SOURCE_TYPE,
+            "nfcore-bridge-sale", "nfcore-portal-sale",
         }:
             raise ValueError("not an archived sale")
         source_id = source["source_id"]
         if not isinstance(source_id, str) or not source_id:
             raise ValueError("invalid archived source identity")
-        if source_type != "nfcore-portal-sale":
+        if source_type == RAW_SALE_SOURCE_TYPE:
+            legacy_id, commitment = source_id.split(":")
+            source_id = sha256(legacy_id)
+            sha256(commitment)
+        elif source_type != "nfcore-portal-sale":
             source_id = sha256(source_id)
         kind = FiscalDocumentKind(document["document_kind"])
         model = {FiscalDocumentKind.NFE: "55", FiscalDocumentKind.NFCE: "65"}
@@ -125,6 +132,8 @@ def classify_sale_origin(
     source_type = document["source"]["source_type"]
     if source_type == GOVERNED_SALE_SOURCE_TYPE:
         return SaleOriginClassification.GOVERNANCE_REQUIRED
+    if source_type == RAW_SALE_SOURCE_TYPE:
+        return SaleOriginClassification.RAW_BRIDGE_ATTESTED
     if source_type == "nfcore-portal-sale":
         return SaleOriginClassification.PORTAL
     record = uow.commercial.configuration_command_record(

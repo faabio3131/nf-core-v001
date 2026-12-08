@@ -44,6 +44,7 @@ from kordena_fiscal.persistence.ports import (
 )
 from kordena_fiscal.runtime.bridge_preparation_identity import (
     GOVERNED_SALE_SOURCE_TYPE,
+    RAW_SALE_SOURCE_TYPE,
     legacy_bridge_command_key,
     legacy_bridge_source_key,
 )
@@ -192,6 +193,8 @@ def _scoped_sale_operation(
                 legacy_bridge_source_key(scope, source),
                 legacy_bridge_command_key(idempotency_key or ""),
             )
+        raw_origin: dict[str, object] | None = None
+
         def finish_receipts(
             uow: FiscalUnitOfWork, persisted_id: str,
             original: Mapping[str, object] | None,
@@ -202,6 +205,14 @@ def _scoped_sale_operation(
                 command_receipt if origin_receipt_builder is None
                 else origin_receipt_builder(uow, persisted_id, command_keys[0], fingerprint)
             )
+            if raw_origin is not None:
+                from kordena_fiscal.runtime.raw_sale_origin import complete_raw_sale_origin
+
+                source_receipt = complete_raw_sale_origin(
+                    uow, scope, persisted_id, command_keys[0], fingerprint, raw_origin,
+                    pack_registry.require_for_host(scope.host_namespace or "").descriptor,
+                    original=original,
+                )
             if original is not None and original != source_receipt:
                 raise PersistenceConflictError("Sale preparation origin differs")
             if previous_command is not None and previous_command != command_receipt:
@@ -228,6 +239,15 @@ def _scoped_sale_operation(
                     raise FiscalValidationError("Unit is not enabled")
                 if governance_guard is not None:
                     governance_guard(uow)
+                elif bridge_source is not None:
+                    from kordena_fiscal.runtime.raw_sale_origin import build_raw_sale_origin
+
+                    assert isinstance(source, str)
+                    raw_origin = build_raw_sale_origin(
+                        uow, scope, kind, bridge_source, payload["policy_sha256"],
+                        source, fingerprint,
+                        pack_registry.require_for_host(scope.host_namespace or "").descriptor,
+                    )
                 original = uow.commercial.reserve_configuration_command(
                     scope, command_keys[0], fingerprint,
                 )
@@ -432,12 +452,18 @@ def _scoped_sale_operation(
         # The immutable, fingerprinted input distinguishes reviewed sales from
         # the historical Bridge form. Never use a consumer name or ID prefix.
         source_type = "nfcore-portal-sale" if bridge_source is None else "nfcore-bridge-sale"
+        archived_source = source
         if origin_receipt_builder is not None:
             source_type = GOVERNED_SALE_SOURCE_TYPE
+        elif raw_origin is not None:
+            from kordena_fiscal.runtime.raw_sale_origin import raw_origin_commitment
+
+            source_type = RAW_SALE_SOURCE_TYPE
+            archived_source = source + ":" + raw_origin_commitment(raw_origin)
         document = CanonicalFiscalDocument(
             document_id,
             scope,
-            SourceReference(source_type, source),
+            SourceReference(source_type, archived_source),
             kind,
             issued,
             issuer,
@@ -510,7 +536,8 @@ def _scoped_sale_operation(
             now=now,
             commit_preparation=commit,
             validate_preparation_replay=(
-                validate_replay if origin_receipt_builder is not None else None
+                validate_replay
+                if origin_receipt_builder is not None or raw_origin is not None else None
             ),
         )
         with factory() as uow:
