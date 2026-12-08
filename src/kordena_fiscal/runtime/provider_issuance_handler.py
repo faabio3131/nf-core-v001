@@ -17,6 +17,8 @@ from kordena_fiscal.application.service import (
     FiscalApplicationService,
     GovernedSaleOriginGuard,
     GovernedServiceOriginGuard,
+    SaleProviderSelector,
+    SaleQuerySelector,
 )
 from kordena_fiscal.archive import RetentionPolicyMetadata
 from kordena_fiscal.compliance import FiscalActionCapability
@@ -129,6 +131,7 @@ def build_provider_issuance_handler(
     gateway: FiscalGatewayClient | NfseGatewayClient,
     nfse_gateway: NfseGatewayClient | None = None,
     select_xml_gateway: PreparedXmlGatewaySelector | None = None,
+    select_sale_provider: SaleProviderSelector | None = None,
 ) -> FiscalOperationHandler:
     """Bind one explicitly configured document family; never enable a default provider."""
 
@@ -153,7 +156,9 @@ def build_provider_issuance_handler(
         )
         if request_scope.identity_partition_key != scope.identity_partition_key:
             raise FiscalValidationError("prepared issuance does not match execution scope")
-        return document_id, request, select_gateway(request), guard, sale_guard
+        # Bound XML sale selection occurs under the claim lock, never on replay.
+        selected = gateway if sale_guard is not None else select_gateway(request)
+        return document_id, request, selected, guard, sale_guard
 
     def select_gateway(
         request: AuthorizationRequest | NfseAuthorizationRequest,
@@ -192,6 +197,7 @@ def build_provider_issuance_handler(
             occurred_at=datetime.now(UTC),
             governed_origin_guard=guard,
             sale_origin_guard=sale_guard,
+            sale_provider_selector=select_sale_provider,
         )
         return {
             "document_id": outcome.attempt.document_id,
@@ -216,6 +222,7 @@ def build_provider_reconciliation_handler(
     client: FiscalOperationsClient,
     archive_retention: RetentionPolicyMetadata,
     nfse_client: NfseQueryClient | None = None,
+    select_sale_query: SaleQuerySelector | None = None,
 ) -> FiscalOperationHandler:
     """Resolve uncertainty through the configured provider; browser supplies no outcome."""
 
@@ -268,6 +275,7 @@ def build_provider_reconciliation_handler(
                 occurred_at=datetime.now(UTC),
                 retention=archive_retention,
                 sale_origin_guard=sale_guard,
+                sale_query_selector=select_sale_query,
             )
             query_status = (
                 outcome.query_result.status.value if outcome.query_result is not None else None

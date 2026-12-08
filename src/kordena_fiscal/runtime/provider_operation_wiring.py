@@ -10,7 +10,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from kordena_fiscal.application.service import FiscalApplicationService
+from kordena_fiscal.application.service import (
+    FiscalApplicationService,
+    SaleProviderSelector,
+    SaleQuerySelector,
+)
 from kordena_fiscal.archive import RetentionPolicyMetadata
 from kordena_fiscal.gateway import FiscalGatewayClient
 from kordena_fiscal.issuance import NfseGatewayClient, NfseQueryClient
@@ -40,6 +44,8 @@ def build_provider_operation_handlers(
     application: FiscalApplicationService | None = None,
     prepared_xml_gateway: FiscalGatewayClient | None = None,
     select_xml_gateway: PreparedXmlGatewaySelector | None = None,
+    select_sale_provider: SaleProviderSelector | None = None,
+    select_sale_query: SaleQuerySelector | None = None,
     prepared_nfse_gateway: NfseGatewayClient | None = None,
     prepared_nfse_query_client: NfseQueryClient | None = None,
     archive_retention: RetentionPolicyMetadata | None = None,
@@ -58,6 +64,8 @@ def build_provider_operation_handlers(
             application,
             prepared_xml_gateway,
             select_xml_gateway,
+            select_sale_provider,
+            select_sale_query,
             prepared_nfse_gateway,
             prepared_nfse_query_client,
             archive_retention,
@@ -106,11 +114,13 @@ def build_provider_operation_handlers(
             gateway=primary_gateway,
             nfse_gateway=prepared_nfse_gateway,
             select_xml_gateway=select_xml_gateway,
+            select_sale_provider=select_sale_provider,
         )
         handlers["reconcileFiscalOperation"] = build_provider_reconciliation_handler(
             application,
             client=client,
             archive_retention=archive_retention,
             nfse_client=prepared_nfse_query_client,
+            select_sale_query=select_sale_query,
         )
     return handlers
