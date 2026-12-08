@@ -9,35 +9,56 @@ from datetime import datetime
 
 from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
 from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation, ProviderBinding
-from kordena_fiscal.domain import BrazilianJurisdiction, ExecutionScope, FiscalDocumentKind
+from kordena_fiscal.domain import (
+    BrazilianJurisdiction,
+    ExecutionScope,
+    FiscalDocumentKind,
+    FiscalValidationError,
+)
 from kordena_fiscal.gateway import AuthorizationRequest
+from kordena_fiscal.gateway.nfe_sp_homologation import (
+    MG_NFCE_HOMOLOGATION_PROVIDER_ID,
+    MG_NFE_HOMOLOGATION_PROVIDER_ID,
+    SP_NFCE_HOMOLOGATION_PROVIDER_ID,
+)
 from kordena_fiscal.lifecycle import IssuanceAttempt
 from kordena_fiscal.persistence.ports import FiscalUnitOfWork, PersistenceStateError
 
 ROUTE_MEDIA_TYPE = "application/vnd.nfcore.xml-sale-dispatch-route.v1+json"
 
 
-def xml_provider_jurisdiction(
-    kind: FiscalDocumentKind, jurisdiction: BrazilianJurisdiction,
-) -> BrazilianJurisdiction:
-    # Preserve existing routing: MG and SP model 55 use state authority;
-    # SP model 65 is explicitly municipality-bound.
-    if jurisdiction.state_code == "SP" and kind is FiscalDocumentKind.NFCE:
-        return jurisdiction
-    return BrazilianJurisdiction(jurisdiction.state_code)
+SP_NFE_HOMOLOGATION_PROVIDER_ID = "sefaz-sp-homologacao-nfe4"
+
+
+def expected_xml_sale_provider(state: str, kind: FiscalDocumentKind) -> str:
+    """The same explicit target contract used by sale preparation and dispatch."""
+    provider = {
+        ("SP", FiscalDocumentKind.NFE): SP_NFE_HOMOLOGATION_PROVIDER_ID,
+        ("SP", FiscalDocumentKind.NFCE): SP_NFCE_HOMOLOGATION_PROVIDER_ID,
+        ("MG", FiscalDocumentKind.NFE): MG_NFE_HOMOLOGATION_PROVIDER_ID,
+        ("MG", FiscalDocumentKind.NFCE): MG_NFCE_HOMOLOGATION_PROVIDER_ID,
+    }.get((state, kind))
+    if provider is None:
+        raise FiscalValidationError("Unsupported XML sale provider target")
+    return provider
 
 
 def resolve_locked_sale_provider(
     uow: FiscalUnitOfWork, scope: ExecutionScope, kind: FiscalDocumentKind,
     jurisdiction: BrazilianJurisdiction, operation: ConfiguredFiscalOperation,
 ) -> ProviderBinding:
-    jurisdiction = xml_provider_jurisdiction(kind, jurisdiction)
+    # Preparation requires the archived issuer municipality, not a state fallback.
+    if jurisdiction.municipality_ibge_code is None:
+        raise PersistenceStateError("Exact XML sale issuer municipality unavailable")
     uow.lock_provider_binding(scope, kind, jurisdiction, operation.value)
     binding = uow.commercial.resolve_provider_binding(
         tenant_id=scope.tenant_id, unit_id=scope.unit_id, environment=scope.environment,
         document_kind=kind, jurisdiction=jurisdiction, operation=operation,
     )
-    if binding is None or not binding.enabled:
+    if (
+        binding is None or not binding.enabled
+        or binding.provider_id != expected_xml_sale_provider(jurisdiction.state_code, kind)
+    ):
         raise PersistenceStateError("Exact enabled XML sale provider unavailable")
     return binding
 
@@ -65,6 +86,10 @@ def record_sale_dispatch_provider(
 ) -> None:
     if registry_key is None:
         raise PersistenceStateError("Authenticated XML dispatch route authority unavailable")
+    if read_sale_dispatch_provider(
+        uow, request, attempt, registry_key=registry_key,
+    ) is not None:
+        raise PersistenceStateError("XML dispatch route already exists for this claim")
     evidence = _identity(request, attempt) | {
         "provider_id": binding.provider_id,
         "provider_binding_id": binding.binding_id,

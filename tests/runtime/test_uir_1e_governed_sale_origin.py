@@ -40,7 +40,8 @@ from kordena_fiscal.runtime.sales_governance import CONTRACT
 from kordena_fiscal.security.human_identity import PortalRole
 
 TENANT, UNIT = "commercial-tenant", "commercial-unit"
-SYNTHETIC_PROVIDER = "synthetic-sale-provider"
+def _fixture_provider(kind):
+    return "sefaz-mg-homologacao-" + kind + "4"
 
 
 def _approved_sale(setup, kind):
@@ -243,7 +244,9 @@ def test_governed_application_rejects_direct_issue_and_recovery_without_authorit
         assert uow.lifecycle.get(document_id).state.value == "ready_to_transmit"
     assert len(calls) == 1
 
-def _sale_lifecycle_client(db, kind, issuance, query, *, actions, exact=True):
+def _sale_lifecycle_client(
+    db, kind, issuance, query, *, actions, exact=True, select_sale_provider=None,
+):
     from datetime import timedelta
 
     from test_governed_sales_http import HOST, SECRET
@@ -291,8 +294,9 @@ def _sale_lifecycle_client(db, kind, issuance, query, *, actions, exact=True):
     )))
     app = FiscalApplicationService(db, capability_readiness=readiness, service_registry_key=KEY)
     path = CanonicalFiscalOperationPath(app, handlers=build_provider_operation_handlers(
-        FiscalOperationsClient(query, provider_id=SYNTHETIC_PROVIDER), application=app,
-        prepared_xml_gateway=FiscalGatewayClient(issuance, provider_id=SYNTHETIC_PROVIDER),
+        FiscalOperationsClient(query, provider_id=_fixture_provider(kind)), application=app,
+        prepared_xml_gateway=FiscalGatewayClient(issuance, provider_id=_fixture_provider(kind)),
+        select_sale_provider=select_sale_provider,
         archive_retention=RetentionPolicyMetadata("synthetic-sale-lifecycle", 1),
     ))
     caller = CallerIdentity(
@@ -326,9 +330,8 @@ def test_sale_lifecycle_independent_actions_and_recovery_after_revocation(sales_
         sales_setup, kind,
     )
     issue, reconcile = FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE
-    issuance = FakeFiscalGateway(FakeGatewayMode.PENDING, provider_name=SYNTHETIC_PROVIDER)
-    query = FakeFiscalOperationsGateway(provider_name=SYNTHETIC_PROVIDER)
-    _configure_sale_provider(db, scope, kind)
+    issuance = FakeFiscalGateway(FakeGatewayMode.PENDING, provider_name=_fixture_provider(kind))
+    query = FakeFiscalOperationsGateway(provider_name=_fixture_provider(kind))
     document = {"document_id": document_id}
 
     def client(*actions, exact=True):
@@ -423,16 +426,18 @@ def test_unverified_legacy_bridge_cannot_make_first_dispatch(sales_setup):
     with db() as uow:
         assert uow.lifecycle.get(document["document_id"]).state.value == "ready_to_transmit"
 
-def _configure_sale_provider(db, scope, kind, *, provider_id=SYNTHETIC_PROVIDER, enabled=True):
+def _configure_sale_provider(db, scope, kind, *, provider_id=None, enabled=True):
     from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation, ProviderBinding
     from kordena_fiscal.domain import BrazilianJurisdiction, FiscalDocumentKind
 
     with db() as uow:
         uow.commercial.put_provider_binding(ProviderBinding(
-            binding_id="synthetic-sale-provider-binding-" + kind,
+            binding_id="manual-" + kind,
             tenant_id=scope.tenant_id, unit_id=scope.unit_id, environment=scope.environment,
-            document_kind=FiscalDocumentKind(kind), jurisdiction=BrazilianJurisdiction("MG"),
-            operation=ConfiguredFiscalOperation.AUTHORIZE, provider_id=provider_id,
+            document_kind=FiscalDocumentKind(kind),
+            jurisdiction=BrazilianJurisdiction("MG", "3106200"),
+            operation=ConfiguredFiscalOperation.AUTHORIZE,
+            provider_id=provider_id or _fixture_provider(kind),
             enabled=enabled,
         ))
         uow.commit()
@@ -446,14 +451,23 @@ def test_xml_issue_requires_exact_locked_provider(sales_setup, kind, binding):
     from kordena_fiscal.operations import FakeFiscalOperationsGateway
 
     db, scope, _, _, document_id, _, _, _ = _approved_sale(sales_setup, kind)
-    if binding != "absent":
+    if binding == "absent":
+        with db.connection() as conn:
+            conn.execute(
+                "DELETE FROM fm_commercial_provider_bindings "
+                "WHERE tenant_id = ? AND unit_id = ? AND environment = ? "
+                "AND document_kind = ? AND state_code = 'MG' "
+                "AND municipality_ibge_code = '3106200' AND operation = 'authorize'",
+                (scope.tenant_id, scope.unit_id, scope.environment.value, kind),
+            )
+            conn.commit()
+    else:
         _configure_sale_provider(
             db, scope, kind, enabled=binding != "disabled",
-            provider_id="different-provider" if binding == "different-provider"
-            else SYNTHETIC_PROVIDER,
+            provider_id="different-provider" if binding == "different-provider" else None,
         )
-    issue = FakeFiscalGateway(provider_name=SYNTHETIC_PROVIDER)
-    query = FakeFiscalOperationsGateway(provider_name=SYNTHETIC_PROVIDER)
+    issue = FakeFiscalGateway(provider_name=_fixture_provider(kind))
+    query = FakeFiscalOperationsGateway(provider_name=_fixture_provider(kind))
     web = _sale_lifecycle_client(db, kind, issue, query, actions=(FiscalActionCapability.ISSUE,))
     result = post(web, "/v1/issuances", {"document_id": document_id}, "provider-denied")
     assert result.status_code == 503, result.text
@@ -470,9 +484,8 @@ def test_xml_recovery_preserves_dispatch_provider_after_rotation(sales_setup, ki
     from kordena_fiscal.operations import FakeFiscalOperationsGateway
 
     db, scope, _, _, document_id, _, _, _ = _approved_sale(sales_setup, kind)
-    _configure_sale_provider(db, scope, kind)
-    issue = FakeFiscalGateway(FakeGatewayMode.PENDING, provider_name=SYNTHETIC_PROVIDER)
-    query = FakeFiscalOperationsGateway(provider_name=SYNTHETIC_PROVIDER)
+    issue = FakeFiscalGateway(FakeGatewayMode.PENDING, provider_name=_fixture_provider(kind))
+    query = FakeFiscalOperationsGateway(provider_name=_fixture_provider(kind))
     web = _sale_lifecycle_client(
         db, kind, issue, query,
         actions=(FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE),
@@ -498,3 +511,52 @@ def test_xml_recovery_preserves_dispatch_provider_after_rotation(sales_setup, ki
             entry for entry in uow.archive.list_for_document(scope, document_id)
             if entry.media_type == ROUTE_MEDIA_TYPE
         ] == pins
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+def test_xml_provider_rotation_waits_for_claim_transaction(sales_setup, kind):
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError
+    from threading import Event
+
+    from kordena_fiscal.application.sale_dispatch_route import ROUTE_MEDIA_TYPE
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.gateway import FakeFiscalGateway, FakeGatewayMode, FiscalGatewayClient
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+
+    db, scope, _, _, document_id, _, _, _ = _approved_sale(sales_setup, kind)
+    provider = _fixture_provider(kind)
+    issuance = FakeFiscalGateway(FakeGatewayMode.PENDING, provider_name=provider)
+    query = FakeFiscalOperationsGateway(provider_name=provider)
+    started = Event()
+    writes = []
+
+    def rotate():
+        started.set()
+        _configure_sale_provider(db, scope, kind, provider_id="rotated-provider")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        def select(_request, provider_id):
+            assert provider_id == provider
+            future = pool.submit(rotate)
+            writes.append(future)
+            assert started.wait(5)
+            with pytest.raises(TimeoutError):
+                future.result(timeout=0.2)
+            return FiscalGatewayClient(issuance, provider_id=provider)
+
+        web = _sale_lifecycle_client(
+            db, kind, issuance, query,
+            actions=(FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE),
+            select_sale_provider=select,
+        )
+        result = post(web, "/v1/issuances", {"document_id": document_id}, "locked-claim")
+        assert result.status_code == 202, result.text
+        assert len(writes) == 1
+        writes[0].result(timeout=10)
+    assert len(issuance.calls) == 1 and not query.query_calls
+    with db() as uow:
+        pins = [
+            entry for entry in uow.archive.list_for_document(scope, document_id)
+            if entry.media_type == ROUTE_MEDIA_TYPE
+        ]
+        assert len(pins) == 1
+        assert provider.encode() in pins[0].content

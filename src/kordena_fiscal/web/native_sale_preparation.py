@@ -15,6 +15,7 @@ from fastapi import HTTPException
 
 from kordena_fiscal.application.authorized_issuance import IssuanceApprovalRequired
 from kordena_fiscal.application.nfe_preparation import prepare_nfe_sale
+from kordena_fiscal.application.sale_dispatch_route import expected_xml_sale_provider
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
 from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
@@ -298,12 +299,7 @@ def _scoped_sale_operation(
             jurisdiction=issuer.address.jurisdiction,
             operation="authorize",
         )
-        expected_provider = {
-            ("SP", FiscalDocumentKind.NFE): "sefaz-sp-homologacao-nfe4",
-            ("MG", FiscalDocumentKind.NFE): "sefaz-mg-homologacao-nfe4",
-            ("MG", FiscalDocumentKind.NFCE): "sefaz-mg-homologacao-nfce4",
-            ("SP", FiscalDocumentKind.NFCE): "sefaz-sp-homologacao-nfce4",
-        }[(issuer.address.jurisdiction.state_code, kind)]
+        expected_provider = expected_xml_sale_provider(issuer.address.jurisdiction.state_code, kind)
         if provider != expected_provider:
             raise FiscalValidationError("Sale provider binding does not match issuer/model")
         if review_only:

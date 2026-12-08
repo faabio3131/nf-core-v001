@@ -10,6 +10,10 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from kordena_fiscal.application.sale_dispatch_route import (
+    SP_NFE_HOMOLOGATION_PROVIDER_ID,
+    expected_xml_sale_provider,
+)
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import RetentionPolicyMetadata
 from kordena_fiscal.compliance.nfse_preaudit import (
@@ -512,7 +516,7 @@ def build_runtime_fiscal_handler_factory(
                 scope=scope, issuer_cnpj=cnpj
             )
         )
-    sp_nfe_provider = "sefaz-sp-homologacao-nfe4"
+    sp_nfe_provider = SP_NFE_HOMOLOGATION_PROVIDER_ID
     authorization = FiscalGatewayClient(
         selected_authorization or UnprovisionedFiscalGateway(),
         provider_id=(
@@ -860,13 +864,14 @@ def build_runtime_fiscal_handler_factory(
         def require_xml_target(request: AuthorizationRequest, provider_id: str) -> None:
             # Match the configured adapter to the original access key. No
             # provider discovery, network access or current-binding lookup.
-            expected = {
-                ("35", 55): sp_nfe_provider,
-                ("35", 65): SP_NFCE_HOMOLOGATION_PROVIDER_ID,
-                ("31", 55): MG_NFE_HOMOLOGATION_PROVIDER_ID,
-                ("31", 65): MG_NFCE_HOMOLOGATION_PROVIDER_ID,
-            }.get((request.access_key.value[:2], request.access_key.model.value))
-            if expected is None or expected != provider_id:
+            state = {"35": "SP", "31": "MG"}.get(request.access_key.value[:2])
+            kind = {55: FiscalDocumentKind.NFE, 65: FiscalDocumentKind.NFCE}.get(
+                request.access_key.model.value,
+            )
+            if (
+                state is None or kind is None
+                or expected_xml_sale_provider(state, kind) != provider_id
+            ):
                 raise PersistenceStateError("XML provider differs from original fiscal target")
 
         def select_sale_provider(

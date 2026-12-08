@@ -156,3 +156,10 @@ compatibilidade integral nem certificar este delta antes das provas.
 Novos cenários propostos: provider ausente/desabilitado/diferente sem I/O,
 pin por modelo, recuperação/replay após rotação. Gate cumulativo,
 concorrência e auditoria independente pendentes.
+
+O contrato de alvo XML foi extraído da preparação e reutilizado no claim
+e na seleção do adapter; não há regra de roteamento duplicada por produto.
+O lock do provider usa exatamente o município arquivado, inclusive MG e
+SP modelo 55, igual à preparação. Não aceita fallback estadual. Testes
+usam os vínculos reais das fixtures, gateways sintéticos de identidade
+equivalente e um writer concorrente que só prossegue após o claim.
