@@ -1537,7 +1537,7 @@ class FiscalApplicationService:
         self, uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
         request: AuthorizationRequest | NfseAuthorizationRequest, *,
         action: FiscalActionCapability, origin_guard: GovernedSaleOriginGuard | None,
-    ) -> tuple[FiscalDocumentKind, BrazilianJurisdiction, bool] | None:
+    ) -> tuple[FiscalDocumentKind, BrazilianJurisdiction, str] | None:
         # The prefix only locates the native preparation family. The archived
         # input, its fingerprint and the source receipt determine the authority.
         if not document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
@@ -1574,8 +1574,7 @@ class FiscalApplicationService:
             jurisdiction=jurisdiction, document_kind=kind, environment=scope.environment,
             instant=instant, action=action,
         )
-        legacy = classification is SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED
-        return kind, jurisdiction, legacy
+        return kind, jurisdiction, classification.value
 
     def validate_sale_lifecycle(
         self, scope: ExecutionScope, document_id: str, *,
@@ -1728,7 +1727,7 @@ class FiscalApplicationService:
                 from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation
 
                 assert isinstance(request, AuthorizationRequest)
-                kind, jurisdiction, _legacy = sale_route
+                kind, jurisdiction, origin_class = sale_route
                 binding = resolve_locked_sale_provider(
                     uow, scope, kind, jurisdiction, ConfiguredFiscalOperation.AUTHORIZE,
                 )
@@ -1747,7 +1746,7 @@ class FiscalApplicationService:
                 )
                 record_sale_dispatch_provider(
                     uow, request, attempt, binding, registry_key=self._service_registry_key,
-                    occurred_at=occurred_at,
+                    occurred_at=occurred_at, require_hmac=origin_class != "raw_bridge_attested",
                 )
             transmitting = self._state_machine.transition(
                 current,
@@ -1936,6 +1935,7 @@ class FiscalApplicationService:
         request = self.load_prepared_authorization(scope, document_id)
         provider_id: str | None = None
         legacy_binding = None
+        require_hmac = True
         with self._uow_factory() as uow:
             uow.lifecycle.assert_scope(document_id, scope)
             sale_route = self._require_sale_lifecycle_action(
@@ -1959,12 +1959,14 @@ class FiscalApplicationService:
             if current.state is not FiscalDocumentState.TRANSMITTING:
                 raise PersistenceStateError("recovery requires an uncertain transmission")
             if sale_route is not None:
-                kind, jurisdiction, legacy = sale_route
+                kind, jurisdiction, origin_class = sale_route
+                require_hmac = origin_class != "raw_bridge_attested"
                 provider_id = read_sale_dispatch_provider(
                     uow, request, attempt, registry_key=self._service_registry_key,
+                    require_hmac=require_hmac,
                 )
                 if provider_id is None:
-                    if not legacy:
+                    if origin_class != "legacy_bridge_unverified":
                         raise PersistenceStateError("Original XML dispatch route unavailable")
                     # Old claims predate route evidence. This is an independent
                     # query authority, not a retroactive dispatch approval.
@@ -2004,10 +2006,11 @@ class FiscalApplicationService:
         )
         with self._uow_factory() as uow:
             uow.lifecycle.assert_scope(document_id, scope)
-            self._require_sale_lifecycle_action(
+            if self._require_sale_lifecycle_action(
                 uow, scope, document_id, request, action=FiscalActionCapability.RECONCILE,
                 origin_guard=sale_origin_guard,
-            )
+            ) != sale_route:
+                raise PersistenceConflictError("Sale origin changed during provider query")
             if provider_id is not None:
                 if legacy_binding is not None:
                     assert sale_route is not None
@@ -2019,6 +2022,7 @@ class FiscalApplicationService:
                         raise PersistenceConflictError("Legacy XML query binding changed")
                 elif read_sale_dispatch_provider(
                     uow, request, attempt, registry_key=self._service_registry_key,
+                    require_hmac=require_hmac,
                 ) != provider_id:
                     raise PersistenceStateError("Historical XML query route changed")
             latest = uow.idempotency.attempts(attempt.key)[-1]

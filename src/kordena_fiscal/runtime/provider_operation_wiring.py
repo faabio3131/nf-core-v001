@@ -46,6 +46,7 @@ def build_provider_operation_handlers(
     select_xml_gateway: PreparedXmlGatewaySelector | None = None,
     select_sale_provider: SaleProviderSelector | None = None,
     select_sale_query: SaleQuerySelector | None = None,
+    raw_sale_issue_enabled: bool = False,
     prepared_nfse_gateway: NfseGatewayClient | None = None,
     prepared_nfse_query_client: NfseQueryClient | None = None,
     archive_retention: RetentionPolicyMetadata | None = None,
@@ -115,6 +116,7 @@ def build_provider_operation_handlers(
             nfse_gateway=prepared_nfse_gateway,
             select_xml_gateway=select_xml_gateway,
             select_sale_provider=select_sale_provider,
+            raw_sale_issue_enabled=raw_sale_issue_enabled,
         )
         handlers["reconcileFiscalOperation"] = build_provider_reconciliation_handler(
             application,

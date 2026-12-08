@@ -70,7 +70,7 @@ def _document_reference(payload: Mapping[str, Any], key: str | None) -> str:
 
 def _lifecycle_reference(
     scope: ExecutionScope, payload: Mapping[str, Any], key: str | None,
-    capability: FiscalCapability,
+    capability: FiscalCapability, *, raw_issue_enabled: bool = False,
 ) -> tuple[str, GovernedServiceOriginGuard | None, GovernedSaleOriginGuard | None]:
     if "authority" not in payload and "request" not in payload and "pack" not in payload:
         document_id = _document_reference(payload, key)
@@ -103,7 +103,7 @@ def _lifecycle_reference(
                 raise WorkloadAuthorizationError("Sale lifecycle document differs")
             return require_sale_lifecycle_origin(
                 uow, authority, reference, registry_key, pack,
-                lambda: datetime.now(UTC), first_dispatch,
+                lambda: datetime.now(UTC), first_dispatch, raw_issue_enabled=raw_issue_enabled,
             )
 
         return document_id, None, sale_guard
@@ -132,6 +132,7 @@ def build_provider_issuance_handler(
     nfse_gateway: NfseGatewayClient | None = None,
     select_xml_gateway: PreparedXmlGatewaySelector | None = None,
     select_sale_provider: SaleProviderSelector | None = None,
+    raw_sale_issue_enabled: bool = False,
 ) -> FiscalOperationHandler:
     """Bind one explicitly configured document family; never enable a default provider."""
 
@@ -146,6 +147,7 @@ def build_provider_issuance_handler(
     ]:
         document_id, guard, sale_guard = _lifecycle_reference(
             scope, payload, key, FiscalCapability.ISSUE,
+            raw_issue_enabled=raw_sale_issue_enabled,
         )
         application.validate_sale_lifecycle(
             scope, document_id, action=FiscalActionCapability.ISSUE, origin_guard=sale_guard,

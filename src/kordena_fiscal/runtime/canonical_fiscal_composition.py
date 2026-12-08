@@ -899,6 +899,7 @@ def build_runtime_fiscal_handler_factory(
             select_xml_gateway=selector,
             select_sale_provider=select_sale_provider,
             select_sale_query=select_sale_query,
+            raw_sale_issue_enabled=sales_preparation_enabled and sales_governance_key is None,
             prepared_nfse_gateway=selected_nfse,
             prepared_nfse_query_client=nfse_query_client,
             archive_retention=retention,
