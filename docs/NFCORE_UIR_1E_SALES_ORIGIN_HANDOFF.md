@@ -163,3 +163,43 @@ O lock do provider usa exatamente o município arquivado, inclusive MG e
 SP modelo 55, igual à preparação. Não aceita fallback estadual. Testes
 usam os vínculos reais das fixtures, gateways sintéticos de identidade
 equivalente e um writer concorrente que só prossegue após o claim.
+
+
+### Complemento candidato — provedor e compatibilidade histórica (08/12/2026)
+
+- O claim XML do Bridge usa o binding exato de tenant, unidade, ambiente, modelo,
+  município e operação AUTHORIZE, com lock transacional do repositório canônico.
+  A composição deve selecionar o adapter identificado pelo binding antes de
+  persistir TRANSMITTING. A rota fica vinculada ao fingerprint e à geração
+  da tentativa, no arquivo fiscal existente e na mesma transação do claim.
+- RECONCILE não seleciona novamente o provedor de autorização: usa a rota
+  histórica. Se a evidência estiver ausente num claim novo ou for inconsistente,
+  bloqueia. A resposta também é conferida contra a identidade esperada do adapter.
+- Novo raw Bridge: a origem fica comprometida por SHA-256 no input arquivado,
+  preservando a identidade externa, document_id e chaves existentes. ISSUE
+  exige a habilitação explícita do modo raw já existente, autoridade exata,
+  política e perfis atuais. A rota raw usa digest de arquivo, não HMAC; não
+  é uma prova criptográfica contra adulteração arbitrária do banco.
+  A origem governada continua exigindo HMAC e revisão válida no primeiro claim.
+- Legado sem prova: nunca infere origem pelo único binding atual. Replay exato
+  da preparação original pode registrar evidência da identidade da fonte,
+  sem alterar o recibo anterior ou criar aprovação retroativa. Documento antigo
+  ainda READY_TO_TRANSMIT permanece bloqueado. Consulta de transmissão anterior
+  exige essa evidência e binding QUERY exato do alvo fiscal. Quando a fonte
+  original não puder ser comprovada, fica bloqueado para tratamento governado.
+- Sem DDL, migration, ampliação de capabilities, segredo novo ou homologação real.
+
+**Gate de certificação cumulativa:** CI integral do novo HEAD, Ruff/Mypy,
+SQLite/PostgreSQL, regressões de Portal, raw, preparação de serviço, governança,
+idempotência, contratos e concorrência. Nenhuma aprovação do HEAD anterior
+é transferida ao novo. A prova de configuração de política em arquivo é
+reavaliada antes do claim, não constitui lock transacional do filesystem.
+
+**Escopo obrigatório de auditoria independente:** verificar diffs cumulativos
+desde o SHA de base da #671, lock e isolamento de binding/provider, order of locks,
+TOCTOU, concorrência e crash entre claim e I/O, rotação do binding, ausência de
+rota, conflito de resposta, tentativa de downgrade da origem governada, replay
+do raw, legado sem evidência e identidade cruzada entre hosts, tenant e unidade.
+Confirmar que não há novo caminho de autorização implícita, nem mudança nos
+contratos públicos ou na regra de não retransmissão. Validar evidências de CI
+no SHA final. A auditoria independente não foi executada neste checkpoint.
