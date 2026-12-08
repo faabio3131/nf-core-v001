@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from enum import StrEnum
@@ -252,6 +253,33 @@ def require_governed_sale_origin(
     return dict(origin)
 
 
+def _require_current_sale_profiles(
+    uow: FiscalUnitOfWork, scope: ExecutionScope, host: HostScope,
+    document: Mapping[str, Any], now: datetime,
+) -> None:
+    issuer = uow.control_plane.resolve_profile(
+        host_namespace=host.namespace.value, tenant_id=scope.tenant_id,
+        unit_id=scope.unit_id, environment=scope.environment, instant=now,
+    )
+    if (
+        issuer is None or issuer.scope.identity_partition_key != scope.identity_partition_key
+        or _issuer(issuer) != document["issuer"]
+    ):
+        raise PersistenceConflictError("Current issuer differs from archived issuer")
+    for line in document["items"]:
+        archived_product = line["product"]
+        product = uow.commercial.resolve_product_profile(
+            tenant_id=scope.tenant_id, unit_id=scope.unit_id,
+            environment=scope.environment, product_id=archived_product["product_id"],
+            instant=now,
+        )
+        if (
+            product is None or product.scope.identity_partition_key != scope.identity_partition_key
+            or _product(product) != archived_product
+        ):
+            raise PersistenceConflictError("Current product differs from archived product")
+
+
 def require_current_governed_sale_review(
     uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
     host: HostScope, registry_key: bytes, pack: ProductContractPackDescriptor,
@@ -286,21 +314,7 @@ def require_current_governed_sale_review(
             or material["policy_sha256"] != origin["policy_sha256"]
         ):
             raise PersistenceConflictError("Current reviewed sale differs from original facts")
-        issuer = uow.control_plane.resolve_profile(
-            host_namespace=host.namespace.value, tenant_id=scope.tenant_id,
-            unit_id=scope.unit_id, environment=scope.environment, instant=now,
-        )
-        if issuer is None or _issuer(issuer) != document["issuer"]:
-            raise PersistenceConflictError("Current issuer differs from archived issuer")
-        for line in document["items"]:
-            archived_product = line["product"]
-            product = uow.commercial.resolve_product_profile(
-                tenant_id=scope.tenant_id, unit_id=scope.unit_id,
-                environment=scope.environment, product_id=archived_product["product_id"],
-                instant=now,
-            )
-            if product is None or _product(product) != archived_product:
-                raise PersistenceConflictError("Current product differs from archived product")
+        _require_current_sale_profiles(uow, scope, host, document, now)
         return now
     except FiscalValidationError as exc:
         raise PersistenceConflictError("Current governed sale approval unavailable") from exc
@@ -308,13 +322,13 @@ def require_current_governed_sale_review(
 def require_sale_lifecycle_origin(
     uow: FiscalUnitOfWork, authority: AuthorizedFiscalRequest, document_id: str,
     registry_key: bytes | None, pack: ProductContractPackDescriptor,
-    clock: Callable[[], datetime], first_dispatch: bool,
+    clock: Callable[[], datetime], first_dispatch: bool, *, raw_issue_enabled: bool = False,
 ) -> tuple[FiscalDocumentKind, BrazilianJurisdiction, datetime]:
     """Validate the bound historical source and the independent action.
 
     The original Bridge form has no authenticated review or binding proof.
-    Its first dispatch is denied; an already claimed transmission may only
-    use the original scoped receipt and an unambiguous persisted binding.
+    Its first dispatch is denied; an already claimed transmission requires
+    identity evidence from exact source replay. Raw claims need explicit enablement.
     Neither historical path can create a new approval or retransmit.
     """
     scope, host = authority.scope, authority.host_scope
@@ -334,10 +348,10 @@ def require_sale_lifecycle_origin(
     ):
         raise WorkloadAuthorizationError("Exact bound sale lifecycle scope required")
     try:
-        binding = exact_binding(uow, scope, host.tenant_id, host.unit_id)
+        exact_binding(uow, scope, host.tenant_id, host.unit_id)
     except FiscalValidationError as exc:
         raise WorkloadAuthorizationError("Exact sale binding required") from exc
-    _, document, kind, source_id = _prepared_sale(uow, scope, document_id)
+    _, document, kind, _ = _prepared_sale(uow, scope, document_id)
     classification = classify_sale_origin(uow, scope, document_id)
     action = (
         FiscalActionCapability.ISSUE if authority.capability is FiscalCapability.ISSUE
@@ -380,22 +394,31 @@ def require_sale_lifecycle_origin(
                 raise WorkloadAuthorizationError("Sale governance module unavailable") from exc
         else:
             instant = clock()
+    elif classification is SaleOriginClassification.RAW_BRIDGE_ATTESTED:
+        from .native_sale_policy import load_sale_policy
+        from .raw_sale_origin import require_raw_sale_origin
+
+        origin = require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=False)
+        if first_dispatch:
+            if not raw_issue_enabled:
+                raise WorkloadAuthorizationError("Raw sale dispatch is not explicitly enabled")
+            uow.lock_service_preparation_authority(scope, host, None)
+            origin = require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=False)
+            _, policy_pin, _ = load_sale_policy(os.environ, scope, kind)
+            if policy_pin != origin["policy_sha256"]:
+                raise PersistenceConflictError("Current raw sale policy differs from original")
+            instant = clock()
+            _require_current_sale_profiles(uow, scope, host, document, instant)
+        else:
+            instant = clock()
     elif classification is SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED:
+        from .raw_sale_origin import require_raw_sale_origin
+
         if first_dispatch:
             raise PersistenceConflictError("Original sale approval requires verification")
-        state = uow.lifecycle.get(document_id)
         if state is None or state.state is FiscalDocumentState.READY_TO_TRANSMIT:
             raise PersistenceConflictError("Legacy recovery requires prior transmission")
-        record = uow.commercial.configuration_command_record(
-            scope, legacy_bridge_source_key(scope, source_id),
-        )
-        if record is None or record[1] != {"document_id": document_id}:
-            raise PersistenceStateError("Historical sale receipt unavailable")
-        # The old source ID hides the external identity. Never infer ownership
-        # when several current bindings share the same fiscal unit.
-        bindings = uow.bindings.list_for_fiscal_unit(scope, limit=2)
-        if len(bindings) != 1 or bindings[0].binding_id != binding:
-            raise WorkloadAuthorizationError("Historical sale binding is ambiguous")
+        require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=True)
         instant = clock()
     else:
         raise WorkloadAuthorizationError("Portal sale is not a Bridge operation")

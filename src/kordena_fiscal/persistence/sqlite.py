@@ -694,7 +694,7 @@ class SqliteFiscalUnitOfWork:
         return self._require(self._secret_bindings, "secret_bindings")
 
     def lock_service_preparation_authority(
-        self, scope: ExecutionScope, host: HostScope, module_id: str,
+        self, scope: ExecutionScope, host: HostScope, module_id: str | None,
     ) -> None:
         # BEGIN IMMEDIATE at entry already serializes authority writers.
         if self._connection is None or not self._connection.in_transaction:

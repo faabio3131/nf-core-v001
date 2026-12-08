@@ -430,7 +430,7 @@ class PostgresFiscalUnitOfWork:
         return self._require(self._secret_bindings, "secret_bindings")
 
     def lock_service_preparation_authority(
-        self, scope: ExecutionScope, host: HostScope, module_id: str,
+        self, scope: ExecutionScope, host: HostScope, module_id: str | None,
     ) -> None:
         # Lock actual authoritative rows, not an advisory key that writers
         # might bypass. Profile succession updates the current row; catalog
@@ -468,6 +468,8 @@ class PostgresFiscalUnitOfWork:
                 (scope.tenant_id, scope.unit_id, scope.environment.value, module_id),
             ),
         ):
+            if module_id is None and query.startswith("SELECT module_id "):
+                continue
             if not raw.execute(query, args).fetchall():
                 raise PersistenceStateError("scoped service preparation authority unavailable")
 

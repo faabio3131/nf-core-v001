@@ -80,31 +80,42 @@ def _identity(
     }
 
 
+def _route_pin(route: object, registry_key: bytes | None, require_hmac: bool) -> str:
+    proof = "hmac-sha256" if require_hmac else "archive-sha256"
+    material = _canonical({"proof": proof, "route": route})
+    if require_hmac:
+        if registry_key is None:
+            raise PersistenceStateError("Authenticated XML dispatch route authority unavailable")
+        return hmac.new(registry_key, material, hashlib.sha256).hexdigest()
+    return hashlib.sha256(material).hexdigest()
+
+
 def record_sale_dispatch_provider(
     uow: FiscalUnitOfWork, request: AuthorizationRequest, attempt: IssuanceAttempt,
     binding: ProviderBinding, *, registry_key: bytes | None, occurred_at: datetime,
+    require_hmac: bool = True,
 ) -> None:
-    if registry_key is None:
-        raise PersistenceStateError("Authenticated XML dispatch route authority unavailable")
     if read_sale_dispatch_provider(
-        uow, request, attempt, registry_key=registry_key,
+        uow, request, attempt, registry_key=registry_key, require_hmac=require_hmac,
     ) is not None:
         raise PersistenceStateError("XML dispatch route already exists for this claim")
     evidence = _identity(request, attempt) | {
         "provider_id": binding.provider_id,
         "provider_binding_id": binding.binding_id,
     }
-    pin = hmac.new(registry_key, _canonical(evidence), hashlib.sha256).hexdigest()
+    pin = _route_pin(evidence, registry_key, require_hmac)
+    proof = "hmac-sha256" if require_hmac else "archive-sha256"
     uow.archive.append(FiscalArchiveEntry.build(
         scope=request.scope, document_reference=attempt.document_id, kind=FiscalArchiveKind.OTHER,
-        content=_canonical({"route": evidence, "pin": pin}), media_type=ROUTE_MEDIA_TYPE,
+        content=_canonical({"route": evidence, "pin": pin, "proof": proof}),
+        media_type=ROUTE_MEDIA_TYPE,
         archived_at=occurred_at, retention=RetentionPolicyMetadata("nfcore-fiscal-archive", 1),
     ))
 
 
 def read_sale_dispatch_provider(
     uow: FiscalUnitOfWork, request: AuthorizationRequest, attempt: IssuanceAttempt,
-    *, registry_key: bytes | None,
+    *, registry_key: bytes | None, require_hmac: bool = True,
 ) -> str | None:
     """Distinguish missing historical evidence from malformed or conflicting evidence."""
     matches: list[str] = []
@@ -120,7 +131,8 @@ def read_sale_dispatch_provider(
             if route["generation"] != attempt.generation:
                 continue
             if (
-                registry_key is None
+                set(envelope) != {"route", "pin", "proof"}
+                or envelope["proof"] != ("hmac-sha256" if require_hmac else "archive-sha256")
                 or set(route) != set(expected) | {"provider_id", "provider_binding_id"}
                 or any(route.get(k) != v for k, v in expected.items())
                 or not isinstance(route["provider_id"], str)
@@ -130,7 +142,7 @@ def read_sale_dispatch_provider(
                 or not isinstance(envelope["pin"], str)
                 or not hmac.compare_digest(
                     envelope["pin"],
-                    hmac.new(registry_key, _canonical(route), hashlib.sha256).hexdigest(),
+                    _route_pin(route, registry_key, require_hmac),
                 )
             ):
                 raise ValueError("route identity or authentication differs")

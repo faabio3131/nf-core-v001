@@ -414,7 +414,7 @@ class FiscalUnitOfWork(Protocol):
     def secret_bindings(self) -> SecretBindingStore: ...
 
     def lock_service_preparation_authority(
-        self, scope: ExecutionScope, host: HostScope, module_id: str,
+        self, scope: ExecutionScope, host: HostScope, module_id: str | None,
     ) -> None: ...
 
     def lock_provider_binding(
