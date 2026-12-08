@@ -28,10 +28,11 @@ class FakeFiscalOperationsGateway(FiscalOperationsGateway):
         *,
         query_status: FiscalQueryStatus = FiscalQueryStatus.AUTHORIZED,
         event_status: FiscalEventStatus = FiscalEventStatus.ACCEPTED,
+        provider_name: str = "synthetic-operations",
     ) -> None:
         self.query_status = query_status
         self.event_status = event_status
-        self._provider = GatewayProviderMetadata("synthetic-operations", "v1")
+        self._provider = GatewayProviderMetadata(provider_name, "v1")
         self._lock = Lock()
         self._query_calls: list[FiscalQueryRequest] = []
         self._cancel_calls: list[CancellationRequest] = []

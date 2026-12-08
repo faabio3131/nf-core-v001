@@ -167,14 +167,24 @@ class FiscalGateway(Protocol):
 class FiscalGatewayClient:
     """Fail-closed boundary around a provider-specific FiscalGateway adapter."""
 
-    def __init__(self, gateway: FiscalGateway) -> None:
+    def __init__(self, gateway: FiscalGateway, *, provider_id: str | None = None) -> None:
         self._gateway = gateway
+        self._provider_id = None if provider_id is None else _required(
+            provider_id, "provider_id", 128,
+        )
+
+    @property
+    def provider_id(self) -> str | None:
+        """Identity supplied by trusted composition, never by an HTTP payload."""
+        return self._provider_id
 
     def authorize(self, request: AuthorizationRequest) -> AuthorizationResult:
         if not isinstance(request, AuthorizationRequest):
             raise FiscalValidationError("request must be AuthorizationRequest")
         result = self._gateway.authorize(request)
         self._validate_result(request, result)
+        if self.provider_id is not None and result.provider.provider_name != self.provider_id:
+            raise GatewayContractError("Authorization provider differs from selected route")
         return result
 
     @staticmethod

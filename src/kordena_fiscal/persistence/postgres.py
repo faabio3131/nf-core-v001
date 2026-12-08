@@ -31,6 +31,7 @@ from kordena_fiscal.control_plane.models import ControlPlaneAuditAction, Control
 from kordena_fiscal.domain import (
     BrazilianJurisdiction,
     ExecutionScope,
+    FiscalDocumentKind,
     FiscalValidationError,
     HostScope,
 )
@@ -470,24 +471,31 @@ class PostgresFiscalUnitOfWork:
             if not raw.execute(query, args).fetchall():
                 raise PersistenceStateError("scoped service preparation authority unavailable")
 
-    def lock_service_preparation_provider(
-        self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
+    def lock_provider_binding(
+        self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
+        jurisdiction: BrazilianJurisdiction, operation: str,
     ) -> None:
         raw = self._raw_connection
         if raw is None or self._committed:
-            raise PersistenceStateError("service preparation requires an active transaction")
+            raise PersistenceStateError("provider binding requires an active transaction")
         row = raw.execute(
             "SELECT binding_id FROM fm_commercial_provider_bindings "
             "WHERE tenant_id = %s AND unit_id = %s AND environment = %s "
-            "AND document_kind = 'nfse' AND state_code = %s "
-            "AND municipality_ibge_code = %s AND operation = 'authorize' FOR SHARE",
+            "AND document_kind = %s AND state_code = %s "
+            "AND municipality_ibge_code = %s AND operation = %s FOR SHARE",
             (
                 scope.tenant_id, scope.unit_id, scope.environment.value,
-                jurisdiction.state_code, jurisdiction.municipality_ibge_code or "",
+                document_kind.value, jurisdiction.state_code,
+                jurisdiction.municipality_ibge_code or "", operation,
             ),
         ).fetchone()
         if row is None:
-            raise PersistenceStateError("exact service preparation provider unavailable")
+            raise PersistenceStateError("exact fiscal provider binding unavailable")
+
+    def lock_service_preparation_provider(
+        self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
+    ) -> None:
+        self.lock_provider_binding(scope, FiscalDocumentKind.NFSE, jurisdiction, "authorize")
 
     def commit(self) -> None:
         if self._raw_connection is None:

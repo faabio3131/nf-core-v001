@@ -14,6 +14,7 @@ from typing import TypeVar
 from kordena_fiscal.domain import (
     BrazilianJurisdiction,
     ExecutionScope,
+    FiscalDocumentKind,
     FiscalValidationError,
     HostScope,
 )
@@ -698,6 +699,27 @@ class SqliteFiscalUnitOfWork:
         # BEGIN IMMEDIATE at entry already serializes authority writers.
         if self._connection is None or not self._connection.in_transaction:
             raise PersistenceStateError("service preparation requires an active transaction")
+
+    def lock_provider_binding(
+        self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
+        jurisdiction: BrazilianJurisdiction, operation: str,
+    ) -> None:
+        # BEGIN IMMEDIATE excludes concurrent configuration writers.
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("provider binding requires an active transaction")
+        row = self._connection.execute(
+            "SELECT binding_id FROM fm_commercial_provider_bindings "
+            "WHERE tenant_id = ? AND unit_id = ? AND environment = ? "
+            "AND document_kind = ? AND state_code = ? "
+            "AND municipality_ibge_code = ? AND operation = ?",
+            (
+                scope.tenant_id, scope.unit_id, scope.environment.value,
+                document_kind.value, jurisdiction.state_code,
+                jurisdiction.municipality_ibge_code or "", operation,
+            ),
+        ).fetchone()
+        if row is None:
+            raise PersistenceStateError("exact fiscal provider binding unavailable")
 
     def lock_service_preparation_provider(
         self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
