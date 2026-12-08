@@ -126,3 +126,33 @@ independentes, grant wildcard, primeiro despacho negado com prova
 ausente/revogação, legado sem prova e bypass direto da aplicação.
 A recuperação/seleção de provider real e a compatibilidade de modo raw
 continuam pendências; os fakes não são prova de configuração de provider.
+
+## Seleção e recuperação do provedor XML — candidata
+
+CI #3912 SUCCESS no HEAD 8d0623864887af4e567b1bd05b02126413a656ca:
+8048 Python PASS/1 skip, 127 Playwright, 31 frontend, 3 SDK, Mypy 512,
+governança e completude Draft PASS. Não repetir CI para esse código.
+
+O primeiro ISSUE de venda Bridge usa o repositório de provider binding
+existente sob lock de linha PostgreSQL (SQLite BEGIN IMMEDIATE). A seleção
+do adapter na composição confiável é comparada à identidade do binding
+na UoW do claim e à família fiscal da chave de acesso. Após adquirir o
+lock, revalida a revisão. O arquivo fiscal existente recebe identidade do
+provider, binding, tentativa, fingerprint e chave de acesso com HMAC da
+chave do registro existente, atomicamente com o claim. Sem nova tabela,
+segredo ou regra por consumidor. Resposta de outro provider é recusada.
+Replay não consulta configuração corrente de autorização; RECONCILE usa
+o adapter histórico, sem resolver novamente o binding AUTHORIZE após
+rotação. A ação/readiness de consulta e prova antes/depois do I/O
+continuam exigidas. Outras famílias preservam sua composição anterior.
+
+Compatibilidade candidata: Bridge histórico sem prova não ganha emissão
+nova. Consulta de claim histórico sem rota pinada exige recibo original,
+escopo exato, binding atual único e QUERY independente. Não afirma que
+unicidade atual comprova identidade histórica. A insuficiência dessa
+evidência e o caminho raw prospectivo permanecem em análise; não declarar
+compatibilidade integral nem certificar este delta antes das provas.
+
+Novos cenários propostos: provider ausente/desabilitado/diferente sem I/O,
+pin por modelo, recuperação/replay após rotação. Gate cumulativo,
+concorrência e auditoria independente pendentes.
