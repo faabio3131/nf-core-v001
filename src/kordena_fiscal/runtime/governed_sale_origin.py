@@ -131,7 +131,11 @@ def build_governed_sale_receipt(
         "request_fingerprint": prepared.request_fingerprint,
         "signed_xml_sha256": hashlib.sha256(prepared.signed_xml).hexdigest(),
     }
-    return {"document_id": document_id, "governed_origin": origin, "origin_pin": _pin(registry, origin)}
+    return {
+        "document_id": document_id,
+        "governed_origin": origin,
+        "origin_pin": _pin(registry, origin),
+    }
 
 
 def require_governed_sale_origin(

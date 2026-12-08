@@ -63,7 +63,6 @@ from kordena_fiscal.tax import (
 )
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 
-
 SaleOriginReceiptBuilder = Callable[[FiscalUnitOfWork, str, str, str], Mapping[str, object]]
 
 
