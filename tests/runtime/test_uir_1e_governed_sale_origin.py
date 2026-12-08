@@ -40,6 +40,8 @@ from kordena_fiscal.runtime.sales_governance import CONTRACT
 from kordena_fiscal.security.human_identity import PortalRole
 
 TENANT, UNIT = "commercial-tenant", "commercial-unit"
+
+
 def _fixture_provider(kind):
     return "sefaz-mg-homologacao-" + kind + "4"
 
@@ -164,9 +166,19 @@ def test_missing_receipt_does_not_reclassify_governed_sale(sales_setup, kind):
     assert len(calls) == 1
 
 
-def test_historical_bridge_marker_is_not_a_governance_exemption(sales_setup):
+def _historical_sale(db, body, monkeypatch):
+    # Simulate preparation before source identity was persisted.
+    with monkeypatch.context() as historical:
+        historical.setattr(
+            "kordena_fiscal.runtime.raw_sale_origin.build_raw_sale_origin",
+            lambda *args, **kwargs: None,
+        )
+        return _post(_client(db), body)
+
+
+def test_historical_bridge_marker_is_not_a_governance_exemption(sales_setup, monkeypatch):
     db, scope, body, _policies, calls, _root = sales_setup
-    prepared = _post(_client(db), body)
+    prepared = _historical_sale(db, body, monkeypatch)
     assert prepared.status_code == 200, prepared.text
     with db() as uow:
         assert classify_sale_origin(uow, scope, prepared.json()["document_id"]) is (
@@ -246,6 +258,7 @@ def test_governed_application_rejects_direct_issue_and_recovery_without_authorit
 
 def _sale_lifecycle_client(
     db, kind, issuance, query, *, actions, exact=True, select_sale_provider=None,
+    raw_enabled=False, registry_key=KEY,
 ):
     from datetime import timedelta
 
@@ -292,11 +305,14 @@ def _sale_lifecycle_client(
             capabilities=frozenset(actions),
         ),
     )))
-    app = FiscalApplicationService(db, capability_readiness=readiness, service_registry_key=KEY)
+    app = FiscalApplicationService(
+        db, capability_readiness=readiness, service_registry_key=registry_key,
+    )
     path = CanonicalFiscalOperationPath(app, handlers=build_provider_operation_handlers(
         FiscalOperationsClient(query, provider_id=_fixture_provider(kind)), application=app,
         prepared_xml_gateway=FiscalGatewayClient(issuance, provider_id=_fixture_provider(kind)),
         select_sale_provider=select_sale_provider,
+        raw_sale_issue_enabled=raw_enabled,
         archive_retention=RetentionPolicyMetadata("synthetic-sale-lifecycle", 1),
     ))
     caller = CallerIdentity(
@@ -407,13 +423,13 @@ def test_first_sale_issue_denial_precedes_provider_io(sales_setup, kind, denial)
         assert uow.lifecycle.get(document_id).state.value == "ready_to_transmit"
 
 
-def test_unverified_legacy_bridge_cannot_make_first_dispatch(sales_setup):
+def test_unverified_legacy_bridge_cannot_make_first_dispatch(sales_setup, monkeypatch):
     from kordena_fiscal.compliance import FiscalActionCapability
     from kordena_fiscal.gateway import FakeFiscalGateway
     from kordena_fiscal.operations import FakeFiscalOperationsGateway
 
     db, scope, body, _policies, _calls, _root = sales_setup
-    prepared = _post(_client(db), body)
+    prepared = _historical_sale(db, body, monkeypatch)
     assert prepared.status_code == 200, prepared.text
     document = {"document_id": prepared.json()["document_id"]}
     issuance, query = FakeFiscalGateway(), FakeFiscalOperationsGateway()
@@ -426,17 +442,19 @@ def test_unverified_legacy_bridge_cannot_make_first_dispatch(sales_setup):
     with db() as uow:
         assert uow.lifecycle.get(document["document_id"]).state.value == "ready_to_transmit"
 
-def _configure_sale_provider(db, scope, kind, *, provider_id=None, enabled=True):
+def _configure_sale_provider(
+    db, scope, kind, *, provider_id=None, enabled=True, operation="authorize",
+):
     from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation, ProviderBinding
     from kordena_fiscal.domain import BrazilianJurisdiction, FiscalDocumentKind
 
     with db() as uow:
         uow.commercial.put_provider_binding(ProviderBinding(
-            binding_id="manual-" + kind,
+            binding_id=("manual-" if operation == "authorize" else "manual-query-") + kind,
             tenant_id=scope.tenant_id, unit_id=scope.unit_id, environment=scope.environment,
             document_kind=FiscalDocumentKind(kind),
             jurisdiction=BrazilianJurisdiction("MG", "3106200"),
-            operation=ConfiguredFiscalOperation.AUTHORIZE,
+            operation=ConfiguredFiscalOperation(operation),
             provider_id=provider_id or _fixture_provider(kind),
             enabled=enabled,
         ))
@@ -560,3 +578,100 @@ def test_xml_provider_rotation_waits_for_claim_transaction(sales_setup, kind):
         ]
         assert len(pins) == 1
         assert provider.encode() in pins[0].content
+
+
+def test_explicit_raw_mode_keeps_new_sale_dispatch_and_recovery(sales_setup):
+    from kordena_fiscal.application.sale_dispatch_route import ROUTE_MEDIA_TYPE
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.gateway import FakeFiscalGateway, FakeGatewayMode
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+
+    db, scope, body, _, calls, _ = sales_setup
+    prepared = _post(_client(db), body)
+    assert prepared.status_code == 200, prepared.text
+    document_id = prepared.json()["document_id"]
+    with db() as uow:
+        assert classify_sale_origin(uow, scope, document_id) is (
+            SaleOriginClassification.RAW_BRIDGE_ATTESTED
+        )
+    provider = _fixture_provider("nfce")
+    issue = FakeFiscalGateway(FakeGatewayMode.PENDING, provider_name=provider)
+    query = FakeFiscalOperationsGateway(provider_name=provider)
+    actions = (FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE)
+    disabled = _sale_lifecycle_client(
+        db, "nfce", issue, query, actions=actions, registry_key=None,
+    )
+    payload = {"document_id": document_id}
+    response = post(disabled, "/v1/issuances", payload, "raw-disabled")
+    assert response.status_code == 403, response.text
+    assert issue.calls == query.query_calls == ()
+    enabled = _sale_lifecycle_client(
+        db, "nfce", issue, query, actions=actions, raw_enabled=True, registry_key=None,
+    )
+    response = post(enabled, "/v1/issuances", payload, "raw-enabled")
+    assert response.status_code == 202, response.text
+    _configure_sale_provider(db, scope, "nfce", enabled=False)
+    response = post(disabled, "/v1/reconciliations", payload, "raw-recover")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "authorized"
+    assert len(issue.calls) == len(query.query_calls) == len(calls) == 1
+    with db() as uow:
+        pins = [
+            entry for entry in uow.archive.list_for_document(scope, document_id)
+            if entry.media_type == ROUTE_MEDIA_TYPE
+        ]
+        assert len(pins) == 1
+        assert b"archive-sha256" in pins[0].content
+
+
+def test_legacy_replay_attests_identity_only_and_allows_historical_query(sales_setup, monkeypatch):
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.gateway import FakeFiscalGateway
+    from kordena_fiscal.lifecycle import FiscalDocumentState, FiscalStateMachine
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+    from kordena_fiscal.runtime.raw_sale_origin import LEGACY_IDENTITY_MEDIA_TYPE
+
+    db, scope, body, _, calls, _ = sales_setup
+    old = _historical_sale(db, body, monkeypatch)
+    assert old.status_code == 200, old.text
+    document_id = old.json()["document_id"]
+    payload = {"document_id": document_id}
+    host = HostScope(HostNamespace(scope.host_namespace), TENANT, UNIT)
+    key = legacy_bridge_source_key(
+        scope, legacy_sales_source_id(host, body["source"]["snapshot_id"]),
+    )
+    provider = _fixture_provider("nfce")
+    issue = FakeFiscalGateway(provider_name=provider)
+    query = FakeFiscalOperationsGateway(provider_name=provider)
+    web = _sale_lifecycle_client(
+        db, "nfce", issue, query,
+        actions=(FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE),
+        raw_enabled=True, registry_key=None,
+    )
+    with db() as uow:
+        original = uow.commercial.configuration_command_record(scope, key)
+        current = uow.lifecycle.get(document_id)
+        claimed = FiscalStateMachine().transition(
+            current, FiscalDocumentState.TRANSMITTING, occurred_at=datetime.now(UTC),
+            reason="synthetic historical claim", correlation_id=scope.correlation_id,
+        )
+        uow.lifecycle.save(claimed, expected_version=current.version)
+        uow.commit()
+    _configure_sale_provider(db, scope, "nfce", operation="query")
+    denied = post(web, "/v1/reconciliations", payload, "legacy-before-proof")
+    assert denied.status_code == 503, denied.text
+    assert not query.query_calls
+    replay = _post(_client(db), body, "exact-historical-replay")
+    assert replay.status_code == 200 and replay.json()["replay"], replay.text
+    recovered = post(web, "/v1/reconciliations", payload, "legacy-after-proof")
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["status"] == "authorized"
+    assert len(query.query_calls) == len(calls) == 1
+    assert not issue.calls
+    with db() as uow:
+        assert uow.commercial.configuration_command_record(scope, key) == original
+        evidence = [
+            entry for entry in uow.archive.list_for_document(scope, document_id)
+            if entry.media_type == LEGACY_IDENTITY_MEDIA_TYPE
+        ]
+        assert len(evidence) == 1
