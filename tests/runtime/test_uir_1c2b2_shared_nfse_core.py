@@ -179,7 +179,9 @@ def _make_world(database, tmp_path, *, jurisdiction=None, tax_regime=None,
                 "treatment": {
                     "iss_taxation_code": "1", "special_regime_code": "0",
                     "normative_reference": "urn:synthetic:ordinary", "rule_version": 1,
-                    "effective_from": (NOW.date() - timedelta(days=1)).isoformat(),
+                    "effective_from": (
+                        NOW.astimezone(ZoneInfo("America/Sao_Paulo")).date() - timedelta(days=1)
+                    ).isoformat(),
                     "effective_to": None,
                     "simples_assessment_code": (
                         "1" if profile.tax_regime is TaxRegimeCode.SIMPLES_NACIONAL else None
@@ -219,7 +221,8 @@ def _make_world(database, tmp_path, *, jurisdiction=None, tax_regime=None,
         totals=FiscalOperationTotals.from_net_amount(gross),
     )
     intent = GovernedServiceIntent(
-        service, review, use_case, operation.occurred_at.date(),
+        service, review, use_case,
+        operation.occurred_at.astimezone(ZoneInfo("America/Sao_Paulo")).date(),
         service_data["description"], gross, NfseServiceTaker(
             tax_id=Cpf("52998224725"), legal_name="Synthetic Taker", address=profile.address,
         ),
@@ -788,4 +791,26 @@ def test_approved_foreign_references_cannot_cross_fiscal_partition(world, partit
     before = _contents(world["filename"])
     with pytest.raises(FiscalValidationError, match="governed record not found"):
         _plan(world, intent=replace(world["intent"], service=ref, review=local_review))
+    assert _contents(world["filename"]) == before
+
+
+@pytest.mark.parametrize("instant", [
+    datetime(2026, 12, 8, 1, tzinfo=UTC),
+    datetime(2026, 12, 8, 3, 2, tzinfo=UTC),
+    datetime(2026, 12, 8, 12, tzinfo=UTC),
+])
+def test_shared_fixture_uses_brazilian_civil_competence(database, tmp_path, monkeypatch, instant):
+    """Exercise midnight in UTC and in Sao Paulo, independent of runner clock."""
+    import test_uir_1c2b1_service_preparation_admission as admission
+
+    monkeypatch.setattr(admission, "NOW", instant)
+    monkeypatch.setitem(globals(), "NOW", instant)
+    world = _make_world(database, tmp_path)
+    expected_date = (instant - timedelta(minutes=5)).astimezone(
+        ZoneInfo("America/Sao_Paulo"),
+    ).date()
+    assert world["intent"].competence_date == expected_date
+    before = _contents(world["filename"])
+    result = _plan(world)
+    assert result.document.competence_date == expected_date
     assert _contents(world["filename"]) == before
