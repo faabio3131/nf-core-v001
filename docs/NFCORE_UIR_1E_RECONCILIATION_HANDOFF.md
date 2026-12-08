@@ -99,3 +99,54 @@ Este handoff não declara DONE_CERTIFIED_INTERNAL para 1E nem encerra #447.
   execução local exit 0 (variantes PG sem DSN skipped).
 - Mypy e CI remota são gates separados; resultado local não certifica a PR.
 - Template local de PR estava modificado antes da edição; excluído do escopo.
+
+## R2 — correções do parecer independente R1 (07/12/2026)
+
+O parecer R1 sobre o HEAD e66f87312cd26fa38caf5191ce88b2fcb984ab61
+foi REQUEST_CHANGES apesar da CI #3904 verde.
+Registro: https://github.com/faabio3131/nf-core-v001/pull/670#issuecomment-7501097764
+
+Escopo congelado: P1-01, P1-02, P2-01, P3-01 da primeira fatia 1E.
+As demais pendências da PR #641 continuam separadas.
+
+- P1-01: a aplicação injeta a chave do registro já configurada na composição.
+  O executor transmite a declaração tipada do pack no envelope interno.
+  A origem usa o mesmo ledger e o arquivo canônico, confere recibo/selo, revisão
+  e serviço históricos autenticados, pin de política e perfil do emissor.
+  O registro lê uma revisão aprovada pinada sem depender do head mutável.
+  Para primeiro ISSUE, mantém os locks existentes de autoridade, revisão,
+  serviço e provider até o claim; verifica aprovação atual, perfil efetivo,
+  provider habilitado, política corrente igual à pinada e vigência após locks.
+  A ação fiscal também é reavaliada em instante fresco. Se revogação
+  comitar antes do claim, o despacho fica bloqueado. O claim durável é a
+  linearização do despacho; não se promete cancelamento retroativo de I/O.
+  RECONCILE/replay não exigem aprovação corrente nem novo preparo; continuam
+  exigindo escopo, pack, ação própria e integridade histórica.
+- P1-02: conflitos de escopo/estado/versão recebem 409 sem distinguir documento
+  inexistente de documento alheio; corrupção de recibo/selo permanece 503.
+  Capability indisponível para uma jurisdição resolvida permanece 403.
+  Não inferir jurisdição de documento inexistente. Contrato v2 registra Error409.
+- P2-01: testes novos parametrizados SQLite/PostgreSQL: revogação de revisão
+  e serviço, alteração de perfil/provider/policy, corrida de revogação durante
+  preflight, expiração, grants/pack/escopo/ambiente, bindings estrangeiros
+  autenticados, origem adulterada/incompleta/ausente, selo ausente,
+  Portal negado, conflito de estado e concorrência ISSUE/RECONCILE.
+- P3-01: identidade pura de origem compartilhada com preparo, sem alterar
+  fórmula/chaves legadas. Ação exigida no use case histórico exato, não apenas
+  na extensão do pack. Os helpers de testes HTTP anteriores declaram
+  explicitamente ISSUE/RECONCILE no pack sintético e injetam a chave já
+  existente; nenhuma asserção anterior removida ou relaxada. Nenhum pack real
+  ou matriz real de capabilities foi ampliado.
+
+Evidências locais intermediárias: regressões HTTP anteriores exit 0;
+43 novos cenários SQLite PASS/43 PG skipped; complemento 12 PASS/12 PG
+skipped (inclui cenários já executados); Ruff e Mypy direcionado final
+7 módulos sem erros. DSN PG dedicado não disponível localmente.
+CI integral no HEAD R2 e revisão independente são obrigatórias.
+Não tratar selo hash não autenticado como defesa contra todo comprometimento
+simultâneo do banco. A autoridade autenticada do registro é a já existente.
+A versão histórica de capability é preservada no recibo selado, não inferida
+da matriz atual.
+
+Não certificar antecipadamente, retirar Draft, integrar, promover production,
+alterar demais PRs, credenciais, matriz fiscal ou transmitir em ambiente real.

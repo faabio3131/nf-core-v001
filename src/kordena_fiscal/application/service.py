@@ -408,7 +408,9 @@ def _cajamar_policy_now() -> datetime:
 
 
 GOVERNED_SERVICE_DOCUMENT_PREFIX = "native-service-"
-GovernedServiceOriginGuard = Callable[[FiscalUnitOfWork, NfseAuthorizationRequest], None]
+GovernedServiceOriginGuard = Callable[
+    [FiscalUnitOfWork, NfseAuthorizationRequest, bytes, bool], datetime,
+]
 
 
 class FiscalApplicationService:
@@ -427,7 +429,11 @@ class FiscalApplicationService:
         reconciliation: FiscalReconciliationEngine | None = None,
         metrics: MetricsRegistry | None = None,
         capability_readiness: CapabilityReadinessService | None = None,
+        service_registry_key: bytes | None = None,
     ) -> None:
+        if service_registry_key is not None and len(service_registry_key) != 32:
+            raise FiscalValidationError("Invalid service registry authority")
+        self._service_registry_key = service_registry_key
         self._capability_readiness = capability_readiness
         self._metrics = metrics
         self._uow_factory = uow_factory
@@ -1501,11 +1507,23 @@ class FiscalApplicationService:
             or archived.document.scope.identity_partition_key != scope.identity_partition_key
         ):
             raise PersistenceStateError("Governed service issuance archive mismatch")
-        origin_guard(uow, archived)
         self._capability_readiness.require_action(
             jurisdiction=archived.document.issuer.address.jurisdiction,
             document_kind=FiscalDocumentKind.NFSE, environment=scope.environment,
             instant=occurred_at, action=action,
+        )
+        if self._service_registry_key is None:
+            raise PersistenceStateError("Service registry authority unavailable")
+        state = uow.lifecycle.get(document_id)
+        first_dispatch = (
+            action is FiscalActionCapability.ISSUE and state is not None
+            and state.state is FiscalDocumentState.READY_TO_TRANSMIT
+        )
+        validated_at = origin_guard(uow, archived, self._service_registry_key, first_dispatch)
+        self._capability_readiness.require_action(
+            jurisdiction=archived.document.issuer.address.jurisdiction,
+            document_kind=FiscalDocumentKind.NFSE, environment=scope.environment,
+            instant=validated_at, action=action,
         )
 
     def authorize_prepared_document(
@@ -1577,6 +1595,8 @@ class FiscalApplicationService:
             if current.state is FiscalDocumentState.TRANSMITTING:
                 return DurableAuthorizationOutcome(attempt, current, True, True)
             if current.state is not FiscalDocumentState.READY_TO_TRANSMIT:
+                if document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX):
+                    raise PersistenceConflictError("Governed issuance is not ready to transmit")
                 raise PersistenceStateError("issuance is not ready to transmit")
             if (
                 isinstance(request, NfseAuthorizationRequest)
@@ -1928,6 +1948,8 @@ class FiscalApplicationService:
             if attempt.status is not IssuanceAttemptStatus.RESERVED:
                 return DurableNfseRecoveryOutcome(attempt, current, True, False)
             if current.state is not FiscalDocumentState.TRANSMITTING:
+                if document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX):
+                    raise PersistenceConflictError("Governed recovery requires prior transmission")
                 raise PersistenceStateError("NFS-e recovery requires an uncertain transmission")
 
         result = client.query(request)

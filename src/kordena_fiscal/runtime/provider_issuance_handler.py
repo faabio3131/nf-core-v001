@@ -17,6 +17,7 @@ from kordena_fiscal.application.service import (
     GovernedServiceOriginGuard,
 )
 from kordena_fiscal.archive import RetentionPolicyMetadata
+from kordena_fiscal.contract_packs import ProductContractPackDescriptor
 from kordena_fiscal.domain import ExecutionScope, FiscalValidationError
 from kordena_fiscal.gateway import AuthorizationRequest, FiscalGatewayClient
 from kordena_fiscal.issuance.nfe_nfse import (
@@ -61,15 +62,18 @@ def _lifecycle_reference(
     scope: ExecutionScope, payload: Mapping[str, Any], key: str | None,
     capability: FiscalCapability,
 ) -> tuple[str, GovernedServiceOriginGuard | None]:
-    if "authority" not in payload and "request" not in payload:
+    if "authority" not in payload and "request" not in payload and "pack" not in payload:
         document_id = _document_reference(payload, key)
         if document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX):
             raise WorkloadAuthorizationError("Bound service lifecycle authority required")
         return document_id, None
     authority = payload.get("authority")
     request = payload.get("request")
+    pack = payload.get("pack")
     if (
-        set(payload) != {"authority", "request"}
+        set(payload) != {"authority", "request", "pack"}
+        or not isinstance(pack, ProductContractPackDescriptor)
+        or pack.host_namespace != scope.host_namespace
         or not isinstance(authority, AuthorizedFiscalRequest)
         or authority.scope != scope
         or authority.capability is not capability
@@ -80,13 +84,16 @@ def _lifecycle_reference(
     document_id = _document_reference(request, key)
     if not document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX):
         raise FiscalValidationError("Invalid governed service document")
-    assert isinstance(key, str)
-    bound_key = key
-
-    def guard(uow: FiscalUnitOfWork, prepared: NfseAuthorizationRequest) -> None:
+    def guard(
+        uow: FiscalUnitOfWork, prepared: NfseAuthorizationRequest,
+        registry_key: bytes, first_dispatch: bool,
+    ) -> datetime:
         from .atomic_service_preparation import require_service_lifecycle_origin
 
-        require_service_lifecycle_origin(uow, authority, prepared, bound_key)
+        return require_service_lifecycle_origin(
+            uow, authority, prepared, registry_key, pack, lambda: datetime.now(UTC),
+            first_dispatch,
+        )
 
     return document_id, guard
 

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 
@@ -15,9 +16,14 @@ from kordena_fiscal.application.service import (
     FiscalApplicationService,
 )
 from kordena_fiscal.archive import FiscalArchiveKind, RetentionPolicyMetadata
-from kordena_fiscal.compliance import CapabilityReadinessService
-from kordena_fiscal.contract_packs import ProductContractPackRegistry
-from kordena_fiscal.domain import ExecutionScope, FiscalValidationError
+from kordena_fiscal.compliance import (
+    CapabilityReadinessError,
+    CapabilityReadinessService,
+    FiscalActionCapability,
+)
+from kordena_fiscal.contract_packs import ProductContractPackDescriptor, ProductContractPackRegistry
+from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation
+from kordena_fiscal.domain import ExecutionScope, FiscalDocumentKind, FiscalValidationError
 from kordena_fiscal.gateway.nfse_nacional_homologation import NACIONAL_HOMOLOGATION_PROVIDER_ID
 from kordena_fiscal.issuance import NfseAuthorizationRequest
 from kordena_fiscal.operations import FiscalOperationSnapshot
@@ -34,14 +40,18 @@ from kordena_fiscal.security.s2s import (
     WorkloadAuthorizationError,
 )
 
-from .bridge_preparation_identity import service_preparation_keys
+from .bridge_preparation_identity import service_preparation_keys, service_preparation_source_key
+from .governed_sale_review import reference
 from .governed_service_nfse import (
+    GovernedReference,
     GovernedServiceIntent,
+    parse_service_review,
     plan_governed_service_nfse,
     validate_governed_service_facts,
 )
+from .native_nfse_policy import current_nfse_policy_metadata
 from .nfse_preparation_core import pin_reviewed_nfse_policy, reviewed_nfse_policy_reference
-from .sales_governance import MODULE_ID, exact_binding, require_registry_module
+from .sales_governance import MODULE_ID, GovernedRegistry, exact_binding, require_registry_module
 from .service_preparation_admission import validate_service_preparation_admission
 
 
@@ -94,7 +104,7 @@ def _fingerprint(
 
 def _provenance(
     uow: FiscalUnitOfWork, prepared: NfseAuthorizationRequest,
-    receipt: Mapping[str, object], intent: GovernedServiceIntent,
+    receipt: Mapping[str, object], *, service_version: int, review_version: int,
 ) -> ServicePreparationProvenance:
     document = prepared.document
     treatment = document.national_tax_treatment
@@ -131,8 +141,8 @@ def _provenance(
     return ServicePreparationProvenance(
         issuer_profile_id=document.issuer.profile_id,
         issuer_profile_version=document.issuer.version,
-        service_version=intent.service.version,
-        service_review_version=intent.review.version,
+        service_version=service_version,
+        service_review_version=review_version,
         policy_id=policy_id, policy_version=policy_version, policy_sha256=digest,
         provider_id=NACIONAL_HOMOLOGATION_PROVIDER_ID, capability_version=capability,
     )
@@ -182,9 +192,12 @@ def require_service_lifecycle_origin(
     uow: FiscalUnitOfWork,
     authorized: AuthorizedFiscalRequest,
     prepared: NfseAuthorizationRequest,
-    idempotency_key: str,
-) -> None:
-    # Verify the original source/binding and seal without reserving or rewriting it.
+    registry_key: bytes,
+    pack: ProductContractPackDescriptor,
+    clock: Callable[[], datetime],
+    first_dispatch: bool,
+) -> datetime:
+    # Historical evidence is required for every action; current approval only for new dispatch.
     scope = authorized.scope
     host = authorized.host_scope
     document = prepared.document
@@ -195,14 +208,12 @@ def require_service_lifecycle_origin(
         or not document.document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX)
     ):
         raise WorkloadAuthorizationError("Exact governed service origin required")
-    if authorized.capability is FiscalCapability.ISSUE:
+    if first_dispatch:
         # Hold the existing authority rows through the durable dispatch claim.
         uow.lock_service_preparation_authority(scope, host, MODULE_ID)
         require_registry_module(uow, scope)
     binding = exact_binding(uow, scope, host.tenant_id, host.unit_id)
-    source_key, _ = service_preparation_keys(
-        scope, host, binding, document.source, idempotency_key,
-    )
+    source_key = service_preparation_source_key(scope, host, binding, document.source)
     expected_id = GOVERNED_SERVICE_DOCUMENT_PREFIX + source_key.rsplit(":", 1)[1][:40]
     if document.document_id != expected_id:
         raise WorkloadAuthorizationError("Exact governed service origin required")
@@ -220,8 +231,120 @@ def require_service_lifecycle_origin(
         or receipt.get("binding_id") != binding
         or receipt.get("fingerprint") != fingerprint
         or receipt.get("request_fingerprint") != prepared.request_fingerprint
+        or receipt.get("issuer_profile_id") != document.issuer.profile_id
+        or receipt.get("issuer_profile_version") != document.issuer.version
     ):
         raise PersistenceStateError("Governed service origin inconsistent")
+    try:
+        service_ref = GovernedReference(*reference(receipt.get("service")))
+        review_ref = GovernedReference(*reference(receipt.get("review")))
+        registry = GovernedRegistry(uow, scope, host.tenant_id, host.unit_id, registry_key)
+        # Read the original authenticated registry revisions, not today's approval.
+        review_record, review_data = registry.pinned_approved_revision(
+            "review", review_ref.external_id, review_ref.version, review_ref.pin,
+        )
+        service_record, service_data = registry.pinned_approved_revision(
+            "service", service_ref.external_id, service_ref.version, service_ref.pin,
+        )
+        review = parse_service_review(review_data)
+    except FiscalValidationError as exc:
+        raise PersistenceStateError("Governed service historical approval unavailable") from exc
+    provenance = _provenance(
+        uow, prepared, receipt, service_version=service_ref.version,
+        review_version=review_ref.version,
+    )
+    if (
+        review_record["state"] != "approved" or review_record["pin"] != review_ref.pin
+        or service_record["state"] != "approved" or service_record["pin"] != service_ref.pin
+        or review.service != service_ref
+        or review.issuer_profile_id != document.issuer.profile_id
+        or review.issuer_profile_version != document.issuer.version
+        or review.policy.policy_id != provenance.policy_id
+        or review.policy.version != provenance.policy_version
+        or review.policy.digest != provenance.policy_sha256
+        or len(document.services) != 1
+    ):
+        raise PersistenceStateError("Governed service historical provenance inconsistent")
+    line = document.services[0]
+    if (
+        service_data.get("description") != line.description
+        or service_data.get("municipal_service_code") != line.municipal_service_code
+        or service_data.get("national_taxation_code") != line.national_taxation_code
+        or service_data.get("iss_withheld") != line.iss_withheld
+        or service_data.get("source_normative") != line.source_normative
+        or service_data.get("rule_version") != line.rule_version
+        or service_data.get("nbs_code") != line.nbs_code
+        or service_data.get("municipal_taxation_detail") != line.municipal_taxation_detail
+        or service_data.get("state_code") != document.service_jurisdiction.state_code
+        or service_data.get("municipality_ibge_code")
+        != document.service_jurisdiction.municipality_ibge_code
+    ):
+        raise PersistenceStateError("Governed service archived facts inconsistent")
+    action = (
+        FiscalActionCapability.ISSUE if authorized.capability is FiscalCapability.ISSUE
+        else FiscalActionCapability.RECONCILE
+    )
+    use_case = pack.get_use_case(review.use_case_id)
+    if (
+        pack.host_namespace != scope.host_namespace or use_case is None
+        or FiscalDocumentKind.NFSE not in use_case.document_kinds
+        or action not in use_case.fiscal_actions
+    ):
+        raise CapabilityReadinessError("Independent service use-case action not declared")
+    if not first_dispatch:
+        return clock()
+    # The registry CAS locks and provider row lock are the existing preparation
+    # authorities. A revocation that commits before the dispatch claim wins.
+    try:
+        registry.approved(
+            "review", review_ref.external_id, review_ref.version, review_ref.pin,
+            now=clock(), lock=True,
+        )
+        registry.approved(
+            "service", service_ref.external_id, service_ref.version, service_ref.pin,
+            now=clock(), lock=True,
+        )
+    except FiscalValidationError as exc:
+        raise PersistenceConflictError("Current service approval unavailable") from exc
+    uow.lock_service_preparation_provider(scope, document.issuer.address.jurisdiction)
+    provider = uow.commercial.resolve_provider_binding(
+        tenant_id=scope.tenant_id, unit_id=scope.unit_id, environment=scope.environment,
+        document_kind=FiscalDocumentKind.NFSE,
+        jurisdiction=document.issuer.address.jurisdiction,
+        operation=ConfiguredFiscalOperation.AUTHORIZE,
+    )
+    if provider is None or not provider.enabled or provider.provider_id != provenance.provider_id:
+        raise PersistenceConflictError("Current provider differs from reviewed provider")
+    try:
+        policy = current_nfse_policy_metadata(os.environ, scope)
+    except FiscalValidationError as exc:
+        raise PersistenceConflictError("Current reviewed policy unavailable") from exc
+    if (
+        policy.get("policy_id") != provenance.policy_id
+        or policy.get("version") != provenance.policy_version
+        or policy.get("policy_sha256") != provenance.policy_sha256
+    ):
+        raise PersistenceConflictError("Current reviewed policy changed")
+    # A row lock may have waited. Evaluate expiry/effective profile at a fresh
+    # instant after acquiring the existing authority locks, before the claim.
+    now = clock()
+    registry.approved(
+        "review", review_ref.external_id, review_ref.version, review_ref.pin, now=now,
+    )
+    registry.approved(
+        "service", service_ref.external_id, service_ref.version, service_ref.pin, now=now,
+    )
+    profile = uow.control_plane.resolve_profile(
+        host_namespace=host.namespace.value, tenant_id=scope.tenant_id,
+        unit_id=scope.unit_id, environment=scope.environment, instant=now,
+    )
+    if (
+        profile is None
+        or profile.scope.identity_partition_key != document.issuer.scope.identity_partition_key
+        or replace(profile, scope=document.issuer.scope) != document.issuer
+    ):
+        raise PersistenceConflictError("Current issuer differs from reviewed profile")
+    return now
 
 
 def _replay(
@@ -256,7 +379,10 @@ def _replay(
     if not attempts or attempts[-1].document_id != document_id:
         raise PersistenceStateError("Service preparation receipt has no durable attempt")
     return DurableServicePreparation(
-        attempts[-1], state, prepared, True, _provenance(uow, prepared, receipt, intent),
+        attempts[-1], state, prepared, True, _provenance(
+            uow, prepared, receipt, service_version=intent.service.version,
+            review_version=intent.review.version,
+        ),
     )
 
 

@@ -121,6 +121,28 @@ def _headers(key="service-http-1"):
     }
 
 
+def _lifecycle_packs(world, *, actions=None, extension=True):
+    # This is a synthetic explicit declaration, independent from fiscal readiness.
+    from dataclasses import replace
+
+    from kordena_fiscal.contract_packs import (
+        FM_PRODUCT_CONTRACT_PACKS,
+        DeclarativeProductFiscalContractPack,
+        ProductContractPackRegistry,
+    )
+
+    descriptor = world["packs"].require_for_host(HOST.namespace.value).descriptor
+    declared = frozenset({
+        PREPARE, FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE,
+    }) if actions is None else frozenset(actions)
+    pack = DeclarativeProductFiscalContractPack(replace(
+        descriptor,
+        use_cases=tuple(replace(case, fiscal_actions=declared) for case in descriptor.use_cases),
+        bridge_extensions=descriptor.bridge_extensions if extension else frozenset(),
+    ))
+    return ProductContractPackRegistry((*FM_PRODUCT_CONTRACT_PACKS, pack))
+
+
 def _client(world, monkeypatch, readiness, *, capabilities=None, configured=True):
     monkeypatch.setattr("kordena_fiscal.runtime.fiscal_runtime.datetime", _FixedClock)
     monkeypatch.setattr("kordena_fiscal.runtime.provider_issuance_handler.datetime", _FixedClock)
@@ -128,7 +150,11 @@ def _client(world, monkeypatch, readiness, *, capabilities=None, configured=True
         capabilities = frozenset({EXTENSION, FiscalCapability.ISSUE,
                                   FiscalCapability.CAPABILITIES_READ})
     auth = _authenticator(capabilities)
-    application = FiscalApplicationService(world["db"], capability_readiness=readiness)
+    monkeypatch.setenv(POLICY_ENV, str(world["root"]))
+    packs = _lifecycle_packs(world)
+    application = FiscalApplicationService(
+        world["db"], capability_readiness=readiness, service_registry_key=KEY,
+    )
     gateway = _PendingGateway()
     handlers = {
         "queryCapabilities": build_capability_query_handler(
@@ -141,7 +167,7 @@ def _client(world, monkeypatch, readiness, *, capabilities=None, configured=True
     }
     if configured:
         handlers["prepareServiceSource"] = build_service_preparation_handler(
-            world["db"], authenticator=auth, packs=world["packs"], readiness=readiness,
+            world["db"], authenticator=auth, packs=packs, readiness=readiness,
             registry_key=KEY, clock=lambda: NOW, environ={POLICY_ENV: str(world["root"])},
         )
     path = CanonicalFiscalOperationPath(application, handlers=handlers)
@@ -149,10 +175,10 @@ def _client(world, monkeypatch, readiness, *, capabilities=None, configured=True
         security=CanonicalBridgeSecurityBoundary(
             authenticator=auth, authorizer=S2SAuthorizer(
                 bindings=path, audit_sink=InMemorySecurityAuditSink(),
-                pack_registry=world["packs"],
+                pack_registry=packs,
             ),
         ),
-        executor=CanonicalBridgeRequestExecutor(path, pack_registry=world["packs"]),
+        executor=CanonicalBridgeRequestExecutor(path, pack_registry=packs),
     )
     return TestClient(app, base_url="https://nfcore.test"), gateway
 

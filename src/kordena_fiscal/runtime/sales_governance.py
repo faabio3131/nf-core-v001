@@ -333,6 +333,17 @@ class GovernedRegistry:
             raise PersistenceStateError("governed revision missing")
         return self._record(head_key, {"version": number, "pin": saved.get("pin")})
 
+    def pinned_approved_revision(
+        self, kind: str, external_id: str, expected: int, pin: str,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Read one authenticated historical approval without consulting its mutable head."""
+        record, data = self._record(
+            self._head_key(kind, external_id), {"version": version(expected), "pin": pin},
+        )
+        if record["state"] != "approved":
+            raise PersistenceStateError("Historical governed approval unavailable")
+        return record, data
+
     def approved(
         self, kind: str, external_id: str, expected: int, pin: str, *, now: datetime,
         lock: bool = False,

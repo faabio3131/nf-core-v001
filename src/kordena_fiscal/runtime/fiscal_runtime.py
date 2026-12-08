@@ -432,7 +432,9 @@ class CanonicalBridgeRequestExecutor:
                     "Exact authenticated service lifecycle scope required",
                     authorized.correlation_id,
                 )
-            payload = {"request": dict(payload), "authority": authority}
+            # Only this trusted executor constructs the pack declaration envelope.
+            pack = self._pack_registry.require_for_host(host.namespace.value).descriptor
+            payload = {"request": dict(payload), "authority": authority, "pack": pack}
         if operation_id == "prepareServiceSource":
             if (
                 authority.host_scope is None
@@ -505,7 +507,16 @@ class CanonicalBridgeRequestExecutor:
                 403, f"SERVICE_{action}_NOT_DECLARED",
                 f"Independent {action} declaration required", authorized.correlation_id,
             ) from exc
-        except (PersistenceConflictError, PersistenceStateError) as exc:
+        except PersistenceConflictError as exc:
+            if not governed_lifecycle:
+                raise
+            action = "ISSUE" if governed_issue else "RECONCILE"
+            # Missing and foreign documents intentionally have the same response.
+            raise HttpContractError(
+                409, f"SERVICE_{action}_CONFLICT", "Service lifecycle conflict",
+                authorized.correlation_id,
+            ) from exc
+        except PersistenceStateError as exc:
             if not governed_lifecycle:
                 raise
             action = "ISSUE" if governed_issue else "RECONCILE"
@@ -564,6 +575,7 @@ class CanonicalPortalOperationExecutor:
         idempotency_key: str | None,
     ) -> None:
         """Scope and permission were checked by the canonical Portal intent authority."""
+        self._deny_service_lifecycle(operation_id, payload)
         try:
             self._path.validate_prepared(
                 operation_id=operation_id,
@@ -580,6 +592,16 @@ class CanonicalPortalOperationExecutor:
                 },
             ) from exc
 
+    @staticmethod
+    def _deny_service_lifecycle(operation_id: str, payload: Mapping[str, Any]) -> None:
+        document_id = payload.get("document_id")
+        if (
+            operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"}
+            and isinstance(document_id, str)
+            and document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX)
+        ):
+            raise HTTPException(403, detail={"code": "S2S_SERVICE_LIFECYCLE_REQUIRED"})
+
     def execute(
         self,
         *,
@@ -588,6 +610,7 @@ class CanonicalPortalOperationExecutor:
         payload: Mapping[str, Any],
         idempotency_key: str | None,
     ) -> Mapping[str, Any]:
+        self._deny_service_lifecycle(operation_id, payload)
         if (
             operation_id in {"prepareSalesSource", "prepareServiceSource"}
             or operation_id in _GOVERNED_BRIDGE_OPERATIONS

@@ -23,6 +23,7 @@ from test_uir_1c2b4_service_bridge_http import (
     _body,
     _FixedClock,
     _headers,
+    _lifecycle_packs,
     _PendingGateway,
 )
 from test_uir_1c2b5_provenance_integrity import _keys, _ledger_snapshot
@@ -57,11 +58,18 @@ RECONCILE = FiscalActionCapability.RECONCILE
 CAPS = frozenset({EXTENSION, FiscalCapability.ISSUE, FiscalCapability.RECONCILE})
 
 
-def _client(world, monkeypatch, readiness, issuance, query, *, caps=CAPS, grants=(GRANT,)):
+def _client(
+    world, monkeypatch, readiness, issuance, query, *, caps=CAPS, grants=(GRANT,),
+    actions=None, extension=True, namespace=HOST.namespace, packs_override=None,
+):
     monkeypatch.setattr("kordena_fiscal.runtime.fiscal_runtime.datetime", _FixedClock)
     monkeypatch.setattr("kordena_fiscal.runtime.provider_issuance_handler.datetime", _FixedClock)
-    auth = _authenticator(caps, grants)
-    application = FiscalApplicationService(world["db"], capability_readiness=readiness)
+    auth = _authenticator(caps, grants, namespace)
+    monkeypatch.setenv(POLICY_ENV, str(world["root"]))
+    packs = packs_override or _lifecycle_packs(world, actions=actions, extension=extension)
+    application = FiscalApplicationService(
+        world["db"], capability_readiness=readiness, service_registry_key=KEY,
+    )
     handlers = build_provider_operation_handlers(
         FiscalOperationsClient(FakeFiscalOperationsGateway()),
         application=application,
@@ -70,7 +78,7 @@ def _client(world, monkeypatch, readiness, issuance, query, *, caps=CAPS, grants
         archive_retention=RetentionPolicyMetadata("uir-1e", 1),
     )
     handlers["prepareServiceSource"] = build_service_preparation_handler(
-        world["db"], authenticator=auth, packs=world["packs"], readiness=readiness,
+        world["db"], authenticator=auth, packs=packs, readiness=readiness,
         registry_key=KEY, clock=lambda: NOW, environ={POLICY_ENV: str(world["root"])},
     )
     path = CanonicalFiscalOperationPath(application, handlers=handlers)
@@ -79,10 +87,10 @@ def _client(world, monkeypatch, readiness, issuance, query, *, caps=CAPS, grants
             authenticator=auth,
             authorizer=S2SAuthorizer(
                 bindings=path, audit_sink=InMemorySecurityAuditSink(),
-                pack_registry=world["packs"],
+                pack_registry=packs,
             ),
         ),
-        executor=CanonicalBridgeRequestExecutor(path, pack_registry=world["packs"]),
+        executor=CanonicalBridgeRequestExecutor(path, pack_registry=packs),
     ), base_url="https://nfcore.test")
 
 
