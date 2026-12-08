@@ -1,0 +1,133 @@
+"""Origin proof is atomic, immutable, scoped and not inferred on replay."""
+
+import pytest
+from fastapi.testclient import TestClient
+from test_governed_sales_http import (
+    KEY,
+    PREPARE,
+    PROPOSE,
+    RECIPIENT,
+    approve,
+    command,
+    create_fixture_app,
+    enable_module,
+    human_client,
+    post,
+    ref,
+)
+from test_governed_sales_http import mapping as mapping
+from test_governed_sales_http import preparation_database as preparation_database
+from test_governed_sales_http import sales_setup as sales_setup
+from test_governed_sales_http import signing_material as signing_material
+
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY
+from kordena_fiscal.domain import HostNamespace, HostScope
+from kordena_fiscal.persistence.ports import PersistenceStateError
+from kordena_fiscal.runtime.bridge_preparation_identity import (
+    legacy_bridge_source_key,
+    legacy_sales_source_id,
+)
+from kordena_fiscal.runtime.governed_sale_origin import require_governed_sale_origin
+from kordena_fiscal.runtime.sales_governance import CONTRACT
+from kordena_fiscal.security.human_identity import PortalRole
+
+TENANT, UNIT = "commercial-tenant", "commercial-unit"
+
+
+def _approved_sale(setup, kind):
+    db, scope, body, policies, calls, _ = setup
+    enable_module(db)
+    world = create_fixture_app(db)
+    web = TestClient(world[0], base_url="https://nfcore.test")
+    reviewer = human_client(world, PortalRole.ACCOUNTANT)
+
+    def seed(record_kind, external_id, data):
+        proposal = command(record_kind, external_id, data)
+        draft = post(web, PROPOSE, proposal, "proposal-" + record_kind)
+        assert draft.status_code == 200, draft.text
+        return ref(approve(reviewer, proposal, draft.json(), "approval-" + record_kind))
+
+    product = seed("product", "external-sku", {"product_id": "p1", "profile_version": 1})
+    recipient = seed("recipient", "external-recipient", RECIPIENT)
+    data = {
+        "source": body["source"], "document_kind": kind, "issued_at": body["issued_at"],
+        "jurisdiction": body["jurisdiction"], "policy_sha256": policies[kind],
+        "recipient_ref": recipient,
+        "lines": [{k: v for k, v in body["items"][0].items() if k != "product_id"}
+                  | {"ref": product}],
+        "payments": body["payments"], "change_amount": body["change_amount"],
+    }
+    review = seed("review", body["source"]["snapshot_id"], data)
+    request = {"contract_version": CONTRACT, "source": body["source"], "review": review}
+    result = post(web, PREPARE, request, "first-preparation")
+    assert result.status_code == 200, result.text
+    assert len(calls) == 1
+    host = HostScope(HostNamespace(scope.host_namespace), TENANT, UNIT)
+    key = legacy_bridge_source_key(
+        scope, legacy_sales_source_id(host, body["source"]["snapshot_id"]),
+    )
+    pack = FM_PRODUCT_CONTRACT_REGISTRY.require_for_host(scope.host_namespace).descriptor
+    return db, scope, web, request, result.json()["document_id"], key, pack, calls
+
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+def test_governed_sale_origin_survives_replay_and_revocation(sales_setup, kind):
+    db, scope, web, request, document_id, key, pack, calls = _approved_sale(sales_setup, kind)
+    with db() as uow:
+        before = uow.commercial.configuration_command_record(scope, key)
+        origin = require_governed_sale_origin(uow, scope, document_id, TENANT, UNIT, KEY, pack)
+        assert origin["review"] == request["review"]
+        assert origin["document_kind"] == kind
+        assert origin["source"] == request["source"]
+        assert origin["binding_id"] == "sales-bridge-binding"
+        assert origin["use_case_id"] == kind + "-sale"
+    restarted = TestClient(create_fixture_app(db)[0], base_url="https://nfcore.test")
+    replay = post(restarted, PREPARE, request, "new-http-key")
+    assert replay.status_code == 200 and replay.json()["replay"]
+    assert len(calls) == 1
+    reviewer = human_client(create_fixture_app(db), PortalRole.ACCOUNTANT)
+    from test_governed_sales_http import admin
+
+    revoked = admin(reviewer, "change", command(
+        "review", request["review"]["external_id"], None,
+        action="revoke", expected=request["review"]["version"],
+    ), key="revoke-origin-review")
+    assert revoked.status_code == 200, revoked.text
+    with db() as uow:
+        assert require_governed_sale_origin(
+            uow, scope, document_id, TENANT, UNIT, KEY, pack,
+        ) == origin
+        assert uow.commercial.configuration_command_record(scope, key) == before
+    assert post(web, PREPARE, request, "after-revocation").status_code == 409
+
+
+@pytest.mark.parametrize("damage", ["absent-origin", "pin", "source", "prepared-fingerprint"])
+def test_governed_sale_origin_is_not_repaired_on_replay(sales_setup, damage):
+    db, scope, web, request, document_id, key, pack, calls = _approved_sale(
+        sales_setup, "nfce",
+    )
+    with db() as uow:
+        original = uow.commercial.configuration_receipt(scope, key)
+        assert original is not None
+        changed = dict(original)
+        if damage == "absent-origin":
+            changed = {"document_id": document_id}
+        elif damage == "pin":
+            changed["origin_pin"] = "0" * 64
+        else:
+            data = dict(changed["governed_origin"])
+            if damage == "source":
+                data["source"] = request["source"] | {"fingerprint": "0" * 64}
+            else:
+                data["request_fingerprint"] = "0" * 64
+            changed["governed_origin"] = data
+        assert uow.commercial.replace_configuration_receipt(scope, key, original, changed)
+        uow.commit()
+    with db() as uow:
+        with pytest.raises(PersistenceStateError):
+            require_governed_sale_origin(uow, scope, document_id, TENANT, UNIT, KEY, pack)
+    blocked = post(web, PREPARE, request, "unproven-replay")
+    assert blocked.status_code == 409, blocked.text
+    with db() as uow:
+        assert uow.commercial.configuration_receipt(scope, key) == changed
+    assert len(calls) == 1

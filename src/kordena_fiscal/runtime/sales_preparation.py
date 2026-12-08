@@ -17,7 +17,10 @@ from kordena_fiscal.control_plane.service import ControlPlaneNotFoundError
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 from kordena_fiscal.security.s2s import FiscalCapability
-from kordena_fiscal.web.native_sale_preparation import _scoped_sale_operation
+from kordena_fiscal.web.native_sale_preparation import (
+    SaleOriginReceiptBuilder,
+    _scoped_sale_operation,
+)
 
 from .fiscal_runtime import FiscalOperationHandler
 
@@ -49,6 +52,7 @@ def build_sales_preparation_handler(
     *,
     pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
     governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
+    origin_receipt_builder: SaleOriginReceiptBuilder | None = None,
 ) -> FiscalOperationHandler:
     """Opt-in canonical handler. Bridge executor verifies the external scope.
 
@@ -130,6 +134,7 @@ def build_sales_preparation_handler(
                     **source, **jurisdiction, "contract_version": CONTRACT,
                 },
                 governance_guard=governance_guard, pack_registry=pack_registry,
+                origin_receipt_builder=origin_receipt_builder,
             )
             return {
                 "contract_version": CONTRACT,
