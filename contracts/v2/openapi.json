@@ -258,6 +258,9 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -268,7 +271,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação ISSUE declarada separadamente."
       }
     },
     "/v1/reconciliations": {
@@ -327,6 +330,9 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -337,7 +343,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação RECONCILE declarada separadamente. A recuperação consulta o resultado, não retransmite e não depende da vigência atual da revisão de preparação."
       }
     },
     "/v1/queries": {

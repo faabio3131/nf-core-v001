@@ -36,6 +36,23 @@ def legacy_bridge_command_key(idempotency_key: str) -> str:
     return "bridge-sale-command:" + hashlib.sha256(idempotency_key.encode()).hexdigest()
 
 
+def service_preparation_source_key(
+    scope: ExecutionScope, host: HostScope, binding_id: str, source: SourceReference,
+) -> str:
+    """Immutable source identity, independent of the HTTP lifecycle command."""
+    if (
+        scope.host_namespace != host.namespace.value or not binding_id
+        or not isinstance(source, SourceReference)
+    ):
+        raise FiscalValidationError("Exact scoped preparation source required")
+    if source.source_type in {"nfcore-bridge-sale", "nfcore-governed-service"}:
+        # These are derived/internal historical references, not a raw snapshot
+        # identity. Never silently allocate a second source for a transition.
+        raise FiscalValidationError("Legacy transition requires explicit snapshot identity")
+    partition = [*scope.identity_material, host.tenant_id, host.unit_id, binding_id]
+    return "bridge-service-source:" + _digest([partition, *source.canonical_tuple])
+
+
 def service_preparation_keys(
     scope: ExecutionScope,
     host: HostScope,
@@ -45,19 +62,13 @@ def service_preparation_keys(
 ) -> tuple[str, tuple[str, ...]]:
     """Stable source plus legacy fences; no caller-supplied alias override."""
     if (
-        scope.host_namespace != host.namespace.value or not binding_id
-        or not isinstance(source, SourceReference)
-        or not isinstance(idempotency_key, str)
+        not isinstance(idempotency_key, str)
         or not 1 <= len(idempotency_key) <= 256
         or idempotency_key != idempotency_key.strip()
     ):
         raise FiscalValidationError("Exact scoped preparation source and command required")
-    if source.source_type in {"nfcore-bridge-sale", "nfcore-governed-service"}:
-        # These are derived/internal historical references, not a raw snapshot
-        # identity. Never silently allocate a second source for a transition.
-        raise FiscalValidationError("Legacy transition requires explicit snapshot identity")
+    source_key = service_preparation_source_key(scope, host, binding_id, source)
     partition = [*scope.identity_material, host.tenant_id, host.unit_id, binding_id]
-    source_key = "bridge-service-source:" + _digest([partition, *source.canonical_tuple])
     command_key = "bridge-service-command:" + _digest([partition, idempotency_key])
     aliases: tuple[str, ...] = ()
     if source.source_type == LEGACY_SNAPSHOT_SOURCE:

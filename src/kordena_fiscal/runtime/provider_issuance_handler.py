@@ -10,11 +10,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from kordena_fiscal.application.service import (
+    GOVERNED_SERVICE_DOCUMENT_PREFIX,
     DurableNfseRecoveryOutcome,
     DurableRecoveryOutcome,
     FiscalApplicationService,
+    GovernedServiceOriginGuard,
 )
 from kordena_fiscal.archive import RetentionPolicyMetadata
+from kordena_fiscal.contract_packs import ProductContractPackDescriptor
 from kordena_fiscal.domain import ExecutionScope, FiscalValidationError
 from kordena_fiscal.gateway import AuthorizationRequest, FiscalGatewayClient
 from kordena_fiscal.issuance.nfe_nfse import (
@@ -24,7 +27,16 @@ from kordena_fiscal.issuance.nfe_nfse import (
     NfseQueryClient,
 )
 from kordena_fiscal.operations import FiscalOperationsClient
-from kordena_fiscal.persistence.ports import PersistenceConflictError, PersistenceStateError
+from kordena_fiscal.persistence.ports import (
+    FiscalUnitOfWork,
+    PersistenceConflictError,
+    PersistenceStateError,
+)
+from kordena_fiscal.security.s2s import (
+    AuthorizedFiscalRequest,
+    FiscalCapability,
+    WorkloadAuthorizationError,
+)
 
 from .fiscal_runtime import FiscalOperationHandler, PreflightFiscalOperationHandler
 
@@ -46,6 +58,46 @@ def _document_reference(payload: Mapping[str, Any], key: str | None) -> str:
     return document_id
 
 
+def _lifecycle_reference(
+    scope: ExecutionScope, payload: Mapping[str, Any], key: str | None,
+    capability: FiscalCapability,
+) -> tuple[str, GovernedServiceOriginGuard | None]:
+    if "authority" not in payload and "request" not in payload and "pack" not in payload:
+        document_id = _document_reference(payload, key)
+        if document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX):
+            raise WorkloadAuthorizationError("Bound service lifecycle authority required")
+        return document_id, None
+    authority = payload.get("authority")
+    request = payload.get("request")
+    pack = payload.get("pack")
+    if (
+        set(payload) != {"authority", "request", "pack"}
+        or not isinstance(pack, ProductContractPackDescriptor)
+        or pack.host_namespace != scope.host_namespace
+        or not isinstance(authority, AuthorizedFiscalRequest)
+        or authority.scope != scope
+        or authority.capability is not capability
+        or not isinstance(request, Mapping)
+        or set(request) != {"document_id"}
+    ):
+        raise FiscalValidationError("Invalid trusted service lifecycle context")
+    document_id = _document_reference(request, key)
+    if not document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX):
+        raise FiscalValidationError("Invalid governed service document")
+    def guard(
+        uow: FiscalUnitOfWork, prepared: NfseAuthorizationRequest,
+        registry_key: bytes, first_dispatch: bool,
+    ) -> datetime:
+        from .atomic_service_preparation import require_service_lifecycle_origin
+
+        return require_service_lifecycle_origin(
+            uow, authority, prepared, registry_key, pack, lambda: datetime.now(UTC),
+            first_dispatch,
+        )
+
+    return document_id, guard
+
+
 def build_provider_issuance_handler(
     application: FiscalApplicationService,
     *,
@@ -62,15 +114,16 @@ def build_provider_issuance_handler(
         str,
         AuthorizationRequest | NfseAuthorizationRequest,
         FiscalGatewayClient | NfseGatewayClient,
+        GovernedServiceOriginGuard | None,
     ]:
-        document_id = _document_reference(payload, key)
+        document_id, guard = _lifecycle_reference(scope, payload, key, FiscalCapability.ISSUE)
         request = resolve_prepared(scope, document_id)
         request_scope = (
             request.scope if isinstance(request, AuthorizationRequest) else request.document.scope
         )
         if request_scope.identity_partition_key != scope.identity_partition_key:
             raise FiscalValidationError("prepared issuance does not match execution scope")
-        return document_id, request, select_gateway(request)
+        return document_id, request, select_gateway(request), guard
 
     def select_gateway(
         request: AuthorizationRequest | NfseAuthorizationRequest,
@@ -98,13 +151,14 @@ def build_provider_issuance_handler(
         payload: Mapping[str, Any],
         idempotency_key: str | None,
     ) -> Mapping[str, Any]:
-        document_id, request, selected_gateway = resolve(scope, payload, idempotency_key)
+        document_id, request, selected_gateway, guard = resolve(scope, payload, idempotency_key)
         # HTTP intent keys remain distinct from the canonical fiscal request key.
         outcome = application.authorize_prepared_document(
             document_id=document_id,
             request=request,
             gateway=selected_gateway,
             occurred_at=datetime.now(UTC),
+            governed_origin_guard=guard,
         )
         return {
             "document_id": outcome.attempt.document_id,
@@ -133,7 +187,7 @@ def build_provider_reconciliation_handler(
     """Resolve uncertainty through the configured provider; browser supplies no outcome."""
 
     def preflight(scope: ExecutionScope, payload: Mapping[str, Any], key: str | None) -> None:
-        document_id = _document_reference(payload, key)
+        document_id, _ = _lifecycle_reference(scope, payload, key, FiscalCapability.RECONCILE)
         try:
             prepared = application.load_prepared_document_authorization(scope, document_id)
             if isinstance(prepared, NfseAuthorizationRequest) and not isinstance(
@@ -148,7 +202,9 @@ def build_provider_reconciliation_handler(
         payload: Mapping[str, Any],
         idempotency_key: str | None,
     ) -> Mapping[str, Any]:
-        document_id = _document_reference(payload, idempotency_key)
+        document_id, guard = _lifecycle_reference(
+            scope, payload, idempotency_key, FiscalCapability.RECONCILE,
+        )
         prepared = application.load_prepared_document_authorization(scope, document_id)
         outcome: DurableNfseRecoveryOutcome | DurableRecoveryOutcome
         if isinstance(prepared, NfseAuthorizationRequest):
@@ -160,6 +216,7 @@ def build_provider_reconciliation_handler(
                 client=nfse_client,
                 occurred_at=datetime.now(UTC),
                 retention=archive_retention,
+                governed_origin_guard=guard,
             )
             query_status = (
                 outcome.query_result.status.value if outcome.query_result is not None else None

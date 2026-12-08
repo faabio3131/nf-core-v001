@@ -402,16 +402,39 @@ class CanonicalBridgeRequestExecutor:
                     authorized.correlation_id,
                 )
         document_id = payload.get("document_id")
-        governed_issue = (
-            operation_id == "issueFiscalDocument"
+        governed_lifecycle = (
+            operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"}
             and isinstance(document_id, str)
             and document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX)
         )
-        if governed_issue and set(payload) != {"document_id"}:
-            raise HttpContractError(
-                400, "INVALID_FISCAL_REQUEST", "Only document_id is accepted",
-                authorized.correlation_id,
-            )
+        governed_issue = governed_lifecycle and operation_id == "issueFiscalDocument"
+        if governed_lifecycle:
+            if set(payload) != {"document_id"}:
+                raise HttpContractError(
+                    400, "INVALID_FISCAL_REQUEST", "Only document_id is accepted",
+                    authorized.correlation_id,
+                )
+            host = authority.host_scope
+            if (
+                host is None
+                or authority.capability is not _CAPABILITY_BY_OPERATION[operation_id]
+                or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
+                or not self._pack_registry.host_allows_extension(
+                    authority.scope.host_namespace, FiscalCapability.SERVICE_PREPARE,
+                )
+                or not any(
+                    grant.tenant_id == host.tenant_id and grant.unit_id == host.unit_id
+                    for grant in authority.caller.identity.scope_grants
+                )
+            ):
+                raise HttpContractError(
+                    403, "SERVICE_LIFECYCLE_SCOPE_DENIED",
+                    "Exact authenticated service lifecycle scope required",
+                    authorized.correlation_id,
+                )
+            # Only this trusted executor constructs the pack declaration envelope.
+            pack = self._pack_registry.require_for_host(host.namespace.value).descriptor
+            payload = {"request": dict(payload), "authority": authority, "pack": pack}
         if operation_id == "prepareServiceSource":
             if (
                 authority.host_scope is None
@@ -462,26 +485,44 @@ class CanonicalBridgeRequestExecutor:
                 "Canonical fiscal execution dependency is not configured",
                 authorized.correlation_id,
             ) from exc
+        except WorkloadAuthorizationError as exc:
+            if not governed_lifecycle:
+                raise
+            raise HttpContractError(
+                403, "SERVICE_LIFECYCLE_SCOPE_DENIED", "Service lifecycle scope denied",
+                authorized.correlation_id,
+            ) from exc
         except JurisdictionCapabilityAmbiguityError as exc:
-            if not governed_issue:
+            if not governed_lifecycle:
                 raise
             raise HttpContractError(
                 503, "CAPABILITY_AUTHORITY_UNAVAILABLE", "Capability authority unavailable",
                 authorized.correlation_id,
             ) from exc
         except (CapabilityReadinessError, JurisdictionCapabilityError) as exc:
-            if not governed_issue:
+            if not governed_lifecycle:
                 raise
+            action = "ISSUE" if governed_issue else "RECONCILE"
             raise HttpContractError(
-                403, "SERVICE_ISSUE_NOT_DECLARED", "Independent ISSUE declaration required",
+                403, f"SERVICE_{action}_NOT_DECLARED",
+                f"Independent {action} declaration required", authorized.correlation_id,
+            ) from exc
+        except PersistenceConflictError as exc:
+            if not governed_lifecycle:
+                raise
+            action = "ISSUE" if governed_issue else "RECONCILE"
+            # Missing and foreign documents intentionally have the same response.
+            raise HttpContractError(
+                409, f"SERVICE_{action}_CONFLICT", "Service lifecycle conflict",
                 authorized.correlation_id,
             ) from exc
-        except (PersistenceConflictError, PersistenceStateError) as exc:
-            if not governed_issue:
+        except PersistenceStateError as exc:
+            if not governed_lifecycle:
                 raise
+            action = "ISSUE" if governed_issue else "RECONCILE"
             raise HttpContractError(
-                503, "SERVICE_ISSUE_AUTHORITY_UNAVAILABLE", "Issue authority unavailable",
-                authorized.correlation_id,
+                503, f"SERVICE_{action}_AUTHORITY_UNAVAILABLE",
+                "Service lifecycle authority unavailable", authorized.correlation_id,
             ) from exc
         except HTTPException as exc:
             # Only the dedicated sales preparation adapter uses controlled
@@ -534,6 +575,7 @@ class CanonicalPortalOperationExecutor:
         idempotency_key: str | None,
     ) -> None:
         """Scope and permission were checked by the canonical Portal intent authority."""
+        self._deny_service_lifecycle(operation_id, payload)
         try:
             self._path.validate_prepared(
                 operation_id=operation_id,
@@ -550,6 +592,16 @@ class CanonicalPortalOperationExecutor:
                 },
             ) from exc
 
+    @staticmethod
+    def _deny_service_lifecycle(operation_id: str, payload: Mapping[str, Any]) -> None:
+        document_id = payload.get("document_id")
+        if (
+            operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"}
+            and isinstance(document_id, str)
+            and document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX)
+        ):
+            raise HTTPException(403, detail={"code": "S2S_SERVICE_LIFECYCLE_REQUIRED"})
+
     def execute(
         self,
         *,
@@ -558,6 +610,7 @@ class CanonicalPortalOperationExecutor:
         payload: Mapping[str, Any],
         idempotency_key: str | None,
     ) -> Mapping[str, Any]:
+        self._deny_service_lifecycle(operation_id, payload)
         if (
             operation_id in {"prepareSalesSource", "prepareServiceSource"}
             or operation_id in _GOVERNED_BRIDGE_OPERATIONS

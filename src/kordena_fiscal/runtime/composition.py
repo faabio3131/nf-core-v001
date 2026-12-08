@@ -222,6 +222,7 @@ def build_postgres_runtime_composition(
     clock = capability_clock or (lambda: datetime.now(UTC))
     fiscal_application = FiscalApplicationService(
         database, metrics=metrics, capability_readiness=readiness,
+        service_registry_key=service_registry_key,
     )
     workload_authenticator = WorkloadAuthenticator(workload_credentials)
     if fiscal_operation_handler_factory is None:
