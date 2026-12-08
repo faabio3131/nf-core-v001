@@ -1541,7 +1541,7 @@ class FiscalApplicationService:
         # The prefix only locates the native preparation family. The archived
         # input, its fingerprint and the source receipt determine the authority.
         if not document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
-            return
+            return None
         from kordena_fiscal.runtime.governed_sale_origin import (
             SaleOriginClassification,
             classify_sale_origin,
@@ -1555,7 +1555,7 @@ class FiscalApplicationService:
         if classification is SaleOriginClassification.PORTAL:
             if origin_guard is not None:
                 raise WorkloadAuthorizationError("Portal sale is not a Bridge operation")
-            return
+            return None
         if origin_guard is None or scope.environment is not FiscalEnvironment.HOMOLOGATION:
             raise WorkloadAuthorizationError("Bound sale lifecycle authority required")
         if self._capability_readiness is None:
