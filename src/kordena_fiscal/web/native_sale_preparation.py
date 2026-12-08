@@ -42,6 +42,7 @@ from kordena_fiscal.persistence.ports import (
     PersistenceStateError,
 )
 from kordena_fiscal.runtime.bridge_preparation_identity import (
+    GOVERNED_SALE_SOURCE_TYPE,
     legacy_bridge_command_key,
     legacy_bridge_source_key,
 )
@@ -432,13 +433,15 @@ def _scoped_sale_operation(
                     card_authorization=payment.get("authorization"),
                 )
             )
+        # The immutable, fingerprinted input distinguishes reviewed sales from
+        # the historical Bridge form. Never use a consumer name or ID prefix.
+        source_type = "nfcore-portal-sale" if bridge_source is None else "nfcore-bridge-sale"
+        if origin_receipt_builder is not None:
+            source_type = GOVERNED_SALE_SOURCE_TYPE
         document = CanonicalFiscalDocument(
             document_id,
             scope,
-            SourceReference(
-                "nfcore-portal-sale" if bridge_source is None else "nfcore-bridge-sale",
-                source,
-            ),
+            SourceReference(source_type, source),
             kind,
             issued,
             issuer,

@@ -51,3 +51,39 @@ Não afirmar que os novos testes passaram antes dos logs.
 O Commander não concluiu o preflight de criação do worktree por timeout na
 checagem do PowerShell. Esta candidata será publicada diretamente por objetos
 Git em branch exclusiva; não declarar execução local. CI remota é gate real.
+
+## Incremento seguinte — classificação e revisão antes de novo claim
+
+CI #3909 SUCCESS no HEAD 7889ab811f989ecfe2f707ef5b116190245bf753:
+8020 Python PASS (12 casos novos SQLite/PG), 1 skip preexistente,
+127 Playwright, 31 frontend, 3 SDK, Mypy 512. Governança e completude Draft
+verdes. Não repetir essa CI para o mesmo código.
+
+A decisão de arquitetura candidata é um discriminador interno de origem no
+input já arquivado e vinculado ao fingerprint da preparação:
+`nfcore-governed-sale` para preparação com revisão governada. Não altera a
+fórmula do document_id, a chave de origem/comando, contratos HTTP ou packs.
+O tipo `nfcore-bridge-sale` histórico é ambíguo; sem prova autenticada, sua
+classificação é LEGACY_BRIDGE_UNVERIFIED, nunca "dispensado de governança".
+Portal é distinguido por seu source_type arquivado. Marcador não concede
+capability; a prova HMAC e as autoridades existentes continuam obrigatórias.
+Ausência ou corrupção do recibo de nova venda governada não a reclassifica.
+O tipo derivado também é rejeitado como alias de nova preparação de serviço.
+
+O helper de revalidação para um futuro primeiro claim reutiliza os locks
+canônicos de organização/unidade/binding/perfil/módulo e o registro pinado,
+aprovação vigente, review_material, política, perfil e produtos arquivados.
+Reavalia o instante após aquisição de locks de revisão. É read-only, não
+seleciona provedor, não executa I/O e não substitui readiness ou autorização
+S2S. Recuperação histórica deve usar exclusivamente a prova original e
+a autorização de consulta aplicável, sem exigir revisão corrente.
+
+**Ainda obrigatório antes da certificação:** conectar o discriminador e a
+prova aos endpoints e à aplicação ISSUE/RECONCILE, incluindo grant exato,
+independência de ações, seleção e locks do provider para XML, concorrência
+de alterações de produto/política e compatibilidade das rotas. Definir a
+política operacional para documentos Bridge anteriores sem prova, sem
+conceder aprovação retroativa ou interromper recuperação legítima de
+transmissão anterior. Não foi alterada a permissão desses documentos neste
+incremento. Nenhuma alteração de produção. Testes adicionados ao pacote
+local não são aprovação antes da CI; o próximo HEAD deve ser validado.

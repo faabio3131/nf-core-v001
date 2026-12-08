@@ -5,12 +5,15 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import FiscalArchiveKind
 from kordena_fiscal.contract_packs import ProductContractPackDescriptor
+from kordena_fiscal.documents.serialization import _issuer, _product
 from kordena_fiscal.domain import (
     ExecutionScope,
     FiscalDocumentKind,
@@ -21,14 +24,30 @@ from kordena_fiscal.domain import (
 )
 from kordena_fiscal.gateway import AuthorizationRequest
 from kordena_fiscal.operations import FiscalOperationKind
-from kordena_fiscal.persistence.ports import FiscalUnitOfWork, PersistenceStateError
+from kordena_fiscal.persistence.ports import (
+    FiscalUnitOfWork,
+    PersistenceConflictError,
+    PersistenceStateError,
+)
 
-from .bridge_preparation_identity import legacy_bridge_source_key, legacy_sales_source_id
-from .governed_sale_review import reference, sha256, validate_source
-from .sales_governance import GovernedRegistry, canonical
+from .bridge_preparation_identity import (
+    GOVERNED_SALE_SOURCE_TYPE,
+    legacy_bridge_source_key,
+    legacy_sales_source_id,
+)
+from .governed_sale_review import reference, review_material, sha256, validate_source
+from .sales_governance import MODULE_ID, GovernedRegistry, canonical, require_registry_module
 
 ORIGIN_CONTRACT = "nfcore.governed-sale-origin/v1"
 INPUT_MEDIA_TYPE = "application/vnd.nfcore.preparation-input.v1+json"
+
+
+class SaleOriginClassification(StrEnum):
+    """Classification only; none of these values authorizes a fiscal action."""
+
+    GOVERNANCE_REQUIRED = "governance_required"
+    LEGACY_BRIDGE_UNVERIFIED = "legacy_bridge_unverified"
+    PORTAL = "portal"
 
 
 def _prepared_sale(
@@ -60,9 +79,16 @@ def _prepared_sale(
         ):
             raise ValueError("scope mismatch")
         source = document["source"]
-        if source["source_type"] != "nfcore-bridge-sale":
-            raise ValueError("not a Bridge sale")
-        source_id = sha256(source["source_id"])
+        source_type = source["source_type"]
+        if source_type not in {
+            GOVERNED_SALE_SOURCE_TYPE, "nfcore-bridge-sale", "nfcore-portal-sale",
+        }:
+            raise ValueError("not an archived sale")
+        source_id = source["source_id"]
+        if not isinstance(source_id, str) or not source_id:
+            raise ValueError("invalid archived source identity")
+        if source_type != "nfcore-portal-sale":
+            source_id = sha256(source_id)
         kind = FiscalDocumentKind(document["document_kind"])
         model = {FiscalDocumentKind.NFE: "55", FiscalDocumentKind.NFCE: "65"}
         if kind not in model or prepared.access_key.value[20:22] != model[kind]:
@@ -70,6 +96,30 @@ def _prepared_sale(
     except (KeyError, TypeError, ValueError, FiscalValidationError) as exc:
         raise PersistenceStateError("Original sale preparation input invalid") from exc
     return prepared, document, kind, source_id
+
+
+def classify_sale_origin(
+    uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
+) -> SaleOriginClassification:
+    """Classify the fingerprinted input even when the source receipt is missing.
+
+    The historical Bridge marker predates authenticated provenance; an absent
+    proof cannot establish that such a sale was originally ungoverned.
+    """
+    _, document, _, source_id = _prepared_sale(uow, scope, document_id)
+    source_type = document["source"]["source_type"]
+    if source_type == GOVERNED_SALE_SOURCE_TYPE:
+        return SaleOriginClassification.GOVERNANCE_REQUIRED
+    if source_type == "nfcore-portal-sale":
+        return SaleOriginClassification.PORTAL
+    record = uow.commercial.configuration_command_record(
+        scope, legacy_bridge_source_key(scope, source_id),
+    )
+    if record is not None:
+        _, receipt = record
+        if receipt is not None and ({"governed_origin", "origin_pin"} & receipt.keys()):
+            return SaleOriginClassification.GOVERNANCE_REQUIRED
+    return SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED
 
 
 def _pin(registry: GovernedRegistry, origin: Mapping[str, object]) -> str:
@@ -96,6 +146,10 @@ def build_governed_sale_receipt(
     source_data = validate_source(registry, source, sha256(external_id))
     _, reviewed = registry.pinned_approved_revision("review", external_id, number, pin)
     prepared, document, kind, source_id = _prepared_sale(registry.uow, scope, document_id)
+    if document["source"]["source_type"] not in {
+        GOVERNED_SALE_SOURCE_TYPE, "nfcore-bridge-sale",
+    }:
+        raise PersistenceStateError("Governed sale requires a Bridge source")
     host = HostScope(HostNamespace(scope.host_namespace), registry.tenant, registry.unit)
     expected_source = legacy_sales_source_id(host, external_id)
     expected_key = legacy_bridge_source_key(scope, expected_source)
@@ -172,3 +226,57 @@ def require_governed_sale_origin(
     if dict(receipt) != expected:
         raise PersistenceStateError("Governed sale provenance inconsistent")
     return dict(origin)
+
+
+def require_current_governed_sale_review(
+    uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
+    host: HostScope, registry_key: bytes, pack: ProductContractPackDescriptor,
+    clock: Callable[[], datetime],
+) -> datetime:
+    """Recheck current approved facts in the caller's active UoW before a new claim.
+
+    This is deliberately not called for a historical query or terminal replay.
+    It does not select a provider, claim a dispatch, or grant fiscal readiness.
+    """
+    if host.namespace.value != scope.host_namespace:
+        raise FiscalValidationError("Exact governed sale host required")
+    uow.lock_service_preparation_authority(scope, host, MODULE_ID)
+    require_registry_module(uow, scope)
+    origin = require_governed_sale_origin(
+        uow, scope, document_id, host.tenant_id, host.unit_id, registry_key, pack,
+    )
+    registry = GovernedRegistry(uow, scope, host.tenant_id, host.unit_id, registry_key)
+    external_id, number, pin = reference(origin["review"])
+    _, document, kind, _ = _prepared_sale(uow, scope, document_id)
+    try:
+        facts = registry.approved("review", external_id, number, pin, now=clock(), lock=True)
+        # Existing preparation authority resolves and locks product and recipient
+        # review heads, and checks policy, issuer and fiscal decisions.
+        review_material(registry, external_id, facts, now=clock())
+        now = clock()
+        facts = registry.approved("review", external_id, number, pin, now=now)
+        material = review_material(registry, external_id, facts, now=now)
+        if (
+            material["source"] != origin["source"]
+            or material["document_kind"] != kind.value
+            or material["policy_sha256"] != origin["policy_sha256"]
+        ):
+            raise PersistenceConflictError("Current reviewed sale differs from original facts")
+        issuer = uow.control_plane.resolve_profile(
+            host_namespace=host.namespace.value, tenant_id=scope.tenant_id,
+            unit_id=scope.unit_id, environment=scope.environment, instant=now,
+        )
+        if issuer is None or _issuer(issuer) != document["issuer"]:
+            raise PersistenceConflictError("Current issuer differs from archived issuer")
+        for line in document["items"]:
+            archived_product = line["product"]
+            product = uow.commercial.resolve_product_profile(
+                tenant_id=scope.tenant_id, unit_id=scope.unit_id,
+                environment=scope.environment, product_id=archived_product["product_id"],
+                instant=now,
+            )
+            if product is None or _product(product) != archived_product:
+                raise PersistenceConflictError("Current product differs from archived product")
+        return now
+    except FiscalValidationError as exc:
+        raise PersistenceConflictError("Current governed sale approval unavailable") from exc

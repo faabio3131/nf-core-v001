@@ -10,6 +10,7 @@ from kordena_fiscal.domain import ExecutionScope, FiscalValidationError, HostSco
 
 LEGACY_SALES_CONTRACT = "nfcore.sales-preparation/v1"
 LEGACY_SNAPSHOT_SOURCE = "legacy-sales-snapshot"
+GOVERNED_SALE_SOURCE_TYPE = "nfcore-governed-sale"
 
 
 def _digest(value: object) -> str:
@@ -45,7 +46,9 @@ def service_preparation_source_key(
         or not isinstance(source, SourceReference)
     ):
         raise FiscalValidationError("Exact scoped preparation source required")
-    if source.source_type in {"nfcore-bridge-sale", "nfcore-governed-service"}:
+    if source.source_type in {
+        "nfcore-bridge-sale", GOVERNED_SALE_SOURCE_TYPE, "nfcore-governed-service",
+    }:
         # These are derived/internal historical references, not a raw snapshot
         # identity. Never silently allocate a second source for a transition.
         raise FiscalValidationError("Legacy transition requires explicit snapshot identity")

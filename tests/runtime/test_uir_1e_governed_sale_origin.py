@@ -1,5 +1,7 @@
 """Origin proof is atomic, immutable, scoped and not inferred on replay."""
 
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from test_governed_sales_http import (
@@ -19,15 +21,21 @@ from test_governed_sales_http import mapping as mapping
 from test_governed_sales_http import preparation_database as preparation_database
 from test_governed_sales_http import sales_setup as sales_setup
 from test_governed_sales_http import signing_material as signing_material
+from test_sales_source_preparation import _client, _post
 
 from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY
 from kordena_fiscal.domain import HostNamespace, HostScope
-from kordena_fiscal.persistence.ports import PersistenceStateError
+from kordena_fiscal.persistence.ports import PersistenceConflictError, PersistenceStateError
 from kordena_fiscal.runtime.bridge_preparation_identity import (
     legacy_bridge_source_key,
     legacy_sales_source_id,
 )
-from kordena_fiscal.runtime.governed_sale_origin import require_governed_sale_origin
+from kordena_fiscal.runtime.governed_sale_origin import (
+    SaleOriginClassification,
+    classify_sale_origin,
+    require_current_governed_sale_review,
+    require_governed_sale_origin,
+)
 from kordena_fiscal.runtime.sales_governance import CONTRACT
 from kordena_fiscal.security.human_identity import PortalRole
 
@@ -130,4 +138,74 @@ def test_governed_sale_origin_is_not_repaired_on_replay(sales_setup, damage):
     assert blocked.status_code == 409, blocked.text
     with db() as uow:
         assert uow.commercial.configuration_receipt(scope, key) == changed
+    assert len(calls) == 1
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+def test_missing_receipt_does_not_reclassify_governed_sale(sales_setup, kind):
+    db, scope, _web, _request, document_id, key, pack, calls = _approved_sale(sales_setup, kind)
+    with db() as uow:
+        assert classify_sale_origin(uow, scope, document_id) is (
+            SaleOriginClassification.GOVERNANCE_REQUIRED
+        )
+        original = uow.commercial.configuration_receipt(scope, key)
+        assert original is not None
+        assert uow.commercial.replace_configuration_receipt(
+            scope, key, original, {"document_id": document_id},
+        )
+        uow.commit()
+    with db() as uow:
+        assert classify_sale_origin(uow, scope, document_id) is (
+            SaleOriginClassification.GOVERNANCE_REQUIRED
+        )
+        with pytest.raises(PersistenceStateError):
+            require_governed_sale_origin(uow, scope, document_id, TENANT, UNIT, KEY, pack)
+    assert len(calls) == 1
+
+
+def test_historical_bridge_marker_is_not_a_governance_exemption(sales_setup):
+    db, scope, body, _policies, calls, _root = sales_setup
+    prepared = _post(_client(db), body)
+    assert prepared.status_code == 200, prepared.text
+    with db() as uow:
+        assert classify_sale_origin(uow, scope, prepared.json()["document_id"]) is (
+            SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED
+        )
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+def test_current_review_gate_does_not_rewrite_historical_origin(sales_setup, kind):
+    from test_governed_sales_http import admin
+
+    db, scope, _web, request, document_id, key, pack, calls = _approved_sale(sales_setup, kind)
+    host = HostScope(HostNamespace(scope.host_namespace), TENANT, UNIT)
+
+    def clock():
+        return datetime.now(UTC)
+
+    with db() as uow:
+        original = uow.commercial.configuration_command_record(scope, key)
+        historical = require_governed_sale_origin(
+            uow, scope, document_id, TENANT, UNIT, KEY, pack,
+        )
+        checked = require_current_governed_sale_review(
+            uow, scope, document_id, host, KEY, pack, clock,
+        )
+        assert checked.tzinfo is not None
+        assert uow.commercial.configuration_command_record(scope, key) == original
+    reviewer = human_client(create_fixture_app(db), PortalRole.ACCOUNTANT)
+    revoked = admin(reviewer, "change", command(
+        "review", request["review"]["external_id"], None,
+        action="revoke", expected=request["review"]["version"],
+    ), key="revoke-before-new-claim")
+    assert revoked.status_code == 200, revoked.text
+    with db() as uow:
+        with pytest.raises(PersistenceConflictError):
+            require_current_governed_sale_review(
+                uow, scope, document_id, host, KEY, pack, clock,
+            )
+        assert require_governed_sale_origin(
+            uow, scope, document_id, TENANT, UNIT, KEY, pack,
+        ) == historical
+        assert uow.commercial.configuration_command_record(scope, key) == original
     assert len(calls) == 1
