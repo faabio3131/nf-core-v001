@@ -49,6 +49,7 @@ dev = [
   "httpx2>=2.16.2,<3",
   "pytest>=8.0,<9",
   "pytest-cov>=5.0,<7",
+  "jsonschema>=4.18,<5",
   "pypdf>=5.9,<7",
   "ruff>=0.6,<1",
   "mypy>=1.11,<2",
@@ -65,6 +66,7 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
+"kordena_fiscal.runtime" = ["official/*.tsv", "official/*.json"]
 "kordena_fiscal.tax" = ["official/*.json"]
 "kordena_fiscal.cognitive.knowledge" = ["official/*.json"]
 "kordena_fiscal.xml" = ["official/PL_010g_v1.03/*.xsd", "official/PL_010g_v1.03/manifest.json", "official/MG_LIFECYCLE_20261105/manifest.json", "official/MG_LIFECYCLE_20261105/nfe/*.xsd", "official/MG_LIFECYCLE_20261105/event/*.xsd", "official/ABRASF_203/*.xsd", "official/WEBISS_EXTREMA_RTC_2026/*.xsd", "official/WEBISS_EXTREMA_RTC_2026/*.gz", "official/WEBISS_EXTREMA_RTC_2026/manifest.json", "official/NFSE_NACIONAL_*/*.xsd", "official/NFSE_NACIONAL_*/manifest.json", "official/SANTANA_SIMPLISS_2026/*.xsd", "official/NFSE_PAULISTANA_02_7/*.xsd"]

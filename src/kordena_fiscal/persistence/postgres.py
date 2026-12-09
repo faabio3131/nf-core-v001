@@ -28,7 +28,13 @@ from psycopg_pool import ConnectionPool
 
 from kordena_fiscal.contingency import FiscalOutboxEnqueueResult, FiscalOutboxEntry
 from kordena_fiscal.control_plane.models import ControlPlaneAuditAction, ControlPlaneAuditEvent
-from kordena_fiscal.domain import ExecutionScope, FiscalValidationError
+from kordena_fiscal.domain import (
+    BrazilianJurisdiction,
+    ExecutionScope,
+    FiscalDocumentKind,
+    FiscalValidationError,
+    HostScope,
+)
 from kordena_fiscal.events import FiscalInboxEntry, FiscalInboxReceiveResult
 from kordena_fiscal.issuance.nfe_nfse import NfseCanonicalDocument
 from kordena_fiscal.lifecycle import IdempotencyKey, IdempotencyReservation
@@ -422,6 +428,89 @@ class PostgresFiscalUnitOfWork:
     @property
     def secret_bindings(self) -> SqliteSecretBindingStore:
         return self._require(self._secret_bindings, "secret_bindings")
+
+    def lock_service_preparation_authority(
+        self, scope: ExecutionScope, host: HostScope, module_id: str | None,
+    ) -> None:
+        # Lock actual authoritative rows, not an advisory key that writers
+        # might bypass. Profile succession updates the current row; catalog
+        # review heads are locked separately by the registry's existing CAS.
+        raw = self._raw_connection
+        if raw is None or self._committed:
+            raise PersistenceStateError("service preparation requires an active transaction")
+        for query, args in (
+            (
+                "SELECT tenant_id FROM fm_control_plane_organizations "
+                "WHERE tenant_id = %s FOR SHARE",
+                (scope.tenant_id,),
+            ),
+            (
+                "SELECT unit_id FROM fm_control_plane_units "
+                "WHERE tenant_id = %s AND unit_id = %s FOR SHARE",
+                (scope.tenant_id, scope.unit_id),
+            ),
+            (
+                "SELECT binding_id FROM fm_fiscal_bindings "
+                "WHERE host_namespace = %s AND external_tenant_id = %s "
+                "AND external_unit_id = %s FOR SHARE",
+                (host.namespace.value, host.tenant_id, host.unit_id),
+            ),
+            (
+                "SELECT profile_id FROM fm_control_plane_fiscal_profiles "
+                "WHERE host_namespace = %s AND tenant_id = %s AND unit_id = %s "
+                "AND environment = %s ORDER BY profile_id, version FOR SHARE",
+                (host.namespace.value, scope.tenant_id, scope.unit_id, scope.environment.value),
+            ),
+            (
+                "SELECT module_id FROM fm_commercial_unit_modules "
+                "WHERE tenant_id = %s AND unit_id = %s AND environment = %s "
+                "AND module_id = %s FOR SHARE",
+                (scope.tenant_id, scope.unit_id, scope.environment.value, module_id),
+            ),
+        ):
+            if module_id is None and query.startswith("SELECT module_id "):
+                continue
+            if not raw.execute(query, args).fetchall():
+                raise PersistenceStateError("scoped service preparation authority unavailable")
+
+    def lock_configuration_command(self, scope: ExecutionScope, command_key: str) -> None:
+        raw = self._raw_connection
+        if raw is None or self._committed:
+            raise PersistenceStateError("configuration lock requires an active transaction")
+        row = raw.execute(
+            "SELECT command_key FROM fm_configuration_commands "
+            "WHERE tenant_id = %s AND unit_id = %s AND environment = %s "
+            "AND command_key = %s FOR UPDATE",
+            (scope.tenant_id, scope.unit_id, scope.environment.value, command_key),
+        ).fetchone()
+        if row is None:
+            raise PersistenceStateError("historical configuration command unavailable")
+
+    def lock_provider_binding(
+        self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
+        jurisdiction: BrazilianJurisdiction, operation: str,
+    ) -> None:
+        raw = self._raw_connection
+        if raw is None or self._committed:
+            raise PersistenceStateError("provider binding requires an active transaction")
+        row = raw.execute(
+            "SELECT binding_id FROM fm_commercial_provider_bindings "
+            "WHERE tenant_id = %s AND unit_id = %s AND environment = %s "
+            "AND document_kind = %s AND state_code = %s "
+            "AND municipality_ibge_code = %s AND operation = %s FOR SHARE",
+            (
+                scope.tenant_id, scope.unit_id, scope.environment.value,
+                document_kind.value, jurisdiction.state_code,
+                jurisdiction.municipality_ibge_code or "", operation,
+            ),
+        ).fetchone()
+        if row is None:
+            raise PersistenceStateError("exact fiscal provider binding unavailable")
+
+    def lock_service_preparation_provider(
+        self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
+    ) -> None:
+        self.lock_provider_binding(scope, FiscalDocumentKind.NFSE, jurisdiction, "authorize")
 
     def commit(self) -> None:
         if self._raw_connection is None:

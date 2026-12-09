@@ -10,6 +10,10 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from kordena_fiscal.application.sale_dispatch_route import (
+    SP_NFE_HOMOLOGATION_PROVIDER_ID,
+    expected_xml_sale_provider,
+)
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import RetentionPolicyMetadata
 from kordena_fiscal.compliance.nfse_preaudit import (
@@ -87,6 +91,7 @@ from kordena_fiscal.operations import (
     InutilizationRequest,
     InutilizationResult,
 )
+from kordena_fiscal.persistence.ports import PersistenceStateError
 from kordena_fiscal.runtime.national_event_handlers import build_national_event_handlers
 from kordena_fiscal.runtime.santana_event_handlers import build_santana_event_handlers
 from kordena_fiscal.vault import EphemeralCertificateMaterial
@@ -511,8 +516,13 @@ def build_runtime_fiscal_handler_factory(
                 scope=scope, issuer_cnpj=cnpj
             )
         )
+    sp_nfe_provider = SP_NFE_HOMOLOGATION_PROVIDER_ID
     authorization = FiscalGatewayClient(
-        selected_authorization or UnprovisionedFiscalGateway()
+        selected_authorization or UnprovisionedFiscalGateway(),
+        provider_id=(
+            sp_nfe_provider if authorization_gateway is None and certificate_vault is not None
+            else None
+        ),
     )
     # National NFS-e requires an approved, trusted DPS preparation and XMLDSig
     # port; never derive its contents from browser payloads or send unsigned XML.
@@ -686,6 +696,10 @@ def build_runtime_fiscal_handler_factory(
                     selected_guarulhos_ports.attach(application),
             }
         gateway = selected_operations or UnprovisionedFiscalGateway()
+        bound_queries: dict[str, FiscalOperationsClient] = {}
+        bound_authorizations: dict[str, FiscalGatewayClient] = {}
+        if authorization.provider_id is not None:
+            bound_authorizations[authorization.provider_id] = authorization
         if operations_gateway is None and certificate_vault is not None:
             vault = certificate_vault
 
@@ -694,21 +708,30 @@ def build_runtime_fiscal_handler_factory(
             ) -> EphemeralCertificateMaterial:
                 return vault.resolve(scope=scope, issuer_cnpj=cnpj)
 
+            mg_query = SefazHomologationOperationsGateway(
+                resolve_certificate=resolve_mg_certificate,
+                target=HomologationAuthorizationTarget.MG_NFE,
+            )
+            mg_nfce_query = SefazHomologationOperationsGateway(
+                resolve_certificate=resolve_mg_certificate,
+                target=HomologationAuthorizationTarget.MG_NFCE,
+            )
+            sp_nfce_query = SefazHomologationOperationsGateway(
+                resolve_certificate=resolve_mg_certificate,
+                target=HomologationAuthorizationTarget.SP_NFCE,
+            )
+            bound_queries = {
+                provider: FiscalOperationsClient(adapter, provider_id=provider)
+                for provider, adapter in (
+                    (sp_nfe_provider, gateway),
+                    (MG_NFE_HOMOLOGATION_PROVIDER_ID, mg_query),
+                    (MG_NFCE_HOMOLOGATION_PROVIDER_ID, mg_nfce_query),
+                    (SP_NFCE_HOMOLOGATION_PROVIDER_ID, sp_nfce_query),
+                )
+            }
             gateway = _GovernedMgQueryGateway(
-                legacy=gateway,
-                mg=SefazHomologationOperationsGateway(
-                    resolve_certificate=resolve_mg_certificate,
-                    target=HomologationAuthorizationTarget.MG_NFE,
-                ),
-                mg_nfce=SefazHomologationOperationsGateway(
-                    resolve_certificate=resolve_mg_certificate,
-                    target=HomologationAuthorizationTarget.MG_NFCE,
-                ),
-                sp_nfce=SefazHomologationOperationsGateway(
-                    resolve_certificate=resolve_mg_certificate,
-                    target=HomologationAuthorizationTarget.SP_NFCE,
-                ),
-                application=application,
+                legacy=gateway, mg=mg_query, mg_nfce=mg_nfce_query,
+                sp_nfce=sp_nfce_query, application=application,
             )
         selector: PreparedXmlGatewaySelector | None = None
         if authorization_gateway is None and certificate_vault is not None:
@@ -721,13 +744,18 @@ def build_runtime_fiscal_handler_factory(
 
             mg_authorization = FiscalGatewayClient(build_mg_nfe_homologation_gateway(
                 resolve_certificate=resolve_authorization_certificate,
-            ))
+            ), provider_id=MG_NFE_HOMOLOGATION_PROVIDER_ID)
             mg_nfce_authorization = FiscalGatewayClient(build_mg_nfce_homologation_gateway(
                 resolve_certificate=resolve_authorization_certificate,
-            ))
+            ), provider_id=MG_NFCE_HOMOLOGATION_PROVIDER_ID)
             sp_nfce_authorization = FiscalGatewayClient(build_sp_nfce_homologation_gateway(
                 resolve_certificate=resolve_authorization_certificate,
-            ))
+            ), provider_id=SP_NFCE_HOMOLOGATION_PROVIDER_ID)
+            bound_authorizations.update({
+                MG_NFE_HOMOLOGATION_PROVIDER_ID: mg_authorization,
+                MG_NFCE_HOMOLOGATION_PROVIDER_ID: mg_nfce_authorization,
+                SP_NFCE_HOMOLOGATION_PROVIDER_ID: sp_nfce_authorization,
+            })
 
             def select_xml_gateway(request: AuthorizationRequest) -> FiscalGatewayClient:
                 if request.access_key.value[:2] == "35" and request.access_key.model.value == 65:
@@ -833,15 +861,48 @@ def build_runtime_fiscal_handler_factory(
             if extrema_adapter is not None or municipal_query or national_query is not None:
                 # Never re-submit a national DPS or municipal RPS on an uncertain return.
                 nfse_query_client = NfseQueryClient(router)
+        def require_xml_target(request: AuthorizationRequest, provider_id: str) -> None:
+            # Match the configured adapter to the original access key. No
+            # provider discovery, network access or current-binding lookup.
+            state = {"35": "SP", "31": "MG"}.get(request.access_key.value[:2])
+            kind = {55: FiscalDocumentKind.NFE, 65: FiscalDocumentKind.NFCE}.get(
+                request.access_key.model.value,
+            )
+            if (
+                state is None or kind is None
+                or expected_xml_sale_provider(state, kind) != provider_id
+            ):
+                raise PersistenceStateError("XML provider differs from original fiscal target")
+
+        def select_sale_provider(
+            request: AuthorizationRequest, provider_id: str,
+        ) -> FiscalGatewayClient:
+            require_xml_target(request, provider_id)
+            selected = bound_authorizations.get(provider_id)
+            if selected is None:
+                raise PersistenceStateError("Bound XML authorization adapter unavailable")
+            return selected
+
+        def select_sale_query(
+            request: AuthorizationRequest, provider_id: str,
+        ) -> FiscalOperationsClient:
+            require_xml_target(request, provider_id)
+            selected = bound_queries.get(provider_id)
+            if selected is None:
+                raise PersistenceStateError("Historical XML query adapter unavailable")
+            return selected
+
         handlers = build_provider_operation_handlers(
             FiscalOperationsClient(gateway),
             application=application,
             prepared_xml_gateway=authorization,
             select_xml_gateway=selector,
+            select_sale_provider=select_sale_provider,
+            select_sale_query=select_sale_query,
+            raw_sale_issue_enabled=sales_preparation_enabled and sales_governance_key is None,
             prepared_nfse_gateway=selected_nfse,
             prepared_nfse_query_client=nfse_query_client,
             archive_retention=retention,
-            sales_governance_key=sales_governance_key,
         )
         if sales_governance_key is not None:
             from .governed_sales_bridge import build_governed_handlers

@@ -31,5 +31,17 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
     reuseExistingServer: false,
     timeout: 30_000,
+  }, {
+    command: "NFCORE_E2E_SCENARIOS=1 NFCORE_E2E_SCENARIOS_BLING=1 NFCORE_E2E_PORT=4177 python tests/e2e/fiscal_http_server.py",
+    url: "https://127.0.0.1:4177/__test/health",
+    ignoreHTTPSErrors: true,
+    reuseExistingServer: false,
+    timeout: 30_000,
+  }, {
+    command: "NFCORE_E2E_SCENARIOS=1 NFCORE_E2E_PORT=4178 python tests/e2e/fiscal_http_server.py",
+    url: "https://127.0.0.1:4178/__test/health",
+    ignoreHTTPSErrors: true,
+    reuseExistingServer: false,
+    timeout: 30_000,
   }],
 });

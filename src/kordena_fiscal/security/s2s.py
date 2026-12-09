@@ -14,6 +14,7 @@ from enum import StrEnum
 from threading import Lock
 from typing import Protocol, runtime_checkable
 
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.domain import (
     ExecutionScope,
     FiscalEnvironment,
@@ -47,6 +48,7 @@ class WebhookSignatureError(S2SSecurityError):
 class FiscalCapability(StrEnum):
     ISSUE = "fiscal.issue"
     SALE_PREPARE = "fiscal.sale.prepare"
+    SERVICE_PREPARE = "fiscal.service.prepare"
     FISCAL_GOVERNANCE_READ = "fiscal.governance.read"
     FISCAL_GOVERNANCE_PROPOSE = "fiscal.governance.propose"
     SALE_GOVERNED_PREPARE = "fiscal.sale.governed.prepare"
@@ -243,6 +245,15 @@ class WorkloadAuthenticator:
             by_id[record.credential_id] = record
         self._by_id = by_id
 
+    def revalidate(self, caller: AuthenticatedCaller, *, now: datetime) -> None:
+        # Recheck the same immutable verifier authority used at ingress.
+        if not isinstance(caller, AuthenticatedCaller):
+            raise WorkloadAuthenticationError("authenticated workload required")
+        record = self._by_id.get(caller.credential_id)
+        if record is None or record.caller != caller.identity:
+            raise WorkloadAuthenticationError("workload authority has changed")
+        record.assert_usable(now)
+
     def authenticate(
         self,
         *,
@@ -406,6 +417,7 @@ class S2SAuthorizer:
         bindings: FiscalExecutionScopeResolver,
         audit_sink: SecurityAuditSink,
         rate_limiter: FixedWindowRateLimiter | None = None,
+        pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
     ) -> None:
         if not isinstance(bindings, FiscalExecutionScopeResolver):
             raise FiscalValidationError(
@@ -414,6 +426,7 @@ class S2SAuthorizer:
         self._bindings = bindings
         self._audit_sink = audit_sink
         self._rate_limiter = rate_limiter
+        self._pack_registry = pack_registry
 
     def authorize(
         self,
@@ -447,29 +460,34 @@ class S2SAuthorizer:
         if capability not in identity.capabilities:
             self._deny(caller, host_scope, capability, correlation, now, "capability_denied")
             raise WorkloadAuthorizationError("caller does not have the required capability")
-        # The new sales preparation capability is never inherited from ISSUE,
-        # a wildcard grant, another product, or a production environment.
+        # Preparation extensions require their own capability, registered pack,
+        # exact scope grant and homologation. They are not inherited from ISSUE.
         if capability in {
+            FiscalCapability.SERVICE_PREPARE,
             FiscalCapability.SALE_PREPARE,
             FiscalCapability.FISCAL_GOVERNANCE_READ,
             FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
             FiscalCapability.SALE_GOVERNED_PREPARE,
-        } or (
-            host_scope.namespace.value == "fm.vendedor-ia"
-            and capability in {FiscalCapability.ISSUE, FiscalCapability.RECONCILE}
+        } and (
+            not self._pack_registry.host_allows_extension(host_scope.namespace.value, capability)
+            or environment is not FiscalEnvironment.HOMOLOGATION
+            or not any(
+                grant.tenant_id == host_scope.tenant_id and grant.unit_id == host_scope.unit_id
+                for grant in identity.scope_grants
+            )
         ):
-            if (
-                host_scope.namespace.value != "fm.vendedor-ia"
-                or environment is not FiscalEnvironment.HOMOLOGATION
-                or not any(
-                    grant.tenant_id == host_scope.tenant_id and grant.unit_id == host_scope.unit_id
-                    for grant in identity.scope_grants
-                )
-            ):
+            if capability is FiscalCapability.SERVICE_PREPARE:
                 self._deny(
-                    caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied",
+                    caller, host_scope, capability, correlation, now,
+                    "service_prepare_scope_denied",
                 )
-                raise WorkloadAuthorizationError("exact homologation sales scope is required")
+                raise WorkloadAuthorizationError(
+                    "exact homologation service preparation scope is required"
+                )
+            self._deny(
+                caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied",
+            )
+            raise WorkloadAuthorizationError("exact homologation sales scope is required")
         if not any(grant.allows(host_scope) for grant in identity.scope_grants):
             self._deny(caller, host_scope, capability, correlation, now, "scope_denied")
             raise WorkloadAuthorizationError("caller is not authorized for host tenant/unit")

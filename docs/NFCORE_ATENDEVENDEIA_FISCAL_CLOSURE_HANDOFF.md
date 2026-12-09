@@ -1,3 +1,50 @@
+# CURRENT — 09/12/2026 — UIR-001 1E, reconciliação seletiva final da #641
+
+**Base de engenharia:** main `2212f820b9f5b5247dff1fd846b2482a39391a65`, #664 integrada, árvore `d7d800fea2beb917907230e867013e0e26151678`, CI pós-merge [#3919](https://github.com/faabio3131/nf-core-v001/actions/runs/48293498531) SUCCESS (8.124 Python, 1 skip, 127 Playwright, 31 frontend, 3 SDK; governança #3323 e Contabo #378 SUCCESS). HEAD histórico da #641 `30273674480cde9b6af6a04b08ca5a63f03fdad8` preservado como pai da nova candidata, sem force push, sem merge amplo do código legado. #639 protegida; production `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff` intacta. Nenhum parecer Gemini R2 fictício: auditoria independente consolidada ao final da V1.
+
+## Current → Target / escopo congelado
+Concluir reconciliação de 1E, não recriar o preparo de serviço nem reverter a arquitetura aprovada. A candidata histórica adicionava NFS-e ao contrato de venda e acoplava o ciclo de vida ao namespace. A main já contém o caminho neutro de serviço (#665–#669), origem de serviço e recuperação (#670), origem histórica de NF-e/NFC-e, provider pinado e recuperação legada (#671). O único delta funcional selecionado da #641 é a classificação da falha de schema determinística do gateway SEFIN como `NfsePreDispatchError`, antes do A1, assinatura ou I/O. Se a release mudar entre preview e claim, o serviço existente já finaliza localmente como rejeitado; não deve ficar preso em TRANSMITTING aguardando consulta de algo que não foi enviado. Preservar validações de perfil, autoridade, confiança, política, grant, readiness e o comportamento incerto após início de envio.
+
+## Mapa de reconciliação dos 16 caminhos históricos
+
+| Caminho #641 | Tratamento sobre a main certificada |
+|---|---|
+| contracts/v1/extensions/sales-governance.schema.json | SUPERSEDED: manter venda NF-e/NFC-e. Serviço tem contrato neutro em contracts/v2/schemas/service-preparation.schema.json; não alterar contrato legado. |
+| docs/NFCORE_ATENDEVENDEIA_FISCAL_CLOSURE_HANDOFF.md | PRESERVED: histórico integral abaixo; atualizar este handoff como autoridade de continuidade da #641. |
+| src/kordena_fiscal/application/service.py | ABSORBED: UoW/guardas #667/#670/#671, reserva e ciclo de vida existentes; não portar callback incompatível. |
+| src/kordena_fiscal/gateway/nfse_nacional_homologation.py | SELECTED: envolver exclusivamente validate_sefin_dps_input em FiscalValidationError -> NfsePreDispatchError, mantendo tipos específicos dos demais guards. |
+| src/kordena_fiscal/runtime/canonical_fiscal_composition.py | ABSORBED: composição canônica e chave de registro existentes; nenhuma nova chave ou composição paralela. |
+| src/kordena_fiscal/runtime/fiscal_runtime.py | SUPERSEDED: envelopes internos tipados, admissões/grants/ações/readiness genéricos #665/#668/#670/#671; vedado despacho por namespace. |
+| src/kordena_fiscal/runtime/governed_nfse_preparation.py | SUPERSEDED: nfse_preparation_core.py, governed_service_nfse.py, atomic_service_preparation.py e service_preparation_handler.py; não criar módulo legado. |
+| src/kordena_fiscal/runtime/governed_sale_origin.py | ABSORBED: implementação neutra #671, prova pinada/HMAC e identidade histórica; legado/raw com limites documentados. |
+| src/kordena_fiscal/runtime/governed_sale_review.py | SUPERSEDED: classificação de serviço na venda preservada; revisão reutilizável no núcleo neutro. |
+| src/kordena_fiscal/runtime/governed_sales_bridge.py | SUPERSEDED: preparação de venda governada mantida; nenhuma flag específica de NFS-e em sales. |
+| src/kordena_fiscal/runtime/provider_issuance_handler.py | ABSORBED: guardas genéricos e recuperação independente #670/#671; nenhuma autoridade fornecida pelo corpo. |
+| src/kordena_fiscal/runtime/provider_operation_wiring.py | ABSORBED: handlers e seletores atuais, sem chave específica de consumidor. |
+| src/kordena_fiscal/security/s2s.py | SUPERSEDED: identidade/grant/binding/pack e ação exatos, neutros ao consumidor. |
+| tests/runtime/test_governed_sales_http.py | SUPERSEDED no opt-in NFS-e de vendas; manter test_service_review_policy_and_no_nfse_preparation e provas da venda. Ciclo de vida/revogação/replay #670/#671 cobrem os cenários relevantes; não copiar testes que exigem autorização vetada. |
+| tests/runtime/test_p2_nfse_production_gate.py | ABSORBED: clock controlado e matriz builder/gateway já em main. SELECTED: dois testes de recusa local com estado persistido antes/depois do claim; nenhuma asserção existente alterada. |
+| tests/web/test_native_nfse_preparation_http.py | ABSORBED: cenário Salto/Louveira já tem relógio fixo (JourneyDateTime, emissão 01/12 e prazo 16/01); preservar a prova e a janela legal. |
+
+## Evidência de cobertura no código-base e novos gates
+- `tests/runtime/test_uir_1c2b3_atomic_service_preparation.py`: reserva, conflito intermodelo, concorrência, rollback e replay SQLite/PG.
+- `tests/runtime/test_uir_1c2b4_service_bridge_http.py` e `test_uir_1c2b5_pack_journeys.py`, `test_uir_1c2b5_service_closure.py`: fluxo HTTP autenticado, revisão reutilizável, tomadores múltiplos, quinto consumidor, cinco famílias, pack SALES/Kordena negados para serviço, matriz default fail-closed e emissão independente simulada.
+- `tests/runtime/test_uir_1e_service_lifecycle.py`, `test_uir_1e_service_lifecycle_r2.py`, `test_uir_1e_governed_sale_origin.py`: origem, integridade, grants, revogação, provider, concorrência, resultado incerto, consulta independente e não retransmissão; preservar integralmente.
+- `tests/contracts/test_v2_runtime_conformance.py`, `tests/product/test_service_preparation_sdk.py`, `sdks/typescript/tests/service-preparation.test.mjs`: contrato/SDK interno. CI #3919 certifica a base; nova candidata exige sua própria CI.
+- Novas regressões em `test_p2_nfse_production_gate.py`: simular seleção datada antes do claim e após claim; usar SQLite real, request/grant sintéticos e selector real em data controlada. Antes: NfsePreDispatchError e READY_TO_TRANSMIT/RESERVED preservados. Depois: REJECTED durável, recovery_required falso, replay terminal, zero chamadas A1 e SEFIN. Não alterar asserções existentes; gates Ruff/Mypy, SQLite/PostgreSQL cumulativos, SDK, E2E e CI integral no novo HEAD ainda pendentes. Sem execução local integral comprovada.
+
+## Contrato de entrega e limite de escopo
+O contrato atual é `contracts/v2/manifest.json` (major 2, URLs /v1). Para consumidor com serviço declarado: POST /v1/services/preparations, `nfcore.service-preparation/v1`, use_case_id, fatos da operação, tomador inline, service_ref e review_ref aprovados; exemplo oficial do repo `contracts/v2/examples/prepareServiceSource.request.json`. SDK interno Python prepare_service, TypeScript prepareService. Depois, POST /v1/issuances com document_id e ação ISSUE independente; POST /v1/reconciliations para consulta de incerteza com ação RECONCILE independente. Nenhum payload contém autoridade/tenant fiscal/provider/segredo; identidade, cabeçalhos e chave de idempotência são validados no servidor. Preservar corpos legados rejeitados e as regras do contrato v2.
+
+**DECISÃO APROVADA vigente (ADR-UIR-002, #649, seção 5/8):** SALES mantém SALE NF-e/NFC-e, não declara fiscal.service.prepare ou caso de serviço; o contrato antigo continua classificação-only para NFS-e. A implementação genérica de NFS-e foi provada sinteticamente para os packs autorizados e não representa autorização operacional do AtendeVendeIA. Novo caso de serviço SALES requer decisão N2 explícita e declaração própria, sem ressuscitar a #641 histórica ou inventar prontidão. A matriz real permanece vazia. Entrega deste bloco é reconciliação arquitetural e regressão do motor; não declarar integração NFS-e do consumidor, onboarding, staging autenticado real, homologação externa ou produção. Registrar eventual extensão SALES como escopo de decisão separado na issue existente #447, não criar PR paralela. Nenhum repositório consumidor, Command, pack, SDK ou contrato externo alterado nesta candidata.
+
+## Aceite sequencial
+Diff exclusivamente gateway, testes aditivos e documentação; base #664 certificada; preservar histórico, não alterar migrations, flags, catálogos, credenciais ou código concorrente. CI integral, governança, T2 efetiva, autorização específica e pós-merge verde. Revisão técnica de engenharia, auditoria final adversarial (Claude Code preferencial). Somente depois encerrar #641/1E no escopo reconciliado e retomar #639/T21. Não declarar conclusão da V1 ou comercialização por associação.
+
+---
+
+## HISTÓRICO INTEGRAL — candidata original de 02/12/2026
+
 # NFCore × AtendeVendeIA — continuidade do fechamento fiscal interno
 
 **02/12/2026 — em construção; sem certificação desta candidata.**

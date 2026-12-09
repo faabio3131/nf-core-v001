@@ -11,7 +11,13 @@ from pathlib import Path
 from types import TracebackType
 from typing import TypeVar
 
-from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.domain import (
+    BrazilianJurisdiction,
+    ExecutionScope,
+    FiscalDocumentKind,
+    FiscalValidationError,
+    HostScope,
+)
 
 from .bling_installation_schema import (
     BLING_INSTALLATION_NAME,
@@ -686,6 +692,52 @@ class SqliteFiscalUnitOfWork:
     @property
     def secret_bindings(self) -> SqliteSecretBindingStore:
         return self._require(self._secret_bindings, "secret_bindings")
+
+    def lock_service_preparation_authority(
+        self, scope: ExecutionScope, host: HostScope, module_id: str | None,
+    ) -> None:
+        # BEGIN IMMEDIATE at entry already serializes authority writers.
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("service preparation requires an active transaction")
+
+    def lock_configuration_command(self, scope: ExecutionScope, command_key: str) -> None:
+        # BEGIN IMMEDIATE already serializes all writers in this transaction.
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("configuration lock requires an active transaction")
+        row = self._connection.execute(
+            "SELECT command_key FROM fm_configuration_commands "
+            "WHERE tenant_id = ? AND unit_id = ? AND environment = ? AND command_key = ?",
+            (scope.tenant_id, scope.unit_id, scope.environment.value, command_key),
+        ).fetchone()
+        if row is None:
+            raise PersistenceStateError("historical configuration command unavailable")
+
+    def lock_provider_binding(
+        self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
+        jurisdiction: BrazilianJurisdiction, operation: str,
+    ) -> None:
+        # BEGIN IMMEDIATE excludes concurrent configuration writers.
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("provider binding requires an active transaction")
+        row = self._connection.execute(
+            "SELECT binding_id FROM fm_commercial_provider_bindings "
+            "WHERE tenant_id = ? AND unit_id = ? AND environment = ? "
+            "AND document_kind = ? AND state_code = ? "
+            "AND municipality_ibge_code = ? AND operation = ?",
+            (
+                scope.tenant_id, scope.unit_id, scope.environment.value,
+                document_kind.value, jurisdiction.state_code,
+                jurisdiction.municipality_ibge_code or "", operation,
+            ),
+        ).fetchone()
+        if row is None:
+            raise PersistenceStateError("exact fiscal provider binding unavailable")
+
+    def lock_service_preparation_provider(
+        self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
+    ) -> None:
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("service preparation requires an active transaction")
 
     def commit(self) -> None:
         if self._connection is None:

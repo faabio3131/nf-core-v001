@@ -208,7 +208,9 @@ class NfseNacionalHomologationGateway:
         try:
             validate_sefin_dps_input(request.document)
         except FiscalValidationError as exc:
-            # The schema guard runs before A1 access and any external request.
+            # Deterministic schema refusal: no A1 access or external I/O.
+            # If the profile changed after the durable claim, the application
+            # must close that attempt locally rather than require a query.
             raise NfsePreDispatchError(str(exc)) from None
         if self._exchange is _LIVE_EXCHANGE:
             pins = require_national_receipt_signer_pins()

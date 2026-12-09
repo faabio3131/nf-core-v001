@@ -142,11 +142,13 @@ V2=$(newcommit c2)
 unset NFCORE_SCHEMA_MIGRATION_APPROVED NFCORE_PRODUCTION_APPROVAL
 rc=$(run --check); chk "--check mostra o que mudaria e nao implanta" 'grep -q MUDARIA "$T/out" && [ "$(sed -n s/^SHA=//p "$T/root/.deployed")" = "$V1" ]'
 rc=$(run); chk "deploy ok grava o SHA novo" '[ "$rc" = 0 ] && grep -q "DEPLOY OK" "$T/out" && [ "$(sed -n s/^SHA=//p "$T/root/.deployed")" = "$V2" ]'
+chk "checkout da release legivel pelo runtime nao-root" '[ "$(stat -c %a f)" = 644 ]'
 chk "deploy ok fez backup verificado" 'grep -q "backup verificado" "$T/out"'
 chk "deploy valida schema sem DDL" 'grep -q -- "--assert-current-production" "$CTL/calls" && ! grep -q -- "--apply" "$CTL/calls"'
 
 V3=$(newcommit c3); touch "$CTL/schema-pending"
 rc=$(run); chk "schema pendente => rollback sem migration, revisao antiga fica" '[ "$rc" = 1 ] && grep -q "schema pendente/divergente" "$T/out" && [ "$(sed -n s/^SHA=//p "$T/root/.deployed")" = "$V2" ] && [ ! -f "$CTL/restored" ] && ! grep -q -- "--apply" "$CTL/calls"'
+chk "checkout de rollback legivel pelo runtime nao-root" '[ "$(stat -c %a f)" = 644 ]'
 chk "commit que falhou e marcado" '[ "$(cat "$T/root/.failed-sha")" = "$V3" ]'
 rc=$(run); chk "commit que falhou nao repete" '[ "$rc" = 0 ] && [ ! -s "$CTL/calls" ]'
 rm -f "$CTL/schema-pending" "$T/root/.failed-sha"

@@ -33,9 +33,11 @@ from kordena_fiscal.archive.danfce_pdf import (
 from kordena_fiscal.archive.danfse_pdf import render_authorized_national_danfse
 from kordena_fiscal.compliance import CapabilityReadinessService, JurisdictionCapabilityError
 from kordena_fiscal.compliance.capability_api import CapabilityReadinessError
+from kordena_fiscal.compliance.jurisdiction import JurisdictionCapabilityNotDeclaredError
 from kordena_fiscal.contingency import FiscalOutboxStatus
 from kordena_fiscal.control_plane.capability import (
     CapabilityControlContext,
+    CapabilityEnvironmentNotEnabledError,
     GovernedCapabilityReadinessService,
 )
 from kordena_fiscal.control_plane.commercial import CommercialConfigurationService
@@ -214,6 +216,7 @@ class DurableHumanPortalExecutor:
         *,
         operation_executor: PortalOperationExecutor | None = None,
         capability_readiness: CapabilityReadinessService | None = None,
+        capability_clock: Callable[[], datetime] | None = None,
         user_administration: HumanAdministrationService | None = None,
         commercial_reader: CommercialPortalReader | None = None,
         danfe_renderer: Callable[[bytes], bytes] | None = None,
@@ -235,6 +238,7 @@ class DurableHumanPortalExecutor:
             danfse_renderer if danfse_renderer is not None
             else render_authorized_national_danfse
         )
+        self._capability_clock = capability_clock or (lambda: datetime.now(UTC))
         self._capabilities = (
             GovernedCapabilityReadinessService(
                 unit_of_work_factory=unit_of_work_factory,
@@ -753,7 +757,7 @@ class DurableHumanPortalExecutor:
                             unit_id=scope.unit_id,
                             environment=scope.environment,
                             document_kind=kind,
-                            instant=datetime.now(UTC),
+                            instant=self._capability_clock(),
                         ),
                     )
                     row.update(
@@ -766,7 +770,15 @@ class DurableHumanPortalExecutor:
                             snapshot.effective_to.isoformat() if snapshot.effective_to else None
                         ),
                     )
+                except JurisdictionCapabilityNotDeclaredError:
+                    row.update(
+                        status="not_declared",
+                        code="CAPABILITY_NOT_DECLARED",
+                        readiness="CONTRACT_ONLY",
+                        actions=[],
+                    )
                 except (
+                    CapabilityEnvironmentNotEnabledError,
                     CapabilityReadinessError,
                     JurisdictionCapabilityError,
                     ControlPlaneNotFoundError,

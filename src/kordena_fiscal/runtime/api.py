@@ -169,6 +169,7 @@ class RuntimeApi:
         security_audit_sink: SecurityAuditSink | None = None,
         fiscal_operation_handlers: Mapping[str, FiscalOperationHandler] | None = None,
         fiscal_operation_handler_factory: FiscalOperationHandlerFactory | None = None,
+        service_registry_key: bytes | None = None,
         metrics: MetricsRegistry | None = None,
     ) -> None:
         self.settings = settings
@@ -212,6 +213,7 @@ class RuntimeApi:
                         security_audit_sink=security_audit_sink,
                         fiscal_operation_handlers=fiscal_operation_handlers,
                         fiscal_operation_handler_factory=fiscal_operation_handler_factory,
+                        service_registry_key=service_registry_key,
                         metrics=metrics,
                         enable_cakto_checkout=(
                             settings.commercial_checkout_provider == "cakto"
@@ -325,6 +327,18 @@ def create_runtime_app(
             barueri_runtime_ports=barueri_runtime_ports,
             jundiai_runtime_ports=jundiai_runtime_ports,
         )
+    registry_key = None
+    if (
+        os.environ.get("NFCORE_FISCAL_REGISTRY_ENABLED") == "true"
+        or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
+    ):
+        if resolved.environment.value not in {"development", "test", "staging"}:
+            raise RuntimeConfigurationError(
+                "Fiscal registry requires non-production durable runtime",
+            )
+        from .sales_governance import load_registry_key
+
+        registry_key = load_registry_key(os.environ)
     runtime_metrics = metrics or MetricsRegistry()
     runtime = RuntimeApi(
         resolved,
@@ -332,6 +346,7 @@ def create_runtime_app(
         security_audit_sink=security_audit_sink,
         fiscal_operation_handlers=fiscal_operation_handlers,
         fiscal_operation_handler_factory=fiscal_operation_handler_factory,
+        service_registry_key=registry_key,
         metrics=runtime_metrics,
     )
     runtime_logger = logger or StructuredLogger(
@@ -1174,14 +1189,8 @@ def create_runtime_app(
 
     registry_router = None
     registry_unit_enabled: Callable[[str, str], bool] | None = None
-    if (
-        os.environ.get("NFCORE_FISCAL_REGISTRY_ENABLED") == "true"
-        or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
-    ):
-        if (
-            resolved.environment.value not in {"development", "test", "staging"}
-            or runtime.database is None or composition is None
-        ):
+    if registry_key is not None:
+        if runtime.database is None or composition is None:
             raise RuntimeConfigurationError(
                 "Fiscal registry requires non-production durable runtime",
             )
@@ -1190,11 +1199,9 @@ def create_runtime_app(
             fiscal_registry_unit_enabled,
         )
 
-        from .sales_governance import load_registry_key
-
         registry_router = create_fiscal_registry_router(
             runtime.database, composition.human_identity, composition.human_mfa,
-            load_registry_key(os.environ),
+            registry_key,
         )
         registry_unit_enabled = partial(fiscal_registry_unit_enabled, runtime.database)
 

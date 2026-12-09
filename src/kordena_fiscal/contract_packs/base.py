@@ -137,8 +137,14 @@ class ProductContractPackDescriptor:
     use_cases: tuple[ProductUseCaseDescriptor, ...]
     version: str = "1"
     description: str = ""
+    bridge_extensions: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
+        if not isinstance(self.bridge_extensions, frozenset) or not all(
+            isinstance(item, str) and item and item == item.strip()
+            for item in self.bridge_extensions
+        ):
+            raise FiscalValidationError("bridge_extensions must be a frozenset of capability names")
         object.__setattr__(self, "pack_id", _token(self.pack_id, "pack_id"))
         object.__setattr__(
             self,
@@ -261,6 +267,11 @@ class ProductContractPackRegistry:
                 f"product contract pack is not registered: {normalized}"
             )
         return pack
+
+    def host_allows_extension(self, host_namespace: str | None, capability: str) -> bool:
+        """Check the exact registered namespace, without normalizing caller input."""
+        pack = self._by_host_namespace.get(host_namespace) if host_namespace is not None else None
+        return pack is not None and capability in pack.descriptor.bridge_extensions
 
     def require_for_host(self, host_namespace: str) -> ProductFiscalContractPack:
         normalized = _token(host_namespace, "host_namespace")

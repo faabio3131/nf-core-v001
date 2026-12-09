@@ -74,7 +74,6 @@ def resolve_reference(
 
 def review_material(
     reg: GovernedRegistry, snapshot_id: str, data: dict[str, Any], *, now: datetime,
-    prepare_nfse: bool = False,
 ) -> dict[str, Any]:
     """Resolve approved facts and current policy inside the fiscal transaction.
 
@@ -127,7 +126,6 @@ def review_material(
         if recipient is None:
             raise FiscalValidationError("service taker required")
         gross = Decimal(0)
-        resolved_services = []
         for line in raw_lines:
             if not isinstance(line, dict) or set(line) != {"ref", "gross_amount"}:
                 raise FiscalValidationError("invalid service review line")
@@ -158,18 +156,8 @@ def review_material(
                 or (treatment.effective_to is not None and now.date() >= treatment.effective_to)
             ):
                 raise PersistenceConflictError("service policy no longer effective")
-            resolved_services.append((service, service_policy))
         if gross != total:
             raise FiscalValidationError("service gross total differs from commercial source")
-        if prepare_nfse:
-            if len(resolved_services) != 1:
-                raise FiscalValidationError("National DPS requires one reviewed service")
-            service, service_policy = resolved_services[0]
-            return {
-                "document_kind": "nfse", "source": source, "issued_at": issued,
-                "issuer": issuer, "recipient": recipient, "service": service,
-                "policy": service_policy, "gross": gross,
-            }
         return {"document_kind": "nfse", "source": source, "classification_only": True}
 
     policy, current_pin, _raw = load_sale_policy(os.environ, reg.scope, kind)

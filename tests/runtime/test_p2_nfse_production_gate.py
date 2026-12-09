@@ -211,10 +211,104 @@ def test_production_cutover_blocks_even_with_exact_grant(
 
     monkeypatch.setattr(module, "select_national_dps_profile", select)
     sent: list = []
-    with pytest.raises(NfsePreDispatchError, match="schema cutover requires review"):
+    error = FiscalValidationError if cutover_at == "builder" else NfsePreDispatchError
+    with pytest.raises(error, match="National production schema cutover requires review"):
         _gateway(authority=_grant(), environ=_ENV, sent=sent).authorize(_prod_request())
     assert calls == [(FiscalEnvironment.PRODUCTION, "1.01")]
     assert sent == []
+
+
+@pytest.mark.parametrize("after_claim", [False, True], ids=["preview", "after-claim"])
+def test_schema_cutover_is_a_certain_local_refusal_without_a1_or_send(
+    tmp_path, monkeypatch, pre_cutover_schema_clock, after_claim,
+):
+    """A schema rollover after the preview must not strand a durable attempt."""
+    from kordena_fiscal.application.service import FiscalApplicationService
+    from kordena_fiscal.issuance import NfseGatewayClient
+    from kordena_fiscal.lifecycle import FiscalDocumentState, IssuanceAttemptStatus
+    from kordena_fiscal.persistence import SqliteFiscalDatabase
+
+    db = SqliteFiscalDatabase(tmp_path / "cutover.sqlite")
+    db.initialize()
+    app = FiscalApplicationService(db)
+    request = _prod_request()
+    doc = request.document
+    app.reserve_issuance(
+        scope=doc.scope,
+        key=request.idempotency_key,
+        request_fingerprint=request.request_fingerprint,
+        document_id=doc.document_id,
+        created_at=_NOW,
+    )
+    for state in (
+        FiscalDocumentState.VALIDATING,
+        FiscalDocumentState.READY_TO_SIGN,
+        FiscalDocumentState.SIGNING,
+        FiscalDocumentState.READY_TO_TRANSMIT,
+    ):
+        app.transition_lifecycle(
+            doc.document_id, state, occurred_at=_NOW,
+            reason="synthetic preparation", correlation_id=doc.scope.correlation_id,
+        )
+
+    calls = []
+    certificate_calls = []
+    sent = []
+
+    def select(*, environment, schema_version, effective_on):
+        with db() as uow:
+            state = uow.lifecycle.get(doc.document_id).state
+        calls.append(state)
+        day = (
+            PRODUCTION_REVIEW_FROM - timedelta(days=1)
+            if after_claim and state is FiscalDocumentState.READY_TO_TRANSMIT
+            else PRODUCTION_REVIEW_FROM
+        )
+        return _schema_selector_on(day)(
+            environment=environment, schema_version=schema_version, effective_on=effective_on,
+        )
+
+    def certificate(_scope, _cnpj):
+        certificate_calls.append(True)
+        raise AssertionError("schema refusal must precede certificate access")
+
+    monkeypatch.setattr(nfse_dps_builder, "select_national_dps_profile", select)
+    gateway = NfseGatewayClient(NfseNacionalHomologationGateway(
+        resolve_certificate=certificate,
+        build_signed_dps=build_sefin_signed_dps,
+        exchange=_exchange_factory(sent),
+        production_authority=_grant(), environ=_ENV,
+    ))
+
+    def dispatch(application):
+        return application.authorize_prepared_document(
+            document_id=doc.document_id, request=request, gateway=gateway, occurred_at=_NOW,
+        )
+
+    if after_claim:
+        outcome = dispatch(app)
+        assert outcome.lifecycle.state is FiscalDocumentState.REJECTED
+        assert outcome.attempt.status is IssuanceAttemptStatus.REJECTED
+        assert not outcome.recovery_required and not outcome.replay
+        replay = dispatch(FiscalApplicationService(SqliteFiscalDatabase(db.path)))
+        assert replay.replay and not replay.recovery_required
+        assert replay.lifecycle.state is FiscalDocumentState.REJECTED
+        assert replay.attempt.status is IssuanceAttemptStatus.REJECTED
+        assert calls == [
+            FiscalDocumentState.READY_TO_TRANSMIT, FiscalDocumentState.TRANSMITTING,
+        ]
+    else:
+        with pytest.raises(NfsePreDispatchError, match="schema cutover requires review"):
+            dispatch(app)
+        with db() as uow:
+            assert uow.lifecycle.get(doc.document_id).state is FiscalDocumentState.READY_TO_TRANSMIT
+            assert (
+                uow.idempotency.attempts(request.idempotency_key)[-1].status
+                is IssuanceAttemptStatus.RESERVED
+            )
+        assert calls == [FiscalDocumentState.READY_TO_TRANSMIT]
+    assert not certificate_calls
+    assert not sent
 
 
 def test_scope_type_is_unchanged():

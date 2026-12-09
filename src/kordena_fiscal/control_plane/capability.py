@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -17,7 +18,7 @@ from kordena_fiscal.domain import (
     FiscalValidationError,
     HostNamespace,
 )
-from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 
 from .models import AdminPrincipal, ControlPlanePermission
 from .service import ControlPlaneAuthorizationError, ControlPlaneNotFoundError
@@ -57,6 +58,55 @@ class CapabilityControlContext:
             raise FiscalValidationError("document_kind must be FiscalDocumentKind")
         if self.instant.tzinfo is None or self.instant.utcoffset() is None:
             raise FiscalValidationError("instant must be timezone-aware")
+
+
+class CapabilityUnitNotFoundError(ControlPlaneNotFoundError):
+    """The authorized fiscal account or unit is not onboarded."""
+
+
+class CapabilityProfileNotFoundError(ControlPlaneNotFoundError):
+    """No effective fiscal profile for the authorized partition."""
+
+
+class CapabilityEnvironmentNotEnabledError(ControlPlaneAuthorizationError):
+    """The fiscal unit does not enable the requested environment."""
+
+
+def resolve_capability_jurisdiction(
+    unit_of_work_factory: FiscalUnitOfWorkFactory,
+    *,
+    context: CapabilityControlContext,
+    unit_of_work: FiscalUnitOfWork | None = None,
+) -> BrazilianJurisdiction:
+    """Resolve durable jurisdiction for a context already authorized at ingress."""
+    if not isinstance(context, CapabilityControlContext):
+        raise FiscalValidationError("context must be CapabilityControlContext")
+    with (nullcontext(unit_of_work) if unit_of_work is not None else unit_of_work_factory()) as uow:
+        if uow.control_plane.get_organization(context.tenant_id) is None:
+            raise CapabilityUnitNotFoundError(
+                f"organization is not onboarded: {context.tenant_id}"
+            )
+        unit = uow.control_plane.get_unit(context.tenant_id, context.unit_id)
+        if unit is None:
+            raise CapabilityUnitNotFoundError(
+                f"unit is not onboarded: {context.tenant_id}/{context.unit_id}"
+            )
+        if context.environment not in unit.enabled_environments:
+            raise CapabilityEnvironmentNotEnabledError(
+                "capability environment is not enabled for the target unit"
+            )
+        profile = uow.control_plane.resolve_profile(
+            host_namespace=context.host_namespace,
+            tenant_id=context.tenant_id,
+            unit_id=context.unit_id,
+            environment=context.environment,
+            instant=context.instant,
+        )
+    if profile is None:
+        raise CapabilityProfileNotFoundError(
+            "no effective fiscal profile exists for the capability context"
+        )
+    return profile.address.jurisdiction
 
 
 class GovernedCapabilityReadinessService:
@@ -129,29 +179,4 @@ class GovernedCapabilityReadinessService:
                 f"actor cannot access tenant: {context.tenant_id}"
             )
 
-        with self._unit_of_work_factory() as uow:
-            if uow.control_plane.get_organization(context.tenant_id) is None:
-                raise ControlPlaneNotFoundError(
-                    f"organization is not onboarded: {context.tenant_id}"
-                )
-            unit = uow.control_plane.get_unit(context.tenant_id, context.unit_id)
-            if unit is None:
-                raise ControlPlaneNotFoundError(
-                    f"unit is not onboarded: {context.tenant_id}/{context.unit_id}"
-                )
-            if context.environment not in unit.enabled_environments:
-                raise ControlPlaneAuthorizationError(
-                    "capability environment is not enabled for the target unit"
-                )
-            profile = uow.control_plane.resolve_profile(
-                host_namespace=context.host_namespace,
-                tenant_id=context.tenant_id,
-                unit_id=context.unit_id,
-                environment=context.environment,
-                instant=context.instant,
-            )
-        if profile is None:
-            raise ControlPlaneNotFoundError(
-                "no effective fiscal profile exists for the capability context"
-            )
-        return profile.address.jurisdiction
+        return resolve_capability_jurisdiction(self._unit_of_work_factory, context=context)

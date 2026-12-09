@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -25,6 +26,7 @@ from kordena_fiscal.domain import (
     FiscalValidationError,
 )
 from kordena_fiscal.persistence.ports import (
+    FiscalUnitOfWork,
     FiscalUnitOfWorkFactory,
     PersistenceConflictError,
 )
@@ -264,6 +266,7 @@ class DurableProviderBindingResolver:
         document_kind: FiscalDocumentKind,
         jurisdiction: BrazilianJurisdiction,
         operation: str,
+        unit_of_work: FiscalUnitOfWork | None = None,
     ) -> str:
         if scope.host_namespace is None:
             raise FiscalValidationError("provider binding resolution requires host_namespace")
@@ -271,7 +274,10 @@ class DurableProviderBindingResolver:
             configured_operation = ConfiguredFiscalOperation(operation)
         except ValueError as exc:
             raise FiscalValidationError("unsupported configured provider operation") from exc
-        with self._unit_of_work_factory() as uow:
+        context = (
+            nullcontext(unit_of_work) if unit_of_work is not None else self._unit_of_work_factory()
+        )
+        with context as uow:
             binding = uow.commercial.resolve_provider_binding(
                 tenant_id=scope.tenant_id,
                 unit_id=scope.unit_id,

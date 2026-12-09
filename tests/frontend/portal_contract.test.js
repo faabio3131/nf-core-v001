@@ -138,7 +138,7 @@ test("billing plans and usage remain read-only canonical projections", () => {
   assert.match(script, /billing.*Cobrança/);
   assert.match(script, /plans.*Planos/);
   assert.match(script, /autoridades comerciais canônicas do NFCore/);
-  assert.match(script, /Gateways externos permanecem adaptadores/);
+  assert.match(script, /Provedores externos permanecem adaptadores e não definem assinatura, plano, direitos de acesso ou uso/);
   assert.doesNotMatch(script, /updateSubscription|setBillingStatus|recordUsage/);
 });
 
@@ -348,4 +348,21 @@ test("RTC-02 federal regime is explicitly selected and submitted through the sco
   assert.match(form, /"X-CSRF-Token": csrfToken\(\)/);
   assert.doesNotMatch(form, /tenant_id|host_namespace|issuer_cnpj:/);
   assert.match(script, /configured && bootstrapState\?\.permissions\.includes\("configuration.write"\)/);
+});
+
+
+test("#654 P3 closure keeps localization presentation-only and identifiers verbatim", () => {
+  assert.doesNotMatch(script, /autoridade específica do backend/);
+  assert.match(script, /mutable: "Alteração permitida", activation: "Forma de ativação"/);
+  assert.match(script, /password_recovery: "Recuperação de senha"/);
+  assert.match(script, /fiscal_registry_units: "Nenhuma unidade com cadastro fiscal"/);
+  // Only quantity fields receive PT-BR grouping; ids, versions, codes and amounts never do.
+  const counts = script.match(/const countFields = new Set\(\[([^\]]*)\]\)/);
+  assert.ok(counts);
+  assert.deepEqual(counts[1].split(",").map(item => item.trim().replaceAll('"', "")),
+    ["used", "limit", "remaining", "unit_count", "attempt_count"]);
+  assert.doesNotMatch(script, /function friendlyValue/);
+  // P3-05: federal regime start is a civil date, formatted without browser time-zone shift.
+  assert.doesNotMatch(script, /federal_regime_effective_from \|\| ""\)\.slice\(0, 10\)/);
+  assert.match(script, /civilDateLabel\(issuer\.federal_regime_effective_from\)/);
 });
