@@ -408,6 +408,13 @@ def _cajamar_policy_now() -> datetime:
 
 
 GOVERNED_SERVICE_DOCUMENT_PREFIX = "native-service-"
+NATIVE_SALE_DOCUMENT_PREFIX = "native-sale-"
+GovernedSaleOriginGuard = Callable[
+    [FiscalUnitOfWork, str, bytes | None, bool],
+    tuple[FiscalDocumentKind, BrazilianJurisdiction, datetime],
+]
+SaleProviderSelector = Callable[[AuthorizationRequest, str], FiscalGatewayClient]
+SaleQuerySelector = Callable[[AuthorizationRequest, str], FiscalOperationsClient]
 GovernedServiceOriginGuard = Callable[
     [FiscalUnitOfWork, NfseAuthorizationRequest, bytes, bool], datetime,
 ]
@@ -1526,6 +1533,62 @@ class FiscalApplicationService:
             instant=validated_at, action=action,
         )
 
+    def _require_sale_lifecycle_action(
+        self, uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
+        request: AuthorizationRequest | NfseAuthorizationRequest, *,
+        action: FiscalActionCapability, origin_guard: GovernedSaleOriginGuard | None,
+    ) -> tuple[FiscalDocumentKind, BrazilianJurisdiction, str] | None:
+        # The prefix only locates the native preparation family. The archived
+        # input, its fingerprint and the source receipt determine the authority.
+        if not document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
+            return None
+        from kordena_fiscal.runtime.governed_sale_origin import (
+            SaleOriginClassification,
+            classify_sale_origin,
+        )
+        from kordena_fiscal.security.s2s import WorkloadAuthorizationError
+
+        archived = self._load_prepared_from_uow(uow, scope, document_id)
+        if not isinstance(request, AuthorizationRequest) or archived != request:
+            raise PersistenceStateError("Archived sale authorization differs")
+        classification = classify_sale_origin(uow, scope, document_id)
+        if classification is SaleOriginClassification.PORTAL:
+            if origin_guard is not None:
+                raise WorkloadAuthorizationError("Portal sale is not a Bridge operation")
+            return None
+        if origin_guard is None or scope.environment is not FiscalEnvironment.HOMOLOGATION:
+            raise WorkloadAuthorizationError("Bound sale lifecycle authority required")
+        if self._capability_readiness is None:
+            raise CapabilityReadinessError("Sale lifecycle readiness unavailable")
+        current = uow.lifecycle.get(document_id)
+        if current is None:
+            raise PersistenceStateError("Sale lifecycle unavailable")
+        first_dispatch = (
+            action is FiscalActionCapability.ISSUE
+            and current.state is FiscalDocumentState.READY_TO_TRANSMIT
+        )
+        kind, jurisdiction, instant = origin_guard(
+            uow, document_id, self._service_registry_key, first_dispatch,
+        )
+        self._capability_readiness.require_action(
+            jurisdiction=jurisdiction, document_kind=kind, environment=scope.environment,
+            instant=instant, action=action,
+        )
+        return kind, jurisdiction, classification.value
+
+    def validate_sale_lifecycle(
+        self, scope: ExecutionScope, document_id: str, *,
+        action: FiscalActionCapability, origin_guard: GovernedSaleOriginGuard | None,
+    ) -> None:
+        """Read-only gate before provider selection or Portal intent persistence."""
+        if document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
+            with self._uow_factory() as uow:
+                uow.lifecycle.assert_scope(document_id, scope)
+                request = self._load_prepared_from_uow(uow, scope, document_id)
+                self._require_sale_lifecycle_action(
+                    uow, scope, document_id, request, action=action, origin_guard=origin_guard,
+                )
+
     def authorize_prepared_document(
         self,
         *,
@@ -1534,6 +1597,8 @@ class FiscalApplicationService:
         gateway: FiscalGatewayClient | NfseGatewayClient,
         occurred_at: datetime,
         governed_origin_guard: GovernedServiceOriginGuard | None = None,
+        sale_origin_guard: GovernedSaleOriginGuard | None = None,
+        sale_provider_selector: SaleProviderSelector | None = None,
     ) -> DurableAuthorizationOutcome:
         """Claim one prepared attempt durably, then call the validated gateway once.
 
@@ -1577,6 +1642,10 @@ class FiscalApplicationService:
             self._require_governed_service_action(
                 uow, scope, document_id, request, occurred_at,
                 action=FiscalActionCapability.ISSUE, origin_guard=governed_origin_guard,
+            )
+            sale_route = self._require_sale_lifecycle_action(
+                uow, scope, document_id, request, action=FiscalActionCapability.ISSUE,
+                origin_guard=sale_origin_guard,
             )
             attempts = uow.idempotency.attempts(request.idempotency_key)
             if not attempts:
@@ -1650,6 +1719,35 @@ class FiscalApplicationService:
                 approval_stack.enter_context(revalidate_dispatch(
                     self._uow_factory, uow, document_id, request, occurred_at,
                 ))
+            if sale_route is not None:
+                from kordena_fiscal.application.sale_dispatch_route import (
+                    record_sale_dispatch_provider,
+                    resolve_locked_sale_provider,
+                )
+                from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation
+
+                assert isinstance(request, AuthorizationRequest)
+                kind, jurisdiction, origin_class = sale_route
+                binding = resolve_locked_sale_provider(
+                    uow, scope, kind, jurisdiction, ConfiguredFiscalOperation.AUTHORIZE,
+                )
+                if sale_provider_selector is not None:
+                    gateway = sale_provider_selector(request, binding.provider_id)
+                if (
+                    not isinstance(gateway, FiscalGatewayClient)
+                    or gateway.provider_id != binding.provider_id
+                ):
+                    raise PersistenceStateError("Selected XML gateway differs from locked binding")
+                # A provider writer may have held the lock; recheck time-sensitive
+                # approvals after acquisition, while all rows remain locked.
+                self._require_sale_lifecycle_action(
+                    uow, scope, document_id, request, action=FiscalActionCapability.ISSUE,
+                    origin_guard=sale_origin_guard,
+                )
+                record_sale_dispatch_provider(
+                    uow, request, attempt, binding, registry_key=self._service_registry_key,
+                    occurred_at=occurred_at, require_hmac=origin_class != "raw_bridge_attested",
+                )
             transmitting = self._state_machine.transition(
                 current,
                 FiscalDocumentState.TRANSMITTING,
@@ -1818,6 +1916,8 @@ class FiscalApplicationService:
         client: FiscalOperationsClient,
         occurred_at: datetime,
         retention: RetentionPolicyMetadata,
+        sale_origin_guard: GovernedSaleOriginGuard | None = None,
+        sale_query_selector: SaleQuerySelector | None = None,
     ) -> DurableRecoveryOutcome:
         """Recover an uncertain XML authorization from a validated provider query.
 
@@ -1826,10 +1926,26 @@ class FiscalApplicationService:
         """
         if not isinstance(client, FiscalOperationsClient):
             raise FiscalValidationError("recovery requires FiscalOperationsClient")
+        from kordena_fiscal.application.sale_dispatch_route import (
+            read_sale_dispatch_provider,
+            resolve_locked_sale_provider,
+        )
+        from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation
+
         request = self.load_prepared_authorization(scope, document_id)
+        provider_id: str | None = None
+        legacy_binding = None
+        require_hmac = True
         with self._uow_factory() as uow:
             uow.lifecycle.assert_scope(document_id, scope)
-            attempt = uow.idempotency.attempts(request.idempotency_key)[-1]
+            sale_route = self._require_sale_lifecycle_action(
+                uow, scope, document_id, request, action=FiscalActionCapability.RECONCILE,
+                origin_guard=sale_origin_guard,
+            )
+            attempts = uow.idempotency.attempts(request.idempotency_key)
+            if not attempts:
+                raise PersistenceStateError("durable XML issuance is required")
+            attempt = attempts[-1]
             if (
                 attempt.document_id != document_id
                 or attempt.request_fingerprint != request.request_fingerprint
@@ -1842,6 +1958,26 @@ class FiscalApplicationService:
                 return DurableRecoveryOutcome(attempt, current, True, False)
             if current.state is not FiscalDocumentState.TRANSMITTING:
                 raise PersistenceStateError("recovery requires an uncertain transmission")
+            if sale_route is not None:
+                kind, jurisdiction, origin_class = sale_route
+                require_hmac = origin_class != "raw_bridge_attested"
+                provider_id = read_sale_dispatch_provider(
+                    uow, request, attempt, registry_key=self._service_registry_key,
+                    require_hmac=require_hmac,
+                )
+                if provider_id is None:
+                    if origin_class != "legacy_bridge_unverified":
+                        raise PersistenceStateError("Original XML dispatch route unavailable")
+                    # Old claims predate route evidence. This is an independent
+                    # query authority, not a retroactive dispatch approval.
+                    legacy_binding = resolve_locked_sale_provider(
+                        uow, scope, kind, jurisdiction, ConfiguredFiscalOperation.QUERY,
+                    )
+                    provider_id = legacy_binding.provider_id
+                if sale_query_selector is not None:
+                    client = sale_query_selector(request, provider_id)
+                if client.provider_id != provider_id:
+                    raise PersistenceStateError("XML query route differs from provider authority")
 
         result = client.query(FiscalQueryRequest(scope=scope, access_key=request.access_key))
         evidence = FiscalArchiveEntry.build(
@@ -1870,6 +2006,25 @@ class FiscalApplicationService:
         )
         with self._uow_factory() as uow:
             uow.lifecycle.assert_scope(document_id, scope)
+            if self._require_sale_lifecycle_action(
+                uow, scope, document_id, request, action=FiscalActionCapability.RECONCILE,
+                origin_guard=sale_origin_guard,
+            ) != sale_route:
+                raise PersistenceConflictError("Sale origin changed during provider query")
+            if provider_id is not None:
+                if legacy_binding is not None:
+                    assert sale_route is not None
+                    kind, jurisdiction, _ = sale_route
+                    confirmed_binding = resolve_locked_sale_provider(
+                        uow, scope, kind, jurisdiction, ConfiguredFiscalOperation.QUERY,
+                    )
+                    if confirmed_binding != legacy_binding:
+                        raise PersistenceConflictError("Legacy XML query binding changed")
+                elif read_sale_dispatch_provider(
+                    uow, request, attempt, registry_key=self._service_registry_key,
+                    require_hmac=require_hmac,
+                ) != provider_id:
+                    raise PersistenceStateError("Historical XML query route changed")
             latest = uow.idempotency.attempts(attempt.key)[-1]
             current = uow.lifecycle.get(document_id)
             if (

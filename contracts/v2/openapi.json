@@ -271,7 +271,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação ISSUE declarada separadamente."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação ISSUE declarada separadamente. Para venda Bridge NF-e/NFC-e, origem arquivada, grant exato, pack e ação declarada; primeiro despacho governado exige prova autenticada e revisão vigente. Origem histórica não comprovada não autoriza primeiro despacho."
       }
     },
     "/v1/reconciliations": {
@@ -343,7 +343,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação RECONCILE declarada separadamente. A recuperação consulta o resultado, não retransmite e não depende da vigência atual da revisão de preparação."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação RECONCILE declarada separadamente. A recuperação consulta o resultado, não retransmite e não depende da vigência atual da revisão de preparação. Para venda Bridge NF-e/NFC-e, exige ação RECONCILE independente, escopo exato e origem histórica verificável. Sem prova governada, recuperação legada exige recibo original e identidade comprovada. O campo opcional legacy_preparation aceita somente o replay exato da preparação original em RECONCILE, sem reabilitar SALE_PREPARE. Exige CNPJ, chave de acesso, UF e município coerentes com o perfil fiscal efetivo; exige binding QUERY exato no fallback sem rota histórica. Não cria autorização retroativa ou retransmissão."
       }
     },
     "/v1/queries": {

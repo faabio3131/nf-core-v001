@@ -10,12 +10,19 @@ from kordena_fiscal.domain import ExecutionScope, FiscalValidationError, HostSco
 
 LEGACY_SALES_CONTRACT = "nfcore.sales-preparation/v1"
 LEGACY_SNAPSHOT_SOURCE = "legacy-sales-snapshot"
+GOVERNED_SALE_SOURCE_TYPE = "nfcore-governed-sale"
+RAW_SALE_SOURCE_TYPE = "nfcore-raw-bridge-sale"
 
 
 def _digest(value: object) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode(),
     ).hexdigest()
+
+
+def bridge_sale_preparation_fingerprint(payload: object, bridge_source: object) -> str:
+    """Keep the original v1 ledger fingerprint; do not infer a historical receipt."""
+    return _digest({"payload": payload, "bridge_source": bridge_source})
 
 
 def legacy_sales_source_id(host: HostScope, snapshot_id: str) -> str:
@@ -45,7 +52,10 @@ def service_preparation_source_key(
         or not isinstance(source, SourceReference)
     ):
         raise FiscalValidationError("Exact scoped preparation source required")
-    if source.source_type in {"nfcore-bridge-sale", "nfcore-governed-service"}:
+    if source.source_type in {
+        "nfcore-bridge-sale", GOVERNED_SALE_SOURCE_TYPE, RAW_SALE_SOURCE_TYPE,
+        "nfcore-governed-service",
+    }:
         # These are derived/internal historical references, not a raw snapshot
         # identity. Never silently allocate a second source for a transition.
         raise FiscalValidationError("Legacy transition requires explicit snapshot identity")
