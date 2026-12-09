@@ -45,6 +45,7 @@ from kordena_fiscal.persistence.ports import (
 from kordena_fiscal.runtime.bridge_preparation_identity import (
     GOVERNED_SALE_SOURCE_TYPE,
     RAW_SALE_SOURCE_TYPE,
+    bridge_sale_preparation_fingerprint,
     legacy_bridge_command_key,
     legacy_bridge_source_key,
 )
@@ -172,13 +173,13 @@ def _scoped_sale_operation(
             json.dumps([*scope.identity_material, kind.value, source]).encode()
         ).hexdigest()
         document_id = "native-sale-" + identity[:40]
-        fingerprint_material = (
-            dict(payload) if bridge_source is None
-            else {"payload": dict(payload), "bridge_source": dict(bridge_source)}
+        fingerprint = (
+            hashlib.sha256(
+                json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            if bridge_source is None
+            else bridge_sale_preparation_fingerprint(dict(payload), dict(bridge_source))
         )
-        fingerprint = hashlib.sha256(
-            json.dumps(fingerprint_material, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
         if bridge_source is None:
             command_keys = (
                 "native-sale-source:" + identity,

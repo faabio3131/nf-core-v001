@@ -22,6 +22,7 @@ from kordena_fiscal.domain import (
     HostNamespace,
     HostScope,
 )
+from kordena_fiscal.lifecycle import FiscalDocumentState
 from kordena_fiscal.operations import FiscalOperationKind
 from kordena_fiscal.persistence.ports import (
     FiscalUnitOfWork,
@@ -32,6 +33,7 @@ from kordena_fiscal.security.s2s import FiscalCapability
 
 from .bridge_preparation_identity import (
     RAW_SALE_SOURCE_TYPE,
+    bridge_sale_preparation_fingerprint,
     legacy_bridge_source_key,
     legacy_sales_source_id,
 )
@@ -40,6 +42,8 @@ from .governed_sale_review import sha256
 from .sales_governance import canonical, exact_binding
 
 LEGACY_IDENTITY_MEDIA_TYPE = "application/vnd.nfcore.legacy-sale-source-identity.v1+json"
+LEGACY_IDENTITY_V2_MEDIA_TYPE = "application/vnd.nfcore.legacy-sale-source-identity.v2+json"
+_HISTORICAL_CONTEXT_FIELDS = frozenset({"binding_id", "pack_id", "pack_version", "use_case_id"})
 SOURCE_FIELDS = (
     "tenant_id", "unit_id", "snapshot_id", "fingerprint", "amount_minor", "currency",
 )
@@ -47,6 +51,32 @@ SOURCE_FIELDS = (
 
 def raw_origin_commitment(material: Mapping[str, object]) -> str:
     return hashlib.sha256(canonical(["nfcore.raw-sale-origin/v1", dict(material)])).hexdigest()
+
+
+def _source_material(
+    scope: ExecutionScope, kind: FiscalDocumentKind, source: Mapping[str, Any],
+    policy_sha256: str, source_id: str, fingerprint: str,
+) -> dict[str, Any]:
+    """Immutable facts only; historic context labels are not current authority."""
+    if scope.host_namespace is None:
+        raise FiscalValidationError("Bound raw sale scope required")
+    host = HostScope(HostNamespace(scope.host_namespace), source["tenant_id"], source["unit_id"])
+    if legacy_sales_source_id(host, sha256(source["snapshot_id"])) != source_id:
+        raise PersistenceStateError("Original raw sale source differs")
+    sha256(source["fingerprint"])
+    if (
+        type(source["amount_minor"]) is not int or source["amount_minor"] <= 0
+        or source["currency"] != "BRL"
+    ):
+        raise FiscalValidationError("Original raw source facts invalid")
+    return {
+        "scope": list(scope.identity_material),
+        "source": {field: source[field] for field in SOURCE_FIELDS},
+        "source_id": source_id,
+        "source_fingerprint": sha256(fingerprint),
+        "policy_sha256": sha256(policy_sha256),
+        "document_kind": kind.value,
+    }
 
 
 def build_raw_sale_origin(
@@ -59,15 +89,7 @@ def build_raw_sale_origin(
         or FiscalCapability.SALE_PREPARE.value not in pack.bridge_extensions
     ):
         raise FiscalValidationError("Explicit raw sale preparation authority required")
-    host = HostScope(HostNamespace(scope.host_namespace), source["tenant_id"], source["unit_id"])
-    if legacy_sales_source_id(host, sha256(source["snapshot_id"])) != source_id:
-        raise PersistenceStateError("Original raw sale source differs")
-    sha256(source["fingerprint"])
-    if (
-        type(source["amount_minor"]) is not int or source["amount_minor"] <= 0
-        or source["currency"] != "BRL"
-    ):
-        raise FiscalValidationError("Original raw source facts invalid")
+    material = _source_material(scope, kind, source, policy_sha256, source_id, fingerprint)
     cases = [
         case for case in pack.use_cases
         if FiscalOperationKind.SALE in case.operation_kinds and kind in case.document_kinds
@@ -75,13 +97,8 @@ def build_raw_sale_origin(
     if len(cases) != 1:
         raise FiscalValidationError("Explicit raw sale use case required")
     return {
-        "scope": list(scope.identity_material),
-        "source": {field: source[field] for field in SOURCE_FIELDS},
-        "source_id": source_id,
-        "source_fingerprint": sha256(fingerprint),
-        "binding_id": exact_binding(uow, scope, host.tenant_id, host.unit_id),
-        "policy_sha256": sha256(policy_sha256),
-        "document_kind": kind.value,
+        **material,
+        "binding_id": exact_binding(uow, scope, source["tenant_id"], source["unit_id"]),
         "pack_id": pack.pack_id,
         "pack_version": pack.version,
         "use_case_id": cases[0].use_case_id,
@@ -91,24 +108,39 @@ def build_raw_sale_origin(
 def _validate_material(
     uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
     source_key: str, fingerprint: str, material: Mapping[str, Any],
-    pack: ProductContractPackDescriptor,
+    pack: ProductContractPackDescriptor, *, historical: bool = False,
 ) -> tuple[str, str]:
     prepared, document, kind, source_id = _prepared_sale(uow, scope, document_id)
     try:
-        expected = build_raw_sale_origin(
-            uow, scope, kind, material["source"], material["policy_sha256"],
-            source_id, fingerprint, pack,
-        )
+        source = document["source"]
+        marker = source["source_type"]
+        if historical:
+            expected = _source_material(
+                scope, kind, material["source"], material["policy_sha256"], source_id, fingerprint,
+            )
+            fields = set(material) - set(expected)
+            if fields == _HISTORICAL_CONTEXT_FIELDS:
+                if any(
+                    not isinstance(material[key], str) or not material[key].strip()
+                    for key in fields
+                ):
+                    raise ValueError("invalid historical context")
+            elif fields or marker != "nfcore-bridge-sale":
+                raise ValueError("invalid historical origin shape")
+            if {key: material[key] for key in expected} != expected:
+                raise ValueError("historical source facts differ")
+        else:
+            expected = build_raw_sale_origin(
+                uow, scope, kind, material["source"], material["policy_sha256"],
+                source_id, fingerprint, pack,
+            )
+            if expected != material:
+                raise ValueError("original preparation authority differs")
         expected_id = "native-sale-" + hashlib.sha256(
             json.dumps([*scope.identity_material, kind.value, source_id]).encode(),
         ).hexdigest()[:40]
-        if (
-            expected != material or expected_id != document_id
-            or legacy_bridge_source_key(scope, source_id) != source_key
-        ):
+        if expected_id != document_id or legacy_bridge_source_key(scope, source_id) != source_key:
             raise ValueError("original source identity differs")
-        source = document["source"]
-        marker = source["source_type"]
         if marker == RAW_SALE_SOURCE_TYPE:
             if source["source_id"] != source_id + ":" + raw_origin_commitment(material):
                 raise ValueError("raw origin commitment differs")
@@ -124,7 +156,9 @@ def _legacy_evidence(
 ) -> tuple[FiscalArchiveEntry, ...]:
     return tuple(
         entry for entry in uow.archive.list_for_document(scope, document_id)
-        if entry.kind is FiscalArchiveKind.OTHER and entry.media_type == LEGACY_IDENTITY_MEDIA_TYPE
+        if entry.kind is FiscalArchiveKind.OTHER and entry.media_type in {
+            LEGACY_IDENTITY_MEDIA_TYPE, LEGACY_IDENTITY_V2_MEDIA_TYPE,
+        }
     )
 
 
@@ -146,9 +180,18 @@ def complete_raw_sale_origin(
         "document_id": document_id, "request_fingerprint": request_fingerprint,
         "source_key": source_key, "origin": dict(material),
     })
+    uow.lock_configuration_command(scope, source_key)
     existing = _legacy_evidence(uow, scope, document_id)
     if existing:
-        if len(existing) != 1 or existing[0].content != evidence:
+        host = HostScope(
+            HostNamespace(pack.host_namespace), material["source"]["tenant_id"],
+            material["source"]["unit_id"],
+        )
+        saved = require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=True)
+        if any(
+            saved[key] != value for key, value in material.items()
+            if key not in _HISTORICAL_CONTEXT_FIELDS
+        ):
             raise PersistenceConflictError("Historical identity evidence differs")
     else:
         uow.archive.append(FiscalArchiveEntry.build(
@@ -163,6 +206,7 @@ def complete_raw_sale_origin(
 def require_raw_sale_origin(
     uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
     host: HostScope, pack: ProductContractPackDescriptor, *, legacy: bool,
+    historical: bool = False,
 ) -> dict[str, Any]:
     _, _, _, source_id = _prepared_sale(uow, scope, document_id)
     source_key = legacy_bridge_source_key(scope, source_id)
@@ -187,6 +231,7 @@ def require_raw_sale_origin(
         raise PersistenceStateError("Raw source identity unavailable")
     marker, request_fingerprint = _validate_material(
         uow, scope, document_id, source_key, fingerprint, material, pack,
+        historical=legacy or historical,
     )
     if (
         material["source"]["tenant_id"] != host.tenant_id
@@ -195,6 +240,14 @@ def require_raw_sale_origin(
     ):
         raise PersistenceConflictError("Original raw sale host differs")
     if legacy:
+        context_fields = set(material) & _HISTORICAL_CONTEXT_FIELDS
+        if (
+            evidence[0].media_type == LEGACY_IDENTITY_MEDIA_TYPE
+            and context_fields != _HISTORICAL_CONTEXT_FIELDS
+        ) or (
+            evidence[0].media_type == LEGACY_IDENTITY_V2_MEDIA_TYPE and context_fields
+        ):
+            raise PersistenceStateError("Historical identity evidence version differs")
         if marker != "nfcore-bridge-sale" or envelope != {
             "document_id": document_id, "request_fingerprint": request_fingerprint,
             "source_key": source_key, "origin": material,
@@ -205,3 +258,57 @@ def require_raw_sale_origin(
     }:
         raise PersistenceStateError("Raw source receipt differs")
     return material
+
+
+def attest_legacy_sale_recovery(
+    uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str,
+    host: HostScope, pack: ProductContractPackDescriptor, payload: Mapping[str, Any],
+) -> None:
+    """Verify an exact original preparation under RECONCILE; never reserve or issue."""
+    from .sales_preparation import sales_preparation_facts
+
+    prepared, document, kind, source_id = _prepared_sale(uow, scope, document_id)
+    if document["source"]["source_type"] != "nfcore-bridge-sale":
+        raise PersistenceConflictError("Historical identity requires a legacy sale")
+    try:
+        native, bridge_source = sales_preparation_facts(scope, payload)
+    except (TypeError, KeyError, ValueError, ArithmeticError) as exc:
+        raise FiscalValidationError("Invalid historical preparation facts") from exc
+    if (
+        native["source_id"] != source_id or native["document_kind"] != kind.value
+        or bridge_source["tenant_id"] != host.tenant_id
+        or bridge_source["unit_id"] != host.unit_id
+        or bridge_source["state_code"] != document["issuer"]["address"]["state_code"]
+        or bridge_source["municipality_ibge_code"]
+        != document["issuer"]["address"]["municipality_ibge_code"]
+    ):
+        raise PersistenceConflictError("Historical preparation source differs")
+    fingerprint = bridge_sale_preparation_fingerprint(native, bridge_source)
+    source_key = legacy_bridge_source_key(scope, source_id)
+    uow.lock_configuration_command(scope, source_key)
+    record = uow.commercial.configuration_command_record(scope, source_key)
+    if record != (fingerprint, {"document_id": document_id}):
+        raise PersistenceConflictError("Original historical preparation receipt differs")
+    material = _source_material(
+        scope, kind, bridge_source, native["policy_sha256"], source_id, fingerprint,
+    )
+    _validate_material(
+        uow, scope, document_id, source_key, fingerprint, material, pack, historical=True,
+    )
+    if _legacy_evidence(uow, scope, document_id):
+        saved = require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=True)
+        if any(saved[key] != value for key, value in material.items()):
+            raise PersistenceConflictError("Historical identity evidence differs")
+        return
+    state = uow.lifecycle.get(document_id)
+    if state is None or state.state is not FiscalDocumentState.TRANSMITTING:
+        raise PersistenceConflictError("Historical identity requires an uncertain transmission")
+    uow.archive.append(FiscalArchiveEntry.build(
+        scope=scope, document_reference=document_id, kind=FiscalArchiveKind.OTHER,
+        content=canonical({
+            "document_id": document_id, "request_fingerprint": prepared.request_fingerprint,
+            "source_key": source_key, "origin": material,
+        }),
+        media_type=LEGACY_IDENTITY_V2_MEDIA_TYPE, archived_at=datetime.now(UTC),
+        retention=RetentionPolicyMetadata("nfcore-fiscal-archive", 1),
+    ))

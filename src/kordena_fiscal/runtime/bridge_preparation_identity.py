@@ -20,6 +20,11 @@ def _digest(value: object) -> str:
     ).hexdigest()
 
 
+def bridge_sale_preparation_fingerprint(payload: object, bridge_source: object) -> str:
+    """Keep the original v1 ledger fingerprint; do not infer a historical receipt."""
+    return _digest({"payload": payload, "bridge_source": bridge_source})
+
+
 def legacy_sales_source_id(host: HostScope, snapshot_id: str) -> str:
     if re.fullmatch(r"[a-f0-9]{64}", snapshot_id) is None:
         raise FiscalValidationError("Explicit legacy snapshot identity required")

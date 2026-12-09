@@ -88,10 +88,18 @@ def _lifecycle_reference(
         or authority.scope != scope
         or authority.capability is not capability
         or not isinstance(request, Mapping)
-        or set(request) != {"document_id"}
     ):
         raise FiscalValidationError("Invalid trusted fiscal lifecycle context")
-    document_id = _document_reference(request, key)
+    legacy_preparation = request.get("legacy_preparation")
+    if set(request) != {"document_id"} and not (
+        capability is FiscalCapability.RECONCILE
+        and set(request) == {"document_id", "legacy_preparation"}
+        and isinstance(request.get("document_id"), str)
+        and request["document_id"].startswith(NATIVE_SALE_DOCUMENT_PREFIX)
+        and isinstance(legacy_preparation, Mapping)
+    ):
+        raise FiscalValidationError("Invalid trusted fiscal lifecycle request")
+    document_id = _document_reference({"document_id": request["document_id"]}, key)
     if document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX):
         def sale_guard(
             uow: FiscalUnitOfWork, reference: str, registry_key: bytes | None,
@@ -104,6 +112,7 @@ def _lifecycle_reference(
             return require_sale_lifecycle_origin(
                 uow, authority, reference, registry_key, pack,
                 lambda: datetime.now(UTC), first_dispatch, raw_issue_enabled=raw_issue_enabled,
+                legacy_preparation=legacy_preparation,
             )
 
         return document_id, None, sale_guard

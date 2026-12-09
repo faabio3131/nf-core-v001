@@ -415,8 +415,19 @@ class CanonicalBridgeRequestExecutor:
         ) or sale_lifecycle
         lifecycle_family = "SALE" if sale_lifecycle else "SERVICE"
         governed_issue = governed_lifecycle and operation_id == "issueFiscalDocument"
+        if "legacy_preparation" in payload and not (
+            sale_lifecycle and operation_id == "reconcileFiscalOperation"
+        ):
+            raise HttpContractError(
+                400, "INVALID_FISCAL_REQUEST", "Historical preparation is recovery-only",
+                authorized.correlation_id,
+            )
         if governed_lifecycle:
-            if set(payload) != {"document_id"}:
+            if set(payload) != {"document_id"} and not (
+                sale_lifecycle and operation_id == "reconcileFiscalOperation"
+                and set(payload) == {"document_id", "legacy_preparation"}
+                and isinstance(payload["legacy_preparation"], Mapping)
+            ):
                 raise HttpContractError(
                     400, "INVALID_FISCAL_REQUEST", "Only document_id is accepted",
                     authorized.correlation_id,
@@ -427,12 +438,16 @@ class CanonicalBridgeRequestExecutor:
                 or authority.capability is not _CAPABILITY_BY_OPERATION[operation_id]
                 or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
                 or not (
-                    any(
-                        self._pack_registry.host_allows_extension(
-                            authority.scope.host_namespace, capability,
-                        )
-                        for capability in (
-                            FiscalCapability.SALE_PREPARE, FiscalCapability.SALE_GOVERNED_PREPARE,
+                    (
+                        operation_id == "reconcileFiscalOperation"
+                        or any(
+                            self._pack_registry.host_allows_extension(
+                                authority.scope.host_namespace, capability,
+                            )
+                            for capability in (
+                                FiscalCapability.SALE_PREPARE,
+                                FiscalCapability.SALE_GOVERNED_PREPARE,
+                            )
                         )
                     ) if sale_lifecycle else self._pack_registry.host_allows_extension(
                         authority.scope.host_namespace, FiscalCapability.SERVICE_PREPARE,

@@ -258,7 +258,7 @@ def test_governed_application_rejects_direct_issue_and_recovery_without_authorit
 
 def _sale_lifecycle_client(
     db, kind, issuance, query, *, actions, exact=True, select_sale_provider=None,
-    raw_enabled=False, registry_key=KEY,
+    raw_enabled=False, registry_key=KEY, pack_registry=FM_PRODUCT_CONTRACT_REGISTRY,
 ):
     from datetime import timedelta
 
@@ -328,9 +328,11 @@ def _sale_lifecycle_client(
     return TestClient(create_app(
         security=CanonicalBridgeSecurityBoundary(
             authenticator=WorkloadAuthenticator((credential,)),
-            authorizer=S2SAuthorizer(bindings=path, audit_sink=InMemorySecurityAuditSink()),
+            authorizer=S2SAuthorizer(
+                bindings=path, audit_sink=InMemorySecurityAuditSink(), pack_registry=pack_registry,
+            ),
         ),
-        executor=CanonicalBridgeRequestExecutor(path),
+        executor=CanonicalBridgeRequestExecutor(path, pack_registry=pack_registry),
     ), base_url="https://nfcore.test")
 
 
@@ -680,3 +682,208 @@ def test_legacy_replay_attests_identity_only_and_allows_historical_query(sales_s
             if entry.media_type == LEGACY_IDENTITY_MEDIA_TYPE
         ]
         assert len(evidence) == 1
+
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+@pytest.mark.parametrize("scenario", [
+    "proof-before-rotation", "proof-after-rotation", "wrong-cnpj", "wrong-municipality",
+    "changed-proof", "no-proof", "ready-only", "foreign-grant", "no-reconcile-action",
+    "malformed-proof",
+])
+def test_legacy_recovery_independent_of_raw_preparation(sales_setup, monkeypatch, kind, scenario):
+    from dataclasses import replace
+
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.contract_packs import (
+        DeclarativeProductFiscalContractPack,
+        ProductContractPackRegistry,
+    )
+    from kordena_fiscal.domain import BrazilianJurisdiction, Cnpj
+    from kordena_fiscal.gateway import FakeFiscalGateway
+    from kordena_fiscal.lifecycle import FiscalDocumentState, FiscalStateMachine
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+    from kordena_fiscal.runtime.raw_sale_origin import (
+        LEGACY_IDENTITY_MEDIA_TYPE,
+        LEGACY_IDENTITY_V2_MEDIA_TYPE,
+    )
+    from kordena_fiscal.security.s2s import FiscalCapability
+
+    db, scope, body, policies, calls, _ = sales_setup
+    body = body | {
+        "document_kind": kind, "policy_sha256": policies[kind],
+        "recipient": RECIPIENT if kind == "nfe" else None,
+    }
+    old = _historical_sale(db, body, monkeypatch)
+    assert old.status_code == 200, old.text
+    document_id = old.json()["document_id"]
+    host = HostScope(HostNamespace(scope.host_namespace), TENANT, UNIT)
+    key = legacy_bridge_source_key(
+        scope, legacy_sales_source_id(host, body["source"]["snapshot_id"]),
+    )
+    with db() as uow:
+        original = uow.commercial.configuration_command_record(scope, key)
+        current = uow.lifecycle.get(document_id)
+        if scenario != "ready-only":
+            claimed = FiscalStateMachine().transition(
+                current, FiscalDocumentState.TRANSMITTING, occurred_at=datetime.now(UTC),
+                reason="synthetic historical claim", correlation_id=scope.correlation_id,
+            )
+            uow.lifecycle.save(claimed, expected_version=current.version)
+        uow.commit()
+    if scenario == "proof-before-rotation":
+        replay = _post(_client(db), body, "historical-before-rotation")
+        assert replay.status_code == 200 and replay.json()["replay"], replay.text
+    # Synthetic fixture: rotate only the external-to-fiscal binding identity.
+    # The same tenant/unit remains the owner of the historic fiscal document.
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE fm_fiscal_bindings SET binding_id = ? WHERE host_namespace = ? "
+            "AND external_tenant_id = ? AND external_unit_id = ?",
+            ("rotated-sales-binding", scope.host_namespace, TENANT, UNIT),
+        )
+        conn.commit()
+    if scenario in {"wrong-cnpj", "wrong-municipality"}:
+        with db() as uow:
+            now = datetime.now(UTC)
+            issuer = uow.control_plane.resolve_profile(
+                host_namespace=scope.host_namespace, tenant_id=scope.tenant_id,
+                unit_id=scope.unit_id, environment=scope.environment, instant=now,
+            )
+            assert issuer is not None
+            changes = (
+                {"cnpj": Cnpj("11222333000181")}
+                if scenario == "wrong-cnpj" else {
+                    "address": replace(
+                        issuer.address, jurisdiction=BrazilianJurisdiction("MG", "3170206"),
+                        municipality_name="Uberlandia",
+                    ),
+                }
+            )
+            uow.control_plane.supersede_profile(issuer, replace(
+                issuer, version=issuer.version + 1, effective_from=now, **changes,
+            ))
+            uow.commit()
+    original_pack = FM_PRODUCT_CONTRACT_REGISTRY.require_for_host(scope.host_namespace).descriptor
+    pack = replace(
+        original_pack, version=original_pack.version + "-rotated",
+        bridge_extensions=original_pack.bridge_extensions - {FiscalCapability.SALE_PREPARE.value},
+    )
+    registry = ProductContractPackRegistry((DeclarativeProductFiscalContractPack(pack),))
+    assert FiscalCapability.SALE_PREPARE.value not in pack.bridge_extensions
+    _configure_sale_provider(db, scope, kind, operation="query")
+    issue = FakeFiscalGateway(provider_name=_fixture_provider(kind))
+    query = FakeFiscalOperationsGateway(provider_name=_fixture_provider(kind))
+    web = _sale_lifecycle_client(
+        db, kind, issue, query,
+        actions=(FiscalActionCapability.ISSUE,) if scenario == "no-reconcile-action" else (
+            FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE,
+        ),
+        raw_enabled=False, registry_key=None, pack_registry=registry,
+        exact=scenario != "foreign-grant",
+    )
+    assert post(web, "/v1/issuances", {
+        "document_id": document_id, "legacy_preparation": body,
+    }, "proof-not-issue").status_code == 400
+    payload = {"document_id": document_id}
+    if scenario not in {"proof-before-rotation", "no-proof"}:
+        payload["legacy_preparation"] = (
+            body | {"source": body["source"] | {"fingerprint": "e" * 64}}
+            if scenario == "changed-proof" else body
+        )
+    if scenario == "malformed-proof":
+        payload["legacy_preparation"] = body | {"jurisdiction": {
+            "state_code": [], "municipality_ibge_code": "3106200",
+        }}
+    recovered = post(web, "/v1/reconciliations", payload, "recover-after-rotation")
+    if scenario in {"proof-before-rotation", "proof-after-rotation"}:
+        assert recovered.status_code == 200, recovered.text
+        assert recovered.json()["status"] == "authorized"
+        assert len(query.query_calls) == 1
+        again = post(web, "/v1/reconciliations", {"document_id": document_id}, "repeat-recovery")
+        assert again.status_code == 200 and again.json()["replay"], again.text
+        assert len(query.query_calls) == 1
+    else:
+        expected = (
+            403 if scenario in {"no-reconcile-action", "foreign-grant"} else
+            503 if scenario == "no-proof" else
+            400 if scenario == "malformed-proof" else 409
+        )
+        assert recovered.status_code == expected, recovered.text
+        assert not query.query_calls
+    assert not issue.calls and len(calls) == 1
+    with db() as uow:
+        assert uow.commercial.configuration_command_record(scope, key) == original
+        entries = [
+            entry for entry in uow.archive.list_for_document(scope, document_id)
+            if entry.media_type in {LEGACY_IDENTITY_MEDIA_TYPE, LEGACY_IDENTITY_V2_MEDIA_TYPE}
+        ]
+        if scenario == "proof-before-rotation":
+            assert len(entries) == 1 and entries[0].media_type == LEGACY_IDENTITY_MEDIA_TYPE
+        elif scenario == "proof-after-rotation":
+            assert len(entries) == 1 and entries[0].media_type == LEGACY_IDENTITY_V2_MEDIA_TYPE
+        else:
+            assert entries == []
+        state = uow.lifecycle.get(document_id).state
+        if scenario in {"proof-before-rotation", "proof-after-rotation"}:
+            assert state is FiscalDocumentState.AUTHORIZED
+        elif scenario == "ready-only":
+            assert state is FiscalDocumentState.READY_TO_TRANSMIT
+        else:
+            assert state is FiscalDocumentState.TRANSMITTING
+
+
+@pytest.mark.parametrize("kind", ["nfe", "nfce"])
+def test_attested_raw_recovery_after_raw_grant_revocation(sales_setup, kind):
+    from dataclasses import replace
+
+    from kordena_fiscal.compliance import FiscalActionCapability
+    from kordena_fiscal.contract_packs import (
+        DeclarativeProductFiscalContractPack,
+        ProductContractPackRegistry,
+    )
+    from kordena_fiscal.gateway import FakeFiscalGateway, FakeGatewayMode
+    from kordena_fiscal.operations import FakeFiscalOperationsGateway
+    from kordena_fiscal.security.s2s import FiscalCapability
+
+    db, scope, body, policies, calls, _ = sales_setup
+    body = body | {
+        "document_kind": kind, "policy_sha256": policies[kind],
+        "recipient": RECIPIENT if kind == "nfe" else None,
+    }
+    prepared = _post(_client(db), body)
+    assert prepared.status_code == 200, prepared.text
+    document_id = prepared.json()["document_id"]
+    payload = {"document_id": document_id}
+    provider = _fixture_provider(kind)
+    issue = FakeFiscalGateway(FakeGatewayMode.PENDING, provider_name=provider)
+    query = FakeFiscalOperationsGateway(provider_name=provider)
+    actions = (FiscalActionCapability.ISSUE, FiscalActionCapability.RECONCILE)
+    enabled = _sale_lifecycle_client(
+        db, kind, issue, query, actions=actions, raw_enabled=True, registry_key=None,
+    )
+    sent = post(enabled, "/v1/issuances", payload, "raw-before-revocation")
+    assert sent.status_code == 202, sent.text
+    old = FM_PRODUCT_CONTRACT_REGISTRY.require_for_host(scope.host_namespace).descriptor
+    pack = replace(
+        old, version=old.version + "-revoked",
+        bridge_extensions=old.bridge_extensions - {FiscalCapability.SALE_PREPARE.value},
+    )
+    registry = ProductContractPackRegistry((DeclarativeProductFiscalContractPack(pack),))
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE fm_fiscal_bindings SET binding_id = ? WHERE host_namespace = ? "
+            "AND external_tenant_id = ? AND external_unit_id = ?",
+            ("rotated-raw-binding", scope.host_namespace, TENANT, UNIT),
+        )
+        conn.commit()
+    _configure_sale_provider(db, scope, kind, enabled=False)
+    disabled = _sale_lifecycle_client(
+        db, kind, issue, query, actions=actions, raw_enabled=False, registry_key=None,
+        pack_registry=registry,
+    )
+    denied = post(disabled, "/v1/issuances", payload, "raw-after-revocation")
+    assert denied.status_code == 403, denied.text
+    recovered = post(disabled, "/v1/reconciliations", payload, "raw-reconcile-revoked")
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["status"] == "authorized"
+    assert len(issue.calls) == len(query.query_calls) == len(calls) == 1

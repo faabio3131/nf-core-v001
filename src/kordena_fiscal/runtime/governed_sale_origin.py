@@ -319,10 +319,37 @@ def require_current_governed_sale_review(
     except FiscalValidationError as exc:
         raise PersistenceConflictError("Current governed sale approval unavailable") from exc
 
+def _require_historical_sale_issuer(
+    uow: FiscalUnitOfWork, scope: ExecutionScope, host: HostScope,
+    document: Mapping[str, Any], prepared: AuthorizationRequest, instant: datetime,
+) -> None:
+    """Recovery may not query a document belonging to a reassigned fiscal unit."""
+    uow.lock_service_preparation_authority(scope, host, None)
+    try:
+        exact_binding(uow, scope, host.tenant_id, host.unit_id)
+    except FiscalValidationError as exc:
+        raise PersistenceConflictError("Current historical recovery binding differs") from exc
+    issuer = uow.control_plane.resolve_profile(
+        host_namespace=host.namespace.value, tenant_id=scope.tenant_id,
+        unit_id=scope.unit_id, environment=scope.environment, instant=instant,
+    )
+    archived = document["issuer"]
+    address = archived["address"]
+    if (
+        issuer is None or issuer.scope.identity_partition_key != scope.identity_partition_key
+        or issuer.cnpj.value != archived["cnpj"]
+        or archived["cnpj"] != prepared.access_key.value[6:20]
+        or issuer.address.jurisdiction.state_code != address["state_code"]
+        or issuer.address.jurisdiction.municipality_ibge_code != address["municipality_ibge_code"]
+    ):
+        raise PersistenceConflictError("Current issuer identity differs from historical sale")
+
+
 def require_sale_lifecycle_origin(
     uow: FiscalUnitOfWork, authority: AuthorizedFiscalRequest, document_id: str,
     registry_key: bytes | None, pack: ProductContractPackDescriptor,
     clock: Callable[[], datetime], first_dispatch: bool, *, raw_issue_enabled: bool = False,
+    legacy_preparation: Mapping[str, Any] | None = None,
 ) -> tuple[FiscalDocumentKind, BrazilianJurisdiction, datetime]:
     """Validate the bound historical source and the independent action.
 
@@ -351,7 +378,7 @@ def require_sale_lifecycle_origin(
         exact_binding(uow, scope, host.tenant_id, host.unit_id)
     except FiscalValidationError as exc:
         raise WorkloadAuthorizationError("Exact sale binding required") from exc
-    _, document, kind, _ = _prepared_sale(uow, scope, document_id)
+    prepared, document, kind, _ = _prepared_sale(uow, scope, document_id)
     classification = classify_sale_origin(uow, scope, document_id)
     action = (
         FiscalActionCapability.ISSUE if authority.capability is FiscalCapability.ISSUE
@@ -369,7 +396,16 @@ def require_sale_lifecycle_origin(
         if classification is SaleOriginClassification.GOVERNANCE_REQUIRED
         else FiscalCapability.SALE_PREPARE.value
     )
-    if extension not in pack.bridge_extensions:
+    historical_recovery = action is FiscalActionCapability.RECONCILE and classification in {
+        SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED,
+        SaleOriginClassification.RAW_BRIDGE_ATTESTED,
+    }
+    if legacy_preparation is not None and (
+        not historical_recovery
+        or classification is not SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED
+    ):
+        raise FiscalValidationError("Historical preparation is only accepted for legacy recovery")
+    if not historical_recovery and extension not in pack.bridge_extensions:
         raise WorkloadAuthorizationError("Declared sale preparation extension required")
     cases = [
         case for case in pack.use_cases
@@ -398,7 +434,9 @@ def require_sale_lifecycle_origin(
         from .native_sale_policy import load_sale_policy
         from .raw_sale_origin import require_raw_sale_origin
 
-        origin = require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=False)
+        origin = require_raw_sale_origin(
+            uow, scope, document_id, host, pack, legacy=False, historical=historical_recovery,
+        )
         if first_dispatch:
             if not raw_issue_enabled:
                 raise WorkloadAuthorizationError("Raw sale dispatch is not explicitly enabled")
@@ -411,15 +449,23 @@ def require_sale_lifecycle_origin(
             _require_current_sale_profiles(uow, scope, host, document, instant)
         else:
             instant = clock()
+            if historical_recovery:
+                _require_historical_sale_issuer(uow, scope, host, document, prepared, instant)
     elif classification is SaleOriginClassification.LEGACY_BRIDGE_UNVERIFIED:
-        from .raw_sale_origin import require_raw_sale_origin
+        from .raw_sale_origin import attest_legacy_sale_recovery, require_raw_sale_origin
 
         if first_dispatch:
             raise PersistenceConflictError("Original sale approval requires verification")
         if state is None or state.state is FiscalDocumentState.READY_TO_TRANSMIT:
             raise PersistenceConflictError("Legacy recovery requires prior transmission")
-        require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=True)
         instant = clock()
+        if historical_recovery:
+            _require_historical_sale_issuer(uow, scope, host, document, prepared, instant)
+            if legacy_preparation is not None:
+                attest_legacy_sale_recovery(
+                    uow, scope, document_id, host, pack, legacy_preparation,
+                )
+        require_raw_sale_origin(uow, scope, document_id, host, pack, legacy=True)
     else:
         raise WorkloadAuthorizationError("Portal sale is not a Bridge operation")
     address = document["issuer"]["address"]

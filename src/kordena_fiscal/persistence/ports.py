@@ -417,6 +417,8 @@ class FiscalUnitOfWork(Protocol):
         self, scope: ExecutionScope, host: HostScope, module_id: str | None,
     ) -> None: ...
 
+    def lock_configuration_command(self, scope: ExecutionScope, command_key: str) -> None: ...
+
     def lock_provider_binding(
         self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
         jurisdiction: BrazilianJurisdiction, operation: str,

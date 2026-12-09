@@ -229,3 +229,34 @@ de negócio, código de produção, contrato HTTP, migration, pack real ou
 workflow é relaxado. A nova CI integral é obrigatória no novo HEAD. Não
 declarar certificação cumulativa, auditoria independente ou fechamento da
 etapa 1E até evidências reais. Manter a PR #671 em Draft; sem merge/deploy.
+
+## Remediação reconstruída R1 — UIR-1E-R1-P2-01 (09/12/2026)
+
+Base exata `d3ef0aef4c317b2a3443116feaad480c0f61485f`, CI #3915
+histórica, R1 reprovada. O patch anterior não pôde ser recuperado;
+esta candidata é reconstruída dos arquivos-base verificados, não uma
+reprodução byte a byte nem uma entrega certificada.
+
+- Preservar extensão e política prospectivas no primeiro ISSUE. RECONCILE
+  de raw/legado não depende de SALE_PREPARE, mas continua a exigir grant
+  exato, binding, caso de uso SALE e ação/readiness independentes.
+- Campo opcional `legacy_preparation` exclusivo de RECONCILE permite
+  confrontar a preparação v1 original com o fingerprint e recibo do ledger.
+  Não prepara, numera, assina, reserva, aprova nem retransmite. Exige estado
+  TRANSMITTING para a primeira evidência. V1 permanece imutável; V2 guarda
+  apenas identidade histórica, sem inventar provider histórico. O lock de
+  linha do ledger existente serializa a gravação de prova; SQLite usa
+  BEGIN IMMEDIATE. Nenhum DDL/migration.
+- Perfil fiscal efetivo deve corresponder ao CNPJ arquivado e chave de
+  acesso, UF e município. Revalidar sob locks existentes antes e após I/O;
+  consulta externa continua fora da transação. Binding QUERY exato quando
+  não houver rota original. Raw atestado conserva seu compromisso SHA-256;
+  HMAC governado preservado. Não atribuir segurança contra adulteração
+  arbitrária do banco ao digest sem chave (P3-01).
+- Regressões adicionais NF-e/NFC-e via fixture SQLite/PG: remoção raw e
+  troca da versão pack e binding, prova anterior/posterior, CNPJ/município divergente,
+  prova alterada/ausente/malformada, READY, grant inexato, readiness sem
+  RECONCILE e recuperação raw atestada após revogação.
+  P3-02 Node20 rastreado separadamente. Gates integrais ainda pendentes.
+- Limite: sem homologação real, nova emissão, merge ou deploy. R2, CI
+  integral no novo HEAD, T2 e autorização específica continuam obrigatórias.

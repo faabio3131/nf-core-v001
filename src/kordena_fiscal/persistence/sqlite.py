@@ -700,6 +700,18 @@ class SqliteFiscalUnitOfWork:
         if self._connection is None or not self._connection.in_transaction:
             raise PersistenceStateError("service preparation requires an active transaction")
 
+    def lock_configuration_command(self, scope: ExecutionScope, command_key: str) -> None:
+        # BEGIN IMMEDIATE already serializes all writers in this transaction.
+        if self._connection is None or not self._connection.in_transaction:
+            raise PersistenceStateError("configuration lock requires an active transaction")
+        row = self._connection.execute(
+            "SELECT command_key FROM fm_configuration_commands "
+            "WHERE tenant_id = ? AND unit_id = ? AND environment = ? AND command_key = ?",
+            (scope.tenant_id, scope.unit_id, scope.environment.value, command_key),
+        ).fetchone()
+        if row is None:
+            raise PersistenceStateError("historical configuration command unavailable")
+
     def lock_provider_binding(
         self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
         jurisdiction: BrazilianJurisdiction, operation: str,

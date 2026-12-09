@@ -473,6 +473,19 @@ class PostgresFiscalUnitOfWork:
             if not raw.execute(query, args).fetchall():
                 raise PersistenceStateError("scoped service preparation authority unavailable")
 
+    def lock_configuration_command(self, scope: ExecutionScope, command_key: str) -> None:
+        raw = self._raw_connection
+        if raw is None or self._committed:
+            raise PersistenceStateError("configuration lock requires an active transaction")
+        row = raw.execute(
+            "SELECT command_key FROM fm_configuration_commands "
+            "WHERE tenant_id = %s AND unit_id = %s AND environment = %s "
+            "AND command_key = %s FOR UPDATE",
+            (scope.tenant_id, scope.unit_id, scope.environment.value, command_key),
+        ).fetchone()
+        if row is None:
+            raise PersistenceStateError("historical configuration command unavailable")
+
     def lock_provider_binding(
         self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
         jurisdiction: BrazilianJurisdiction, operation: str,
