@@ -89,9 +89,27 @@ def test_real_postgres_economy_schema_scope_and_immutability(monkeypatch, tmp_pa
             _certify_t07_transition(database)
             _certify_t08_federal(database)
             _certify_t09_state(database, monkeypatch)
-            _certify_t10_municipal(database)
-            _certify_t11(database)
-            _certify_t12(database, monkeypatch, tmp_path)
+            # T22 closes only the missing runtime boundary. Reuse all prior
+            # reviewed inputs and assertions in this same isolated database.
+            from fastapi.testclient import TestClient
+
+            from kordena_fiscal.runtime.api import create_runtime_app
+            from kordena_fiscal.runtime.config import RuntimeSettings
+
+            with monkeypatch.context() as runtime_env:
+                runtime_env.setenv("NFCORE_COGNITIVE_ENABLED", "true")
+                runtime_env.setenv("NFCORE_HUMAN_MFA", "disabled")
+                app = create_runtime_app(RuntimeSettings.from_mapping({
+                    "NFCORE_ENVIRONMENT": "test",
+                    "NFCORE_PERSISTENCE_BACKEND": "postgres",
+                    "DATABASE_URL": database._dsn,
+                }))
+                assert app.state.nfcore_runtime_composition is not None
+                with TestClient(app, base_url="https://testserver") as web:
+                    _t22_simples_runtime(database, web)
+                    _certify_t10_municipal(database, web)
+                    _certify_t11(database)
+                    _certify_t12(database, monkeypatch, tmp_path, web)
             admin.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema_name)))
             # Explicitly add DML permissions only in this sandbox to prove
             # that the RLS policies, not solely GRANTs, deny mutation.
@@ -1056,7 +1074,79 @@ def _certify_t09_state(database, monkeypatch):
         assert store.record("fm_economy_benefits", "t09-sp-synthetic", 1) is None
 
 
-def _certify_t10_municipal(database):
+def _t22_login(database, web, scope):
+    """Use the canonical durable identity, not a stubbed SurfaceReader."""
+    from kordena_fiscal.security.human_identity import (
+        HumanAccount,
+        PortalRole,
+        ScryptPasswordHasher,
+    )
+    from kordena_fiscal.web.human_auth import CSRF_COOKIE, CSRF_HEADER
+
+    account_id = f"t22-{scope.tenant_id}-{scope.unit_id}"
+    password = "Synthetic-only-T22-test-password"
+    account = HumanAccount(
+        account_id, f"{account_id}@example.test", ScryptPasswordHasher().hash(password),
+        scope.tenant_id, PortalRole.OWNER, frozenset({scope.unit_id}),
+    )
+    database.human_accounts().save(account)
+    web.cookies.clear()
+    response = web.post("/v1/auth/login", json={"email": account.email, "password": password})
+    assert response.status_code == 200, response.text
+    bootstrap = web.get("/v1/portal/bootstrap")
+    assert bootstrap.status_code == 200, bootstrap.text
+    assert bootstrap.json()["projection"]["economy_center_available"] is True
+    assert bootstrap.json()["tenant_id"] == scope.tenant_id
+    units = bootstrap.json()["projection"]["authorized_units"]
+    assert {row["unit_id"] for row in units} == {scope.unit_id}
+    assert scope.environment.value in units[0]["environments"]
+    return {CSRF_HEADER: web.cookies[CSRF_COOKIE]}
+
+
+def _t22_post(web, route, body, headers):
+    response = web.post("/v1/portal/cognitive/economy/" + route, json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _t22_simples_runtime(database, web):
+    diagnostic = _scope(tenant="economy-t05")
+    segregated = _scope(tenant="economy-t06")
+    for scope in (diagnostic, segregated):
+        _t12_register_issuer(database, scope)
+
+    headers = _t22_login(database, web, diagnostic)
+    body = {"unit_id": diagnostic.unit_id, "environment": diagnostic.environment.value,
+            "snapshot_id": "t05-snapshot", "snapshot_version": 1,
+            "rule_id": "t05-rule", "rule_version": 1}
+    report = _t22_post(web, "simples-diagnostic", body, headers)
+    assert report["advisory_only"] is True
+    assert report["current"]["factor_gap_cents"] == 5_040_000
+    assert report["scenario"]["transition_v_to_iii"] is True
+    assert report == _t22_post(web, "simples-diagnostic", body, headers)
+
+    headers = _t22_login(database, web, segregated)
+    # Both tenants have the same unit ID and synthetic CNPJ; those are not authority.
+    forbidden = web.post(
+        "/v1/portal/cognitive/economy/simples-diagnostic", json=body, headers=headers,
+    )
+    assert forbidden.status_code == 422
+    body = body | {"snapshot_id": "t06-snapshot", "rule_id": "t06-rule"}
+    classified = _t22_post(web, "simples-segregation", body, headers)
+    assert classified["status"] == "classified"
+    assert sum(row["cents"] for row in classified["buckets"]) == 400
+    assessed = _t22_post(web, "simples-assessment", body, headers)
+    assert assessed["status"] == "estimated" and assessed["estimated_das_cents"] == 12
+    assert assessed["advisory_only"] is True
+    with database.economy(segregated, read_only=True) as store:
+        assert not store.records("fm_economy_credit_entries")
+    assert web.post(
+        "/v1/portal/cognitive/economy/simples-assessment",
+        json=body | {"tenant_id": diagnostic.tenant_id}, headers=headers,
+    ).status_code == 400
+
+
+def _certify_t10_municipal(database, runtime_web):
     from kordena_fiscal.application.opportunity_radar import ISS_FACTS, ISS_RULE, scan_benefits
 
     city = "3509205"
@@ -1098,10 +1188,19 @@ def _certify_t10_municipal(database):
     assert not run(_scope(tenant="tenant-t10-other"), city)
     assert not run(_scope(tenant="tenant-t10", unit="unit-b"), city)
     assert not run(scope, "3550308")
+    _t12_register_issuer(database, scope, municipality=(city, "Cajamar"))
+    headers = _t22_login(database, runtime_web, scope)
+    body = {"unit_id": scope.unit_id, "environment": scope.environment.value,
+            "competence": month.isoformat()}
+    radar = _t22_post(runtime_web, "opportunity-radar", body, headers)
+    assert [item["estimated_cents"] for item in radar["opportunities"]] == [1000]
+    assert radar["opportunities"][0]["source"] == "municipal"
+    assert radar["advisory_only"] is True and radar["issuance_authorized"] is False
     with database.economy(scope) as store:
         store.append_benefit(**args, version=2, valid_from=date(2026, 11, 15),
                              content={"schema_version": ISS_RULE, "review_status": "revoked"})
     assert not run(scope, city)
+    assert not _t22_post(runtime_web, "opportunity-radar", body, headers)["opportunities"]
 
 
 def _certify_t11(database):
@@ -1132,7 +1231,7 @@ def _certify_t11(database):
             assert store.unique_monthly_snapshot(issuer.value, month, SCHEMA) is None
 
 
-def _certify_t12(database, monkeypatch, tmp_path):
+def _certify_t12(database, monkeypatch, tmp_path, runtime_web):
     import json
     from pathlib import Path
 
@@ -1176,6 +1275,21 @@ def _certify_t12(database, monkeypatch, tmp_path):
     assert len(result.json()["registered_regime_by_month"]) == 12
     assert set(result.json()["registered_regime_by_month"].values()) == {"simples_nacional"}
     assert result.json()["source_mode"] == "linked_t11_snapshots"
+
+    headers = _t22_login(database, runtime_web, scope)
+    scope_body = {"unit_id": scope.unit_id, "environment": scope.environment.value,
+                  "competence": PERIOD.isoformat()}
+    quarter = _t22_post(runtime_web, "quarterly-simulation", scope_body, headers)
+    assert quarter["snapshot"]["digest"] == facts.baseline_quarter_links[0].digest
+    assert quarter["status"] == "simulated" and quarter["payment_authorized"] is False
+    annual = _t22_post(runtime_web, "annual-regime-comparison", scope_body, headers)
+    assert annual == result.json()
+    review = _t22_post(
+        runtime_web, "accounting-review",
+        scope_body | {"target": {"kind": "annual_comparison"}}, headers,
+    )
+    assert review["status"] == "pending" and review["can_decide"] is False
+
     accountant, body, command = _t13_review_journey(database, scope)
     updated = facts.model_dump()
     updated["margin"]["quarters"][0]["real_accounting_result"] += 100000
@@ -1233,11 +1347,18 @@ def _certify_t12(database, monkeypatch, tmp_path):
     assert invalidated["latest"]["decision"] == "approved"
 
 
-def _t12_register_issuer(database, scope, *, changed_uf=False):
+def _t12_register_issuer(
+    database, scope, *, changed_uf=False, municipality=("3550308", "Sao Paulo"),
+):
     from datetime import UTC, datetime
 
     from kordena_fiscal.application.federal_regime_store import declare_federal_regime
-    from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
+    from kordena_fiscal.control_plane import (
+        ControlPlaneAuditAction,
+        ControlPlaneAuditEvent,
+        FiscalOrganization,
+        FiscalUnitRegistration,
+    )
     from kordena_fiscal.domain import (
         BrazilianJurisdiction,
         CnaeCode,
@@ -1260,20 +1381,34 @@ def _t12_register_issuer(database, scope, *, changed_uf=False):
             display_name="T12 synthetic unit",
             enabled_environments=frozenset({scope.environment}),
         ))
+        # The durable Portal discovers registered units through the canonical
+        # onboarding audit event, not through the account's allowed IDs alone.
+        # Rehearse the same onboarding evidence as the T15 PostgreSQL fixture.
+        uow.control_plane.append_audit(ControlPlaneAuditEvent(
+            event_id=f"t22-onboard-{scope.tenant_id}-{scope.unit_id}",
+            occurred_at=datetime.now(UTC),
+            actor_id="t22-synthetic-onboarding",
+            action=ControlPlaneAuditAction.UNIT_ONBOARDED,
+            target_type="unit",
+            target_id=scope.unit_id,
+            correlation_id="t22-synthetic-onboarding",
+            tenant_id=scope.tenant_id,
+            unit_id=scope.unit_id,
+        ))
         for uf, ibge, start, end in (
-            [("SP", "3550308", effective, transition),
+            [("SP", municipality[0], effective, transition),
              ("RJ", "3304557", transition, None)] if changed_uf
-            else [("SP", "3550308", effective, None)]
+            else [("SP", municipality[0], effective, None)]
         ):
             uow.control_plane.add_profile(FiscalProfile(
-                profile_id=f"t12-{scope.unit_id}-{uf}", scope=scope,
+                profile_id=f"t12-{scope.tenant_id}-{scope.unit_id}-{uf}", scope=scope,
                 cnpj=Cnpj("12345678000195"), legal_name="T12 synthetic issuer",
                 tax_regime=TaxRegimeCode.SIMPLES_NACIONAL,
                 primary_cnae=CnaeCode("6201501"),
                 state_registration=StateRegistration(uf, "123456789"),
                 address=FiscalAddress(
                     street="Rua Sintetica", number="1", district="Centro",
-                    municipality_name="Sao Paulo" if uf == "SP" else "Rio de Janeiro",
+                    municipality_name=municipality[1] if uf == "SP" else "Rio de Janeiro",
                     jurisdiction=BrazilianJurisdiction(uf, ibge), postal_code="01001000",
                 ),
                 effective_from=start, effective_to=end,
