@@ -1097,6 +1097,9 @@ def _t22_login(database, web, scope):
     assert bootstrap.status_code == 200, bootstrap.text
     assert bootstrap.json()["projection"]["economy_center_available"] is True
     assert bootstrap.json()["tenant_id"] == scope.tenant_id
+    units = bootstrap.json()["projection"]["authorized_units"]
+    assert {row["unit_id"] for row in units} == {scope.unit_id}
+    assert scope.environment.value in units[0]["environments"]
     return {CSRF_HEADER: web.cookies[CSRF_COOKIE]}
 
 
@@ -1350,7 +1353,12 @@ def _t12_register_issuer(
     from datetime import UTC, datetime
 
     from kordena_fiscal.application.federal_regime_store import declare_federal_regime
-    from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
+    from kordena_fiscal.control_plane import (
+        ControlPlaneAuditAction,
+        ControlPlaneAuditEvent,
+        FiscalOrganization,
+        FiscalUnitRegistration,
+    )
     from kordena_fiscal.domain import (
         BrazilianJurisdiction,
         CnaeCode,
@@ -1372,6 +1380,20 @@ def _t12_register_issuer(
             tenant_id=scope.tenant_id, unit_id=scope.unit_id,
             display_name="T12 synthetic unit",
             enabled_environments=frozenset({scope.environment}),
+        ))
+        # The durable Portal discovers registered units through the canonical
+        # onboarding audit event, not through the account's allowed IDs alone.
+        # Rehearse the same onboarding evidence as the T15 PostgreSQL fixture.
+        uow.control_plane.append_audit(ControlPlaneAuditEvent(
+            event_id=f"t22-onboard-{scope.tenant_id}-{scope.unit_id}",
+            occurred_at=datetime.now(UTC),
+            actor_id="t22-synthetic-onboarding",
+            action=ControlPlaneAuditAction.UNIT_ONBOARDED,
+            target_type="unit",
+            target_id=scope.unit_id,
+            correlation_id="t22-synthetic-onboarding",
+            tenant_id=scope.tenant_id,
+            unit_id=scope.unit_id,
         ))
         for uf, ibge, start, end in (
             [("SP", municipality[0], effective, transition),
