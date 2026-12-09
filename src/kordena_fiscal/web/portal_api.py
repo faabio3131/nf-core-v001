@@ -80,6 +80,7 @@ _SURFACE_PERMISSIONS: dict[str, PortalPermission] = {
     "environments": PortalPermission.CONFIGURATION_WRITE,
     "capabilities": PortalPermission.PORTAL_READ,
     "tax-reform": PortalPermission.PORTAL_READ,
+    "fiscal-economy": PortalPermission.AUDIT_READ,
     "certificates": PortalPermission.CERTIFICATE_MANAGE,
     "providers": PortalPermission.INTEGRATION_MANAGE,
     "webhooks": PortalPermission.INTEGRATION_MANAGE,
@@ -331,6 +332,8 @@ def create_portal_router(
     *,
     platform_surfaces: tuple[str, ...] = (),
     accounting_dossier_available: bool = False,
+    economy_center_available: bool = False,
+    economy_recovery_available: bool = False,
     fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
     certificate_vault: EncryptedA1Vault | None = None,
     mfa: HumanMfaService | None = None,
@@ -536,6 +539,12 @@ def create_portal_router(
         projection["accounting_dossier_available"] = (
             accounting_dossier_available and auth.account.role.value == "accountant"
         )
+        projection["economy_center_available"] = (
+            economy_center_available and PortalPermission.AUDIT_READ in auth.permissions
+        )
+        projection["economy_recovery_available"] = (
+            economy_recovery_available and PortalPermission.AUDIT_READ in auth.permissions
+        )
         available = projection.get("available_surfaces")
         if isinstance(available, (list, tuple)):
             normalized = [
@@ -574,6 +583,8 @@ def create_portal_router(
                 if registry_units and "fiscal-registry" not in normalized:
                     normalized.append("fiscal-registry")
             projection["fiscal_registry_units"] = sorted(set(registry_units))
+            if projection["economy_center_available"] and "fiscal-economy" not in normalized:
+                normalized.append("fiscal-economy")
             projection["available_surfaces"] = normalized
         _safe_payload(projection)
         unit_ids = sorted(auth.account.unit_ids) if auth.account.unit_ids is not None else None
@@ -592,7 +603,7 @@ def create_portal_router(
     @router.get("/surfaces/{surface_id}")
     async def surface(surface_id: str, request: Request) -> dict[str, Any]:
         permission = _SURFACE_PERMISSIONS.get(surface_id)
-        if permission is None:
+        if permission is None or (surface_id == "fiscal-economy" and not economy_center_available):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail={"code": "UNKNOWN_PORTAL_SURFACE", "message": "Unknown portal surface"},
@@ -618,7 +629,7 @@ def create_portal_router(
                 },
             ) from exc
         projected_rows = require_executor().surface(
-            surface_id=surface_id,
+            surface_id="tax-reform" if surface_id == "fiscal-economy" else surface_id,
             authority=auth,
             unit_id=unit_id,
             environment=environment,

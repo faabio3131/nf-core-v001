@@ -217,7 +217,10 @@ test("RTC issuer profile enrollment uses governed portal operation and no browse
 test("cognitive advisor is advisory-only, session-scoped and renders model text as plain text", () => {
   const start = script.indexOf("function appendCognitiveAdvisor");
   assert.ok(start > 0);
-  const advisor = script.slice(start);
+  const render = script.indexOf("function renderCognitiveAnswer(", start);
+  const end = script.indexOf("function appendOpportunityRadar(", render);
+  assert.ok(render > start && end > render, "advisor and renderer must have explicit boundaries");
+  const advisor = script.slice(start, end);
   assert.match(advisor, /\/v1\/portal\/cognitive\/advise/);
   assert.match(advisor, /X-CSRF-Token/);
   assert.match(advisor, /Idempotency-Key/);
@@ -226,11 +229,37 @@ test("cognitive advisor is advisory-only, session-scoped and renders model text 
   assert.doesNotMatch(advisor, /tenant_id|permissions|host_namespace/);
   // Model/provider text must never be interpreted as markup.
   assert.doesNotMatch(advisor, /innerHTML|insertAdjacentHTML|outerHTML/);
+  assert.doesNotMatch(script.slice(start), /innerHTML|insertAdjacentHTML|outerHTML/);
   assert.match(advisor, /Requer aprovação humana/);
   assert.match(advisor, /IA desligada/);
   // Only the two read-only explanation views expose the panel.
   assert.match(script, /viewId === "errors" \|\| viewId === "reconciliation"\) appendCognitiveAdvisor/);
 });
+
+test("T21 economy center is session-scoped, gated and renders fiscal data as text", () => {
+  const requestStart = script.indexOf("function economyRequest(");
+  const centerStart = script.indexOf("function renderEconomyCenter(", requestStart);
+  const recoveryStart = script.indexOf("function appendRecoveryLedger(", centerStart);
+  assert.ok(requestStart > 0 && centerStart > requestStart && recoveryStart > centerStart);
+  const request = script.slice(requestStart, centerStart);
+  const center = script.slice(centerStart, recoveryStart);
+  const economy = script.slice(requestStart);
+  assert.match(request, /X-CSRF-Token/);
+  assert.match(request, /body: JSON\.stringify\(body\)/);
+  assert.doesNotMatch(request, /tenant_id|permissions|host_namespace/);
+  assert.match(center, /economy_center_available !== true/);
+  assert.match(center, /permissions\.includes\("audit\.read"\)/);
+  assert.match(center, /unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment/);
+  assert.match(center, /competence: economyMonth \+ "-01"/);
+  // Reading permissions gates the UI; authority is never sent in the fiscal payload.
+  assert.doesNotMatch(economy, /(?:tenant_id|host_namespace|permissions|role)\s*:/);
+  assert.doesNotMatch(economy, /innerHTML|insertAdjacentHTML|outerHTML/);
+  assert.match(economy, /section\.isConnected/);
+  assert.match(economy, /library\.isConnected/);
+  assert.match(economy, /request === generation/);
+  assert.match(economy, /stillCurrent\(\)/);
+});
+
 
 test("A1 portal displays real scoped vault readback without sending certificate again", () => {
   assert.match(script, /Verificar A1 armazenado/);

@@ -15,6 +15,7 @@ from typing import Annotated, Any, Protocol
 
 from fastapi import APIRouter, Body, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 
 from kordena_fiscal.application.accounting_dossier import (
     AccountingDossierService,
@@ -23,6 +24,8 @@ from kordena_fiscal.application.accounting_dossier import (
     DossierStepUpRequired,
 )
 from kordena_fiscal.application.accounting_review import ReviewDecision, ReviewTarget
+from kordena_fiscal.application.dossier_library import DossierLibrary
+from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.security.human_identity import (
     AuthenticatedHuman,
@@ -146,6 +149,7 @@ def create_cognitive_router(
     accounting_review_runner: AccountingReviewRunner | None = None,
     historical_audit_runner: HistoricalAuditRunner | None = None,
     dossier_service: AccountingDossierService | None = None,
+    recovery_service: RecoveryCaseService | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal/cognitive", tags=["cognitive-advisory"])
 
@@ -551,6 +555,80 @@ def create_cognitive_router(
                 "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
             },
         )
+
+    @router.post("/economy/recovery")
+    async def recovery_report(
+        request: Request, body: Annotated[dict[str, Any], Body()],
+    ) -> dict[str, Any]:
+        _, unit, environment, month = authorized_month(request, body)
+        if environment is not FiscalEnvironment.HOMOLOGATION:
+            raise _bad("RECOVERY_SCOPE_FORBIDDEN", "Apenas homologação interna.", 403)
+        if recovery_service is None:
+            raise _bad("RECOVERY_UNAVAILABLE", "Recuperação indisponível neste ambiente.", 503)
+        try:
+            return await run_in_threadpool(
+                recovery_service.read, request.cookies.get(SESSION_COOKIE, ""),
+                request.headers.get(CSRF_HEADER, ""), unit, month,
+                include_capacity=True, portal=True,
+            )
+        except HumanAuthenticationError:
+            raise _bad("INVALID_SESSION", "Sessão inválida.", 401) from None
+        except HumanIdentityError:
+            raise _bad("RECOVERY_SCOPE_FORBIDDEN", "Escopo não autorizado.", 403) from None
+        except (FiscalValidationError, ValueError, KeyError, TypeError):
+            raise _bad(
+                "RECOVERY_EVIDENCE_INVALID", "Confira as fontes e o escopo fiscal.", 409,
+            ) from None
+
+    @router.post("/economy/accounting-dossier/library")
+    async def dossier_library(
+        request: Request, body: Annotated[dict[str, Any], Body()],
+    ) -> dict[str, Any]:
+        _reject_browser_authority(body)
+        context = {"unit_id", "environment", "competence"}
+        if set(body) != context | {"offset"}:
+            raise _bad("INVALID_DOSSIER_REQUEST", "Consulta inválida.")
+        service, token, csrf, unit, month = dossier_context(
+            request, {key: body[key] for key in context},
+        )
+        try:
+            return await run_in_threadpool(
+                DossierLibrary(service).page, token, csrf, unit, month, body["offset"],
+            )
+        except (FiscalValidationError, HumanIdentityError, ValueError, KeyError, TypeError) as exc:
+            raise dossier_error(exc) from None
+
+    @router.post("/economy/accounting-dossier/library/{action}")
+    async def dossier_library_action(
+        request: Request, action: str, body: Annotated[dict[str, Any], Body()],
+    ) -> Response:
+        _reject_browser_authority(body)
+        context = {"unit_id", "environment", "competence"}
+        fields = context | {"dossier_id", "version", "digest"}
+        if action not in {"preview", "download", "exclude"} or set(body) != (
+            fields | ({"reason"} if action == "exclude" else set())
+        ):
+            raise _bad("INVALID_DOSSIER_REQUEST", "Seleção inválida.")
+        service, token, csrf, unit, month = dossier_context(
+            request, {key: body[key] for key in context},
+        )
+        try:
+            value = await run_in_threadpool(
+                DossierLibrary(service).select, token, csrf, unit, month,
+                body["dossier_id"], body["version"], body["digest"],
+                action=action, reason=body.get("reason"),
+            )
+        except (FiscalValidationError, HumanIdentityError, ValueError, KeyError, TypeError) as exc:
+            raise dossier_error(exc) from None
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        if isinstance(value, bytes):
+            return Response(
+                value, media_type="application/zip",
+                headers=headers | {
+                    "Content-Disposition": 'attachment; filename="nfcore-dossie.zip"',
+                },
+            )
+        return JSONResponse(value, headers=headers)
 
     @router.post("/economy/accounting-review")
     async def accounting_review(

@@ -1,4 +1,6 @@
-# CURRENT — 09/12/2026 — UIR-001 1E, reconciliação seletiva final da #641
+> **CURRENT — 09/12/2026 — DONE_CERTIFIED_INTERNAL da reconciliação 1E:** PR #641 integrada em `a25c87aa57d0f33d7c9bc9505db031d28123180f`, árvore idêntica à candidata; [CI pós-merge #3921](https://github.com/faabio3131/nf-core-v001/actions/runs/48333204014) SUCCESS (8.126 Python PASS/1 skip, 127 Playwright, 31 frontend, 3 SDK; 47 etapas aprovadas), governança #3325 SUCCESS. A correção de recusa pré-dispatch e regressões estão aprovadas. A extensão de serviço ao pack SALES continua N2 própria; sem homologação operacional. Próxima frente única #639/T21. Sem deploy.
+
+# HISTÓRICO — 09/12/2026 — UIR-001 1E, reconciliação seletiva final da #641
 
 **Base de engenharia:** main `2212f820b9f5b5247dff1fd846b2482a39391a65`, #664 integrada, árvore `d7d800fea2beb917907230e867013e0e26151678`, CI pós-merge [#3919](https://github.com/faabio3131/nf-core-v001/actions/runs/48293498531) SUCCESS (8.124 Python, 1 skip, 127 Playwright, 31 frontend, 3 SDK; governança #3323 e Contabo #378 SUCCESS). HEAD histórico da #641 `30273674480cde9b6af6a04b08ca5a63f03fdad8` preservado como pai da nova candidata, sem force push, sem merge amplo do código legado. #639 protegida; production `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff` intacta. Nenhum parecer Gemini R2 fictício: auditoria independente consolidada ao final da V1.
 

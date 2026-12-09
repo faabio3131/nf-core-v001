@@ -35,6 +35,7 @@ from kordena_fiscal.application.credit_ledger import (
     _verified_source,
     _verify_managed_scope,
     journal_id,
+    verify_recovery_bundle,
 )
 from kordena_fiscal.application.recovery_integrity import (
     ReviewedEvent as ReviewedEvent,
@@ -451,8 +452,64 @@ def _capacity_summary(verified: VerifiedRecoveryScope, issuer: Cnpj) -> dict[str
     }
 
 
+def _portal_mapping(value: dict[str, Any]) -> dict[str, Any]:
+    """Project an object without losing exact monetary amounts."""
+    return {
+        key: str(item) if key.endswith("_cents") and type(item) is int
+        else _portal_amounts(item)
+        for key, item in value.items()
+    }
+
+
+def _portal_amounts(value: Any) -> Any:
+    """Exact cent strings for browser consumers; no JavaScript rounding."""
+    if isinstance(value, dict):
+        return _portal_mapping(value)
+    if isinstance(value, list):
+        return [_portal_amounts(item) for item in value]
+    return value
+
+
+def _portal_report(
+    verified: VerifiedRecoveryScope, result: dict[str, Any], period: date,
+) -> dict[str, Any]:
+    competence = period.isoformat()
+    lots = []
+    for (_, month), (state, rows) in sorted(verified.journals.items()):
+        if month != competence:
+            continue
+        first = Command.model_validate(rows[0]["content"]["reviewed"]["command"])
+        lots.append({
+            "finding_id": first.finding_id, "tax": first.tax,
+            "balances": state.projection(),
+            "events": [{
+                "version": row["version"], "digest": row["digest"],
+                "movement": row["content"]["reviewed"]["command"]["movement"],
+                "amount": row["content"]["reviewed"]["command"]["amount"],
+            } for row in rows],
+        })
+    cases = [{
+        "case_id": case["terms"]["case_id"], "finding_id": case["terms"]["finding_id"],
+        "kind": case["terms"]["kind"], "status": case["status"],
+        "version": case["version"], "digest": case["digest"], "alert": case["alert"],
+        "events": [{
+            "version": row["version"], "digest": row["digest"],
+            "action": row["content"]["reviewed"]["event"]["action"],
+        } for row in case["events"]],
+    } for case in result["cases"] if case["terms"]["competence"] == competence]
+    return _portal_mapping({
+        "competence": competence, "by_tax": result["ledger"]["by_competence"].get(competence, {}),
+        "lots": lots, "cases": cases, "capacity": result.get("capacity"),
+        "selic_reconciliation": [
+            row for row in result["selic_reconciliation"] if row["competence"] == competence
+        ],
+        "simulation_only": True, "credit_recognized": False, "realized_cents": None,
+    })
+
+
 def report(
     store: EconomyStore, issuer: Cnpj, today: date, *, include_capacity: bool = False,
+    portal_period: date | None = None,
 ) -> dict[str, Any]:
     """Case and ledger reconciliation, with explicit overdue/follow-up alerts."""
     _scope(store)
@@ -461,6 +518,8 @@ def report(
     result = _report_verified(store, issuer, today, verified)
     if include_capacity:
         result["capacity"] = _capacity_summary(verified, issuer)
+    if portal_period is not None:
+        return _portal_report(verified, result, portal_period)
     return result
 
 
@@ -626,7 +685,7 @@ class RecoveryCaseService:
 
     def read(
         self, token: str, csrf: str, unit_id: str, historical_period: date,
-        *, include_capacity: bool = False,
+        *, include_capacity: bool = False, portal: bool = False,
     ) -> dict[str, Any]:
         now = self.clock()
         human = self._authority(token, csrf, unit_id, write=False, now=now)
@@ -634,7 +693,7 @@ class RecoveryCaseService:
             human.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, "t19-read", "fm-nfcore",
         )
         with _canonical_guard(self.db, scope.tenant_id):
-            issuer, _ = historical_issuer_context(self.db, scope, historical_period)
+            issuer, context = historical_issuer_context(self.db, scope, historical_period)
             with self.db() as uow:
                 unit = uow.control_plane.get_unit(scope.tenant_id, scope.unit_id)
             if unit is None:
@@ -646,7 +705,33 @@ class RecoveryCaseService:
                     raise FiscalValidationError("accounting authority changed")
                 # Read historical evidence even if environment is disabled today;
                 # the same scoped permissions and historical identity still apply.
-                return report(
-                    store, issuer, now.astimezone(LOCAL).date(),
-                    include_capacity=include_capacity,
+                today = now.astimezone(LOCAL).date()
+                result = report(
+                    store, issuer, today, include_capacity=include_capacity,
+                    portal_period=historical_period if portal else None,
                 )
+                if portal:
+                    source = store.record(
+                        TABLE, f"tax-recovery-{issuer.value}-{historical_period.isoformat()}",
+                    )
+                    result["findings"] = []
+                    result["findings_status"] = "unavailable"
+                    if source is not None:
+                        # A stale current source must not invalidate verified historical
+                        # balances or be interpreted as a zero-valued finding.
+                        try:
+                            bundle = verify_recovery_bundle(
+                                store, issuer, historical_period, source["version"],
+                                source["digest"], context, today,
+                            )
+                        except FiscalValidationError:
+                            result["findings_status"] = "review_required"
+                        else:
+                            result["findings_status"] = "reviewed"
+                            result["findings"] = _portal_amounts([
+                                {key: row.get(key) for key in (
+                                    "finding_id", "tax", "status", "reason", "modality",
+                                    "principal_cents", "adjustment_cents", "estimated_cents",
+                                )} for row in bundle.findings
+                            ])
+                return result

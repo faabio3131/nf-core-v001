@@ -601,6 +601,33 @@ class EconomyStore:
             "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,),
         )
 
+    def dossier_page(
+        self, *, competence: date, issuer: Cnpj, actor: str, offset: int = 0,
+    ) -> tuple[dict[str, Any], ...]:
+        """Bounded archive listing from the same T01 scope and existing FK."""
+        self._require_active()
+        self._text(actor, "dossier actor")
+        if type(offset) is not int or not 0 <= offset <= 10000 or offset % 50:
+            raise FiscalValidationError("invalid dossier page")
+        rows = self._conn.execute(
+            """SELECT to_jsonb(d) FROM fm_economy_dossiers d
+               JOIN fm_economy_opportunities o
+                 ON (d.host_namespace,d.tenant_id,d.unit_id,d.environment,
+                     d.opportunity_id,d.opportunity_version) =
+                    (o.host_namespace,o.tenant_id,o.unit_id,o.environment,o.record_id,o.version)
+               JOIN fm_economy_snapshots s
+                 ON (o.host_namespace,o.tenant_id,o.unit_id,o.environment,
+                     o.snapshot_id,o.snapshot_version) =
+                    (s.host_namespace,s.tenant_id,s.unit_id,s.environment,s.record_id,s.version)
+               WHERE d.host_namespace=%s AND d.tenant_id=%s AND d.unit_id=%s
+                 AND d.environment=%s AND s.competence=%s AND s.issuer_cnpj=%s
+                 AND o.content->>'schema_version'='nfcore.accounting-dossier/v1'
+                 AND o.content->'basis'->>'actor_id'=%s
+               ORDER BY d.created_at DESC,d.record_id,d.version DESC LIMIT 51 OFFSET %s""",
+            (*self._scope.identity_material, competence, issuer.value, actor, offset),
+        ).fetchall()
+        return tuple(dict(row[0]) for row in rows)
+
     def records(
         self, table: str, *, limit: int = 100, schema_version: str | None = None,
         jurisdiction: str | None = None,

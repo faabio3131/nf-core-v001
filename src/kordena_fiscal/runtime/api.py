@@ -19,6 +19,7 @@ from kordena_fiscal.application.accounting_dossier import AccountingDossierServi
 from kordena_fiscal.application.bling_operations import BlingOperationsService
 from kordena_fiscal.application.command_commercial import CommandCommercialReceiver
 from kordena_fiscal.application.commercial_acquisition import CommercialAcquisitionService
+from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.cognitive.accounting_review_api import build_accounting_review_runner
 from kordena_fiscal.cognitive.annual_regime_comparison_api import build_annual_comparison_runner
@@ -1140,6 +1141,20 @@ def create_runtime_app(
     bridge_security = None if composition is None else composition.bridge_security
     bridge_executor = None if composition is None else composition.bridge_executor
     portal_executor = None if composition is None else composition.portal_executor
+    economy_center_available = (
+        runtime.database is not None and human_identity is not None
+        and portal_executor is not None
+        and os.environ.get("NFCORE_COGNITIVE_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true"
+    )
+    recovery_service = (
+        RecoveryCaseService(
+            runtime.database, human_identity, composition.human_mfa.has_recent_step_up,
+        )
+        if economy_center_available and runtime.database is not None and human_identity is not None
+        and composition is not None and composition.human_mfa is not None
+        and resolved.environment.value in {"development", "test", "staging"} else None
+    )
     dossier_service = (
         AccountingDossierService(
             runtime.database, human_identity, composition.human_mfa.has_recent_step_up,
@@ -1222,6 +1237,8 @@ def create_runtime_app(
             fiscal_registry_router=registry_router,
             fiscal_registry_unit_enabled=registry_unit_enabled,
             accounting_dossier_available=dossier_service is not None,
+            economy_center_available=economy_center_available,
+            economy_recovery_available=recovery_service is not None,
             certificate_vault=certificate_vault,
             iron_a1_database=runtime.database,
             iron_a1_allowed_origin=os.environ.get("NFCORE_IRON_A1_ALLOWED_ORIGIN"),
@@ -1352,6 +1369,7 @@ def create_runtime_app(
                     and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None
                 ),
                 dossier_service=dossier_service,
+                recovery_service=recovery_service,
                 accounting_review_runner=(
                     build_accounting_review_runner(
                         portal_executor, runtime.database.economy, runtime.database,

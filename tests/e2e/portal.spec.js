@@ -954,3 +954,87 @@ for (const availability of [false, true]) {
       .or(page.getByText("Dossiê indisponível neste ambiente.",{exact:true}))).toBeVisible();
   });
 }
+
+test("T21 central shares scope and operates the verified recovery and archive contracts", async ({page, context}) => {
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"tenant-e2e", unit_ids:["unit-a","unit-b"], role:"accountant",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,economy_recovery_available:true,
+      accounting_dossier_available:true,available_surfaces:["tax-reform","fiscal-economy"],
+      authorized_units:["unit-a","unit-b"].map(unit_id=>({unit_id,display_name:unit_id,
+        environments:["homologation"]}))},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-e2e",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  const scope={unit_id:"unit-a",environment:"homologation",competence:"2026-01-01"};
+  const finding="a".repeat(64), hash="b".repeat(64), dossierId="t20-dossier-"+"c".repeat(64);
+  let excluded=false, nextUnit="unit-a";
+  const amount={principal_cents:"9223372036854775807",selic_cents:"0"};
+  await page.route("**/v1/portal/cognitive/economy/opportunity-radar", route => {
+    expect(route.request().postDataJSON()).toEqual({...scope,unit_id:nextUnit});
+    return route.fulfill({json:{opportunities:[],coverage:{federal:{status:"advisory"}},public_signals:[]}});
+  });
+  await page.route("**/v1/portal/cognitive/economy/recovery", route => {
+    expect(route.request().postDataJSON()).toEqual(scope);
+    return route.fulfill({json:{competence:scope.competence,simulation_only:true,credit_recognized:false,
+      findings_status:"reviewed",findings:[],by_tax:{pis:{restituted:amount}},
+      capacity:{alerts:[]},selic_reconciliation:[],lots:[{tax:"pis",finding_id:finding,
+        events:[{version:1,digest:hash,movement:"restituted",amount}]}],
+      cases:[{kind:"restitution",case_id:finding,status:"paid",events:[]}] }});
+  });
+  await page.route("**/v1/portal/cognitive/economy/accounting-dossier/library", route => {
+    expect(route.request().postDataJSON()).toEqual({...scope,offset:0});
+    return route.fulfill({json:{items:[{dossier_id:dossierId,version:1,digest:hash,
+      finding_id:finding,bytes:4,excluded,exclusion_reason:excluded?"Revisão substituída":null}],
+      next_offset:null,simulation_only:true,credit_recognized:false}});
+  });
+  const selection={...scope,dossier_id:dossierId,version:1,digest:hash};
+  await page.route("**/v1/portal/cognitive/economy/accounting-dossier/library/preview", route => {
+    expect(route.request().postDataJSON()).toEqual(selection);
+    return route.fulfill({json:{digest:hash,credit_recognized:false,tax:"pis",estimated_cents:"371",
+      opinion:{status:"PENDENTE DE REVISÃO"},files:[{path:"dossie.pdf",bytes:4,sha256:hash}]}});
+  });
+  await page.route("**/v1/portal/cognitive/economy/accounting-dossier/library/download", route => {
+    expect(route.request().postDataJSON()).toEqual(selection);
+    return route.fulfill({contentType:"application/zip",body:"PK-test"});
+  });
+  await page.route("**/v1/portal/cognitive/economy/accounting-dossier/library/exclude", route => {
+    expect(route.request().postDataJSON()).toEqual({...selection,reason:"Revisão substituída"});
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-e2e");
+    excluded=true;
+    return route.fulfill({json:{excluded:true,archive_preserved:true,replay:false}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByLabel("Competência da Central").fill("2026-01");
+  const tabs=page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
+  await expect(tabs.getByRole("button")).toHaveCount(5);
+  await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
+  await expect(page.getByText("Federal — consultado")).toBeVisible();
+  await tabs.getByRole("button",{name:"Recuperação e ledger"}).click();
+  await page.getByRole("button",{name:"Consultar recuperação e ledger"}).click();
+  await expect(page.getByText("Restituído · Principal R$ 92.233.720.368.547.758,07 · SELIC R$ 0,00", {exact:true})).toBeVisible();
+  await expect(page.getByText(/Restituição · Pago \(simulado\)/)).toBeVisible();
+  await tabs.getByRole("button",{name:"Comparador de regimes"}).click();
+  await expect(page.getByRole("button",{name:"Comparar regimes de 2026"})).toBeVisible();
+  await tabs.getByRole("button",{name:"Governança contábil"}).click();
+  await expect(page.getByRole("button",{name:"Localizar histórico"})).toBeVisible();
+  await tabs.getByRole("button",{name:"Dossiês contábeis"}).click();
+  await expect(page.getByLabel("Competência do dossiê")).toHaveValue("2026-01");
+  await page.getByRole("button",{name:"Consultar dossiês arquivados"}).click();
+  await page.getByRole("button",{name:"Visualizar dossiê"}).click();
+  await expect(page.getByText(/dossie\.pdf · 4 bytes/)).toBeVisible();
+  const pending=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Baixar pacote ZIP"}).click();
+  expect((await pending).suggestedFilename()).toBe("nfcore-dossie-v1.zip");
+  await page.getByLabel("Motivo da exclusão lógica").fill("Revisão substituída");
+  await page.getByRole("button",{name:"Excluir da biblioteca"}).click();
+  await expect(page.getByText(/Excluído da biblioteca ativa/)).toBeVisible();
+  await expect(page.getByRole("button",{name:"Baixar pacote ZIP"})).toHaveCount(0);
+  nextUnit="unit-b";
+  await page.getByLabel("Unidade fiscal").selectOption("unit-b");
+  await page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"})
+    .getByRole("button",{name:"Radar de oportunidades"}).click();
+  await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
+  await expect(page.getByText("Federal — consultado")).toBeVisible();
+});
