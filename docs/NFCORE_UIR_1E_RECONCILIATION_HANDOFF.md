@@ -1,3 +1,5 @@
+> **CURRENT — 09/12/2026:** #670 e #671 integradas e aprovadas em CI pós-merge, main `aa852ea75df5a409f47fb5bb4f4b0c3dcaca29a1`, [CI #3917](https://github.com/faabio3131/nf-core-v001/actions/runs/48235278836) SUCCESS. Fatias de origem governada de serviço e venda concluídas no escopo de engenharia/testes. **#641 não encerrada**: verificar as lacunas remanescentes do mapa de impacto abaixo (gateway/pre-dispatch, regressões, SDK, decisão declarativa SALES) e só superseder com prova de absorção/resolução. A auditoria independente fica para o final da V1; não declarar parecer Gemini novo. Nenhuma nova autoridade, promoção de capacidade real ou deploy. Seguir [fila única](audit/NFCORE_PR_RECONCILIATION_LEDGER_CURRENT.md); snapshots anteriores são históricos nos fatos atualizados.
+
 # UIR-001 — reconciliação 1E da PR #641
 
 Checkpoint: 2026-12-07. **Candidata de construção, não certificada.**
