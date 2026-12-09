@@ -76,17 +76,65 @@ jobs:
       - name: Mypy
         run: mypy
 
-      - name: Generate pinned official RFB V0073 reference database
+      - name: Restore pinned official RFB V0073 reference database
+        id: rfb-cache
+        uses: actions/cache@v4
+        with:
+          key: rfb-V0073-f1eebd7ce3157423b1a6aaca7dc1d6c3395452c4-${{ hashFiles('deploy/rfb/database/**') }}
+          path: |
+            ${{ runner.temp }}/rfb-v0073/calculadora-pro.db
+            ${{ runner.temp }}/rfb-v0073/calculadora-pro.db.sha256
+
+      - name: Build pinned official RFB V0073 reference database on cache MISS
+        if: steps.rfb-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           reference="$RUNNER_TEMP/rfb-v0073"
           mkdir -p "$reference"
-          docker build --output "type=local,dest=$reference" deploy/rfb/database
-          test -s "$reference/calculadora-pro.db"
-          expected="$(awk '{print $1}' "$reference/calculadora-pro.db.sha256")"
-          actual="$(sha256sum "$reference/calculadora-pro.db" | awk '{print $1}')"
-          test "$expected" = "$actual"
-          printf 'Official RFB V0073 SHA-256: %s\n' "$actual"
+          log="$RUNNER_TEMP/rfb-build.log"
+          delays=(30 90)
+          for attempt in 1 2 3; do
+            echo "RFB cache MISS, build attempt $attempt/3"
+            if docker build --progress=plain --output "type=local,dest=$reference" deploy/rfb/database >"$log" 2>&1; then
+              cat "$log"
+              break
+            fi
+            cat "$log"
+            # Retry only transport errors, never a schema, checksum or SQL failure.
+            if (( attempt == 3 )) || ! grep -Eiq 'status code:? 429|HTTP[^ ]* 429|429 Too Many Requests|Could not resolve host:|Temporary failure in name resolution|Connection reset by peer|Connection timed out|Read timed out|TLS handshake timeout' "$log"; then
+              exit 1
+            fi
+            sleep "${delays[attempt-1]}"
+          done
+
+      - name: Verify official RFB V0073 reference database on HIT and MISS
+        env:
+          CACHE_RESULT: ${{ steps.rfb-cache.outputs.cache-hit == 'true' && 'HIT' || 'MISS' }}
+        run: |
+          set -euo pipefail
+          reference="$RUNNER_TEMP/rfb-v0073"
+          python -I - "$reference" <<'PYTHON'
+          import hashlib
+          import sqlite3
+          import sys
+          from contextlib import closing
+          from pathlib import Path
+
+          directory = Path(sys.argv[1])
+          path = directory / "calculadora-pro.db"
+          with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+              failures = db.execute("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 0").fetchone()
+              version = db.execute("SELECT VRBD_VERSAO_BASE_DADO FROM VERSAO_BASE_DADO ORDER BY VRBD_ID DESC LIMIT 1").fetchone()
+          if failures != (0,) or version != ("V0073",):
+              sys.exit(f"RFB integrity failure: Flyway failures={failures}, database version={version}")
+          with path.open("rb") as data:
+              digest = hashlib.file_digest(data, "sha256").hexdigest()
+          manifest = (directory / "calculadora-pro.db.sha256").read_text(encoding="ascii")
+          if manifest != f"{digest}  /calculadora-pro.db\n":
+              sys.exit("RFB SHA-256 manifest mismatch")
+          print(f"RFB verified: Flyway failures=0, version=V0073, SHA-256 matches manifest: {digest}")
+          PYTHON
+          echo "RFB cache $CACHE_RESULT verified"
           echo "NFCORE_RFB_CALCULATOR_DB=$reference/calculadora-pro.db" >> "$GITHUB_ENV"
           echo "NFCORE_RFB_CALCULATOR_DB_REQUIRED=true" >> "$GITHUB_ENV"
 
@@ -117,6 +165,9 @@ jobs:
 
       - name: Frontend tests
         run: npm run test:frontend
+
+      - name: TypeScript Bridge SDK tests
+        run: node --experimental-transform-types --test sdks/typescript/tests/*.test.mjs
 
       - name: Frontend build
         run: npm run build:frontend

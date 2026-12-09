@@ -70,11 +70,11 @@ def post(web, payload, key="manual-attempt", *, operation="prepareNativeSale"):
 
 def _make_sale_setup(
     preparation_database, mapping, signing_material, tmp_path, monkeypatch,
-    *, state: str,
+    *, state: str, host_namespace: str = "fm-nfcore",
 ):
     db = preparation_database
     now = datetime.now(UTC) - timedelta(minutes=1)
-    scope = replace(mapping["issuer"].scope, host_namespace="fm-nfcore")
+    scope = replace(mapping["issuer"].scope, host_namespace=host_namespace)
     issuer = replace(
         mapping["issuer"], scope=scope, effective_from=now - timedelta(days=1),
         address=replace(
@@ -109,7 +109,7 @@ def _make_sale_setup(
     for kind in (FiscalDocumentKind.NFE, FiscalDocumentKind.NFCE):
         policy = {
             "schema_version": 1, "policy_id": "synthetic-manual", "version": 1,
-            "host_namespace": "fm-nfcore", "tenant_id": "tenant", "unit_id": "unit",
+            "host_namespace": host_namespace, "tenant_id": "tenant", "unit_id": "unit",
             "environment": "homologation", "document_kind": kind.value,
             "issuer_profile_id": issuer.profile_id, "issuer_profile_version": issuer.version,
             "products": {"p1": {"version": product.version}}, "series": 1,

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from kordena_fiscal.application.cakto_claim_automation import (
     CaktoClaimAutomationService,
@@ -28,7 +28,9 @@ from kordena_fiscal.application.commercial_trial import GovernedTrialService
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive.danfe_pdf import render_authorized_nfe_danfe
 from kordena_fiscal.archive.danfse_pdf import render_authorized_national_danfse
-from kordena_fiscal.compliance import CapabilityReadinessService
+from kordena_fiscal.compliance import CapabilityReadinessService, JurisdictionCapabilityMatrix
+from kordena_fiscal.compliance.capability_declarations_v1 import CAPABILITY_DECLARATIONS
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY
 from kordena_fiscal.control_plane.cakto_checkout import (
     CaktoCheckoutAdministrationService,
 )
@@ -59,6 +61,7 @@ from kordena_fiscal.security.s2s import (
 )
 from kordena_fiscal.web.portal_runtime import DurableHumanPortalExecutor
 
+from .capability_handler import build_capability_query_handler
 from .commercial_provisioning import CommercialCustomerProvisioningService
 from .fiscal_runtime import (
     CanonicalBridgeRequestExecutor,
@@ -69,6 +72,7 @@ from .fiscal_runtime import (
 )
 from .internal_archive_handler import build_archive_reference_handler
 from .observability import MetricsRegistry
+from .service_preparation_handler import build_service_preparation_handler
 
 FiscalOperationHandlerFactory = Callable[
     [FiscalApplicationService], Mapping[str, FiscalOperationHandler]
@@ -111,6 +115,8 @@ def build_postgres_runtime_composition(
     fiscal_operation_handlers: Mapping[str, FiscalOperationHandler] | None = None,
     fiscal_operation_handler_factory: FiscalOperationHandlerFactory | None = None,
     capability_readiness: CapabilityReadinessService | None = None,
+    capability_clock: Callable[[], datetime] | None = None,
+    service_registry_key: bytes | None = None,
     enable_cakto_checkout: bool = False,
     metrics: MetricsRegistry | None = None,
     password_reset_ttl: timedelta = timedelta(minutes=10),
@@ -209,7 +215,16 @@ def build_postgres_runtime_composition(
         )
     if fiscal_operation_handlers is not None and fiscal_operation_handler_factory is not None:
         raise ValueError("two independent fiscal handler authorities are prohibited")
-    fiscal_application = FiscalApplicationService(database, metrics=metrics)
+    readiness = (
+        capability_readiness if capability_readiness is not None
+        else CapabilityReadinessService(JurisdictionCapabilityMatrix(CAPABILITY_DECLARATIONS))
+    )
+    clock = capability_clock or (lambda: datetime.now(UTC))
+    fiscal_application = FiscalApplicationService(
+        database, metrics=metrics, capability_readiness=readiness,
+        service_registry_key=service_registry_key,
+    )
+    workload_authenticator = WorkloadAuthenticator(workload_credentials)
     if fiscal_operation_handler_factory is None:
         canonical_handlers = dict(fiscal_operation_handlers or {})
     else:
@@ -220,6 +235,19 @@ def build_postgres_runtime_composition(
     canonical_handlers.setdefault(
         "queryArchiveReference", build_archive_reference_handler(database)
     )
+    if "queryCapabilities" in canonical_handlers:
+        raise ValueError("two independent capability authorities are prohibited")
+    canonical_handlers["queryCapabilities"] = build_capability_query_handler(
+        database, readiness=readiness, clock=clock,
+    )
+    if "prepareServiceSource" in canonical_handlers:
+        raise ValueError("two independent service preparation authorities are prohibited")
+    if service_registry_key is not None:
+        canonical_handlers["prepareServiceSource"] = build_service_preparation_handler(
+            database, authenticator=workload_authenticator,
+            packs=FM_PRODUCT_CONTRACT_REGISTRY, readiness=readiness,
+            registry_key=service_registry_key, clock=clock,
+        )
     fiscal_operation_path = CanonicalFiscalOperationPath(
         fiscal_application,
         handlers=canonical_handlers,
@@ -227,7 +255,6 @@ def build_postgres_runtime_composition(
     audit_sink = security_audit_sink
     if audit_sink is None:
         audit_sink = InMemorySecurityAuditSink()
-    workload_authenticator = WorkloadAuthenticator(workload_credentials)
     s2s_authorizer = S2SAuthorizer(
         bindings=fiscal_operation_path,
         audit_sink=audit_sink,
@@ -244,7 +271,8 @@ def build_postgres_runtime_composition(
     portal = DurableHumanPortalExecutor(
         database,
         operation_executor=portal_fiscal_operation_executor,
-        capability_readiness=capability_readiness,
+        capability_readiness=readiness,
+        capability_clock=clock,
         user_administration=human_administration,
         commercial_reader=commercial_portal_read,
         danfe_renderer=render_authorized_nfe_danfe,

@@ -3866,16 +3866,29 @@ def test_salto_sp_national_pending_query_recovers_without_reissuing(
     [("3545209", False), ("3527306", False), ("3527306", True)],
 )
 def test_salto_national_replacement_dps_is_atomic_and_replay_safe(
-    tmp_path: Path, issuer_ibge: str, expired: bool,
+    tmp_path: Path, issuer_ibge: str, expired: bool, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """National SP Portal uses ONE new signed DPS to replace an official national invoice.
 
     All keys, XML and A1 material are synthetic. Never claim municipality homologation.
     """
-    db = _database(
-        tmp_path / "salto-national-replacement.sqlite",
-        issuer_ibge=issuer_ibge, tax_regime=TaxRegimeCode.NORMAL,
-    )
+    class JourneyDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 2, 12, tzinfo=UTC).astimezone(tz)
+
+    # Control commercial setup, portal preparation, legal review and dispatch.
+    # Certificate generation and validation retain their own clocks.
+    with monkeypatch.context() as setup_clock:
+        setup_clock.setattr(__name__ + ".datetime", JourneyDateTime)
+        db = _database(
+            tmp_path / "salto-national-replacement.sqlite",
+            issuer_ibge=issuer_ibge, tax_regime=TaxRegimeCode.NORMAL,
+        )
+    for module in (
+        "web.native_nfse_preparation", "application.service", "runtime.provider_issuance_handler",
+    ):
+        monkeypatch.setattr(f"kordena_fiscal.{module}.datetime", JourneyDateTime)
     with db() as uow:
         uow.commercial.put_provider_binding(ProviderBinding(
             binding_id="salto-cancel-for-replacement",
@@ -3902,7 +3915,7 @@ def test_salto_national_replacement_dps_is_atomic_and_replay_safe(
     def official_xml_for(key: str, dps: bytes) -> bytes:
         original_emitted = (
             datetime(2026, 1, 15, tzinfo=UTC)
-            if expired and key == original_key else datetime.now(UTC)
+            if expired and key == original_key else datetime(2026, 12, 1, 12, tzinfo=UTC)
         )
         return _receipt_fixture.complete_receipt(
             dps, a1, key=key, issued_at=original_emitted,
@@ -4018,7 +4031,7 @@ def test_salto_national_replacement_dps_is_atomic_and_replay_safe(
                 document_id=replacement_id,
                 request=replacement,
                 gateway=NfseGatewayClient(governed),
-                occurred_at=datetime(2027, 1, 16, tzinfo=UTC),
+                occurred_at=datetime(2027, 1, 16, 12, tzinfo=UTC),
             )
         with db() as uow:
             assert uow.lifecycle.get(original_id).state is FiscalDocumentState.AUTHORIZED

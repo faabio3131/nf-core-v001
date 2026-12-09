@@ -1,0 +1,67 @@
+{
+  "name": "FM Fiscal Bridge",
+  "contract_version": "2.0.0",
+  "openapi": "openapi.json",
+  "canonical_schema": "schemas/bridge.schema.json",
+  "json_schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+  "url_version": "A versão major descreve o contrato. As URLs públicas continuam em /v1/.",
+  "prepared_issuance": {
+    "steps": [
+      "Preparar fatos comerciais em uma extensão disponível e obter document_id.",
+      "Enviar a referência preparada a POST /v1/issuances."
+    ],
+    "extensions": [
+      "prepareSalesSource",
+      "prepareGovernedSalesSource",
+      "prepareServiceSource"
+    ],
+    "configuration": "Disponibilidade depende da composição, identidade, grant e escopo autorizados.",
+    "unavailable_preparation": {
+      "operation_kinds": [
+        "membership",
+        "subscription",
+        "service",
+        "recurring_charge",
+        "saas_billing"
+      ],
+      "document_kind": "nfse",
+      "status": "indisponível",
+      "planned_block": "1C-2",
+      "scope": "default empty capability matrix; no operational coverage declared"
+    },
+    "service_preparation": {
+      "path": "/v1/services/preparations",
+      "schema": "schemas/service-preparation.schema.json",
+      "contract_version": "nfcore.service-preparation/v1",
+      "environment": "homologation",
+      "availability": "conditional",
+      "required_actions": [
+        "prepare"
+      ],
+      "issuance_requires_independent_action": "issue",
+      "transmission": false
+    }
+  },
+  "legacy_request": {
+    "applies_to": [
+      "issueFiscalDocument",
+      "reconcileFiscalOperation"
+    ],
+    "legacy_keys": [
+      "operation",
+      "document",
+      "contract_version"
+    ],
+    "with_key_after_authorization": {
+      "status": 400,
+      "code": "CONTRACT_MIGRATION_REQUIRED"
+    },
+    "without_key": {
+      "status": 400,
+      "code": "MISSING_IDEMPOTENCY_KEY"
+    }
+  },
+  "compatibility": {
+    "breaking_changes": "new major contract directory"
+  }
+}

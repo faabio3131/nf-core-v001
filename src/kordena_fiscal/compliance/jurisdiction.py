@@ -22,6 +22,14 @@ class JurisdictionCapabilityError(FiscalDomainError):
     """Raised when jurisdiction capability cannot be established safely."""
 
 
+class JurisdictionCapabilityNotDeclaredError(JurisdictionCapabilityError):
+    """No effective rule matches; distinct from ambiguity or insufficient readiness."""
+
+
+class JurisdictionCapabilityAmbiguityError(JurisdictionCapabilityError):
+    """Multiple equally authoritative declarations; no safe resolution."""
+
+
 class FiscalCapabilityLevel(IntEnum):
     """Technical readiness level; never implies legal homologation unless explicit."""
 
@@ -40,6 +48,7 @@ class FiscalActionCapability(StrEnum):
     CONTINGENCY = "contingency"
     RECONCILE = "reconcile"
     ARCHIVE_REFERENCE = "archive_reference"
+    PREPARE = "prepare"
 
 
 def _required(value: str, field_name: str, max_length: int = 256) -> str:
@@ -172,10 +181,10 @@ class JurisdictionCapabilityMatrix:
     """Resolve jurisdiction support without implicit national fallback."""
 
     def __init__(self, rules: tuple[JurisdictionCapabilityRule, ...]) -> None:
-        if not rules or not all(isinstance(rule, JurisdictionCapabilityRule) for rule in rules):
-            raise FiscalValidationError(
-                "rules must contain at least one JurisdictionCapabilityRule"
-            )
+        if not isinstance(rules, tuple) or not all(
+            isinstance(rule, JurisdictionCapabilityRule) for rule in rules
+        ):
+            raise FiscalValidationError("rules must be a tuple of JurisdictionCapabilityRule")
         identities = [(rule.rule_id, rule.version) for rule in rules]
         if len(identities) != len(set(identities)):
             raise FiscalValidationError("jurisdiction rules must have unique id/version")
@@ -211,13 +220,15 @@ class JurisdictionCapabilityMatrix:
             )
         ]
         if not matches:
-            raise JurisdictionCapabilityError(
+            raise JurisdictionCapabilityNotDeclaredError(
                 "no explicit jurisdiction capability rule matches fiscal context"
             )
         best_rank = max(rule.rank for rule in matches)
         winners = [rule for rule in matches if rule.rank == best_rank]
         if len(winners) != 1:
-            raise JurisdictionCapabilityError("ambiguous jurisdiction capability resolution")
+            raise JurisdictionCapabilityAmbiguityError(
+                "ambiguous jurisdiction capability resolution",
+            )
         selected = winners[0]
         if selected.capability_level < minimum_level:
             raise JurisdictionCapabilityError(

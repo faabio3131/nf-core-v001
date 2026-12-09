@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fm:nfcore:sales-preparation:v1",
+  "title": "NFCore source-bound sales preparation extension v1",
+  "description": "Additive, homologation-only, opt-in preparation. Does not authorize transmission or claim tax readiness.",
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenant_id",
+        "unit_id",
+        "snapshot_id",
+        "fingerprint",
+        "amount_minor",
+        "currency"
+      ],
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "unit_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "amount_minor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999999999
+        },
+        "currency": {
+          "const": "BRL"
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "source",
+        "document_kind",
+        "issued_at",
+        "jurisdiction",
+        "policy_sha256",
+        "recipient",
+        "items",
+        "payments",
+        "change_amount"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-preparation/v1"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "document_kind": {
+          "enum": [
+            "nfe",
+            "nfce"
+          ]
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "jurisdiction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state_code",
+            "municipality_ibge_code"
+          ],
+          "properties": {
+            "state_code": {
+              "enum": [
+                "SP",
+                "MG"
+              ]
+            },
+            "municipality_ibge_code": {
+              "type": "string",
+              "pattern": "^[0-9]{7}$"
+            }
+          }
+        },
+        "policy_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recipient": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "document",
+                "name",
+                "street",
+                "number",
+                "district",
+                "municipality_name",
+                "municipality_ibge_code",
+                "state",
+                "postal_code",
+                "ie_indicator",
+                "final_consumer"
+              ],
+              "properties": {
+                "document": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "street": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "number": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "district": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "municipality_name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "municipality_ibge_code": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "state": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "postal_code": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ie_indicator": {
+                  "type": "integer",
+                  "enum": [
+                    1,
+                    2,
+                    9
+                  ]
+                },
+                "final_consumer": {
+                  "type": "boolean"
+                },
+                "complement": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state_registration": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "product_id",
+              "quantity",
+              "unit_price",
+              "discount",
+              "freight",
+              "other"
+            ],
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "quantity": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,4})?$"
+              },
+              "unit_price": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,10})?$"
+              },
+              "discount": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+              },
+              "freight": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+              },
+              "other": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+              },
+              "taxable_quantity": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,4})?$"
+              },
+              "taxable_unit_price": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,10})?$"
+              }
+            }
+          }
+        },
+        "payments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method",
+              "amount"
+            ],
+            "properties": {
+              "method": {
+                "const": "pix"
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+              }
+            }
+          }
+        },
+        "change_amount": {
+          "const": "0.00"
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "source",
+        "document_kind",
+        "document_id",
+        "status",
+        "replay",
+        "environment",
+        "transmitted"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.sales-preparation/v1"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "document_kind": {
+          "enum": [
+            "nfe",
+            "nfce"
+          ]
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^native-sale-[a-f0-9]{40}$"
+        },
+        "status": {
+          "enum": [
+            "ready_to_transmit",
+            "transmitting",
+            "authorized",
+            "rejected",
+            "contingency",
+            "contingency_pending",
+            "cancel_requested",
+            "cancelled",
+            "error"
+          ]
+        },
+        "replay": {
+          "type": "boolean"
+        },
+        "environment": {
+          "const": "homologation"
+        },
+        "transmitted": {
+          "const": false
+        }
+      }
+    }
+  },
+  "x-http": {
+    "method": "POST",
+    "path": "/v1/sales/preparations",
+    "success_status": 200,
+    "capability": "fiscal.sale.prepare",
+    "host_namespace": "fm.vendedor-ia",
+    "environment": "homologation",
+    "required_headers": [
+      "Authorization",
+      "X-FM-Workload-Credential-Id",
+      "X-FM-Host-Namespace",
+      "X-FM-Tenant-Id",
+      "X-FM-Unit-Id",
+      "X-FM-Environment",
+      "X-Correlation-Id",
+      "Idempotency-Key"
+    ],
+    "request_ref": "#/$defs/request",
+    "response_ref": "#/$defs/receipt"
+  }
+}

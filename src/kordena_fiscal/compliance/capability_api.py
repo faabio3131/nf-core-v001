@@ -30,6 +30,7 @@ _ACTION_ORDER = (
     FiscalActionCapability.CONTINGENCY,
     FiscalActionCapability.RECONCILE,
     FiscalActionCapability.ARCHIVE_REFERENCE,
+    FiscalActionCapability.PREPARE,
 )
 
 

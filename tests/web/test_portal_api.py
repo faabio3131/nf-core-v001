@@ -432,3 +432,20 @@ def test_municipal_read_only_poll_changes_identity_without_resending_mutations()
         principal, "cancelJundiaiNfse", fingerprint, "key-2",
     )
     assert mutation_one == mutation_two
+
+
+@pytest.mark.filterwarnings("error:The 'alias' attribute with value 'tenant_id' was provided")
+def test_portal_route_schemas_are_prepared_without_public_docs() -> None:
+    application = create_app(
+        public_docs=False, human_identity=identity(), portal_executor=RecordingPortalExecutor(),
+    )
+    # A constructed application has already resolved included-router schemas;
+    # serving the first authenticated requests must not trigger lazy compilation.
+    schema = application.openapi_schema
+    assert schema is not None
+    egress_path = "/v1/portal/egress/{tenant_id}/{unit_id}/{environment}/{destination_id}"
+    assert egress_path in schema["paths"]
+    with TestClient(application, base_url="https://nfcore.test") as web:
+        for path in ("/openapi.json", "/docs", "/redoc"):
+            assert web.get(path).status_code == 404
+        assert web.get("/v1/portal/bootstrap").status_code == 401

@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -15,8 +15,10 @@ from fastapi import HTTPException
 
 from kordena_fiscal.application.authorized_issuance import IssuanceApprovalRequired
 from kordena_fiscal.application.nfe_preparation import prepare_nfe_sale
+from kordena_fiscal.application.sale_dispatch_route import expected_xml_sale_provider
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.documents import (
     CanonicalFiscalDocument,
     FiscalLineSnapshot,
@@ -40,6 +42,13 @@ from kordena_fiscal.persistence.ports import (
     PersistenceConflictError,
     PersistenceStateError,
 )
+from kordena_fiscal.runtime.bridge_preparation_identity import (
+    GOVERNED_SALE_SOURCE_TYPE,
+    RAW_SALE_SOURCE_TYPE,
+    bridge_sale_preparation_fingerprint,
+    legacy_bridge_command_key,
+    legacy_bridge_source_key,
+)
 from kordena_fiscal.runtime.native_sale_policy import load_sale_policy
 from kordena_fiscal.runtime.sale_facts import parse_sale_rule, recipient_from_review
 from kordena_fiscal.security.human_identity import (
@@ -47,6 +56,7 @@ from kordena_fiscal.security.human_identity import (
     HumanAuthorizationError,
     PortalPermission,
 )
+from kordena_fiscal.security.s2s import FiscalCapability
 from kordena_fiscal.tax import (
     RecipientTaxProfile,
     TaxOperationType,
@@ -56,6 +66,8 @@ from kordena_fiscal.tax import (
     TaxRuleNotFoundError,
 )
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
+
+SaleOriginReceiptBuilder = Callable[[FiscalUnitOfWork, str, str, str], Mapping[str, object]]
 
 
 def _number(value: Any, places: int, *, positive: bool = False) -> Decimal:
@@ -77,8 +89,44 @@ def native_sale_operation(
     idempotency_key: str | None,
     review_only: bool = False,
 ) -> Mapping[str, Any]:
-    """Same session, scope, policy, numbering, A1 and archive as existing issuance."""
+    """Preserve the human Portal authority; no S2S identity masquerades as human."""
     try:
+        unit = payload.get("unit_id")
+        if not isinstance(unit, str) or not unit.strip():
+            raise FiscalValidationError("Fiscal unit required")
+        authority.assert_permission(PortalPermission.DOCUMENT_ISSUE, unit_id=unit)
+        scope = ExecutionScope(
+            authority.tenant_id, unit, FiscalEnvironment.HOMOLOGATION,
+            "native-sale", host_namespace="fm-nfcore",
+        )
+    except HumanAuthorizationError as exc:
+        raise HTTPException(403, detail={"code": "NATIVE_SALE_UNIT_FORBIDDEN"}) from exc
+    except FiscalValidationError as exc:
+        raise HTTPException(
+            400, detail={"code": "NATIVE_SALE_INVALID_FACTS_OR_CONFIGURATION"}
+        ) from exc
+    return _scoped_sale_operation(
+        factory=factory, scope=scope, payload=payload,
+        idempotency_key=idempotency_key, review_only=review_only,
+    )
+
+
+def _scoped_sale_operation(
+    *,
+    factory: FiscalUnitOfWorkFactory,
+    scope: ExecutionScope,
+    payload: Mapping[str, Any],
+    idempotency_key: str | None,
+    review_only: bool = False,
+    bridge_source: Mapping[str, Any] | None = None,
+    pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
+    governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
+    origin_receipt_builder: SaleOriginReceiptBuilder | None = None,
+) -> Mapping[str, Any]:
+    """Shared preparation only, entered after a verified authority boundary."""
+    try:
+        if (governance_guard is None) != (origin_receipt_builder is None):
+            raise FiscalValidationError("Governed preparation requires its origin authority")
         required = {"unit_id", "environment", "document_kind"}
         if not review_only:
             required |= {
@@ -92,22 +140,24 @@ def native_sale_operation(
             }
         if set(payload) != required:
             raise FiscalValidationError("Unknown or missing sale fields")
-        unit = payload["unit_id"]
-        if not isinstance(unit, str) or not unit.strip():
-            raise FiscalValidationError("Fiscal unit required")
-        authority.assert_permission(PortalPermission.DOCUMENT_ISSUE, unit_id=unit)
-        if payload["environment"] != "homologation":
-            raise FiscalValidationError("Only homologation is configured")
+        unit = scope.unit_id
+        if (
+            payload["unit_id"] != unit
+            or payload["environment"] != scope.environment.value
+            or scope.environment is not FiscalEnvironment.HOMOLOGATION
+        ):
+            raise FiscalValidationError("Only authorized homologation scope is configured")
+        if bridge_source is not None and (
+            review_only or not pack_registry.host_allows_extension(
+                scope.host_namespace,
+                FiscalCapability.SALE_PREPARE if governance_guard is None
+                else FiscalCapability.SALE_GOVERNED_PREPARE,
+            )
+        ):
+            raise FiscalValidationError("Invalid sales Bridge preparation authority")
         kind = FiscalDocumentKind(payload["document_kind"])
         if kind not in {FiscalDocumentKind.NFE, FiscalDocumentKind.NFCE}:
             raise FiscalValidationError("Sale requires NF-e or NFC-e")
-        scope = ExecutionScope(
-            authority.tenant_id,
-            unit,
-            FiscalEnvironment.HOMOLOGATION,
-            "native-sale",
-            host_namespace="fm-nfcore",
-        )
         now = datetime.now(UTC)
         issued = now if review_only else datetime.fromisoformat(payload["issued_at"])
         if issued.tzinfo is None or issued > now:
@@ -123,28 +173,88 @@ def native_sale_operation(
             json.dumps([*scope.identity_material, kind.value, source]).encode()
         ).hexdigest()
         document_id = "native-sale-" + identity[:40]
-        fingerprint = hashlib.sha256(
-            json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
-        command_keys = (
-            "native-sale-source:" + identity,
-            "native-sale-command:" + hashlib.sha256((idempotency_key or "").encode()).hexdigest(),
+        fingerprint = (
+            hashlib.sha256(
+                json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            if bridge_source is None
+            else bridge_sale_preparation_fingerprint(dict(payload), dict(bridge_source))
         )
+        if bridge_source is None:
+            command_keys = (
+                "native-sale-source:" + identity,
+                "native-sale-command:"
+                + hashlib.sha256((idempotency_key or "").encode()).hexdigest(),
+            )
+        else:
+            # One external commercial source, not one source per document model.
+            # All facts/model changes conflict with the immutable reservation.
+            assert isinstance(source, str)
+            command_keys = (
+                legacy_bridge_source_key(scope, source),
+                legacy_bridge_command_key(idempotency_key or ""),
+            )
+        raw_origin: dict[str, object] | None = None
+
+        def finish_receipts(
+            uow: FiscalUnitOfWork, persisted_id: str,
+            original: Mapping[str, object] | None,
+            previous_command: Mapping[str, object] | None,
+        ) -> None:
+            command_receipt = {"document_id": persisted_id}
+            source_receipt: Mapping[str, object] = (
+                command_receipt if origin_receipt_builder is None
+                else origin_receipt_builder(uow, persisted_id, command_keys[0], fingerprint)
+            )
+            if raw_origin is not None:
+                from kordena_fiscal.runtime.raw_sale_origin import complete_raw_sale_origin
+
+                source_receipt = complete_raw_sale_origin(
+                    uow, scope, persisted_id, command_keys[0], fingerprint, raw_origin,
+                    pack_registry.require_for_host(scope.host_namespace or "").descriptor,
+                    original=original,
+                )
+            if original is not None and original != source_receipt:
+                raise PersistenceConflictError("Sale preparation origin differs")
+            if previous_command is not None and previous_command != command_receipt:
+                raise PersistenceConflictError("Sale preparation command differs")
+            if original is None:
+                uow.commercial.complete_configuration_command(
+                    scope, command_keys[0], source_receipt,
+                )
+            if previous_command is None:
+                uow.commercial.complete_configuration_command(
+                    scope, command_keys[1], command_receipt,
+                )
+
         # Check durable replay before loading today's policy or A1. The original
         # facts remain authoritative after a policy rotation or catalog update.
         # New reservations in this read phase roll back when leaving the UoW.
         if not review_only:
             with factory() as uow:
-                registration = uow.control_plane.get_unit(authority.tenant_id, unit)
+                registration = uow.control_plane.get_unit(scope.tenant_id, unit)
                 if (
                     registration is None
                     or scope.environment not in registration.enabled_environments
                 ):
                     raise FiscalValidationError("Unit is not enabled")
+                if governance_guard is not None:
+                    governance_guard(uow)
+                elif bridge_source is not None:
+                    from kordena_fiscal.runtime.raw_sale_origin import build_raw_sale_origin
+
+                    assert isinstance(source, str)
+                    raw_origin = build_raw_sale_origin(
+                        uow, scope, kind, bridge_source, payload["policy_sha256"],
+                        source, fingerprint,
+                        pack_registry.require_for_host(scope.host_namespace or "").descriptor,
+                    )
                 original = uow.commercial.reserve_configuration_command(
                     scope, command_keys[0], fingerprint,
                 )
-                uow.commercial.reserve_configuration_command(scope, command_keys[1], fingerprint)
+                previous_command = uow.commercial.reserve_configuration_command(
+                    scope, command_keys[1], fingerprint,
+                )
                 if original is not None:
                     if original.get("document_id") != document_id:
                         raise PersistenceStateError("Sale replay identity mismatch")
@@ -155,10 +265,7 @@ def native_sale_operation(
                     FiscalApplicationService(factory)._load_prepared_from_uow(
                         uow, scope, document_id,
                     )
-                    for key in command_keys:
-                        uow.commercial.complete_configuration_command(
-                            scope, key, {"document_id": document_id},
-                        )
+                    finish_receipts(uow, document_id, original, previous_command)
                     uow.commit()
                     return {
                         "document_id": document_id, "status": state.state.value,
@@ -168,7 +275,7 @@ def native_sale_operation(
                     }
         policy, digest, policy_bytes = load_sale_policy(os.environ, scope, kind)
         with factory() as uow:
-            registration = uow.control_plane.get_unit(authority.tenant_id, unit)
+            registration = uow.control_plane.get_unit(scope.tenant_id, unit)
             if registration is None or scope.environment not in registration.enabled_environments:
                 raise FiscalValidationError("Unit is not enabled")
             issuer = uow.control_plane.get_profile(
@@ -196,6 +303,12 @@ def native_sale_operation(
                 ):
                     raise FiscalValidationError("Pinned product profile is unavailable")
                 products[product_id] = product
+        if bridge_source is not None and (
+            issuer.address.jurisdiction.state_code != bridge_source["state_code"]
+            or issuer.address.jurisdiction.municipality_ibge_code
+            != bridge_source["municipality_ibge_code"]
+        ):
+            raise FiscalValidationError("Reviewed issuer jurisdiction differs from source request")
         if issuer.address.jurisdiction.state_code not in (
             {"SP", "MG"}
         ):
@@ -207,12 +320,7 @@ def native_sale_operation(
             jurisdiction=issuer.address.jurisdiction,
             operation="authorize",
         )
-        expected_provider = {
-            ("SP", FiscalDocumentKind.NFE): "sefaz-sp-homologacao-nfe4",
-            ("MG", FiscalDocumentKind.NFE): "sefaz-mg-homologacao-nfe4",
-            ("MG", FiscalDocumentKind.NFCE): "sefaz-mg-homologacao-nfce4",
-            ("SP", FiscalDocumentKind.NFCE): "sefaz-sp-homologacao-nfce4",
-        }[(issuer.address.jurisdiction.state_code, kind)]
+        expected_provider = expected_xml_sale_provider(issuer.address.jurisdiction.state_code, kind)
         if provider != expected_provider:
             raise FiscalValidationError("Sale provider binding does not match issuer/model")
         if review_only:
@@ -342,10 +450,21 @@ def native_sale_operation(
                     card_authorization=payment.get("authorization"),
                 )
             )
+        # The immutable, fingerprinted input distinguishes reviewed sales from
+        # the historical Bridge form. Never use a consumer name or ID prefix.
+        source_type = "nfcore-portal-sale" if bridge_source is None else "nfcore-bridge-sale"
+        archived_source = source
+        if origin_receipt_builder is not None:
+            source_type = GOVERNED_SALE_SOURCE_TYPE
+        elif raw_origin is not None:
+            from kordena_fiscal.runtime.raw_sale_origin import raw_origin_commitment
+
+            source_type = RAW_SALE_SOURCE_TYPE
+            archived_source = source + ":" + raw_origin_commitment(raw_origin)
         document = CanonicalFiscalDocument(
             document_id,
             scope,
-            SourceReference("nfcore-portal-sale", source),
+            SourceReference(source_type, archived_source),
             kind,
             issued,
             issuer,
@@ -354,6 +473,14 @@ def native_sale_operation(
             Money(_number(payload["change_amount"], 2)),
             recipient=recipient,
         )
+        if bridge_source is not None:
+            settled = Decimal(bridge_source["amount_minor"]) / Decimal(100)
+            totals = document.totals
+            if (
+                totals.net_amount.amount != settled
+                or totals.payment_amount.amount - totals.change_amount.amount != settled
+            ):
+                raise FiscalValidationError("Fiscal lines and payment must conserve source amount")
         with factory() as uow:
             previous = uow.lifecycle.get(document_id)
             if previous is not None:
@@ -361,12 +488,25 @@ def native_sale_operation(
         vault = EncryptedA1Vault.from_environ() if previous is None else None
         certificate = vault.resolve(scope=scope, issuer_cnpj=issuer.cnpj.value) if vault else None
 
+        def validate_replay(uow: FiscalUnitOfWork, persisted_id: str) -> None:
+            # Never turn an old, unproven preparation into a governed preparation
+            # merely because its present review happens to match.
+            record = uow.commercial.configuration_command_record(scope, command_keys[0])
+            if record is None or record[1] is None:
+                raise PersistenceStateError("Historical sale source receipt unavailable")
+            if record[1].get("document_id") != persisted_id:
+                raise PersistenceConflictError("Historical sale source differs")
+
         def commit(uow: FiscalUnitOfWork, persisted_id: str) -> None:
-            for key in command_keys:
-                uow.commercial.reserve_configuration_command(scope, key, fingerprint)
-                uow.commercial.complete_configuration_command(
-                    scope, key, {"document_id": persisted_id}
-                )
+            if governance_guard is not None:
+                governance_guard(uow)
+            original = uow.commercial.reserve_configuration_command(
+                scope, command_keys[0], fingerprint,
+            )
+            previous_command = uow.commercial.reserve_configuration_command(
+                scope, command_keys[1], fingerprint,
+            )
+            finish_receipts(uow, persisted_id, original, previous_command)
             policy_key = (
                 "native-sale-policy:"
                 + hashlib.sha256(
@@ -396,6 +536,10 @@ def native_sale_operation(
             certificate=certificate,
             now=now,
             commit_preparation=commit,
+            validate_preparation_replay=(
+                validate_replay
+                if origin_receipt_builder is not None or raw_origin is not None else None
+            ),
         )
         with factory() as uow:
             state = uow.lifecycle.get(result)

@@ -170,6 +170,7 @@ class RuntimeApi:
         security_audit_sink: SecurityAuditSink | None = None,
         fiscal_operation_handlers: Mapping[str, FiscalOperationHandler] | None = None,
         fiscal_operation_handler_factory: FiscalOperationHandlerFactory | None = None,
+        service_registry_key: bytes | None = None,
         metrics: MetricsRegistry | None = None,
     ) -> None:
         self.settings = settings
@@ -213,6 +214,7 @@ class RuntimeApi:
                         security_audit_sink=security_audit_sink,
                         fiscal_operation_handlers=fiscal_operation_handlers,
                         fiscal_operation_handler_factory=fiscal_operation_handler_factory,
+                        service_registry_key=service_registry_key,
                         metrics=metrics,
                         enable_cakto_checkout=(
                             settings.commercial_checkout_provider == "cakto"
@@ -326,6 +328,18 @@ def create_runtime_app(
             barueri_runtime_ports=barueri_runtime_ports,
             jundiai_runtime_ports=jundiai_runtime_ports,
         )
+    registry_key = None
+    if (
+        os.environ.get("NFCORE_FISCAL_REGISTRY_ENABLED") == "true"
+        or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
+    ):
+        if resolved.environment.value not in {"development", "test", "staging"}:
+            raise RuntimeConfigurationError(
+                "Fiscal registry requires non-production durable runtime",
+            )
+        from .sales_governance import load_registry_key
+
+        registry_key = load_registry_key(os.environ)
     runtime_metrics = metrics or MetricsRegistry()
     runtime = RuntimeApi(
         resolved,
@@ -333,6 +347,7 @@ def create_runtime_app(
         security_audit_sink=security_audit_sink,
         fiscal_operation_handlers=fiscal_operation_handlers,
         fiscal_operation_handler_factory=fiscal_operation_handler_factory,
+        service_registry_key=registry_key,
         metrics=runtime_metrics,
     )
     runtime_logger = logger or StructuredLogger(
@@ -1187,6 +1202,24 @@ def create_runtime_app(
         if runtime.database is not None else None
     )
 
+    registry_router = None
+    registry_unit_enabled: Callable[[str, str], bool] | None = None
+    if registry_key is not None:
+        if runtime.database is None or composition is None:
+            raise RuntimeConfigurationError(
+                "Fiscal registry requires non-production durable runtime",
+            )
+        from kordena_fiscal.web.fiscal_registry import (
+            create_fiscal_registry_router,
+            fiscal_registry_unit_enabled,
+        )
+
+        registry_router = create_fiscal_registry_router(
+            runtime.database, composition.human_identity, composition.human_mfa,
+            registry_key,
+        )
+        registry_unit_enabled = partial(fiscal_registry_unit_enabled, runtime.database)
+
     # Fiscal production stays false unless a governed authority is explicitly injected.
     app.mount(
         "/",
@@ -1201,6 +1234,8 @@ def create_runtime_app(
             password_reset_delivery=password_reset_delivery,
             password_reset_completed=commercial_activation_completed,
             portal_executor=portal_executor,
+            fiscal_registry_router=registry_router,
+            fiscal_registry_unit_enabled=registry_unit_enabled,
             accounting_dossier_available=dossier_service is not None,
             economy_center_available=economy_center_available,
             economy_recovery_available=recovery_service is not None,
@@ -1385,6 +1420,15 @@ def build_entrypoint_fiscal_handler_factory(
     Optional on-host Osasco contracts never activate without a scoped
     secret authority; no second fiscal service or duplicate provider registry.
     """
+    sales_preparation = environ.get("NFCORE_SALES_PREPARATION_ENABLED") == "true"
+    governed_sales = environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
+    if (sales_preparation or governed_sales) and settings.environment.value != "staging":
+        raise RuntimeConfigurationError("Sales Bridge preparation requires staging runtime")
+    governance_key = None
+    if governed_sales:
+        from .sales_governance import load_registry_key
+
+        governance_key = load_registry_key(environ)
     osasco_requested = bool(environ.get("NFCORE_OSASCO_WCF_CONFIG_PATH", "").strip())
     barueri_requested = bool(environ.get("NFCORE_BARUERI_PMB004_CONFIG_PATH", "").strip())
     guarulhos_requested = bool(environ.get("NFCORE_GUARULHOS_GISS_CONFIG_PATH", "").strip())
@@ -1447,6 +1491,8 @@ def build_entrypoint_fiscal_handler_factory(
         santana_port_builder=build_santana_port_builder_from_environ(
             environ, vault=vault,
         ),
+        sales_preparation_enabled=sales_preparation,
+        sales_governance_key=governance_key,
     )
     # The shared builder's public annotation is Any, but its closure implements
     # the existing FiscalOperationHandlerFactory contract. Preserve B ownership.
