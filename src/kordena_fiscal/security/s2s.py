@@ -48,6 +48,7 @@ class WebhookSignatureError(S2SSecurityError):
 class FiscalCapability(StrEnum):
     ISSUE = "fiscal.issue"
     SALE_PREPARE = "fiscal.sale.prepare"
+    SERVICE_PREPARE = "fiscal.service.prepare"
     FISCAL_GOVERNANCE_READ = "fiscal.governance.read"
     FISCAL_GOVERNANCE_PROPOSE = "fiscal.governance.propose"
     SALE_GOVERNED_PREPARE = "fiscal.sale.governed.prepare"
@@ -243,6 +244,15 @@ class WorkloadAuthenticator:
                 raise FiscalValidationError(f"duplicate credential_id: {record.credential_id}")
             by_id[record.credential_id] = record
         self._by_id = by_id
+
+    def revalidate(self, caller: AuthenticatedCaller, *, now: datetime) -> None:
+        # Recheck the same immutable verifier authority used at ingress.
+        if not isinstance(caller, AuthenticatedCaller):
+            raise WorkloadAuthenticationError("authenticated workload required")
+        record = self._by_id.get(caller.credential_id)
+        if record is None or record.caller != caller.identity:
+            raise WorkloadAuthenticationError("workload authority has changed")
+        record.assert_usable(now)
 
     def authenticate(
         self,
@@ -450,9 +460,10 @@ class S2SAuthorizer:
         if capability not in identity.capabilities:
             self._deny(caller, host_scope, capability, correlation, now, "capability_denied")
             raise WorkloadAuthorizationError("caller does not have the required capability")
-        # The new sales preparation capability is never inherited from ISSUE,
-        # a wildcard grant, another product, or a production environment.
+        # Preparation extensions require their own capability, registered pack,
+        # exact scope grant and homologation. They are not inherited from ISSUE.
         if capability in {
+            FiscalCapability.SERVICE_PREPARE,
             FiscalCapability.SALE_PREPARE,
             FiscalCapability.FISCAL_GOVERNANCE_READ,
             FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
@@ -465,6 +476,14 @@ class S2SAuthorizer:
                 for grant in identity.scope_grants
             )
         ):
+            if capability is FiscalCapability.SERVICE_PREPARE:
+                self._deny(
+                    caller, host_scope, capability, correlation, now,
+                    "service_prepare_scope_denied",
+                )
+                raise WorkloadAuthorizationError(
+                    "exact homologation service preparation scope is required"
+                )
             self._deny(
                 caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied",
             )

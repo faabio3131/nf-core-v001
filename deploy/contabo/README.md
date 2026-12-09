@@ -1,5 +1,7 @@
 # NFCore — deploy automático no Contabo
 
+> **CURRENT operacional — promoção Contabo de 04/12/2026.** O host usa db e o perfil worker-authorized. A execução coordenada precisa dos dois overlays de Worker e de um baseline compatível com v23. O executor antigo foi preservado e o freeze comprovado. [Matriz de evidências e SHAs](../../docs/operations/NFCORE_PROMOTION_MAIN_TO_PRODUCTION_P0_2026-12-04.md) · [estado vivo da promoção](https://github.com/faabio3131/nf-core-v001/pull/651).
+
 Configuração versionada do deploy de produção do NFCore (servidor Contabo `vmi3692211`, pasta `/opt/fm/nfcore`).
 Modelo **pull**: o servidor puxa a branch `production` a cada 5 minutos. **O merge/push em `production` é a
 autorização do deploy** (decisão do Diretor, 26/10/2026). Nenhum agente entra no servidor para publicar.

@@ -14,7 +14,16 @@ from uuid import uuid4
 
 from fastapi import HTTPException, status
 
-from kordena_fiscal.application.service import FiscalApplicationService
+from kordena_fiscal.application.service import (
+    GOVERNED_SERVICE_DOCUMENT_PREFIX,
+    NATIVE_SALE_DOCUMENT_PREFIX,
+    FiscalApplicationService,
+)
+from kordena_fiscal.compliance import CapabilityReadinessError
+from kordena_fiscal.compliance.jurisdiction import (
+    JurisdictionCapabilityAmbiguityError,
+    JurisdictionCapabilityError,
+)
 from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.domain import (
     ElectronicInvoiceModel,
@@ -93,6 +102,7 @@ _CAPABILITY_BY_OPERATION: dict[str, FiscalCapability] = {
     "inutilizeFiscalRange": FiscalCapability.INUTILIZE,
     "issueFiscalDocument": FiscalCapability.ISSUE,
     "prepareSalesSource": FiscalCapability.SALE_PREPARE,
+    "prepareServiceSource": FiscalCapability.SERVICE_PREPARE,
     "readGovernedFiscalRecord": FiscalCapability.FISCAL_GOVERNANCE_READ,
     "proposeGovernedFiscalRecord": FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
     "prepareGovernedSalesSource": FiscalCapability.SALE_GOVERNED_PREPARE,
@@ -137,6 +147,7 @@ _BRIDGE_STATUS_BY_OPERATION: dict[str, int] = {
     "inutilizeFiscalRange": 202,
     "issueFiscalDocument": 202,
     "prepareSalesSource": 200,
+    "prepareServiceSource": 200,
     "readGovernedFiscalRecord": 200,
     "proposeGovernedFiscalRecord": 200,
     "prepareGovernedSalesSource": 200,
@@ -391,6 +402,85 @@ class CanonicalBridgeRequestExecutor:
                     "Source scope must match authorized host tenant and unit",
                     authorized.correlation_id,
                 )
+        document_id = payload.get("document_id")
+        sale_lifecycle = (
+            operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"}
+            and isinstance(document_id, str)
+            and document_id.startswith(NATIVE_SALE_DOCUMENT_PREFIX)
+        )
+        governed_lifecycle = (
+            operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"}
+            and isinstance(document_id, str)
+            and document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX)
+        ) or sale_lifecycle
+        lifecycle_family = "SALE" if sale_lifecycle else "SERVICE"
+        governed_issue = governed_lifecycle and operation_id == "issueFiscalDocument"
+        if "legacy_preparation" in payload and not (
+            sale_lifecycle and operation_id == "reconcileFiscalOperation"
+        ):
+            raise HttpContractError(
+                400, "INVALID_FISCAL_REQUEST", "Historical preparation is recovery-only",
+                authorized.correlation_id,
+            )
+        if governed_lifecycle:
+            if set(payload) != {"document_id"} and not (
+                sale_lifecycle and operation_id == "reconcileFiscalOperation"
+                and set(payload) == {"document_id", "legacy_preparation"}
+                and isinstance(payload["legacy_preparation"], Mapping)
+            ):
+                raise HttpContractError(
+                    400, "INVALID_FISCAL_REQUEST", "Only document_id is accepted",
+                    authorized.correlation_id,
+                )
+            host = authority.host_scope
+            if (
+                host is None
+                or authority.capability is not _CAPABILITY_BY_OPERATION[operation_id]
+                or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
+                or not (
+                    (
+                        operation_id == "reconcileFiscalOperation"
+                        or any(
+                            self._pack_registry.host_allows_extension(
+                                authority.scope.host_namespace, capability,
+                            )
+                            for capability in (
+                                FiscalCapability.SALE_PREPARE,
+                                FiscalCapability.SALE_GOVERNED_PREPARE,
+                            )
+                        )
+                    ) if sale_lifecycle else self._pack_registry.host_allows_extension(
+                        authority.scope.host_namespace, FiscalCapability.SERVICE_PREPARE,
+                    )
+                )
+                or not any(
+                    grant.tenant_id == host.tenant_id and grant.unit_id == host.unit_id
+                    for grant in authority.caller.identity.scope_grants
+                )
+            ):
+                raise HttpContractError(
+                    403, f"{lifecycle_family}_LIFECYCLE_SCOPE_DENIED",
+                    "Exact authenticated lifecycle scope required",
+                    authorized.correlation_id,
+                )
+            # Only this trusted executor constructs the pack declaration envelope.
+            pack = self._pack_registry.require_for_host(host.namespace.value).descriptor
+            payload = {"request": dict(payload), "authority": authority, "pack": pack}
+        if operation_id == "prepareServiceSource":
+            if (
+                authority.host_scope is None
+                or authority.capability is not FiscalCapability.SERVICE_PREPARE
+                or authority.scope.environment is not FiscalEnvironment.HOMOLOGATION
+                or not self._pack_registry.host_allows_extension(
+                    authority.scope.host_namespace, authority.capability,
+                )
+            ):
+                raise HttpContractError(
+                    403, "SERVICE_PREPARATION_SCOPE_DENIED",
+                    "Exact authenticated service preparation scope required",
+                    authorized.correlation_id,
+                )
+            payload = {"request": dict(payload), "authority": authority}
         if operation_id in _GOVERNED_BRIDGE_OPERATIONS:
             host_scope = authority.host_scope
             if (
@@ -425,6 +515,45 @@ class CanonicalBridgeRequestExecutor:
                 "FISCAL_RUNTIME_NOT_READY",
                 "Canonical fiscal execution dependency is not configured",
                 authorized.correlation_id,
+            ) from exc
+        except WorkloadAuthorizationError as exc:
+            if not governed_lifecycle:
+                raise
+            raise HttpContractError(
+                403, f"{lifecycle_family}_LIFECYCLE_SCOPE_DENIED", "Lifecycle scope denied",
+                authorized.correlation_id,
+            ) from exc
+        except JurisdictionCapabilityAmbiguityError as exc:
+            if not governed_lifecycle:
+                raise
+            raise HttpContractError(
+                503, "CAPABILITY_AUTHORITY_UNAVAILABLE", "Capability authority unavailable",
+                authorized.correlation_id,
+            ) from exc
+        except (CapabilityReadinessError, JurisdictionCapabilityError) as exc:
+            if not governed_lifecycle:
+                raise
+            action = "ISSUE" if governed_issue else "RECONCILE"
+            raise HttpContractError(
+                403, f"{lifecycle_family}_{action}_NOT_DECLARED",
+                f"Independent {action} declaration required", authorized.correlation_id,
+            ) from exc
+        except PersistenceConflictError as exc:
+            if not governed_lifecycle:
+                raise
+            action = "ISSUE" if governed_issue else "RECONCILE"
+            # Missing and foreign documents intentionally have the same response.
+            raise HttpContractError(
+                409, f"{lifecycle_family}_{action}_CONFLICT", "Fiscal lifecycle conflict",
+                authorized.correlation_id,
+            ) from exc
+        except PersistenceStateError as exc:
+            if not governed_lifecycle:
+                raise
+            action = "ISSUE" if governed_issue else "RECONCILE"
+            raise HttpContractError(
+                503, f"{lifecycle_family}_{action}_AUTHORITY_UNAVAILABLE",
+                "Fiscal lifecycle authority unavailable", authorized.correlation_id,
             ) from exc
         except HTTPException as exc:
             # Only the dedicated sales preparation adapter uses controlled
@@ -477,6 +606,7 @@ class CanonicalPortalOperationExecutor:
         idempotency_key: str | None,
     ) -> None:
         """Scope and permission were checked by the canonical Portal intent authority."""
+        self._deny_service_lifecycle(operation_id, payload)
         try:
             self._path.validate_prepared(
                 operation_id=operation_id,
@@ -484,6 +614,10 @@ class CanonicalPortalOperationExecutor:
                 payload=payload,
                 idempotency_key=idempotency_key,
             )
+        except WorkloadAuthorizationError as exc:
+            raise HTTPException(
+                status_code=403, detail={"code": "S2S_SALE_LIFECYCLE_REQUIRED"},
+            ) from exc
         except FiscalValidationError as exc:
             raise HTTPException(
                 status_code=400,
@@ -493,6 +627,16 @@ class CanonicalPortalOperationExecutor:
                 },
             ) from exc
 
+    @staticmethod
+    def _deny_service_lifecycle(operation_id: str, payload: Mapping[str, Any]) -> None:
+        document_id = payload.get("document_id")
+        if (
+            operation_id in {"issueFiscalDocument", "reconcileFiscalOperation"}
+            and isinstance(document_id, str)
+            and document_id.startswith(GOVERNED_SERVICE_DOCUMENT_PREFIX)
+        ):
+            raise HTTPException(403, detail={"code": "S2S_SERVICE_LIFECYCLE_REQUIRED"})
+
     def execute(
         self,
         *,
@@ -501,7 +645,11 @@ class CanonicalPortalOperationExecutor:
         payload: Mapping[str, Any],
         idempotency_key: str | None,
     ) -> Mapping[str, Any]:
-        if operation_id == "prepareSalesSource" or operation_id in _GOVERNED_BRIDGE_OPERATIONS:
+        self._deny_service_lifecycle(operation_id, payload)
+        if (
+            operation_id in {"prepareSalesSource", "prepareServiceSource"}
+            or operation_id in _GOVERNED_BRIDGE_OPERATIONS
+        ):
             raise HTTPException(403, detail={"code": "S2S_SALES_PREPARATION_REQUIRED"})
         unit_id = payload.get("unit_id")
         if not isinstance(unit_id, str) or not unit_id.strip():
@@ -610,6 +758,10 @@ class CanonicalPortalOperationExecutor:
                     "code": "FISCAL_RUNTIME_NOT_READY",
                     "message": "Canonical fiscal execution dependency is not configured",
                 },
+            ) from exc
+        except WorkloadAuthorizationError as exc:
+            raise HTTPException(
+                status_code=403, detail={"code": "S2S_SALE_LIFECYCLE_REQUIRED"},
             ) from exc
         except (PersistenceStateError, PersistenceConflictError) as exc:
             if operation_id != "reviewCajamarSubstitution":

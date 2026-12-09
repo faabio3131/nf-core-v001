@@ -258,6 +258,9 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -268,7 +271,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação ISSUE declarada separadamente. Para venda Bridge NF-e/NFC-e, origem arquivada, grant exato, pack e ação declarada; primeiro despacho governado exige prova autenticada e revisão vigente. Origem histórica não comprovada não autoriza primeiro despacho."
       }
     },
     "/v1/reconciliations": {
@@ -327,6 +330,9 @@
           "403": {
             "$ref": "#/components/responses/Error403"
           },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
           "422": {
             "$ref": "#/components/responses/Error422"
           },
@@ -337,7 +343,7 @@
             "$ref": "#/components/responses/Error503"
           }
         },
-        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados."
+        "description": "Formato legado após autorização e com Idempotency-Key: HTTP 400 CONTRACT_MIGRATION_REQUIRED. Sem a chave: HTTP 400 MISSING_IDEMPOTENCY_KEY. O escopo efetivo vem da identidade, do binding e dos cabeçalhos autorizados. Para documento de serviço governado: somente document_id; pack registrado, grant exato, origem histórica e selo persistido; ação RECONCILE declarada separadamente. A recuperação consulta o resultado, não retransmite e não depende da vigência atual da revisão de preparação. Para venda Bridge NF-e/NFC-e, exige ação RECONCILE independente, escopo exato e origem histórica verificável. Sem prova governada, recuperação legada exige recibo original e identidade comprovada. O campo opcional legacy_preparation aceita somente o replay exato da preparação original em RECONCILE, sem reabilitar SALE_PREPARE. Exige CNPJ, chave de acesso, UF e município coerentes com o perfil fiscal efetivo; exige binding QUERY exato no fallback sem rota histórica. Não cria autorização retroativa ou retransmissão."
       }
     },
     "/v1/queries": {
@@ -974,6 +980,87 @@
             "$ref": "#/components/responses/Error503"
           }
         }
+      }
+    },
+    "/v1/services/preparations": {
+      "post": {
+        "operationId": "prepareServiceSource",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/HostNamespace"
+          },
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/UnitId"
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          },
+          {
+            "$ref": "#/components/parameters/CausationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/service-preparation.schema.json#/$defs/request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da operação configurada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/service-preparation.schema.json#/$defs/response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "description": "Corpo de governança superior a 1 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/bridge.schema.json#/$defs/CanonicalError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "summary": "Prepare governed NFS-e service facts (homologation only; no transmission)",
+        "description": "Conditional on authenticated exact scope, registered pack/use case, approved human review, pinned policy, and explicit PREPARE. ISSUE requires a separate declaration. Default capability matrix grants neither action.",
+        "x-runtime-availability": "conditional"
       }
     }
   },

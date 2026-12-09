@@ -130,6 +130,7 @@ _OPERATION_PATHS: tuple[tuple[str, str, int, bool], ...] = (
     ("/v1/inutilizations", "inutilizeFiscalRange", 202, True),
     ("/v1/issuances", "issueFiscalDocument", 202, True),
     ("/v1/sales/preparations", "prepareSalesSource", 200, True),
+    ("/v1/services/preparations", "prepareServiceSource", 200, True),
     ("/v1/fiscal-registry/records/query", "readGovernedFiscalRecord", 200, False),
     ("/v1/fiscal-registry/records/proposals", "proposeGovernedFiscalRecord", 200, True),
     ("/v1/sales/governed-preparations", "prepareGovernedSalesSource", 200, True),
@@ -538,7 +539,7 @@ def create_app(
 
         if operation_id in {
             "readGovernedFiscalRecord", "proposeGovernedFiscalRecord",
-            "prepareGovernedSalesSource",
+            "prepareGovernedSalesSource", "prepareServiceSource",
         }:
             async def governed_endpoint(request: Request) -> JSONResponse:
                 from kordena_fiscal.runtime.sale_facts import _unique
@@ -551,21 +552,35 @@ def create_app(
                         context.correlation_id,
                     )
                 authorized = security.authorize(operation_id=operation_id, context=context)
+                service_preparation = operation_id == "prepareServiceSource"
                 raw = bytearray()
                 async for chunk in request.stream():
                     raw.extend(chunk)
                     if len(raw) > MAX_CONTENT:
                         raise HttpContractError(
-                            413, "FISCAL_GOVERNANCE_TOO_LARGE", "Request exceeds limit",
+                            413,
+                            "SERVICE_PREPARATION_TOO_LARGE" if service_preparation
+                            else "FISCAL_GOVERNANCE_TOO_LARGE",
+                            "Request exceeds limit",
                             context.correlation_id,
                         )
                 try:
-                    payload = json.loads(raw, object_pairs_hook=_unique)
+                    def reject_constant(value: str) -> None:
+                        raise ValueError("Non-finite JSON constant")
+
+                    payload = (
+                        json.loads(
+                            raw.decode("utf-8"), object_pairs_hook=_unique,
+                            parse_constant=reject_constant,
+                        )
+                        if service_preparation else json.loads(raw, object_pairs_hook=_unique)
+                    )
                     if not isinstance(payload, dict):
                         raise ValueError("invalid object")
                 except (ValueError, TypeError, RecursionError) as exc:
                     raise HttpContractError(
-                        400, "FISCAL_GOVERNANCE_INVALID", "Invalid fiscal request",
+                        400, "INVALID_FISCAL_REQUEST" if service_preparation
+                        else "FISCAL_GOVERNANCE_INVALID", "Invalid fiscal request",
                         context.correlation_id,
                     ) from exc
                 result = executor.execute(
@@ -593,6 +608,12 @@ def create_app(
             tags=["bridge"],
         )
 
+    # Build included-router dependency schemas before accepting concurrent requests.
+    # FastAPI lazily builds these contexts on first dispatch; on Python 3.11
+    # its Pydantic warning-filter context is process-global, not thread-local.
+    # OpenAPI generation materializes the route contexts synchronously, even
+    # when public documentation endpoints are disabled.
+    app.openapi()
     return app
 
 

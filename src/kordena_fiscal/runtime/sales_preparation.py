@@ -17,7 +17,10 @@ from kordena_fiscal.control_plane.service import ControlPlaneNotFoundError
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 from kordena_fiscal.security.s2s import FiscalCapability
-from kordena_fiscal.web.native_sale_preparation import _scoped_sale_operation
+from kordena_fiscal.web.native_sale_preparation import (
+    SaleOriginReceiptBuilder,
+    _scoped_sale_operation,
+)
 
 from .fiscal_runtime import FiscalOperationHandler
 
@@ -44,11 +47,67 @@ def _id(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch("[A-Za-z0-9_-]{1,128}", value) is not None
 
 
+def sales_preparation_facts(
+    scope: ExecutionScope, payload: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Normalize the original v1 facts without fiscal preparation or reservation."""
+    if set(payload) != _FIELDS or payload["contract_version"] != CONTRACT:
+        raise FiscalValidationError("Unknown sales preparation contract")
+    source = payload["source"]
+    if not isinstance(source, dict) or set(source) != _SOURCE:
+        raise FiscalValidationError("Complete source binding required")
+    if (
+        not _id(source["tenant_id"])
+        or not _id(source["unit_id"])
+        or not _hex(source["snapshot_id"])
+        or not _hex(source["fingerprint"])
+        or type(source["amount_minor"]) is not int
+        or not 0 < source["amount_minor"] <= 999_999_999_999
+        or source["currency"] != "BRL"
+        or not _hex(payload["policy_sha256"])
+        or payload["document_kind"] not in ("nfe", "nfce")
+    ):
+        raise FiscalValidationError("Invalid sales source or document selection")
+    jurisdiction = payload["jurisdiction"]
+    if (
+        not isinstance(jurisdiction, dict)
+        or set(jurisdiction) != {"state_code", "municipality_ibge_code"}
+        or jurisdiction["state_code"] not in _STATES
+        or not isinstance(jurisdiction["municipality_ibge_code"], str)
+        or not re.fullmatch("[0-9]{7}", jurisdiction["municipality_ibge_code"])
+    ):
+        raise FiscalValidationError("Explicit supported issuer jurisdiction required")
+    # No inference of method from gateway, no partial or manual settlement.
+    amount = format(Decimal(source["amount_minor"]) / Decimal(100), ".2f")
+    if payload["payments"] != [{"method": "pix", "amount": amount}] or (
+        payload["change_amount"] != "0.00"
+    ):
+        raise FiscalValidationError("Only exact fully settled PIX is supported")
+    if not isinstance(payload["issued_at"], str):
+        raise FiscalValidationError("Explicit issuance instant required")
+
+    source_id = _digest([
+        CONTRACT, source["tenant_id"], source["unit_id"], source["snapshot_id"],
+    ])
+    native = {
+        field: payload[field]
+        for field in (
+            "document_kind", "issued_at", "policy_sha256", "recipient",
+            "items", "payments", "change_amount",
+        )
+    }
+    native.update(
+        unit_id=scope.unit_id, environment="homologation", source_id=source_id,
+    )
+    return native, {**source, **jurisdiction, "contract_version": CONTRACT}
+
+
 def build_sales_preparation_handler(
     factory: FiscalUnitOfWorkFactory,
     *,
     pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
     governance_guard: Callable[[FiscalUnitOfWork], None] | None = None,
+    origin_receipt_builder: SaleOriginReceiptBuilder | None = None,
 ) -> FiscalOperationHandler:
     """Opt-in canonical handler. Bridge executor verifies the external scope.
 
@@ -70,66 +129,18 @@ def build_sales_preparation_handler(
         ):
             raise HTTPException(403, detail={"code": "SALES_PREPARATION_SCOPE_DENIED"})
         try:
-            if set(payload) != _FIELDS or payload["contract_version"] != CONTRACT:
-                raise FiscalValidationError("Unknown sales preparation contract")
-            source = payload["source"]
-            if not isinstance(source, dict) or set(source) != _SOURCE:
-                raise FiscalValidationError("Complete source binding required")
-            if (
-                not _id(source["tenant_id"])
-                or not _id(source["unit_id"])
-                or not _hex(source["snapshot_id"])
-                or not _hex(source["fingerprint"])
-                or type(source["amount_minor"]) is not int
-                or not 0 < source["amount_minor"] <= 999_999_999_999
-                or source["currency"] != "BRL"
-                or not _hex(payload["policy_sha256"])
-                or payload["document_kind"] not in ("nfe", "nfce")
-                or not isinstance(key, str)
-                or not 1 <= len(key) <= 256
-            ):
+            if not isinstance(key, str) or not 1 <= len(key) <= 256:
                 raise FiscalValidationError("Invalid sales source or document selection")
-            jurisdiction = payload["jurisdiction"]
-            if (
-                not isinstance(jurisdiction, dict)
-                or set(jurisdiction) != {"state_code", "municipality_ibge_code"}
-                or jurisdiction["state_code"] not in _STATES
-                or not isinstance(jurisdiction["municipality_ibge_code"], str)
-                or not re.fullmatch("[0-9]{7}", jurisdiction["municipality_ibge_code"])
-            ):
-                raise FiscalValidationError("Explicit supported issuer jurisdiction required")
-            # No inference of method from gateway, no partial or manual settlement.
-            amount = format(Decimal(source["amount_minor"]) / Decimal(100), ".2f")
-            if payload["payments"] != [{"method": "pix", "amount": amount}] or (
-                payload["change_amount"] != "0.00"
-            ):
-                raise FiscalValidationError("Only exact fully settled PIX is supported")
-            if not isinstance(payload["issued_at"], str):
-                raise FiscalValidationError("Explicit issuance instant required")
-
-            source_id = _digest([
-                CONTRACT, source["tenant_id"], source["unit_id"], source["snapshot_id"],
-            ])
-            # Stable internal correlation prevents an HTTP retry from changing
-            # the serialized signed preparation. Security audit retains each
-            # actual HTTP correlation independently.
-            prepared_scope = replace(scope, correlation_id="sales-preparation-" + source_id)
-            native = {
-                field: payload[field]
-                for field in (
-                    "document_kind", "issued_at", "policy_sha256", "recipient",
-                    "items", "payments", "change_amount",
-                )
-            }
-            native.update(
-                unit_id=scope.unit_id, environment="homologation", source_id=source_id,
+            native, bridge_source = sales_preparation_facts(scope, payload)
+            source = payload["source"]
+            prepared_scope = replace(
+                scope, correlation_id="sales-preparation-" + native["source_id"],
             )
             result = _scoped_sale_operation(
                 factory=factory, scope=prepared_scope, payload=native,
-                idempotency_key=key, bridge_source={
-                    **source, **jurisdiction, "contract_version": CONTRACT,
-                },
+                idempotency_key=key, bridge_source=bridge_source,
                 governance_guard=governance_guard, pack_registry=pack_registry,
+                origin_receipt_builder=origin_receipt_builder,
             )
             return {
                 "contract_version": CONTRACT,
