@@ -379,6 +379,16 @@ class ErpCredentialGateway:
         ref = credential_reference(grant.selection.binding, grant.method)
         with self._factory() as uow:
             current = uow.secret_bindings.get(ref.reference_id)
+            unit = uow.control_plane.get_unit(ref.tenant_id, ref.unit_id)
+            reference = uow.control_plane.get_secret_reference(
+                ref.tenant_id, ref.unit_id, ref.environment, ref.kind,
+                provider_id=ref.provider_id,
+            )
+        if (
+            reference != ref or unit is None
+            or ref.environment not in unit.enabled_environments
+        ):
+            raise ErpCredentialError("ERP canonical vault reference is unavailable")
         return _assert_binding(current, grant, self._environment, now)
 
     def _destination(
@@ -501,6 +511,13 @@ class ErpCredentialGateway:
             final_time = self._clock()
             self._authenticator.revalidate(caller, now=final_time)
             grant.assert_consent(final_time)
+            confirmed = self._authorizer.authorize(
+                caller=caller, host_scope=host_scope, environment=FiscalEnvironment.HOMOLOGATION,
+                capability=FiscalCapability.CAPABILITIES_READ, correlation_id=correlation_id,
+                now=final_time,
+            )
+            if confirmed.scope != scope:
+                raise ErpCredentialError("ERP canonical binding changed during preparation")
             if (
                 _current_grant(self._runtime, self._grants, scope, installation_id, operation_id)
                 != grant or self._binding(grant, final_time) != initial
@@ -532,12 +549,16 @@ class ErpCredentialAdministration:
         identity: HumanIdentityService,
         mfa: HumanMfaService,
         runtime_environment: str,
+        enabled: bool = False,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._runtime = runtime
         self._grants = grants
         self._identity = identity
         self._mfa = mfa
+        if type(enabled) is not bool:
+            raise ErpCredentialError("ERP administration enablement is invalid")
+        self._enabled = enabled
         self._environment = runtime_environment
         self._clock = clock or (lambda: datetime.now(UTC))
         self._admin = SecretBindingAdministration(unit_of_work_factory, clock=self._clock)
@@ -555,7 +576,7 @@ class ErpCredentialAdministration:
     ) -> None:
         """Rotate to pre-provisioned version, or revoke locally if replacement is None."""
         if (
-            self._environment not in {"test", "development"}
+            not self._enabled or self._environment not in {"test", "development"}
             or scope.environment is not FiscalEnvironment.HOMOLOGATION
             or type(expected_revision) is not int or expected_revision < 1
         ):
