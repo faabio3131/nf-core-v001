@@ -422,6 +422,7 @@ def _validate(
     )
     delivery = envelope["delivery"]
     mode = delivery["mode"]
+    delivery_parts: tuple[str, ...]
     if mode == "event":
         delivery_parts = (delivery["event_id"],)
     elif mode == "api":

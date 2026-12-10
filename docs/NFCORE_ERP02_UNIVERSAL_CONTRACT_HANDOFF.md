@@ -33,3 +33,7 @@ Novos testes focais: 14 round-trips de fixtures, validação de schema espelhado
 ## Continuidade
 
 Checklist e critérios: schema/manifest e testes no HEAD exato, Ruff/Mypy/pytest/CI integral, revisão interna, T2 fora do Draft, merge autorizado, árvore idêntica e CI pós-merge; só então ERP-02 DONE_CERTIFIED_INTERNAL e Master 24/51. Nenhum deploy. Registrar lacunas de fornecedor por capability, incluindo OLIST-G01–G15; não inventar endpoints nem layouts. Auditoria independente consolidada final. Próxima ERP-03: manifesto/registry de conectores, resolução explícita de versão e binding, reutilizar o contrato desta etapa sem criar nova autoridade de tenant.
+
+## Correção CI #3931 — 10/12/2026
+
+[CI #3931](https://github.com/faabio3131/nf-core-v001/actions/runs/48465677487) reprovou antes do Pytest: Mypy inferiu tuple[Any] no ramo event e rejeitou a tupla de duas partes no ramo batch (linha 430, assignment; 516 fontes, um erro). Causa raiz corrigida com anotação explícita tuple[str, ...] de delivery_parts. Algoritmo, chaves, schema, fixtures e asserções preservados. Ruff e gates anteriores passaram; governança #3335 e completude #1767 em Draft passaram. Nova CI integral no HEAD corrigido é obrigatória; nenhuma alegação de teste focal aprovado antes da sua execução.
