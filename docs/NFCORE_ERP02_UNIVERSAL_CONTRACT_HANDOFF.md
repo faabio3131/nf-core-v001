@@ -1,6 +1,6 @@
 # ERP-02 — Contrato Universal de fatos e modelo canônico v1
 
-**Estado:** IMPLEMENTED_NOT_CERTIFIED — implementação e testes de contrato escritos; CI integral, T2 efetiva, autorização de merge e pós-merge pendentes. Base main `ad0f3e1795d82595769dabb47f27a5f33011d028`; #673 e #674 integradas/certificadas, CI #3928/#3930, gov #3332/#3334. ERP-03 bloqueada. Escopo autorizado pelo proprietário: construir sequencialmente, postergar homologações externas, sem deploy.
+**Estado:** DONE_CERTIFIED_INTERNAL — #675 integrada em `592eae0967a410e418592d32c3691efda01a37cf`, árvore `8153668b63753733cf2c4f7675a5861e0fb18f86` idêntica; CI #3933, T2 #1773, governança #3337, CI pós-merge #3934 e gov #3338 SUCCESS. 8.190 Python, 128 Playwright, 32 frontend, 3 SDK TS (8.353 PASS), 1 skip preexistente, 47 passos PASS/1 skip condicional. ERP-03 liberada sob autorização expressa; escopo externo permanece não homologado. Base original da implementação `ad0f3e1795d82595769dabb47f27a5f33011d028`.
 
 ## Current → Target e mapa de impacto
 
@@ -41,3 +41,7 @@ Checklist e critérios: schema/manifest e testes no HEAD exato, Ruff/Mypy/pytest
 ## Correção CI #3932 — 10/12/2026
 
 [CI #3932](https://github.com/faabio3131/nf-core-v001/actions/runs/48466036606) executou Ruff/Mypy e Pytest: 8.188 PASS, 1 skip preexistente e 1 falha. Os 61 novos casos de ERP-02 passaram. A única falha foi o teste estrutural V2-12 (tests/control_plane/test_v2_12_closure.py:734), que exige exatamente as quatro dependências base aprovadas. A candidata havia promovido jsonschema de dev para o núcleo. Corrigida a causa arquitetural: as quatro dependências base foram restauradas byte a byte; jsonschema permanece no grupo dev e no extra explícito erp (mesma faixa >=4.18,<5). O validador importa essa dependência somente ao validar; na ausência dela, rejeita a operação de forma controlada, sem fallback ou aceitação. Novo teste focal comprova a separação de dependências, a falha fechada e o retorno da validação normal. Nenhuma asserção anterior, schema, algoritmo ou fixture foi modificado. O teste V2-12 permanece byte a byte idêntico à main. Instalação de consumidor do contrato: pip install '.[erp]' (ambiente de testes já usa dev). ERP-03 deverá incluir explicitamente o extra na composição de runtime quando consumir esta fronteira e auditar dependências do extra, sem alterar imagens ou pipeline prematuramente. Nova CI obrigatória; nenhuma certificação, merge ou deploy antecipado.
+
+## Fechamento definitivo — 10/12/2026
+
+[CI pós-merge #3934](https://github.com/faabio3131/nf-core-v001/actions/runs/48532192666) SUCCESS, [gov #3338](https://github.com/faabio3131/nf-core-v001/actions/runs/48532192878) SUCCESS. Provas cumulativas no SHA integrado, sem falhas. ERP-03 em candidata: [handoff](NFCORE_ERP03_DECLARATIVE_REGISTRY_HANDOFF.md), preserva o contrato ERP-02 e incorpora extra explícito nas imagens, auditoria adicional e registry. Master 24/51, ERP 2/18. Sem deploy.
