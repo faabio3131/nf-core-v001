@@ -1,0 +1,813 @@
+{
+  "description": "Synthetic wire examples, not provider homologation. Bling raw uses the existing pre-ingestion normalizer's known fields; synthetic second ERP is a distinct payload shape. Evidence references are synthetic and never resolve external URLs.",
+  "raw_bling_sale": {
+    "id": 101,
+    "contato": {
+      "id": "contact-1",
+      "numeroDocumento": "52998224725",
+      "nome": "Cliente Sintético",
+      "endereco": {
+        "uf": "SP"
+      }
+    },
+    "itens": [
+      {
+        "id": "line-1",
+        "codigo": "SKU-1",
+        "descricao": "Produto sintético",
+        "ncm": "12345678",
+        "cfop": "5102",
+        "quantidade": "2.000",
+        "valor": "12.50",
+        "unidade": "UN"
+      }
+    ],
+    "transporte": {
+      "frete": "3.00"
+    },
+    "desconto": {
+      "valor": "1.00"
+    }
+  },
+  "raw_synthetic_purchase": {
+    "purchase": {
+      "reference": "purchase-42",
+      "partner": "supplier-1",
+      "entries": [
+        {
+          "ref": "p-line",
+          "sku": "OTHER-1",
+          "units": "1.250",
+          "price": "20.00",
+          "totalMinor": 2500,
+          "measure": "KG"
+        }
+      ],
+      "totals": {
+        "goods": 2500,
+        "freight": 0,
+        "discount": 0,
+        "other": 0,
+        "total": 2500
+      }
+    }
+  },
+  "envelopes": [
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "external-install-1",
+        "source_sha256": "602fa021e4d91b2805f112f44aa5c2c54aa33808b2ff2179d965e96d27ef1fc4"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-installation"
+      },
+      "record": {
+        "kind": "installation",
+        "facts": {
+          "external_account_id": "account-1",
+          "display_name": "Instalação sintética"
+        }
+      },
+      "facts_sha256": "602fa021e4d91b2805f112f44aa5c2c54aa33808b2ff2179d965e96d27ef1fc4"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "company-1",
+        "source_sha256": "cb7328a86fa353100b18d4cac27c85ad9abf8fb0da7d37ff9311f9766ffdf6f4"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-company"
+      },
+      "record": {
+        "kind": "company",
+        "facts": {
+          "cnpj": "12345678000195",
+          "legal_name": "Empresa sintética"
+        }
+      },
+      "facts_sha256": "cb7328a86fa353100b18d4cac27c85ad9abf8fb0da7d37ff9311f9766ffdf6f4"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "branch-1",
+        "source_sha256": "deb0e573340344d21787de553ac5db58e0484baa11a11575b4a9828ec14bd928"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-branch"
+      },
+      "record": {
+        "kind": "branch",
+        "facts": {
+          "company_external_id": "company-1",
+          "cnpj": "12345678000195",
+          "name": "Filial sintética",
+          "address": {
+            "country": "BR",
+            "state": "SP",
+            "municipality": "São Paulo",
+            "municipality_ibge": "3550308"
+          }
+        }
+      },
+      "facts_sha256": "deb0e573340344d21787de553ac5db58e0484baa11a11575b4a9828ec14bd928"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "contact-1",
+        "source_sha256": "6ca046f4a2f2adaba06fc6d757144873bad786e87d3e5e27001899cce207909d"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-partner"
+      },
+      "record": {
+        "kind": "partner",
+        "facts": {
+          "role": "customer",
+          "name": "Cliente Sintético",
+          "document": {
+            "kind": "cpf",
+            "value": "52998224725"
+          },
+          "address": {
+            "country": "BR",
+            "state": "SP",
+            "municipality": "São Paulo",
+            "municipality_ibge": "3550308"
+          }
+        }
+      },
+      "facts_sha256": "6ca046f4a2f2adaba06fc6d757144873bad786e87d3e5e27001899cce207909d"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "SKU-1",
+        "source_sha256": "bdf0e9e93e4bb54e5eb59bf565fa49af8861e26f8f1b784b2d45f1e5c077f77c"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-product"
+      },
+      "record": {
+        "kind": "product",
+        "facts": {
+          "sku": "SKU-1",
+          "description": "Produto sintético",
+          "unit": "UN",
+          "classification_hints": {
+            "ncm": {
+              "value": "12345678",
+              "evidence": {
+                "reference": "bling-raw-101",
+                "sha256": "702fc74c81b68bf46ec8acc99f20a88a9807b78e185e041e84624793a753a954",
+                "media_type": "application/json",
+                "size_bytes": 339
+              }
+            },
+            "cfop": {
+              "value": "5102",
+              "evidence": {
+                "reference": "bling-raw-101",
+                "sha256": "702fc74c81b68bf46ec8acc99f20a88a9807b78e185e041e84624793a753a954",
+                "media_type": "application/json",
+                "size_bytes": 339
+              }
+            }
+          }
+        }
+      },
+      "facts_sha256": "bdf0e9e93e4bb54e5eb59bf565fa49af8861e26f8f1b784b2d45f1e5c077f77c"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "101",
+        "source_sha256": "702fc74c81b68bf46ec8acc99f20a88a9807b78e185e041e84624793a753a954"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-sale"
+      },
+      "record": {
+        "kind": "sale",
+        "facts": {
+          "partner_external_id": "contact-1",
+          "currency": "BRL",
+          "lines": [
+            {
+              "line_id": "line-1",
+              "product_external_id": "SKU-1",
+              "quantity": "2.000",
+              "unit": "UN",
+              "unit_price": "12.50",
+              "gross_minor": 2500,
+              "classification_hints": {
+                "ncm": {
+                  "value": "12345678",
+                  "evidence": {
+                    "reference": "bling-raw-101",
+                    "sha256": "702fc74c81b68bf46ec8acc99f20a88a9807b78e185e041e84624793a753a954",
+                    "media_type": "application/json",
+                    "size_bytes": 339
+                  }
+                },
+                "cfop": {
+                  "value": "5102",
+                  "evidence": {
+                    "reference": "bling-raw-101",
+                    "sha256": "702fc74c81b68bf46ec8acc99f20a88a9807b78e185e041e84624793a753a954",
+                    "media_type": "application/json",
+                    "size_bytes": 339
+                  }
+                }
+              }
+            }
+          ],
+          "totals": {
+            "items_minor": 2500,
+            "freight_minor": 300,
+            "discount_minor": 100,
+            "other_minor": 0,
+            "total_minor": 2700
+          },
+          "payment_external_ids": [
+            "payment-1"
+          ],
+          "marketplace": {
+            "channel": "synthetic-marketplace",
+            "marketplace_order_id": "mp-1",
+            "intermediary_cnpj": "12345678000195",
+            "split_total_minor": 2700,
+            "splits": [
+              {
+                "split_id": "split-1",
+                "recipient_external_id": "seller-1",
+                "role": "seller",
+                "amount_minor": 2400
+              },
+              {
+                "split_id": "split-2",
+                "recipient_external_id": "mp-1",
+                "role": "marketplace",
+                "amount_minor": 300
+              }
+            ]
+          }
+        }
+      },
+      "facts_sha256": "3debdbe7b2d7069e7200df09ac744708796a273b728b5cac57953ecd7f3bffcc"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "synthetic-erp",
+        "tenant_id": "synthetic-tenant-2",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "synthetic-erp",
+        "product": "Synthetic ERP",
+        "product_version": "1.0",
+        "installation_id": "installation-2",
+        "external_account_id": "account-2",
+        "external_company_id": "company-2",
+        "external_branch_id": "branch-2",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "purchase-42",
+        "source_sha256": "ac66e76dc3b9e0347051839f80362a9c560e46e6eb85af4f90f045bdd8561e71"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "api",
+        "request_id": "request-purchase"
+      },
+      "record": {
+        "kind": "purchase",
+        "facts": {
+          "partner_external_id": "supplier-1",
+          "currency": "BRL",
+          "lines": [
+            {
+              "line_id": "p-line",
+              "product_external_id": "OTHER-1",
+              "quantity": "1.250",
+              "unit": "KG",
+              "unit_price": "20.00",
+              "gross_minor": 2500
+            }
+          ],
+          "totals": {
+            "items_minor": 2500,
+            "freight_minor": 0,
+            "discount_minor": 0,
+            "other_minor": 0,
+            "total_minor": 2500
+          },
+          "payment_external_ids": []
+        }
+      },
+      "facts_sha256": "53a3d9ce1f5b116282ba71ef093358e220293ecad6a68d6fa53f9d27dc9f0357"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "historical-1",
+        "source_sha256": "8af0e0fcc922cc1231697c050b698ecf879b4136ea104dda8f4fba537ec77370"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-fiscal_document"
+      },
+      "record": {
+        "kind": "fiscal_document",
+        "facts": {
+          "document_kind": "cte",
+          "issuer_cnpj": "12345678000195",
+          "external_document_reference": "external-cte",
+          "access_key": "11111111111111111111111111111111111111111111",
+          "xml": {
+            "reference": "archive-synthetic-xml",
+            "sha256": "f379da08cfdfee02ce46babf1f01e8fb6ec369cd72859c9af098616b9749b1f3",
+            "media_type": "application/xml",
+            "size_bytes": 12
+          }
+        }
+      },
+      "facts_sha256": "8af0e0fcc922cc1231697c050b698ecf879b4136ea104dda8f4fba537ec77370"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "return-1",
+        "source_sha256": "5a3b8441b3667e113dd08424ea0a09af9f22887ff318c5a2b1cc5e2627da03f8"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-adjustment"
+      },
+      "record": {
+        "kind": "adjustment",
+        "facts": {
+          "adjustment_kind": "return",
+          "original_record_external_id": "101",
+          "direction": "decrease",
+          "currency": "BRL",
+          "amount_minor": 1250,
+          "reason": "Devolução sintética",
+          "return_lines": [
+            {
+              "original_line_id": "line-1",
+              "quantity": "1.000",
+              "amount_minor": 1250
+            }
+          ]
+        }
+      },
+      "facts_sha256": "5a3b8441b3667e113dd08424ea0a09af9f22887ff318c5a2b1cc5e2627da03f8"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "payment-1",
+        "source_sha256": "28b84c6debed2da155c15ab4f9a2d81eea9b4a47ce91249940ad71a1d3a1ff8c"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-payment"
+      },
+      "record": {
+        "kind": "payment",
+        "facts": {
+          "order_external_id": "101",
+          "amount_minor": 2700,
+          "currency": "BRL",
+          "method": "pix",
+          "observed_status": "settled",
+          "payment_reference": "payment-ref",
+          "occurred_at": "2026-12-01T12:04:00Z"
+        }
+      },
+      "facts_sha256": "28b84c6debed2da155c15ab4f9a2d81eea9b4a47ce91249940ad71a1d3a1ff8c"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "reported-1",
+        "source_sha256": "1c50cb5b882fd0e2fe6d4a9ac3248dbb21fdfd4d75d2cd5384f9ef59507ca5da"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-assessment"
+      },
+      "record": {
+        "kind": "assessment",
+        "facts": {
+          "issuer_cnpj": "12345678000195",
+          "tax_code": "synthetic-tax",
+          "currency": "BRL",
+          "reported_base_minor": 2700,
+          "reported_amount_minor": 100,
+          "evidence": {
+            "reference": "archive-synthetic-efd",
+            "sha256": "23d8e88e4d54650f077b6014fd7b694e6b8727c68ddc968e4e85a53f5d98ff14",
+            "media_type": "text/plain",
+            "size_bytes": 11
+          }
+        }
+      },
+      "facts_sha256": "1c50cb5b882fd0e2fe6d4a9ac3248dbb21fdfd4d75d2cd5384f9ef59507ca5da"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "efd-1",
+        "source_sha256": "b68477102ffd43ef435fc05058f1d0176def77692d6d7a66baaf0c0185932a5a"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-historical_artifact"
+      },
+      "record": {
+        "kind": "historical_artifact",
+        "facts": {
+          "artifact_kind": "efd_icms_ipi",
+          "issuer_cnpj": "12345678000195",
+          "evidence": {
+            "reference": "archive-synthetic-efd",
+            "sha256": "23d8e88e4d54650f077b6014fd7b694e6b8727c68ddc968e4e85a53f5d98ff14",
+            "media_type": "text/plain",
+            "size_bytes": 11
+          }
+        }
+      },
+      "facts_sha256": "b68477102ffd43ef435fc05058f1d0176def77692d6d7a66baaf0c0185932a5a"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "batch-1",
+        "source_sha256": "15277dddbd9765d8c17f916208657d7d09c04c0d31c97caecb12b9821e3917bd"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-11",
+      "delivery": {
+        "mode": "batch",
+        "batch_id": "batch-1",
+        "sequence": 0
+      },
+      "record": {
+        "kind": "batch_manifest",
+        "facts": {
+          "batch_id": "batch-1",
+          "first_month": "2026-11",
+          "last_month": "2026-12",
+          "expected_artifact_kinds": [
+            "nfe_xml",
+            "efd_icms_ipi"
+          ],
+          "coverage": [
+            {
+              "month": "2026-11",
+              "artifact_kind": "nfe_xml",
+              "status": "available",
+              "artifact_count": 1
+            },
+            {
+              "month": "2026-11",
+              "artifact_kind": "efd_icms_ipi",
+              "status": "missing",
+              "artifact_count": 0,
+              "reason": "Arquivo não disponibilizado"
+            },
+            {
+              "month": "2026-12",
+              "artifact_kind": "nfe_xml",
+              "status": "partial",
+              "artifact_count": 1,
+              "reason": "Fonte parcial"
+            },
+            {
+              "month": "2026-12",
+              "artifact_kind": "efd_icms_ipi",
+              "status": "available",
+              "artifact_count": 1
+            }
+          ],
+          "next_cursor": null
+        }
+      },
+      "facts_sha256": "15277dddbd9765d8c17f916208657d7d09c04c0d31c97caecb12b9821e3917bd"
+    },
+    {
+      "contract_version": "nfcore.erp-facts/v1",
+      "scope": {
+        "host_namespace": "bling",
+        "tenant_id": "synthetic-tenant",
+        "unit_id": "synthetic-unit",
+        "environment": "homologation"
+      },
+      "source": {
+        "provider": "bling",
+        "product": "Bling ERP",
+        "product_version": "v3",
+        "installation_id": "installation-1",
+        "external_account_id": "account-1",
+        "external_company_id": "company-1",
+        "external_branch_id": "branch-1",
+        "source_version": "1",
+        "occurred_at": "2026-12-01T09:00:00-03:00",
+        "observed_at": "2026-12-01T12:05:00Z",
+        "external_id": "101",
+        "source_sha256": "90a8a05d1f1140a3c76c397b364b6919ef5d35b0bef4731f71e8b008c16d50a6"
+      },
+      "correlation_id": "correlation-1",
+      "causation_id": null,
+      "competence": "2026-12",
+      "delivery": {
+        "mode": "event",
+        "event_id": "event-fiscal_result"
+      },
+      "record": {
+        "kind": "fiscal_result",
+        "facts": {
+          "document_id": "doc-test-1",
+          "document_kind": "nfe",
+          "status": "authorized",
+          "result_reference": "result-test-1",
+          "archive_reference": {
+            "reference": "archive-synthetic-xml",
+            "sha256": "f379da08cfdfee02ce46babf1f01e8fb6ec369cd72859c9af098616b9749b1f3",
+            "media_type": "application/xml",
+            "size_bytes": 12
+          },
+          "protocol_reference": "protocol-test",
+          "access_key": "11111111111111111111111111111111111111111111",
+          "review_reference": {
+            "reference": "review-synthetic",
+            "sha256": "622588baecb3bac64a151307238aa7f083b82276dff22cfa30d0b4db426a9654",
+            "media_type": "text/plain",
+            "size_bytes": 16
+          },
+          "tax_lines": [
+            {
+              "line_id": "line-1",
+              "cBenef": "SP000000",
+              "vICMSDeson_minor": 10,
+              "ibs_minor": 20,
+              "cbs_minor": 30,
+              "ibs_cbs_base_minor": 2500,
+              "cst_ibs_cbs": "000",
+              "cClassTrib": "000001",
+              "evidence": {
+                "reference": "archive-synthetic-xml",
+                "sha256": "f379da08cfdfee02ce46babf1f01e8fb6ec369cd72859c9af098616b9749b1f3",
+                "media_type": "application/xml",
+                "size_bytes": 12
+              }
+            }
+          ]
+        }
+      },
+      "facts_sha256": "90a8a05d1f1140a3c76c397b364b6919ef5d35b0bef4731f71e8b008c16d50a6"
+    }
+  ]
+}
