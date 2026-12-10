@@ -305,7 +305,7 @@ def _validate_batch(facts: dict[str, Any], envelope: dict[str, Any]) -> None:
         for month in range(first, last + 1)
         for kind in facts["expected_artifact_kinds"]
     }
-    actual = set()
+    actual: set[tuple[int, str]] = set()
     for row in facts["coverage"]:
         key = (_month_number(row["month"]), row["artifact_kind"])
         if key in actual or key not in expected:

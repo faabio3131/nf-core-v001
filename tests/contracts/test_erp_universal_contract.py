@@ -112,6 +112,10 @@ def test_language_neutral_fixture_round_trip(kind: str) -> None:
     raw = _wire(value)
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     Draft202012Validator(schema).validate(value)
+    direction = "outbound_envelope" if kind == "fiscal_result" else "ingress_envelope"
+    opposite = "ingress_envelope" if kind == "fiscal_result" else "outbound_envelope"
+    Draft202012Validator({**schema, "$ref": f"#/$defs/{direction}"}).validate(value)
+    assert not Draft202012Validator({**schema, "$ref": f"#/$defs/{opposite}"}).is_valid(value)
     assert value["facts_sha256"] == erp_facts_digest(value["record"])
     validated = (
         _result(value, binding) if kind == "fiscal_result"
@@ -153,7 +157,8 @@ def test_existing_bling_normalizer_and_heterogeneous_fixture_reconcile() -> None
     source = FIXTURE["raw_synthetic_purchase"]
     purchase = source["purchase"]
     assert purchase["reference"] == other["source"]["external_id"]
-    assert purchase["entries"][0]["totalMinor"] == other["record"]["facts"]["lines"][0]["gross_minor"]
+    purchase_line = other["record"]["facts"]["lines"][0]
+    assert purchase["entries"][0]["totalMinor"] == purchase_line["gross_minor"]
     assert other["source"]["source_sha256"] == hashlib.sha256(
         canonical_erp_json(source)
     ).hexdigest()
@@ -231,7 +236,8 @@ def test_event_batch_api_share_semantic_identity_but_not_delivery_identity() -> 
     upgraded = copy.deepcopy(event)
     upgraded["source"]["product_version"] = "v4"
     upgraded_binding = replace(binding, product_version="v4")
-    assert validate_erp_ingress(_wire(upgraded), upgraded_binding).semantic_key == first.semantic_key
+    upgraded_result = validate_erp_ingress(_wire(upgraded), upgraded_binding)
+    assert upgraded_result.semantic_key == first.semantic_key
     changed = copy.deepcopy(event)
     changed["record"]["facts"]["totals"]["other_minor"] = 100
     changed["record"]["facts"]["totals"]["total_minor"] = 2800
@@ -245,7 +251,8 @@ def test_event_batch_api_share_semantic_identity_but_not_delivery_identity() -> 
     assert validate_erp_ingress(_wire(changed), binding).semantic_key != first.semantic_key
     foreign = copy.deepcopy(event)
     foreign["scope"]["tenant_id"] = "other-tenant"
-    assert validate_erp_ingress(_wire(foreign), _binding(foreign)).semantic_key != first.semantic_key
+    foreign_result = validate_erp_ingress(_wire(foreign), _binding(foreign))
+    assert foreign_result.semantic_key != first.semantic_key
 
 
 @pytest.mark.parametrize(
@@ -319,6 +326,10 @@ def test_invalid_or_ambiguous_facts_fail_closed(case, expected) -> None:
         b'\xff',
         b'[' * 100 + b']' * 100,
         b' ' * (MAX_ENVELOPE_BYTES + 1),
+    ],
+    ids=[
+        "duplicate", "float", "nan", "infinity", "unsafe_integer", "surrogate",
+        "control_character", "utf8", "nesting", "size",
     ],
 )
 def test_invalid_json_wire_is_rejected(raw) -> None:

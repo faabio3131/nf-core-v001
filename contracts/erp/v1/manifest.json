@@ -15,7 +15,14 @@
       "event",
       "batch"
     ],
-    "transport": "CONTRACT_ONLY; no HTTP route, webhook or scheduler is introduced by ERP-02"
+    "transport": "CONTRACT_ONLY; no HTTP route, webhook or scheduler is introduced by ERP-02",
+    "schemas": {
+      "api_request": "schemas/erp-facts.schema.json#/$defs/ingress_envelope",
+      "event": "schemas/erp-facts.schema.json#/$defs/ingress_envelope",
+      "batch": "schemas/erp-facts.schema.json#/$defs/ingress_envelope",
+      "fiscal_return": "schemas/erp-facts.schema.json#/$defs/outbound_envelope",
+      "validation_receipt": "schemas/erp-facts.schema.json#/$defs/validation_receipt"
+    }
   },
   "directions": {
     "inbound": [

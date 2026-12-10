@@ -1492,6 +1492,58 @@
         "delivery_key",
         "facts_sha256"
       ]
+    },
+    "ingress_envelope": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "record": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "installation",
+                    "company",
+                    "branch",
+                    "partner",
+                    "product",
+                    "sale",
+                    "purchase",
+                    "fiscal_document",
+                    "adjustment",
+                    "payment",
+                    "assessment",
+                    "historical_artifact",
+                    "batch_manifest"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "outbound_envelope": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "record": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "fiscal_result"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }
