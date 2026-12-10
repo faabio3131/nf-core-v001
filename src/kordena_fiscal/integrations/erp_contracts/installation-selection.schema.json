@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fm:nfcore:erp-installation-selection:v1",
+  "title": "ERP installation selection metadata (trusted read-only projection)",
+  "description": "Never deserialize this as authority; binding and current state are resolved by the server.",
+  "readOnly": true,
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "configuration_schema": {
+      "const": "nfcore.erp-installation-selection/v1"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "configuration_profile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "configuration_reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "configuration_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "enabled_operations": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      }
+    },
+    "active": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "configuration_schema",
+    "manifest_sha256",
+    "configuration_profile",
+    "configuration_reference",
+    "configuration_revision",
+    "enabled_operations",
+    "active"
+  ]
+}
