@@ -1,6 +1,6 @@
 # ERP-03 — Registry e runtime declarativo de conectores
 
-**Estado:** IMPLEMENTED_NOT_CERTIFIED. Base certificada `592eae0967a410e418592d32c3691efda01a37cf`, árvore `8153668b63753733cf2c4f7675a5861e0fb18f86`. ERP-02 #675 integrada; CI #3934/gov #3338 SUCCESS, 8.353 PASS/1 skip Python preexistente, 47 passos PASS/1 skip cache. Autorização específica do proprietário registrada no #675. Construção interna primeiro, homologação externa posterior, sem deploy.
+**Estado:** DONE_CERTIFIED_INTERNAL — #676 integrada em `0f4c23d63cccf94e2d87a299c7556631d32005c6`, árvore `fc0de6fbb9a060a396aa759257fb8c3a28de9b4b` idêntica; CI #3935, T2 #1776, gov #3339, CI pós-merge #3936 e gov #3340 SUCCESS. 8.238 Python, 128 Playwright, 32 frontend, 3 SDK TS (8.401 PASS), 1 skip preexistente, 48 passos PASS/1 skip condicional. ERP-04 liberada sob autorização expressa; escopo externo permanece não homologado. Base original `592eae0967a410e418592d32c3691efda01a37cf`.
 
 ## CURRENT → TARGET e mapa de impacto
 
@@ -28,3 +28,7 @@ CURRENT: ProductContractPackRegistry é a autoridade de declarações de produto
 ## Gate e evidências
 
 Testes novos: schema público/empacotado e projeção; dois provedores sintéticos; seleção exata de versões, hash, operação e referência Bling; scripts, URLs, segredos, capabilities fiscais, versões/protocolos/schema desconhecidos, duplicatas e limites; identidade/instalação/estado/configuração/pin/revogação e operação por escopo; modo e tipo de registro, claims de conta, sandbox disabled/production. A CI remota deve comprovar execução; testes escritos não são resultado. E2E deste bloco é composição de registry → seleção → validador → receipt em sandbox in-process. E2E HTTP/DB/ERP real, autenticação/credenciais, persistência de instalação, efeitos externos e homologação: NÃO COMPROVADO; fases respectivas. CI/T2 efetiva/merge específico/pós-merge obrigatórios. Master 24/51, ERP 2/18 até certificação; depois 25/51 (49,02%), ERP 3/18. ERP-04 permanece bloqueada. Sem deploy.
+
+## Fechamento definitivo — 10/12/2026
+
+[CI pós-merge #3936](https://github.com/faabio3131/nf-core-v001/actions/runs/48628888318) e [gov #3340](https://github.com/faabio3131/nf-core-v001/actions/runs/48628888535) SUCCESS. Master 25/51, ERP 3/18. ERP-04 em candidata: [handoff](NFCORE_ERP04_CREDENTIAL_GATEWAY_HANDOFF.md). Nenhuma mudança de produção.
