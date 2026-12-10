@@ -85,3 +85,6 @@ Riscos críticos são invariantes de construção, não falhas exploradas compro
 ## Gate ERP-01
 
 Artefatos: este inventário + ADR-ERP-001 + cronogramas/ledgers/AGENTS reconciliados. DoD de ERP-01 é auditoria/design (sem implementar ERP-02 em antecipação): revisão técnica dos ativos e riscos, fontes e gaps, decisão aprovada, CI integral/regressão/governança, T2 fora do Draft, autorização, merge e pós-merge. Após aprovação, ERP-02 começa pelos schemas de envelope/fatos, compatibilidade Bridge v2, marketplace, evento/lote/retorno, fixtures Bling e heterogêneo sintético, testes negativos; sem novas regras fiscais. Nenhum deploy, credencial, operação real, migration ou ativação de provider.
+
+
+**Complemento normativo Olist v3 — 09/12/2026:** aplicar os critérios e lacunas OLIST-G01–G15 do [cronograma universal ERP](NFCORE_V1_UNIVERSAL_ERP_INTEGRATION_EXECUTION_SCHEDULE.md#complemento-normativo--olist-erp-api-v3-tiny-09122026). Preservar ordem, IDs, estados e gates; sem antecipar ERP-09, sem homologação presumida ou deploy. O normalizador legado não comprova compatibilidade v3; Core único e capacidades fail-closed.

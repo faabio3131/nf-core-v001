@@ -93,3 +93,39 @@ A falta de credenciais, clientes, aprovação de marketplace ou homologação n�
 Issue #620 acompanha a trilha. Cada linha da tabela terá seu próprio registro PR/SHA/CI/parecer/data antes de receber estado ENTREGUE. A planilha Master v3 é a fonte histórica T01–T33/H01–H06; a extensão ERP preserva IDs e acrescenta travas, sem promover estados de produção.
 
 **Não autorizado por este documento:** início antecipado ERP, merge automático, deploy, mudança de produção, migração produtiva, credenciais, clientes, transmissão fiscal, ativação de provider ou reconhecimento de crédito.
+
+## Complemento normativo — Olist ERP API v3 (Tiny), 09/12/2026
+
+Decisão do proprietário: incorporar requisitos à sequência existente, sem antecipar ERP-09, alterar IDs, percentuais, estados, gates ou executar integração real. Fonte interna: [ERP-01 #673](https://github.com/faabio3131/nf-core-v001/pull/673), [normalizador fixado](https://github.com/faabio3131/nf-core-v001/blob/80156b3e7186ed0b2cc8ba6d426902ce0115272c/src/kordena_fiscal/connectors/erp_pme.py). Referências externas a revalidar e fixar por operação: https://api-docs.erp.olist.com/ e https://api-docs.erp.olist.com/llms.txt. Não tratar esta revisão como pin de contrato ou homologação.
+
+ERP-02: fatos canônicos de pedido, cliente, produto, pagamento, intermediador e retorno fiscal; ERP-03: identidade conta/empresa/filial/instalação resolvida no servidor; ERP-04: OAuth2, state, vault, renovação concorrente, revogação e permissões conforme contrato; ERP-05: mapping versionado, precisão, proveniência e reconciliação; ERP-06: eventos/polling, paginação, cursor, dedupe, inbox/outbox e recuperação. ERP-07/08 preservados. ERP-13: Portal/RBAC existente; ERP-14: quotas por conta, observabilidade e recuperação; ERP-15: certificação cumulativa. Nenhum novo ID de entrega.
+
+### DoD adicional ERP-09 (pendente)
+
+- Fixar versão efetiva, OpenAPI e fixtures oficiais com SHA-256; matriz por operação e plano, erros e limites. Não inventar contratos.
+- Preservar TINY_ERP legado e reaproveitar validadores; adapter v3 separado. Verificar mapeamentos cpf_cnpj/cpfCnpj, cliente.uf/cliente.endereco.uf, codigo/produto.sku, descricao/produto.descricao, valor_unitario/valorUnitario, valor_frete/valorFrete, valor_desconto/valorDesconto; confirmar cada caminho no schema pinado. ID, nome, quantidade e itens são candidatos a reaproveitamento, não homologação. Não zerar campos ausentes silenciosamente; reconciliar despesas, totais, pagamentos e referências fiscais. NCM/CFOP exigem proveniência; Core único decide tributação.
+- Implementar transporte real conforme contrato, OAuth seguro e binding por instalação; sincronizar clientes, produtos e pedidos, paginação, incremental, backfill e recuperação. Webhook somente com autenticidade comprovada; alternativa polling governada. Preservar Bling.
+- Verificar retorno XML por operação (incluindo candidato POST /notas/xml multipart), vínculo ao pedido, identificação da nota, efeitos de estoque/financeiro, idempotência e reconciliação antes de retry. Não delegar emissão/cancelamento ao ERP; NFC-e, NFS-e e RTC somente capacidades comprovadas.
+- Provar fixtures positivas/negativas, drift, precisão, isolamento, concorrência, replay, timeout, 429/5xx, restart, ausência de efeitos externos e regressão interna. CI, governança, T2 efetiva, autorização específica e pós-merge permanecem obrigatórios. Homologação externa separada após construção interna.
+
+### Registro de lacunas (EXTERNAL_CONTRACT_GAP por capacidade até evidência)
+
+| Referência local | Verificação pendente |
+|---|---|
+| OLIST-G01 | OpenAPI/versionamento/hash |
+| OLIST-G02 | Origem NCM |
+| OLIST-G03 | Proveniência CFOP |
+| OLIST-G04 | Identidade conta/empresa/filial |
+| OLIST-G05 | Autenticidade webhook |
+| OLIST-G06 | Identidade/ordem/replay evento |
+| OLIST-G07 | Semântica temporal incremental |
+| OLIST-G08 | Precisão e totais |
+| OLIST-G09 | Idempotência XML |
+| OLIST-G10 | Efeitos estoque/financeiro |
+| OLIST-G11 | Reconciliação após timeout |
+| OLIST-G12 | Situações comerciais/fiscais |
+| OLIST-G13 | Erros/revogação/refresh concorrente |
+| OLIST-G14 | Sandbox e homologação |
+| OLIST-G15 | NFS-e e RTC |
+
+Lacunas não bloqueiam ERP-02–08; capacidades sem evidência ficam não declaradas/fail-closed. Preservar 18 ERP, 51 internas, 59 IDs históricos, ERP-16 antes de ERP-13 e T23 após ERP-15. Sem deploy, credenciais ou efeitos fiscais reais.
