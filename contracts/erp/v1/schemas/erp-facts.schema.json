@@ -855,8 +855,9 @@
         },
         "access_key": {
           "type": "string",
-          "pattern": "^[0-9]{44}$",
-          "maxLength": 44
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
         },
         "xml": {
           "$ref": "#/$defs/evidence"
@@ -867,6 +868,33 @@
         "issuer_cnpj",
         "external_document_reference",
         "xml"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "document_kind": {
+                "enum": [
+                  "nfe",
+                  "nfce",
+                  "cte"
+                ]
+              }
+            },
+            "required": [
+              "document_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access_key": {
+                "type": "string",
+                "pattern": "^[0-9]{44}$",
+                "maxLength": 44
+              }
+            }
+          }
+        }
       ]
     },
     "assessment": {
@@ -1099,8 +1127,9 @@
         },
         "access_key": {
           "type": "string",
-          "pattern": "^[0-9]{44}$",
-          "maxLength": 44
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
         },
         "review_reference": {
           "$ref": "#/$defs/evidence"
@@ -1121,6 +1150,33 @@
         "result_reference",
         "archive_reference",
         "tax_lines"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "document_kind": {
+                "enum": [
+                  "nfe",
+                  "nfce",
+                  "cte"
+                ]
+              }
+            },
+            "required": [
+              "document_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access_key": {
+                "type": "string",
+                "pattern": "^[0-9]{44}$",
+                "maxLength": 44
+              }
+            }
+          }
+        }
       ]
     },
     "record": {
