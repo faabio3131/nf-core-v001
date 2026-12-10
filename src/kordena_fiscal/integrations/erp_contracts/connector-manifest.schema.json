@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fm:nfcore:erp-connector:v1",
+  "title": "NFCore declarative ERP connector manifest v1",
+  "description": "Metadata only. No URL, executable code, credentials, grants or fiscal readiness.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "manifest_version": {
+      "const": "nfcore.erp-connector/v1"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,5}\\.[0-9]{1,6}\\.[0-9]{1,6}$",
+      "maxLength": 20
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "product_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "engine": {
+      "enum": [
+        "canonical_facts_sandbox",
+        "reference_only"
+      ]
+    },
+    "source_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "reference",
+        "sha256"
+      ]
+    },
+    "configuration_profile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "configuration_schema": {
+      "const": "nfcore.erp-installation-selection/v1"
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    }
+  },
+  "required": [
+    "manifest_version",
+    "revision",
+    "provider",
+    "product",
+    "product_version",
+    "engine",
+    "source_contract",
+    "configuration_profile",
+    "configuration_schema",
+    "operations"
+  ],
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+        },
+        "capability": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+        },
+        "protocol": {
+          "enum": [
+            "in_process",
+            "https_json",
+            "https_webhook",
+            "file_batch"
+          ]
+        },
+        "delivery_mode": {
+          "enum": [
+            "api",
+            "event",
+            "batch"
+          ]
+        },
+        "schema_ref": {
+          "enum": [
+            "nfcore.erp-facts/v1#ingress",
+            "provider-pinned"
+          ]
+        },
+        "record_kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 13,
+          "items": {
+            "enum": [
+              "installation",
+              "company",
+              "branch",
+              "partner",
+              "product",
+              "sale",
+              "purchase",
+              "fiscal_document",
+              "adjustment",
+              "payment",
+              "assessment",
+              "historical_artifact",
+              "batch_manifest"
+            ]
+          }
+        }
+      },
+      "required": [
+        "operation_id",
+        "capability",
+        "protocol",
+        "delivery_mode",
+        "schema_ref",
+        "record_kinds"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "engine": {
+            "const": "canonical_facts_sandbox"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "operations": {
+            "items": {
+              "properties": {
+                "protocol": {
+                  "const": "in_process"
+                },
+                "schema_ref": {
+                  "const": "nfcore.erp-facts/v1#ingress"
+                },
+                "record_kinds": {
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "operations": {
+            "items": {
+              "properties": {
+                "schema_ref": {
+                  "const": "provider-pinned"
+                },
+                "record_kinds": {
+                  "maxItems": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
