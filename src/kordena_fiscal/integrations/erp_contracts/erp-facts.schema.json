@@ -1,0 +1,1409 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fm:nfcore:erp-facts:v1",
+  "title": "NFCore universal ERP facts and fiscal-result envelope v1",
+  "description": "Closed facts-only interface. Identity claims must be compared with server-resolved scope and installation. Inbound fiscal_result is prohibited. Runtime semantic validation is mandatory; this schema alone grants no permissions or readiness.",
+  "$ref": "#/$defs/envelope",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "maxLength": 64
+    },
+    "month": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "maxLength": 7
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 35,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "cnpj": {
+      "type": "string",
+      "pattern": "^[0-9A-Z]{12}[0-9]{2}$",
+      "maxLength": 14
+    },
+    "cpf": {
+      "type": "string",
+      "pattern": "^[0-9]{11}$",
+      "maxLength": 11
+    },
+    "money_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999999999
+    },
+    "quantity": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,10})?$",
+      "maxLength": 23
+    },
+    "unit_value": {
+      "$ref": "#/$defs/quantity"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host_namespace": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+          "maxLength": 64
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "unit_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "environment": {
+          "enum": [
+            "homologation",
+            "production"
+          ]
+        }
+      },
+      "required": [
+        "host_namespace",
+        "tenant_id",
+        "unit_id",
+        "environment"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+          "maxLength": 64
+        },
+        "product": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "product_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "external_company_id": {
+          "$ref": "#/$defs/id"
+        },
+        "external_branch_id": {
+          "$ref": "#/$defs/id"
+        },
+        "external_id": {
+          "$ref": "#/$defs/id"
+        },
+        "source_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/instant"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/instant"
+        }
+      },
+      "required": [
+        "provider",
+        "product",
+        "product_version",
+        "installation_id",
+        "external_company_id",
+        "external_branch_id",
+        "external_id",
+        "source_version",
+        "source_sha256",
+        "occurred_at",
+        "observed_at"
+      ]
+    },
+    "delivery": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "event"
+            },
+            "event_id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "mode",
+            "event_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "api"
+            },
+            "request_id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "mode",
+            "request_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "batch"
+            },
+            "batch_id": {
+              "$ref": "#/$defs/id"
+            },
+            "sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "mode",
+            "batch_id",
+            "sequence"
+          ]
+        }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/id"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "media_type": {
+          "enum": [
+            "application/xml",
+            "text/xml",
+            "application/json",
+            "text/plain",
+            "text/csv",
+            "application/pdf",
+            "application/octet-stream"
+          ]
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824
+        }
+      },
+      "required": [
+        "reference",
+        "sha256",
+        "media_type",
+        "size_bytes"
+      ]
+    },
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string",
+          "pattern": "^[0-9]{8}$",
+          "maxLength": 8
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "value",
+        "evidence"
+      ]
+    },
+    "cfop_hint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string",
+          "pattern": "^[0-9]{4}$",
+          "maxLength": 4
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "value",
+        "evidence"
+      ]
+    },
+    "classification_hints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ncm": {
+          "$ref": "#/$defs/classification"
+        },
+        "cfop": {
+          "$ref": "#/$defs/cfop_hint"
+        }
+      },
+      "required": []
+    },
+    "document_identity": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "cnpj"
+            },
+            "value": {
+              "$ref": "#/$defs/cnpj"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "cpf"
+            },
+            "value": {
+              "$ref": "#/$defs/cpf"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "foreign"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "\\S"
+            },
+            "country": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$",
+              "maxLength": 2
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "country"
+          ]
+        }
+      ]
+    },
+    "address": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "maxLength": 2
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        },
+        "municipality": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "municipality_ibge": {
+          "type": "string",
+          "pattern": "^[0-9]{7}$",
+          "maxLength": 7
+        },
+        "postal_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "\\S"
+        },
+        "street": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        },
+        "number": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "\\S"
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "country",
+        "state",
+        "municipality"
+      ]
+    },
+    "installation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "external_account_id": {
+          "$ref": "#/$defs/id"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "external_account_id"
+      ]
+    },
+    "company": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cnpj": {
+          "$ref": "#/$defs/cnpj"
+        },
+        "legal_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        },
+        "trade_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "cnpj",
+        "legal_name"
+      ]
+    },
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "company_external_id": {
+          "$ref": "#/$defs/id"
+        },
+        "cnpj": {
+          "$ref": "#/$defs/cnpj"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "address": {
+          "$ref": "#/$defs/address"
+        }
+      },
+      "required": [
+        "company_external_id",
+        "cnpj",
+        "name",
+        "address"
+      ]
+    },
+    "partner": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "customer",
+            "supplier",
+            "both",
+            "intermediary"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        },
+        "document": {
+          "$ref": "#/$defs/document_identity"
+        },
+        "address": {
+          "$ref": "#/$defs/address"
+        }
+      },
+      "required": [
+        "role",
+        "name",
+        "document"
+      ]
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "\\S"
+        },
+        "classification_hints": {
+          "$ref": "#/$defs/classification_hints"
+        }
+      },
+      "required": [
+        "sku",
+        "description",
+        "unit"
+      ]
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line_id": {
+          "$ref": "#/$defs/id"
+        },
+        "product_external_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quantity": {
+          "$ref": "#/$defs/quantity"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "\\S"
+        },
+        "unit_price": {
+          "$ref": "#/$defs/unit_value"
+        },
+        "gross_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "classification_hints": {
+          "$ref": "#/$defs/classification_hints"
+        }
+      },
+      "required": [
+        "line_id",
+        "product_external_id",
+        "quantity",
+        "unit",
+        "unit_price",
+        "gross_minor"
+      ]
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "freight_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "discount_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "other_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "total_minor": {
+          "$ref": "#/$defs/money_minor"
+        }
+      },
+      "required": [
+        "items_minor",
+        "freight_minor",
+        "discount_minor",
+        "other_minor",
+        "total_minor"
+      ]
+    },
+    "split": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "split_id": {
+          "$ref": "#/$defs/id"
+        },
+        "recipient_external_id": {
+          "$ref": "#/$defs/id"
+        },
+        "role": {
+          "enum": [
+            "seller",
+            "marketplace",
+            "payment_processor",
+            "other"
+          ]
+        },
+        "amount_minor": {
+          "$ref": "#/$defs/money_minor"
+        }
+      },
+      "required": [
+        "split_id",
+        "recipient_external_id",
+        "role",
+        "amount_minor"
+      ]
+    },
+    "marketplace": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "marketplace_order_id": {
+          "$ref": "#/$defs/id"
+        },
+        "intermediary_cnpj": {
+          "$ref": "#/$defs/cnpj"
+        },
+        "split_total_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "splits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/split"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "channel",
+        "marketplace_order_id",
+        "intermediary_cnpj",
+        "split_total_minor",
+        "splits"
+      ]
+    },
+    "order": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "partner_external_id": {
+          "$ref": "#/$defs/id"
+        },
+        "currency": {
+          "const": "BRL"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/line"
+          },
+          "minItems": 1,
+          "maxItems": 500
+        },
+        "totals": {
+          "$ref": "#/$defs/totals"
+        },
+        "payment_external_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "marketplace": {
+          "$ref": "#/$defs/marketplace"
+        },
+        "original_order_external_id": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "partner_external_id",
+        "currency",
+        "lines",
+        "totals",
+        "payment_external_ids"
+      ]
+    },
+    "return_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "original_line_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quantity": {
+          "$ref": "#/$defs/quantity"
+        },
+        "amount_minor": {
+          "$ref": "#/$defs/money_minor"
+        }
+      },
+      "required": [
+        "original_line_id",
+        "quantity",
+        "amount_minor"
+      ]
+    },
+    "adjustment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "adjustment_kind": {
+          "enum": [
+            "return",
+            "discount",
+            "charge",
+            "correction"
+          ]
+        },
+        "original_record_external_id": {
+          "$ref": "#/$defs/id"
+        },
+        "direction": {
+          "enum": [
+            "increase",
+            "decrease"
+          ]
+        },
+        "currency": {
+          "const": "BRL"
+        },
+        "amount_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "return_lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/return_line"
+          },
+          "minItems": 1,
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "adjustment_kind",
+        "original_record_external_id",
+        "direction",
+        "currency",
+        "amount_minor",
+        "reason"
+      ]
+    },
+    "payment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "order_external_id": {
+          "$ref": "#/$defs/id"
+        },
+        "amount_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "currency": {
+          "const": "BRL"
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        },
+        "observed_status": {
+          "enum": [
+            "pending",
+            "settled",
+            "refunded",
+            "cancelled",
+            "unknown"
+          ]
+        },
+        "payment_reference": {
+          "$ref": "#/$defs/id"
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/instant"
+        }
+      },
+      "required": [
+        "order_external_id",
+        "amount_minor",
+        "currency",
+        "method",
+        "observed_status",
+        "payment_reference",
+        "occurred_at"
+      ]
+    },
+    "historical_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_kind": {
+          "enum": [
+            "nfe",
+            "nfce",
+            "nfse",
+            "cte"
+          ]
+        },
+        "issuer_cnpj": {
+          "$ref": "#/$defs/cnpj"
+        },
+        "external_document_reference": {
+          "$ref": "#/$defs/id"
+        },
+        "access_key": {
+          "type": "string",
+          "pattern": "^[0-9]{44}$",
+          "maxLength": 44
+        },
+        "xml": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "document_kind",
+        "issuer_cnpj",
+        "external_document_reference",
+        "xml"
+      ]
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issuer_cnpj": {
+          "$ref": "#/$defs/cnpj"
+        },
+        "tax_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        },
+        "currency": {
+          "const": "BRL"
+        },
+        "reported_base_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "reported_amount_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "issuer_cnpj",
+        "tax_code",
+        "currency",
+        "reported_base_minor",
+        "reported_amount_minor",
+        "evidence"
+      ]
+    },
+    "artifact_kind": {
+      "enum": [
+        "nfe_xml",
+        "nfce_xml",
+        "cte_xml",
+        "nfse_xml",
+        "efd_icms_ipi",
+        "efd_contribuicoes",
+        "financial_receipt"
+      ]
+    },
+    "historical_artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "artifact_kind": {
+          "$ref": "#/$defs/artifact_kind"
+        },
+        "issuer_cnpj": {
+          "$ref": "#/$defs/cnpj"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "artifact_kind",
+        "issuer_cnpj",
+        "evidence"
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "month": {
+          "$ref": "#/$defs/month"
+        },
+        "artifact_kind": {
+          "$ref": "#/$defs/artifact_kind"
+        },
+        "status": {
+          "enum": [
+            "available",
+            "partial",
+            "missing"
+          ]
+        },
+        "artifact_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "month",
+        "artifact_kind",
+        "status",
+        "artifact_count"
+      ]
+    },
+    "batch_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "batch_id": {
+          "$ref": "#/$defs/id"
+        },
+        "first_month": {
+          "$ref": "#/$defs/month"
+        },
+        "last_month": {
+          "$ref": "#/$defs/month"
+        },
+        "expected_artifact_kinds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact_kind"
+          },
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/coverage"
+          },
+          "minItems": 1,
+          "maxItems": 420
+        },
+        "next_cursor": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "batch_id",
+        "first_month",
+        "last_month",
+        "expected_artifact_kinds",
+        "coverage",
+        "next_cursor"
+      ]
+    },
+    "tax_mirror_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line_id": {
+          "$ref": "#/$defs/id"
+        },
+        "cBenef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "\\S"
+        },
+        "vICMSDeson_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "ibs_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "cbs_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "ibs_cbs_base_minor": {
+          "$ref": "#/$defs/money_minor"
+        },
+        "cst_ibs_cbs": {
+          "type": "string",
+          "pattern": "^[0-9]{3}$",
+          "maxLength": 3
+        },
+        "cClassTrib": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$",
+          "maxLength": 6
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "line_id",
+        "evidence"
+      ]
+    },
+    "fiscal_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "$ref": "#/$defs/id"
+        },
+        "document_kind": {
+          "enum": [
+            "nfe",
+            "nfce",
+            "nfse"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "result_reference": {
+          "$ref": "#/$defs/id"
+        },
+        "archive_reference": {
+          "$ref": "#/$defs/evidence"
+        },
+        "protocol_reference": {
+          "$ref": "#/$defs/id"
+        },
+        "access_key": {
+          "type": "string",
+          "pattern": "^[0-9]{44}$",
+          "maxLength": 44
+        },
+        "review_reference": {
+          "$ref": "#/$defs/evidence"
+        },
+        "tax_lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tax_mirror_line"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "document_id",
+        "document_kind",
+        "status",
+        "result_reference",
+        "archive_reference",
+        "tax_lines"
+      ]
+    },
+    "record": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "installation"
+            },
+            "facts": {
+              "$ref": "#/$defs/installation"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "company"
+            },
+            "facts": {
+              "$ref": "#/$defs/company"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "branch"
+            },
+            "facts": {
+              "$ref": "#/$defs/branch"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "partner"
+            },
+            "facts": {
+              "$ref": "#/$defs/partner"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "product"
+            },
+            "facts": {
+              "$ref": "#/$defs/product"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "sale"
+            },
+            "facts": {
+              "$ref": "#/$defs/order"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "purchase"
+            },
+            "facts": {
+              "$ref": "#/$defs/order"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "fiscal_document"
+            },
+            "facts": {
+              "$ref": "#/$defs/historical_document"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "adjustment"
+            },
+            "facts": {
+              "$ref": "#/$defs/adjustment"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "payment"
+            },
+            "facts": {
+              "$ref": "#/$defs/payment"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "assessment"
+            },
+            "facts": {
+              "$ref": "#/$defs/assessment"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "historical_artifact"
+            },
+            "facts": {
+              "$ref": "#/$defs/historical_artifact"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "batch_manifest"
+            },
+            "facts": {
+              "$ref": "#/$defs/batch_manifest"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "fiscal_result"
+            },
+            "facts": {
+              "$ref": "#/$defs/fiscal_result"
+            }
+          },
+          "required": [
+            "kind",
+            "facts"
+          ]
+        }
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.erp-facts/v1"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        },
+        "causation_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "competence": {
+          "$ref": "#/$defs/month"
+        },
+        "delivery": {
+          "$ref": "#/$defs/delivery"
+        },
+        "record": {
+          "$ref": "#/$defs/record"
+        },
+        "facts_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "contract_version",
+        "scope",
+        "source",
+        "correlation_id",
+        "causation_id",
+        "competence",
+        "delivery",
+        "record",
+        "facts_sha256"
+      ]
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "NFCore Universal ERP facts",
+  "contract_version": "nfcore.erp-facts/v1",
+  "schema": "schemas/erp-facts.schema.json",
+  "json_schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+  "bridge": {
+    "contract_version": "2.0.0",
+    "manifest": "../../v2/manifest.json",
+    "url_version": "v1",
+    "fiscal_authority": "existing bridge and canonical core; preparation then authorized issuance"
+  },
+  "delivery": {
+    "modes": [
+      "api",
+      "event",
+      "batch"
+    ],
+    "transport": "CONTRACT_ONLY; no HTTP route, webhook or scheduler is introduced by ERP-02"
+  },
+  "directions": {
+    "inbound": [
+      "installation",
+      "company",
+      "branch",
+      "partner",
+      "product",
+      "sale",
+      "purchase",
+      "fiscal_document",
+      "adjustment",
+      "payment",
+      "assessment",
+      "historical_artifact",
+      "batch_manifest"
+    ],
+    "outbound": [
+      "fiscal_result"
+    ],
+    "outbound_authority": "trusted canonical result projector only; schema validation never confers authority"
+  },
+  "semantics": {
+    "runtime_validation_required": true,
+    "encoding": "UTF-8 JSON, no duplicate keys, floats or non-finite values; integer minor BRL units and decimal strings; ordered arrays; stable ASCII field names; sorted keys, compact separators, no Unicode escaping except JSON-required; Unicode scalar values only",
+    "facts_digest": "SHA-256 canonical JSON of record (kind and facts)",
+    "semantic_identity": "canonical scope plus provider/product/installation/company/branch, record kind, external_id and source_version; independent of delivery and protocol version",
+    "delivery_identity": "canonical installation partition plus delivery mode/event_id/request_id or batch_id/sequence",
+    "source_digest": "reference to original source evidence, not a proof of authenticity",
+    "max_envelope_bytes": 1048576,
+    "history_months_max": 60,
+    "readiness": "CONTRACT_ONLY",
+    "versioning": "new major for incompatible change; v1 rejects unknown fields"
+  },
+  "external_homologation": "NOT_PROVEN"
+}
