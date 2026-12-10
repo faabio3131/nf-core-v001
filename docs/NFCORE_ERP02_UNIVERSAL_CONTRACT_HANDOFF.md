@@ -14,7 +14,7 @@ Bridge `contracts/v2` v2.0.0 (URLs /v1/), FiscalAccountBinding/ExecutionScope, C
 | src/kordena_fiscal/integrations/erp_contract.py | ErpInstallationBinding, validate_erp_ingress, validate_erp_fiscal_result, canonical_erp_json, erp_facts_digest e receipt imutável |
 | contracts/erp/v1/examples/wire-fixtures.json | 14 envelopes sintéticos; fatos Bling compatíveis com campos do normalizador existente e fonte heterogênea sintética, hashes fixos |
 | tests/contracts/test_erp_universal_contract.py | Round-trip, schema/manifest/Bridge, testes focais positivos e negativos |
-| pyproject.toml | Promove jsonschema já existente no dev para dependência runtime e empacota schema; sem instalar outra pilha de validação |
+| pyproject.toml | Mantém as quatro dependências base do núcleo; jsonschema já existente no dev fica também no extra explícito erp; empacota schema, sem nova pilha de validação |
 
 ## Contrato e limites
 
@@ -37,3 +37,7 @@ Checklist e critérios: schema/manifest e testes no HEAD exato, Ruff/Mypy/pytest
 ## Correção CI #3931 — 10/12/2026
 
 [CI #3931](https://github.com/faabio3131/nf-core-v001/actions/runs/48465677487) reprovou antes do Pytest: Mypy inferiu tuple[Any] no ramo event e rejeitou a tupla de duas partes no ramo batch (linha 430, assignment; 516 fontes, um erro). Causa raiz corrigida com anotação explícita tuple[str, ...] de delivery_parts. Algoritmo, chaves, schema, fixtures e asserções preservados. Ruff e gates anteriores passaram; governança #3335 e completude #1767 em Draft passaram. Nova CI integral no HEAD corrigido é obrigatória; nenhuma alegação de teste focal aprovado antes da sua execução.
+
+## Correção CI #3932 — 10/12/2026
+
+[CI #3932](https://github.com/faabio3131/nf-core-v001/actions/runs/48466036606) executou Ruff/Mypy e Pytest: 8.188 PASS, 1 skip preexistente e 1 falha. Os 61 novos casos de ERP-02 passaram. A única falha foi o teste estrutural V2-12 (tests/control_plane/test_v2_12_closure.py:734), que exige exatamente as quatro dependências base aprovadas. A candidata havia promovido jsonschema de dev para o núcleo. Corrigida a causa arquitetural: as quatro dependências base foram restauradas byte a byte; jsonschema permanece no grupo dev e no extra explícito erp (mesma faixa >=4.18,<5). O validador importa essa dependência somente ao validar; na ausência dela, rejeita a operação de forma controlada, sem fallback ou aceitação. Novo teste focal comprova a separação de dependências, a falha fechada e o retorno da validação normal. Nenhuma asserção anterior, schema, algoritmo ou fixture foi modificado. O teste V2-12 permanece byte a byte idêntico à main. Instalação de consumidor do contrato: pip install '.[erp]' (ambiente de testes já usa dev). ERP-03 deverá incluir explicitamente o extra na composição de runtime quando consumir esta fronteira e auditar dependências do extra, sem alterar imagens ou pipeline prematuramente. Nova CI obrigatória; nenhuma certificação, merge ou deploy antecipado.

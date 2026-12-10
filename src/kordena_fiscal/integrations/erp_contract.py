@@ -17,8 +17,6 @@ from functools import lru_cache
 from importlib.resources import files
 from typing import Any, NoReturn, cast
 
-from jsonschema import Draft202012Validator, FormatChecker  # type: ignore[import-untyped]
-
 from kordena_fiscal.domain import (
     BrazilianJurisdiction,
     Cnpj,
@@ -178,6 +176,13 @@ def erp_facts_digest(record: object) -> str:
 
 @lru_cache(maxsize=1)
 def _validator() -> Any:
+    # Keep the fiscal core dependency boundary intact; ERP validation is an
+    # explicit integration extra. An unavailable validator must fail closed.
+    try:
+        from jsonschema import Draft202012Validator, FormatChecker  # type: ignore[import-untyped]
+    except ImportError as exc:
+        raise ErpContractError("ERP schema validator unavailable; install the erp extra") from exc
+
     # Same blob as the public language-neutral contract. CI checks byte equality.
     schema = json.loads(
         files("kordena_fiscal.integrations")

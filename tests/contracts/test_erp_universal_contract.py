@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import builtins
 import copy
 import hashlib
 import json
+import tomllib
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -15,6 +17,7 @@ from jsonschema import Draft202012Validator
 
 from kordena_fiscal.connectors.erp_pme import normalize_erp_order
 from kordena_fiscal.domain import ExecutionScope, FiscalDocumentKind, FiscalEnvironment
+from kordena_fiscal.integrations import erp_contract
 from kordena_fiscal.integrations.erp_contract import (
     MAX_ENVELOPE_BYTES,
     ErpContractError,
@@ -404,3 +407,31 @@ def test_record_specific_invariants(kind, field, replacement) -> None:
     value["record"]["facts"][field] = replacement
     with pytest.raises(ErpContractError):
         validate_erp_ingress(_wire(value, rehash=True), binding)
+
+
+def test_erp_dependency_is_scoped_and_missing_validator_fails_closed(monkeypatch) -> None:
+    with (ROOT / "pyproject.toml").open("rb") as stream:
+        project = tomllib.load(stream)["project"]
+    assert project["optional-dependencies"]["erp"] == ["jsonschema>=4.18,<5"]
+    assert "jsonschema>=4.18,<5" in project["optional-dependencies"]["dev"]
+    assert not any(dep.startswith("jsonschema") for dep in project["dependencies"])
+    # Exercise a minimal installation without the ERP extra without changing
+    # the actual installed environment or disabling the validator.
+    original_import = builtins.__import__
+
+    def unavailable(name, *args, **kwargs):
+        if name == "jsonschema":
+            raise ModuleNotFoundError("synthetic missing ERP extra")
+        return original_import(name, *args, **kwargs)
+
+    value = _example()
+    binding = _binding(value)
+    erp_contract._validator.cache_clear()
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(builtins, "__import__", unavailable)
+            with pytest.raises(ErpContractError, match="validator unavailable"):
+                validate_erp_ingress(_wire(value), binding)
+        assert validate_erp_ingress(_wire(value), binding).record_kind == "sale"
+    finally:
+        erp_contract._validator.cache_clear()
