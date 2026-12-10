@@ -1,6 +1,6 @@
 # ADR-ERP-001 — Hub universal sobre a arquitetura fiscal única
 
-Estado: PROPOSTA TÉCNICA ERP-01, em candidata; sujeita à revisão, CI, T2, merge autorizado e CI pós-merge. Data 09/12/2026. Base auditada `80156b3e7186ed0b2cc8ba6d426902ce0115272c`, árvore `fce4b904e187db5b2e1d029b975af689989bcd18`. Decisão de construção integral do proprietário registrada na issue #620 e no Master v4.1; as escolhas técnicas específicas abaixo são propostas desta entrega, não autorização de operação externa.
+Estado: DECISÃO ARQUITETURAL INTEGRADA E CERTIFICADA INTERNAMENTE (#673, CI pós-merge #3928 e gov #3332 SUCCESS; complemento #674, CI #3930 e gov #3334 SUCCESS). Data 09/12/2026. Base auditada `80156b3e7186ed0b2cc8ba6d426902ce0115272c`, árvore `fce4b904e187db5b2e1d029b975af689989bcd18`. Decisão de construção integral do proprietário registrada na issue #620 e no Master v4.1; as escolhas técnicas específicas abaixo são propostas desta entrega, não autorização de operação externa.
 
 ## Contexto e decisão
 
@@ -54,3 +54,5 @@ ERP-01 inventário/ADR/threat model e critérios; ERP-02 contrato/modelo; 03 reg
 
 
 **Complemento normativo Olist v3 — 09/12/2026:** aplicar os critérios e lacunas OLIST-G01–G15 do [cronograma universal ERP](NFCORE_V1_UNIVERSAL_ERP_INTEGRATION_EXECUTION_SCHEDULE.md#complemento-normativo--olist-erp-api-v3-tiny-09122026). Preservar ordem, IDs, estados e gates; sem antecipar ERP-09, sem homologação presumida ou deploy. O normalizador legado não comprova compatibilidade v3; Core único e capacidades fail-closed.
+
+**Continuidade 10/12/2026:** ERP-02 implementa a fronteira de fatos e projeção de resultado versionada, sem alterar as autoridades do ADR; [handoff ERP-02](NFCORE_ERP02_UNIVERSAL_CONTRACT_HANDOFF.md). Metas operacionais e contratos externos permanecem a validar, não são resultados medidos.

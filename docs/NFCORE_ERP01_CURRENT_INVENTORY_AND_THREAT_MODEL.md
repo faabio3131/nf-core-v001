@@ -88,3 +88,5 @@ Artefatos: este inventário + ADR-ERP-001 + cronogramas/ledgers/AGENTS reconcili
 
 
 **Complemento normativo Olist v3 — 09/12/2026:** aplicar os critérios e lacunas OLIST-G01–G15 do [cronograma universal ERP](NFCORE_V1_UNIVERSAL_ERP_INTEGRATION_EXECUTION_SCHEDULE.md#complemento-normativo--olist-erp-api-v3-tiny-09122026). Preservar ordem, IDs, estados e gates; sem antecipar ERP-09, sem homologação presumida ou deploy. O normalizador legado não comprova compatibilidade v3; Core único e capacidades fail-closed.
+
+**CURRENT de continuidade (10/12/2026):** a auditoria original acima permanece histórica e vinculada à base auditada. ERP-01 #673 integrada e certificada (CI #3928/governança #3332), complemento #674 integrado e certificado (CI #3930/governança #3334). ERP-02 segue sobre main `ad0f3e1795d82595769dabb47f27a5f33011d028`; [handoff ERP-02](NFCORE_ERP02_UNIVERSAL_CONTRACT_HANDOFF.md). Sem alteração da matriz de fornecedor ou certificação externa presumida.
