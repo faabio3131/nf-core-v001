@@ -145,6 +145,11 @@ jobs:
         run: |
           python -m pip install "pip-audit==2.10.1"
           pip-audit --progress-spinner off .
+          erp_requirements="$(mktemp)"
+          trap 'rm -f "$erp_requirements"' EXIT
+          python -c 'import tomllib; print("\n".join(tomllib.load(open("pyproject.toml", "rb"))["project"]["optional-dependencies"]["erp"]))' > "$erp_requirements"
+          test -s "$erp_requirements"
+          pip-audit --progress-spinner off --strict -r "$erp_requirements"
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -223,6 +228,13 @@ jobs:
         run: |
           docker run --rm nfcore-worker:test python -c \
             "from kordena_fiscal.runtime.bling_worker import build_bling_worker; from kordena_fiscal.application.bling_status_delivery import BlingStatusPublisher"
+
+      - name: Validate ERP runtime dependencies
+        run: |
+          for image in nfcore-api:test nfcore-worker:test; do
+            docker run --rm "$image" python -c \
+              "from kordena_fiscal.integrations.erp_contract import _validator; from kordena_fiscal.integrations.erp_registry import _manifest_validator; _validator(); _manifest_validator()"
+          done
 
       - name: Validate non-root images
         run: |

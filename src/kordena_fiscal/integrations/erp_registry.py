@@ -130,7 +130,7 @@ def _load_manifest(
         )
         # Reuse the portable JSON constraints from ERP-02.
         canonical_erp_json(value)
-    except (UnicodeError, ValueError, RecursionError, ErpContractError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise ErpRegistryError("ERP manifest JSON is invalid") from exc
     if not isinstance(value, dict) or not _manifest_validator().is_valid(value):
         raise ErpRegistryError("ERP manifest does not conform to the closed v1 schema")
@@ -232,9 +232,22 @@ class ErpInstallationSelection:
             or not 1 <= self.configuration_revision <= 2_147_483_647
             or type(self.active) is not bool
             or not isinstance(self.enabled_operations, frozenset)
+            or len(self.enabled_operations) > 64
             or not all(_token(op) for op in self.enabled_operations)
         ):
             raise ErpRegistryError("ERP installation configuration is invalid")
+
+    def configuration_payload(self) -> dict[str, object]:
+        """Read-only metadata; never deserialized as installation authority."""
+        return {
+            "configuration_schema": "nfcore.erp-installation-selection/v1",
+            "manifest_sha256": self.manifest_sha256,
+            "configuration_profile": self.configuration_profile,
+            "configuration_reference": self.configuration_reference,
+            "configuration_revision": self.configuration_revision,
+            "enabled_operations": sorted(self.enabled_operations),
+            "active": self.active,
+        }
 
 
 class ErpInstallationAuthority(Protocol):
