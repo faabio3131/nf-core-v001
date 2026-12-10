@@ -791,3 +791,6 @@ Contrato público, runtime e SDKs evoluem juntos. O contrato canônico de emiss�
 Integração que exija nome de SaaS no motor está reprovada; o teste tests/hardening/test_uir_001_host_neutral_engine.py é a autoridade.
 
 Mudança de formato no runtime sem atualizar contracts/v2 e o teste de conformidade está reprovada.
+
+
+**Complemento normativo Olist v3 — 09/12/2026:** aplicar os critérios e lacunas OLIST-G01–G15 do [cronograma universal ERP](docs/NFCORE_V1_UNIVERSAL_ERP_INTEGRATION_EXECUTION_SCHEDULE.md#complemento-normativo--olist-erp-api-v3-tiny-09122026). Preservar ordem, IDs, estados e gates; sem antecipar ERP-09, sem homologação presumida ou deploy. O normalizador legado não comprova compatibilidade v3; Core único e capacidades fail-closed.
