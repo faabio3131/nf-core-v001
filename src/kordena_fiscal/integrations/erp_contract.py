@@ -50,6 +50,7 @@ class ErpInstallationBinding:
     product: str
     product_version: str
     installation_id: str
+    external_account_id: str
     external_company_id: str
     external_branch_id: str
 
@@ -58,7 +59,7 @@ class ErpInstallationBinding:
             raise ErpContractError("ERP contract requires a host-bound canonical scope")
         for value in (
             self.provider, self.product, self.product_version, self.installation_id,
-            self.external_company_id, self.external_branch_id,
+            self.external_account_id, self.external_company_id, self.external_branch_id,
         ):
             if not isinstance(value, str) or not value or value.strip() != value:
                 raise ErpContractError("ERP installation context is incomplete")
@@ -69,6 +70,7 @@ class ErpInstallationBinding:
             "product": self.product,
             "product_version": self.product_version,
             "installation_id": self.installation_id,
+            "external_account_id": self.external_account_id,
             "external_company_id": self.external_company_id,
             "external_branch_id": self.external_branch_id,
         }
@@ -90,7 +92,8 @@ class ErpInstallationBinding:
         # not make an otherwise identical business record a new operation.
         return (
             *self.scope.identity_material, self.provider, self.product,
-            self.installation_id, self.external_company_id, self.external_branch_id,
+            self.installation_id, self.external_account_id,
+            self.external_company_id, self.external_branch_id,
         )
 
 
@@ -104,6 +107,16 @@ class ValidatedErpEnvelope:
     delivery_key: str
     facts_sha256: str
     source_sha256: str
+
+    def receipt(self) -> dict[str, str]:
+        """Validation receipt only; not a durable ingress acknowledgement."""
+        return {
+            "contract_version": ERP_FACTS_VERSION,
+            "status": "validated_not_persisted",
+            "semantic_key": self.semantic_key,
+            "delivery_key": self.delivery_key,
+            "facts_sha256": self.facts_sha256,
+        }
 
     def payload(self) -> dict[str, Any]:
         # Return a fresh copy; consumers cannot mutate the certified bytes.
@@ -202,6 +215,10 @@ def _month_number(value: str) -> int:
 
 def _timestamp(value: str) -> None:
     try:
+        if not value.endswith("Z") and (
+            value.endswith("-00:00") or int(value[-5:-3]) > 23 or int(value[-2:]) > 59
+        ):
+            raise ValueError("invalid or unknown offset")
         instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if instant.utcoffset() is None:
             raise ValueError("timezone required")
@@ -224,7 +241,9 @@ def _positive_quantity(value: str) -> Decimal:
 
 def _address(value: dict[str, Any]) -> None:
     if value["country"] == "BR":
-        BrazilianJurisdiction(value["state"], value.get("municipality_ibge"))
+        jurisdiction = BrazilianJurisdiction(value["state"], value.get("municipality_ibge"))
+        if value["state"] != jurisdiction.state_code:
+            raise ErpContractError("ERP Brazilian state code is not canonical")
 
 
 def _validate_order(facts: dict[str, Any]) -> None:
@@ -307,6 +326,8 @@ def _validate_record(envelope: dict[str, Any], binding: ErpInstallationBinding) 
     kind, facts = record["kind"], record["facts"]
     if kind in {"company", "branch"}:
         Cnpj(facts["cnpj"])
+    if kind == "installation" and facts["external_account_id"] != binding.external_account_id:
+        raise ErpContractError("ERP account differs from the installation")
     if kind == "branch":
         if facts["company_external_id"] != binding.external_company_id:
             raise ErpContractError("ERP branch company differs from the installation")
@@ -358,6 +379,7 @@ def _key(prefix: str, values: tuple[str, ...]) -> str:
 def _validate(
     raw: bytes, binding: ErpInstallationBinding, *, outbound: bool,
     expected_document_id: str | None = None, expected_result_reference: str | None = None,
+    expected_archive_sha256: str | None = None,
 ) -> ValidatedErpEnvelope:
     if not isinstance(binding, ErpInstallationBinding):
         raise ErpContractError("ERP requires a server-resolved installation")
@@ -375,9 +397,10 @@ def _validate(
     if kind == "branch" and source["external_id"] != binding.external_branch_id:
         raise ErpContractError("ERP branch differs from the installation")
     if outbound and (
-        not expected_document_id or not expected_result_reference
+        not expected_document_id or not expected_result_reference or not expected_archive_sha256
         or record["facts"]["document_id"] != expected_document_id
         or record["facts"]["result_reference"] != expected_result_reference
+        or record["facts"]["archive_reference"]["sha256"] != expected_archive_sha256
     ):
         raise ErpContractError("ERP result differs from the canonical result reference")
     _month_number(envelope["competence"])
@@ -426,6 +449,7 @@ def validate_erp_fiscal_result(
     *,
     expected_document_id: str,
     expected_result_reference: str,
+    expected_archive_sha256: str,
 ) -> ValidatedErpEnvelope:
     """Validate a trusted Core projection, not an external declaration of result.
 
@@ -435,4 +459,5 @@ def validate_erp_fiscal_result(
     return _validate(
         raw, binding, outbound=True, expected_document_id=expected_document_id,
         expected_result_reference=expected_result_reference,
+        expected_archive_sha256=expected_archive_sha256,
     )

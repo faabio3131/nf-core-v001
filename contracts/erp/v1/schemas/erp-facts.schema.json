@@ -135,6 +135,9 @@
         },
         "observed_at": {
           "$ref": "#/$defs/instant"
+        },
+        "external_account_id": {
+          "$ref": "#/$defs/id"
         }
       },
       "required": [
@@ -142,6 +145,7 @@
         "product",
         "product_version",
         "installation_id",
+        "external_account_id",
         "external_company_id",
         "external_branch_id",
         "external_id",
@@ -1458,6 +1462,34 @@
         "competence",
         "delivery",
         "record",
+        "facts_sha256"
+      ]
+    },
+    "validation_receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "nfcore.erp-facts/v1"
+        },
+        "status": {
+          "const": "validated_not_persisted"
+        },
+        "semantic_key": {
+          "$ref": "#/$defs/digest"
+        },
+        "delivery_key": {
+          "$ref": "#/$defs/digest"
+        },
+        "facts_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "contract_version",
+        "status",
+        "semantic_key",
+        "delivery_key",
         "facts_sha256"
       ]
     }

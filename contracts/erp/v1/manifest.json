@@ -40,9 +40,9 @@
   },
   "semantics": {
     "runtime_validation_required": true,
-    "encoding": "UTF-8 JSON, no duplicate keys, floats or non-finite values; integer minor BRL units and decimal strings; ordered arrays; stable ASCII field names; sorted keys, compact separators, no Unicode escaping except JSON-required; Unicode scalar values only",
+    "encoding": "UTF-8 JSON, no duplicate keys, floats or non-finite values; integer minor BRL units and decimal strings; ordered arrays; stable ASCII field names; sorted keys, compact separators, no Unicode escaping except JSON-required; Unicode scalar values only; no control characters or surrounding whitespace in text",
     "facts_digest": "SHA-256 canonical JSON of record (kind and facts)",
-    "semantic_identity": "canonical scope plus provider/product/installation/company/branch, record kind, external_id and source_version; independent of delivery and protocol version",
+    "semantic_identity": "canonical scope plus provider/product/installation/account/company/branch, record kind, external_id and source_version; independent of delivery and protocol version",
     "delivery_identity": "canonical installation partition plus delivery mode/event_id/request_id or batch_id/sequence",
     "source_digest": "reference to original source evidence, not a proof of authenticity",
     "max_envelope_bytes": 1048576,
@@ -50,5 +50,6 @@
     "readiness": "CONTRACT_ONLY",
     "versioning": "new major for incompatible change; v1 rejects unknown fields"
   },
-  "external_homologation": "NOT_PROVEN"
+  "external_homologation": "NOT_PROVEN",
+  "validation_receipt": "schemas/erp-facts.schema.json#/$defs/validation_receipt"
 }
