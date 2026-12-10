@@ -1,0 +1,647 @@
+"""ERP-04: real canonical vault/egress/admin boundaries with synthetic provider I/O."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import google_crc32c
+import psycopg
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import pkcs12
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+
+from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
+from kordena_fiscal.control_plane.commercial import WebhookDestinationConfig
+from kordena_fiscal.control_plane.webhook_policy import DurableWebhookEgressPolicy
+from kordena_fiscal.domain import (
+    FiscalAccountBinding,
+    FiscalAccountId,
+    FiscalBindingRegistry,
+    FiscalEnvironment,
+    FiscalUnitId,
+    HostNamespace,
+    HostScope,
+)
+from kordena_fiscal.integrations.erp_contract import (
+    ErpInstallationBinding,
+    canonical_erp_json,
+)
+from kordena_fiscal.integrations.erp_credentials import (
+    ErpCredentialAdministration,
+    ErpCredentialError,
+    ErpCredentialGateway,
+    ErpCredentialGrant,
+    ErpCredentialMethod,
+    VerifiedErpToken,
+    credential_destination_id,
+    credential_provider_id,
+    credential_reference,
+)
+from kordena_fiscal.integrations.erp_registry import (
+    ErpConnectorRegistry,
+    ErpConnectorRuntime,
+    ErpInstallationSelection,
+)
+from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
+from kordena_fiscal.persistence.sqlite import SqliteFiscalDatabase
+from kordena_fiscal.security.human_identity import (
+    HumanAccount,
+    HumanIdentityService,
+    InMemoryHumanAccountRepository,
+    InMemoryWebSessionRepository,
+    PortalRole,
+    ScryptPasswordHasher,
+)
+from kordena_fiscal.security.human_mfa import HumanMfaService, InMemoryHumanMfaStore
+from kordena_fiscal.security.s2s import (
+    CallerIdentity,
+    FiscalCapability,
+    HostScopeGrant,
+    InMemorySecurityAuditSink,
+    S2SAuthorizer,
+    WorkloadAuthenticator,
+    WorkloadCredentialRecord,
+)
+from kordena_fiscal.security.secret_binding import SecretBinding
+from kordena_fiscal.security.secrets import SecretResolutionError
+from kordena_fiscal.vault import ExternalFiscalSecretVault
+from kordena_fiscal.vault.google_secret_manager import (
+    DurableGsmReader,
+    GoogleFiscalSecretClient,
+    GsmPayload,
+    encode_gsm_envelope,
+)
+
+CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "erp" / "v1"
+API_KEY = b"synthetic-api-key-only"
+OAUTH_TOKEN = b"synthetic-oauth-access-token-only"
+SIGNING_KEY = b"synthetic-jwt-test-key-not-for-real-use"
+URL = "https://erp.example.test/api/facts"
+RESOURCE = "projects/nfcore-synthetic/secrets/erp-sandbox"
+OPERATION = "purchase-read"
+CORRELATION = "erp04-correlation"
+
+
+class _Authority:
+    def __init__(self, selection, grant):
+        self.selection = selection
+        self.grant = grant
+
+    def resolve_active(self, scope):
+        return self.selection
+
+    def current(self, selection, operation_id):
+        return self.grant
+
+
+class _Dns:
+    def __init__(self):
+        self.result = ("93.184.216.34",)
+        self.calls = 0
+        self.next_result = None
+
+    def addresses(self, hostname):
+        assert hostname == "erp.example.test"
+        self.calls += 1
+        value = self.result
+        if self.next_result is not None:
+            self.result = self.next_result
+        return value
+
+
+class _Access:
+    def __init__(self, binding, material):
+        self.calls = []
+        self.callback = lambda: None
+        self.set_material(binding, material)
+
+    def set_material(self, binding, material):
+        data = encode_gsm_envelope(binding, material)
+        self.payload = GsmPayload(binding.version_name, data, google_crc32c.value(data))
+
+    def access(self, name):
+        self.calls.append(name)
+        self.callback()
+        return self.payload
+
+
+class _Audit:
+    def __init__(self):
+        self.events = []
+
+    def record(self, event):
+        self.events.append(event)
+
+
+def _b64(value: bytes) -> bytes:
+    return base64.urlsafe_b64encode(value).rstrip(b"=")
+
+
+def _jwt(now: datetime) -> bytes:
+    # Synthetic HS256 fixture only. The gateway never selects a JWT algorithm
+    # from a provider token; a real adapter must implement its pinned verifier.
+    header = _b64(b'{"alg":"HS256","typ":"JWT"}')
+    claims = _b64(canonical_erp_json({
+        "iss": "synthetic-issuer", "aud": "synthetic-audience",
+        "scope": "orders.read", "nbf": int((now - timedelta(seconds=10)).timestamp()),
+        "exp": int((now + timedelta(minutes=10)).timestamp()),
+    }))
+    body = header + b"." + claims
+    return body + b"." + _b64(hmac.digest(SIGNING_KEY, body, "sha256"))
+
+
+class _Verifier:
+    def __init__(self, now):
+        self.proof = VerifiedErpToken(
+            "synthetic-issuer", "synthetic-audience", frozenset({"orders.read"}),
+            now - timedelta(seconds=10), now + timedelta(minutes=10),
+        )
+        self.calls = 0
+
+    def verify_oauth2(self, token, grant, now):
+        self.calls += 1
+        if token != OAUTH_TOKEN:
+            raise ErpCredentialError("synthetic OAuth token is not active")
+        return self.proof
+
+    def verify_jwt(self, token, grant, now):
+        self.calls += 1
+        header, body, signature = token.split(b".")
+        if (
+            header != _b64(b'{"alg":"HS256","typ":"JWT"}')
+            or not hmac.compare_digest(
+                signature, _b64(hmac.digest(SIGNING_KEY, header + b"." + body, "sha256")),
+            )
+        ):
+            raise ErpCredentialError("synthetic JWT signature denied")
+        claims = json.loads(base64.urlsafe_b64decode(body + b"=" * (-len(body) % 4)))
+        assert claims["iss"] == "synthetic-issuer"
+        assert claims["aud"] == "synthetic-audience"
+        assert claims["scope"] == "orders.read"
+        return self.proof
+
+
+def _client_certificate(now, *, client_auth=True, expired=False):
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Synthetic ERP client")])
+    end = now - timedelta(seconds=1) if expired else now + timedelta(hours=1)
+    usage = ExtendedKeyUsageOID.CLIENT_AUTH if client_auth else ExtendedKeyUsageOID.SERVER_AUTH
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name).issuer_name(name).public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(hours=2)).not_valid_after(end)
+        .add_extension(x509.ExtendedKeyUsage([usage]), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+    return pkcs12.serialize_key_and_certificates(
+        b"synthetic", key, cert, None, serialization.NoEncryption(),
+    )
+
+
+class _World:
+    def __init__(self, database, method=ErpCredentialMethod.API_KEY):
+        self.db = database
+        self.now = datetime.now(UTC)
+        self.host = HostScope(HostNamespace("synthetic-erp"), "external-tenant", "external-unit")
+        account_binding = FiscalAccountBinding(
+            "synthetic-binding", self.host,
+            FiscalAccountId("erp04-tenant"), FiscalUnitId("erp04-unit"),
+        )
+        self.scope = account_binding.to_execution_scope(
+            environment=FiscalEnvironment.HOMOLOGATION, correlation_id=CORRELATION,
+        )
+        self.binding = ErpInstallationBinding(
+            scope=self.scope, provider="synthetic-erp", product="Synthetic ERP",
+            product_version="1.0", installation_id="installation-1",
+            external_account_id="account-1", external_company_id="company-1",
+            external_branch_id="branch-1",
+        )
+        manifests = json.loads((CONTRACT / "examples/connector-manifests.json").read_bytes())
+        manifest = manifests["manifests"][0]
+        raw = canonical_erp_json(manifest)
+        digest = hashlib.sha256(raw).hexdigest()
+        source = hashlib.sha256((CONTRACT / "schemas/erp-facts.schema.json").read_bytes())
+        registry = ErpConnectorRegistry(
+            [(raw, digest)], approved_source_contracts={"erp-facts-v1": source.hexdigest()},
+        )
+        self.selection = ErpInstallationSelection(
+            self.binding, digest, manifest["configuration_profile"],
+            "cfg.erp04", 1, frozenset({OPERATION}), True,
+        )
+        self.method = method
+        self.reference = credential_reference(self.binding, method)
+        token_method = method in {ErpCredentialMethod.OAUTH2, ErpCredentialMethod.JWT}
+        self.grant = ErpCredentialGrant(
+            selection=self.selection, operation_id=OPERATION, method=method,
+            workload_id="nfcore-worker", caller_id="erp04-caller",
+            consent_reference="consent.synthetic", consent_revision=1,
+            required_scopes=frozenset({"orders.read"}),
+            consented_scopes=frozenset({"orders.read"}), consent_active=True,
+            valid_from=self.now - timedelta(minutes=1), expires_at=self.now + timedelta(hours=2),
+            secret_revision=1, canonical_version="v1", destination_url=URL,
+            issuer="synthetic-issuer" if token_method else None,
+            audience="synthetic-audience" if token_method else None,
+        )
+        self.authority = _Authority(self.selection, self.grant)
+        self.runtime = ErpConnectorRuntime(registry, self.authority, sandbox_enabled=True)
+        self.secret = SecretBinding(
+            reference_id=self.reference.reference_id, tenant_id=self.scope.tenant_id,
+            unit_id=self.scope.unit_id, purpose="provider-authentication",
+            runtime_environment="test", fiscal_environment="homologation",
+            provider_id=self.reference.provider_id, workload_id="nfcore-worker",
+            kind="credentials", canonical_version="v1", resource=RESOURCE,
+            cloud_version="1", not_after=self.now + timedelta(hours=1),
+        )
+        self.destination = credential_destination_id(self.binding, method, OPERATION)
+        with database() as uow:
+            uow.control_plane.add_organization(
+                FiscalOrganization(self.scope.tenant_id, "Synthetic organization"),
+            )
+            uow.control_plane.add_unit(
+                FiscalUnitRegistration(self.scope.tenant_id, self.scope.unit_id, "Synthetic unit"),
+            )
+            uow.control_plane.add_secret_reference(self.reference)
+            uow.secret_bindings.put(self.secret, expected_revision=0)
+            uow.commercial.put_webhook_destination(WebhookDestinationConfig(
+                self.destination, self.scope.tenant_id, self.scope.unit_id,
+                self.scope.environment, URL,
+            ))
+            version = uow.commercial.advance_configuration_version(
+                self.scope, "webhooks", self.destination, 0,
+            )
+            uow.commercial.record_webhook_approval(
+                self.scope, self.destination, status="approved", version=version,
+                expires_at=(self.now + timedelta(hours=1)).isoformat(),
+                url_sha256=hashlib.sha256(URL.encode()).hexdigest(),
+                requested_by="synthetic-requester", approved_by="synthetic-reviewer",
+            )
+            uow.commit()
+        if method is ErpCredentialMethod.OAUTH2:
+            self.material = OAUTH_TOKEN
+        elif method is ErpCredentialMethod.JWT:
+            self.material = _jwt(self.now)
+        elif method is ErpCredentialMethod.MTLS:
+            self.material = _client_certificate(self.now)
+        else:
+            self.material = API_KEY
+        self.access = _Access(self.secret, self.material)
+        self.audit = _Audit()
+        reader = DurableGsmReader(
+            uow_factory=database, access=self.access, environment="test",
+            workload_id="nfcore-worker", allowed_resources=frozenset({RESOURCE}),
+            clock=lambda: self.now,
+        )
+        self.vault = ExternalFiscalSecretVault(
+            client=GoogleFiscalSecretClient(reader), audit=self.audit,
+        )
+        self.dns = _Dns()
+        self.egress = DurableWebhookEgressPolicy(database, self.dns)
+        self.identity = CallerIdentity(
+            caller_id="erp04-caller", host_namespace=self.host.namespace,
+            capabilities=frozenset({FiscalCapability.CAPABILITIES_READ}),
+            scope_grants=(HostScopeGrant(self.host.tenant_id, self.host.unit_id),),
+            environments=frozenset({FiscalEnvironment.HOMOLOGATION}),
+        )
+        self.record = WorkloadCredentialRecord.from_secret(
+            credential_id="erp04-workload", caller=self.identity, secret="synthetic-" * 5,
+            valid_from=self.now - timedelta(hours=1), expires_at=self.now + timedelta(hours=1),
+        )
+        self.authenticator = WorkloadAuthenticator((self.record,))
+        self.caller = self.authenticator.authenticate(
+            credential_id=self.record.credential_id, presented_secret="synthetic-" * 5,
+            now=self.now,
+        )
+        self.authorizer = S2SAuthorizer(
+            bindings=FiscalBindingRegistry((account_binding,)),
+            audit_sink=InMemorySecurityAuditSink(),
+        )
+        self.verifier = _Verifier(self.now)
+
+    def gateway(self, **changes):
+        args = dict(
+            runtime=self.runtime, grants=self.authority, unit_of_work_factory=self.db,
+            vault=self.vault, egress=self.egress, authenticator=self.authenticator,
+            authorizer=self.authorizer, runtime_environment="test",
+            workload_id="nfcore-worker", oauth2=self.verifier, jwt=self.verifier,
+            enabled=True, clock=lambda: self.now,
+        )
+        args.update(changes)
+        return ErpCredentialGateway(**args)
+
+    def prepare(self, gateway=None, **changes):
+        args = dict(
+            caller=self.caller, host_scope=self.host, correlation_id=CORRELATION,
+            installation_id=self.binding.installation_id, operation_id=OPERATION,
+        )
+        args.update(changes)
+        return (gateway or self.gateway()).prepare(**args)
+
+    def revoke_egress(self):
+        with self.db() as uow:
+            uow.commercial.record_webhook_approval(
+                self.scope, self.destination, status="revoked", version=None,
+                expires_at=None, url_sha256=None,
+            )
+            uow.commit()
+
+
+@pytest.fixture
+def db(tmp_path):
+    database = SqliteFiscalDatabase(tmp_path / "erp04-synthetic.sqlite3")
+    database.initialize()
+    return database
+
+
+@pytest.mark.parametrize("method", list(ErpCredentialMethod))
+def test_prepare_four_methods_reuses_governed_vault_and_pinned_egress(db, method):
+    world = _World(db, method)
+    with world.prepare() as prepared:
+        assert prepared.method is method
+        assert prepared.connection.address == "93.184.216.34"
+        assert prepared.connection.hostname == "erp.example.test"
+        if method is ErpCredentialMethod.MTLS:
+            assert prepared.header() is None
+            assert prepared.client_pkcs12() == world.material
+        else:
+            header = ("X-API-Key", API_KEY) if method is ErpCredentialMethod.API_KEY else (
+                "Authorization", b"Bearer " + world.material,
+            )
+            assert prepared.header() == header
+        assert repr(prepared) == "ErpPreparedCredential(<redacted; sandbox only>)"
+    with pytest.raises(SecretResolutionError):
+        prepared.header()
+    assert world.access.calls == [world.secret.version_name]
+    assert world.dns.calls == 2
+    assert [event.outcome for event in world.audit.events] == ["resolved"]
+    assert API_KEY.decode() not in repr(world.audit.events)
+    if method in {ErpCredentialMethod.OAUTH2, ErpCredentialMethod.JWT}:
+        assert world.verifier.calls == 1
+
+
+@pytest.mark.parametrize(
+    "axis",
+    ["tenant", "unit", "host", "environment", "account", "company", "branch",
+     "installation", "provider", "product", "version", "method"],
+)
+def test_vault_reference_is_disjoint_for_every_identity_axis(db, axis):
+    world = _World(db)
+    binding = world.binding
+    changes = {
+        "tenant": {"tenant_id": "other-tenant"}, "unit": {"unit_id": "other-unit"},
+        "host": {"host_namespace": "other-host"},
+        "environment": {"environment": FiscalEnvironment.PRODUCTION},
+    }
+    if axis in changes:
+        candidate = replace(binding, scope=replace(binding.scope, **changes[axis]))
+    elif axis == "method":
+        assert credential_reference(binding, ErpCredentialMethod.JWT) != world.reference
+        return
+    else:
+        fields = {
+            "account": "external_account_id", "company": "external_company_id",
+            "branch": "external_branch_id", "installation": "installation_id",
+            "provider": "provider", "product": "product", "version": "product_version",
+        }
+        candidate = replace(binding, **{fields[axis]: "different"})
+    assert credential_provider_id(candidate, world.method) != world.reference.provider_id
+    assert credential_reference(candidate, world.method) != world.reference
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["consent", "expired", "scope", "workload", "caller", "pin", "missing", "inactive",
+     "installation", "operation", "host", "external_tenant", "s2s_revoked", "disabled",
+     "production_runtime", "staging_runtime"],
+)
+def test_reject_before_secret_resolution(db, case):
+    world = _World(db)
+    args = {}
+    changes = {}
+    grant = world.grant
+    if case == "consent":
+        world.authority.grant = replace(grant, consent_active=False)
+    elif case == "expired":
+        world.authority.grant = replace(grant, expires_at=world.now)
+    elif case == "scope":
+        world.authority.grant = replace(grant, consented_scopes=frozenset({"other.read"}))
+    elif case == "workload":
+        world.authority.grant = replace(grant, workload_id="foreign-worker")
+    elif case == "caller":
+        world.authority.grant = replace(grant, caller_id="foreign-caller")
+    elif case == "pin":
+        world.authority.grant = replace(grant, secret_revision=2)
+    elif case == "missing":
+        world.authority.grant = None
+    elif case == "inactive":
+        world.authority.selection = replace(world.selection, active=False)
+    elif case == "installation":
+        args["installation_id"] = "other-installation"
+    elif case == "operation":
+        args["operation_id"] = "other-operation"
+    elif case == "host":
+        args["host_scope"] = replace(world.host, namespace=HostNamespace("other-host"))
+    elif case == "external_tenant":
+        args["host_scope"] = replace(world.host, tenant_id="other-tenant")
+    elif case == "s2s_revoked":
+        changes["authenticator"] = WorkloadAuthenticator((replace(world.record, revoked=True),))
+    elif case == "disabled":
+        changes["enabled"] = False
+    elif case == "production_runtime":
+        changes["runtime_environment"] = "production"
+    elif case == "staging_runtime":
+        changes["runtime_environment"] = "staging"
+    with pytest.raises(ErpCredentialError), world.prepare(world.gateway(**changes), **args):
+        pytest.fail("denied credential escaped")
+    assert world.access.calls == []
+
+
+@pytest.mark.parametrize(
+    "addresses",
+    [
+        ("127.0.0.1",), ("10.1.2.3",), ("169.254.169.254",), ("100.64.0.1",),
+        ("::1",), ("fc00::1",), ("::ffff:127.0.0.1",),
+        ("93.184.216.34", "192.168.1.1"), (),
+    ],
+)
+def test_real_egress_policy_rejects_ssrf_without_reading_secret(db, addresses):
+    world = _World(db)
+    world.dns.result = addresses
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("denied credential escaped")
+    assert world.access.calls == []
+
+
+@pytest.mark.parametrize("case", ["consent", "revoked_egress", "dns_drift", "secret_rotation"])
+def test_revalidate_after_secret_or_dns_operation(db, case):
+    world = _World(db)
+    if case == "consent":
+        world.access.callback = lambda: setattr(
+            world.authority, "grant", replace(world.grant, consent_active=False),
+        )
+    elif case == "revoked_egress":
+        world.access.callback = world.revoke_egress
+    elif case == "dns_drift":
+        world.dns.next_result = ("8.8.8.8",)
+    else:
+        def rotate():
+            with db() as uow:
+                uow.secret_bindings.put(
+                    replace(world.secret, revision=2, canonical_version="v2", cloud_version="2"),
+                    expected_revision=1,
+                )
+                uow.commit()
+        world.access.callback = rotate
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("changed credential escaped")
+    assert len(world.access.calls) == 1
+
+
+@pytest.mark.parametrize("method", [ErpCredentialMethod.OAUTH2, ErpCredentialMethod.JWT])
+@pytest.mark.parametrize("case", ["issuer", "audience", "extra_scope", "missing_scope", "expiry"])
+def test_token_verified_claims_are_checked_against_current_consent(db, method, case):
+    world = _World(db, method)
+    change = {
+        "issuer": {"issuer": "other"},
+        "audience": {"audience": "other"},
+        "extra_scope": {"scopes": frozenset({"orders.read", "orders.write"})},
+        "missing_scope": {"scopes": frozenset({"other.read"})},
+        "expiry": {"expires_at": world.now},
+    }[case]
+    world.verifier.proof = replace(world.verifier.proof, **change)
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("invalid proof escaped")
+
+
+@pytest.mark.parametrize("case", ["no_oauth_verifier", "no_jwt_verifier", "jwt_signature",
+                                 "api_header_injection", "mtls_server_only", "mtls_expired"])
+def test_credential_material_and_verifiers_fail_closed(db, case):
+    method = {
+        "no_oauth_verifier": ErpCredentialMethod.OAUTH2,
+        "no_jwt_verifier": ErpCredentialMethod.JWT,
+        "jwt_signature": ErpCredentialMethod.JWT,
+        "api_header_injection": ErpCredentialMethod.API_KEY,
+        "mtls_server_only": ErpCredentialMethod.MTLS,
+        "mtls_expired": ErpCredentialMethod.MTLS,
+    }[case]
+    world = _World(db, method)
+    changes = {}
+    if case == "no_oauth_verifier":
+        changes["oauth2"] = None
+    elif case == "no_jwt_verifier":
+        changes["jwt"] = None
+    elif case == "jwt_signature":
+        body = world.material.rsplit(b".", 1)[0] + b".invalid_signature"
+        world.access.set_material(world.secret, body)
+    elif case == "api_header_injection":
+        world.access.set_material(world.secret, b"synthetic\r\nHost: wrong.example")
+    elif case == "mtls_server_only":
+        world.access.set_material(world.secret, _client_certificate(world.now, client_auth=False))
+    else:
+        world.access.set_material(world.secret, _client_certificate(world.now, expired=True))
+    with pytest.raises(ErpCredentialError), world.prepare(world.gateway(**changes)):
+        pytest.fail("invalid credential escaped")
+
+
+def _admin(world, *, tenant=None, unit=None, role=PortalRole.OWNER, platform=True, mfa=True):
+    account = HumanAccount(
+        account_id="erp04-admin", email="erp04-admin@example.test",
+        password_hash="synthetic-unused-hash", tenant_id=tenant or world.scope.tenant_id,
+        role=role, unit_ids=frozenset({unit or world.scope.unit_id}), platform_admin=platform,
+    )
+    identity = HumanIdentityService(
+        accounts=InMemoryHumanAccountRepository((account,)),
+        sessions=InMemoryWebSessionRepository(), password_hasher=ScryptPasswordHasher(),
+    )
+    session = identity.issue_session(account, now=world.now)
+    actor = identity.authenticate_session(session_token=session.session_token, now=world.now)
+    store = InMemoryHumanMfaStore()
+    if mfa:
+        # Existing MFA authority is exercised; OTP ceremony is covered by its own suite.
+        store.record_step_up(actor.session_id, account.account_id, world.now)
+    service = HumanMfaService(store=store, encryption_key=bytes(range(32)))
+    admin = ErpCredentialAdministration(
+        runtime=world.runtime, grants=world.authority, unit_of_work_factory=world.db,
+        identity=identity, mfa=service, runtime_environment="test",
+        enabled=True, clock=lambda: world.now,
+    )
+    return admin, dict(
+        session_token=session.session_token, csrf_token=session.csrf_token, scope=world.scope,
+        installation_id=world.binding.installation_id, operation_id=OPERATION,
+        expected_revision=1,
+    )
+
+
+@pytest.mark.parametrize("case", ["csrf", "tenant", "unit", "role", "platform", "mfa"])
+def test_rotation_requires_real_session_rbac_csrf_and_mfa(db, case):
+    world = _World(db)
+    change = {
+        "csrf": {}, "tenant": {"tenant": "other-tenant"}, "unit": {"unit": "other-unit"},
+        "role": {"role": PortalRole.AUDITOR}, "platform": {"platform": False},
+        "mfa": {"mfa": False},
+    }[case]
+    admin, args = _admin(world, **change)
+    if case == "csrf":
+        args["csrf_token"] = "wrong"
+    with pytest.raises(ErpCredentialError):
+        admin.change(**args)
+    with db() as uow:
+        assert uow.secret_bindings.get(world.reference.reference_id) == world.secret
+
+
+def _rotation_lifecycle(database):
+    world = _World(database)
+    admin, args = _admin(world)
+    target = replace(world.secret, revision=2, canonical_version="v2", cloud_version="2")
+    admin.change(**args, replacement=target)
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("old grant must not read rotated material")
+    with pytest.raises(ErpCredentialError):
+        admin.change(**args, replacement=target)
+    world.authority.grant = replace(
+        world.grant, secret_revision=2, canonical_version="v2", consent_revision=2,
+    )
+    world.access.set_material(target, b"synthetic-rotated-key")
+    with world.prepare() as prepared:
+        assert prepared.header() == ("X-API-Key", b"synthetic-rotated-key")
+    args["expected_revision"] = 2
+    admin.change(**args)
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("revoked credential must not escape")
+    with database() as uow:
+        binding = uow.secret_bindings.get(world.reference.reference_id)
+        assert binding is not None and binding.state == "revoked" and binding.revision == 3
+        events = uow.control_plane.list_audit(world.scope.tenant_id)
+        matching = [event for event in events if event.target_id == world.reference.reference_id]
+        assert len(matching) == 2
+    assert world.access.calls == [target.version_name]
+
+
+def test_rotation_and_revocation_durable_sqlite(db):
+    _rotation_lifecycle(db)
+
+
+def test_rotation_and_revocation_durable_postgres():
+    dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("real PostgreSQL CI DSN is required")
+    # Same isolated disposable test schema pattern as vault scope certification.
+    with psycopg.connect(dsn, autocommit=True) as connection:
+        connection.execute("DROP SCHEMA public CASCADE")
+        connection.execute("CREATE SCHEMA public")
+    database = PostgresFiscalDatabase(dsn)
+    database.initialize()
+    try:
+        _rotation_lifecycle(database)
+    finally:
+        database.close()
