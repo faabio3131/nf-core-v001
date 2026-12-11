@@ -950,7 +950,11 @@ def test_erp06_ingress_reuses_real_t15_reviewed_archive(economy_database, mappin
 
     class Authority:
         def resolve_active(self, requested_scope):
-            return selected if requested_scope == scope else None
+            # Correlation is request tracing, never part of the installation partition.
+            # The worker uses a stable semantic correlation for durable replay.
+            if requested_scope.identity_partition_key != scope.identity_partition_key:
+                return None
+            return replace(selected, binding=replace(binding, scope=requested_scope))
 
     security = WebhookSecurity(
         key_resolver=InMemoryWebhookKeyRing(
@@ -1015,5 +1019,7 @@ def test_erp06_ingress_reuses_real_t15_reviewed_archive(economy_database, mappin
     outcomes = worker.run_once(now=now)
     assert len(outcomes) == 1
     assert outcomes[0].entry_id == first.outbox_entry_id
-    assert outcomes[0].status is FiscalOutboxStatus.SUCCEEDED
+    assert outcomes[0].status is FiscalOutboxStatus.SUCCEEDED, outcomes[0].last_error
+    assert outcomes[0].scope.correlation_id != scope.correlation_id
+    assert authority.resolve_active(replace(scope, tenant_id="foreign")) is None
     assert worker.run_once(now=now) == ()
