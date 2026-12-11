@@ -6,10 +6,14 @@ does not emit documents, call a provider, or declare a real transport capability
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
+import json
+import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from kordena_fiscal.contingency.outbox import FiscalOutboxService
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
@@ -24,7 +28,8 @@ from kordena_fiscal.integrations.erp_registry import (
     ErpConnectorRuntime,
     ResolvedErpConnector,
 )
-from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
+from kordena_fiscal.integrations.erp_mapping import ErpMappingEngine, MappingReview
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 from kordena_fiscal.security.s2s import (
     FixedWindowRateLimiter,
     WebhookSecurity,
@@ -34,6 +39,11 @@ from kordena_fiscal.security.s2s import (
 SEMANTIC_PRODUCER = "erp-facts-semantic-v1"
 DELIVERY_PRODUCER = "erp-facts-delivery-v1"
 PROCESS_OPERATION = "erp_review_facts_v1"
+PAGE_PRODUCER = "erp-sync-page-v1"
+CURSOR_PRODUCER = "erp-sync-cursor-v1"
+MAX_PAGE_RECORDS = 100
+_STREAM = re.compile(r"[A-Za-z0-9._-]{1,128}")
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 class ErpIngressError(ErpContractError):
@@ -63,6 +73,43 @@ class ErpIngressReceipt:
     semantic_replay: bool
     delivery_replay: bool
     facts_sha256: str
+
+
+class ErpMappingAuthority(Protocol):
+    def mapping(self, resolved: ResolvedErpConnector) -> ErpMappingEngine | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ErpPageReceipt:
+    sequence: int
+    next_cursor: str | None
+    replay: bool
+    records: tuple[ErpIngressReceipt, ...]
+    checkpoint_id: str
+
+
+def _packet(raw: bytes, fields: frozenset[str]) -> dict[str, Any]:
+    """Only canonical JSON packets: duplicates, floats and excess fields rejected."""
+    try:
+        value = json.loads(raw)
+        if (
+            not isinstance(value, dict) or set(value) != fields
+            or canonical_erp_json(value) != raw
+        ):
+            raise ErpIngressError("ERP packet is not canonical")
+    except (ValueError, UnicodeError, RecursionError, ErpContractError):
+        raise ErpIngressError("ERP packet is not canonical") from None
+    return value
+
+
+def _digest(value: object) -> str:
+    return hashlib.sha256(canonical_erp_json(value)).hexdigest()
+
+
+def _cursor(value: object) -> bool:
+    return value is None or (
+        isinstance(value, str) and 0 < len(value) <= 512 and value.strip() == value
+    )
 
 
 def _stable_scope(scope: ExecutionScope, key: str) -> ExecutionScope:
@@ -152,16 +199,10 @@ class ErpDurableIngress:
             raise ErpIngressError("ERP ingress requires a declared sandbox connector")
         return resolved
 
-    def receive(
-        self,
-        scope: ExecutionScope,
-        installation_id: str,
-        operation_id: str,
-        raw: bytes,
-        signature: WebhookSignature,
-        *,
-        now: datetime,
-    ) -> ErpIngressReceipt:
+    def _authenticate(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        raw: bytes, signature: WebhookSignature, now: datetime,
+    ) -> ResolvedErpConnector:
         if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_ENVELOPE_BYTES:
             raise ErpIngressError("ERP ingress size or encoding is invalid")
         if (
@@ -177,40 +218,219 @@ class ErpDurableIngress:
         security.verify(raw, signature, now=now)
         if not self._limiter.allow(_partition(resolved), now):
             raise ErpIngressError("ERP installation ingress rate exceeded")
-        validated = self._runtime.validate_facts(scope, installation_id, operation_id, raw)
+        return resolved
+
+    def _assert_current(
+        self, resolved: ResolvedErpConnector, scope: ExecutionScope,
+        installation_id: str, operation_id: str,
+    ) -> None:
         if self._resolve(scope, installation_id, operation_id) != resolved:
             raise ErpIngressError("ERP installation changed during ingress")
-        wire = validated.payload()
-        occurred_at = _instant(wire["source"]["occurred_at"])
-        semantic_scope = _stable_scope(scope, validated.semantic_key)
-        delivery_scope = _stable_scope(scope, validated.delivery_key)
-        with self._uow_factory() as uow:
-            inbox = FiscalInboxService(uow.inbox)
-            delivery = inbox.receive(
-                scope=delivery_scope, producer=DELIVERY_PRODUCER,
-                event_id=validated.delivery_key, event_type="erp.delivery.v1",
-                payload=_delivery_payload(validated, raw), occurred_at=occurred_at,
-                received_at=now, idempotency_key=validated.delivery_key,
-            )
-            semantic = inbox.receive(
-                scope=semantic_scope, producer=SEMANTIC_PRODUCER,
-                event_id=validated.semantic_key, event_type="erp.facts.v1",
-                payload=_semantic_payload(validated), occurred_at=occurred_at,
-                received_at=now, idempotency_key=validated.semantic_key,
-            )
-            # Always use the persisted entry timestamp, not retry receive time.
-            outbox = FiscalOutboxService(uow.outbox).enqueue(
-                scope=semantic.entry.scope, operation=PROCESS_OPERATION,
-                deduplication_key=semantic.entry.entry_id,
-                payload=semantic.entry.entry_id.encode("ascii"),
-                created_at=semantic.entry.received_at,
-            )
-            if self._resolve(scope, installation_id, operation_id) != resolved:
-                raise ErpIngressError("ERP installation changed before ingress commit")
-            uow.commit()
+
+    def _persist(
+        self, uow: FiscalUnitOfWork, scope: ExecutionScope,
+        validated: ValidatedErpEnvelope, raw: bytes, now: datetime,
+        *, mapping_evidence: dict[str, object] | None = None,
+    ) -> ErpIngressReceipt:
+        occurred_at = _instant(validated.payload()["source"]["occurred_at"])
+        inbox = FiscalInboxService(uow.inbox)
+        payload = _delivery_payload(validated, raw)
+        if mapping_evidence is not None:
+            payload = canonical_erp_json({
+                **json.loads(payload), "mapping_evidence": mapping_evidence,
+            })
+        delivery = inbox.receive(
+            scope=_stable_scope(scope, validated.delivery_key), producer=DELIVERY_PRODUCER,
+            event_id=validated.delivery_key, event_type="erp.delivery.v1",
+            payload=payload, occurred_at=occurred_at,
+            received_at=now, idempotency_key=validated.delivery_key,
+        )
+        semantic = inbox.receive(
+            scope=_stable_scope(scope, validated.semantic_key), producer=SEMANTIC_PRODUCER,
+            event_id=validated.semantic_key, event_type="erp.facts.v1",
+            payload=_semantic_payload(validated), occurred_at=occurred_at,
+            received_at=now, idempotency_key=validated.semantic_key,
+        )
+        outbox = FiscalOutboxService(uow.outbox).enqueue(
+            scope=semantic.entry.scope, operation=PROCESS_OPERATION,
+            deduplication_key=semantic.entry.entry_id,
+            payload=semantic.entry.entry_id.encode("ascii"),
+            created_at=semantic.entry.received_at,
+        )
         return ErpIngressReceipt(
             semantic.entry.entry_id, delivery.entry.entry_id, outbox.entry.entry_id,
             semantic.replay, delivery.replay, validated.facts_sha256,
+        )
+
+    def receive(
+        self,
+        scope: ExecutionScope,
+        installation_id: str,
+        operation_id: str,
+        raw: bytes,
+        signature: WebhookSignature,
+        *,
+        now: datetime,
+    ) -> ErpIngressReceipt:
+        resolved = self._authenticate(scope, installation_id, operation_id, raw, signature, now)
+        validated = self._runtime.validate_facts(scope, installation_id, operation_id, raw)
+        self._assert_current(resolved, scope, installation_id, operation_id)
+        with self._uow_factory() as uow:
+            receipt = self._persist(uow, scope, validated, raw, now)
+            self._assert_current(resolved, scope, installation_id, operation_id)
+            uow.commit()
+        return receipt
+
+    def receive_mapped(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        raw: bytes, signature: WebhookSignature, *, now: datetime,
+        mappings: ErpMappingAuthority,
+    ) -> ErpIngressReceipt | MappingReview:
+        """Authenticate source AND delivery metadata, then reuse ERP-05."""
+        resolved = self._authenticate(scope, installation_id, operation_id, raw, signature, now)
+        packet = _packet(raw, frozenset({
+            "scope", "source_identity", "operation_id", "source_b64",
+            "observed_at", "delivery", "causation_id",
+        }))
+        binding = resolved.selection.binding
+        if (
+            packet["scope"] != binding.scope_claims()
+            or packet["source_identity"] != binding.source_claims()
+            or packet["operation_id"] != operation_id
+            or not isinstance(packet["source_b64"], str)
+            or not isinstance(packet["observed_at"], str)
+            or not isinstance(packet["delivery"], dict)
+            or packet["causation_id"] is not None
+            and not isinstance(packet["causation_id"], str)
+        ):
+            raise ErpIngressError("ERP mapped ingress identity or metadata differs")
+        try:
+            source = base64.b64decode(packet["source_b64"], validate=True)
+        except (ValueError, binascii.Error):
+            raise ErpIngressError("ERP mapped ingress source encoding is invalid") from None
+        if base64.b64encode(source).decode("ascii") != packet["source_b64"]:
+            raise ErpIngressError("ERP mapped ingress source encoding is not canonical")
+        engine = mappings.mapping(resolved)
+        if engine is None:
+            raise ErpIngressError("ERP mapping authority unavailable")
+        mapped = engine.map(
+            scope, installation_id, operation_id, source,
+            observed_at=packet["observed_at"], delivery=packet["delivery"],
+            causation_id=packet["causation_id"],
+        )
+        self._assert_current(resolved, scope, installation_id, operation_id)
+        if isinstance(mapped, MappingReview):
+            return mapped
+        engine.reconstruct_source(scope, installation_id, operation_id, mapped)
+        validated = self._runtime.validate_facts(
+            scope, installation_id, operation_id, mapped.envelope.canonical_bytes,
+        )
+        provenance = mapped.provenance
+        with self._uow_factory() as uow:
+            receipt = self._persist(uow, scope, validated, raw, now, mapping_evidence={
+                "mapping_sha256": provenance.mapping_sha256,
+                "mapping_revision": provenance.mapping_revision,
+                "source_sha256": provenance.source_sha256,
+                "canonical_source_sha256": provenance.canonical_source_sha256,
+                "binding_sha256": provenance.binding_sha256,
+                "facts_sha256": provenance.facts_sha256,
+            })
+            self._assert_current(resolved, scope, installation_id, operation_id)
+            uow.commit()
+        return receipt
+
+    def receive_page(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        raw: bytes, signature: WebhookSignature, *, now: datetime,
+    ) -> ErpPageReceipt:
+        """Atomically persist one bounded pull/backfill page and its cursor.
+
+        The signed page binds the cursor, scope, operation and all records.
+        Immutable, contiguous checkpoints prevent forks, gaps and cursor reuse.
+        A crash rolls back the whole page; replay never adds a second review job.
+        """
+        resolved = self._authenticate(scope, installation_id, operation_id, raw, signature, now)
+        packet = _packet(raw, frozenset({
+            "scope", "source_identity", "operation_id", "stream", "sequence",
+            "cursor", "next_cursor", "records",
+        }))
+        binding = resolved.selection.binding
+        stream, sequence = packet["stream"], packet["sequence"]
+        cursor, next_cursor = packet["cursor"], packet["next_cursor"]
+        records = packet["records"]
+        if (
+            resolved.operation.delivery_mode not in {"api", "batch"}
+            or packet["scope"] != binding.scope_claims()
+            or packet["source_identity"] != binding.source_claims()
+            or packet["operation_id"] != operation_id
+            or not isinstance(stream, str) or not _STREAM.fullmatch(stream)
+            or type(sequence) is not int or not 0 <= sequence <= 2_147_483_647
+            or not _cursor(cursor) or not _cursor(next_cursor)
+            or (sequence == 0) != (cursor is None)
+            or (cursor is not None and cursor == next_cursor)
+            or not isinstance(records, list) or len(records) > MAX_PAGE_RECORDS
+            or (not records and next_cursor is not None)
+        ):
+            raise ErpIngressError("ERP page identity, cursor or limits are invalid")
+        validated_records: list[tuple[ValidatedErpEnvelope, bytes]] = []
+        for record in records:
+            wire = canonical_erp_json(record)
+            validated_records.append((
+                self._runtime.validate_facts(scope, installation_id, operation_id, wire),
+                wire,
+            ))
+        self._assert_current(resolved, scope, installation_id, operation_id)
+        stream_key = _digest([
+            _partition(resolved), resolved.descriptor.manifest_sha256,
+            resolved.selection.configuration_reference,
+            resolved.selection.configuration_revision, operation_id, stream,
+        ])
+        def page_key(index: int) -> str:
+            return _digest([stream_key, index])
+
+        def cursor_key(value: str | None) -> str:
+            return _digest([stream_key, value])
+
+        key = page_key(sequence)
+        with self._uow_factory() as uow:
+            inbox = FiscalInboxService(uow.inbox)
+            if sequence:
+                previous_key = page_key(sequence - 1)
+                previous = uow.inbox.get(build_inbox_entry_id(
+                    scope=scope, producer=PAGE_PRODUCER, event_id=previous_key,
+                ))
+                if previous is None or json.loads(previous.payload)["next_cursor"] != cursor:
+                    raise ErpIngressError("ERP page predecessor or cursor is unavailable")
+            checkpoint = inbox.receive(
+                scope=_stable_scope(scope, key), producer=PAGE_PRODUCER,
+                event_id=key, event_type="erp.page.v1",
+                payload=canonical_erp_json({
+                    "packet_sha256": hashlib.sha256(raw).hexdigest(),
+                    "next_cursor": next_cursor, "record_count": len(records),
+                }),
+                occurred_at=_EPOCH, received_at=now, idempotency_key=key,
+            )
+            consumed = cursor_key(cursor)
+            inbox.receive(
+                scope=_stable_scope(scope, consumed), producer=CURSOR_PRODUCER,
+                event_id=consumed, event_type="erp.cursor.v1",
+                payload=canonical_erp_json({"sequence": sequence}),
+                occurred_at=_EPOCH, received_at=now, idempotency_key=consumed,
+            )
+            if not checkpoint.replay and next_cursor is not None:
+                existing = uow.inbox.get(build_inbox_entry_id(
+                    scope=scope, producer=CURSOR_PRODUCER, event_id=cursor_key(next_cursor),
+                ))
+                if existing is not None:
+                    raise ErpIngressError("ERP page cursor cycle")
+            receipts = tuple(
+                self._persist(uow, scope, validated, wire, now)
+                for validated, wire in validated_records
+            )
+            self._assert_current(resolved, scope, installation_id, operation_id)
+            uow.commit()
+        return ErpPageReceipt(
+            sequence, next_cursor, checkpoint.replay, receipts, checkpoint.entry.entry_id,
         )
 
     def semantic_entry_id(
