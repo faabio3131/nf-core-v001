@@ -153,7 +153,7 @@ def _load_manifest(
     if value["engine"] == "canonical_facts_sandbox" and any(
         op.capability not in {"facts.validation", "fiscal_result.mirror"} for op in operations
     ):
-        raise ErpRegistryError("ERP sandbox supports facts validation or archived fiscal mirror only")
+        raise ErpRegistryError("ERP sandbox supports facts validation or archived mirror only")
     return ErpConnectorDescriptor(
         key=ErpConnectorKey(value["provider"], value["product"], value["product_version"]),
         revision=value["revision"],
