@@ -289,6 +289,10 @@ class ErpDurableIngress:
             or grant.competence != wire["competence"] or grant.reference != reference["reference"]
         ):
             raise ErpIngressError("ERP historical evidence proof differs")
+        if not isinstance(grant.archive_entry_id, str) or not re.fullmatch(
+            r"[a-f0-9]{64}", grant.archive_entry_id,
+        ):
+            raise ErpIngressError("ERP historical archive identity is invalid")
         entry = uow.archive.get(grant.archive_entry_id)
         scope = resolved.selection.binding.scope
         if (
