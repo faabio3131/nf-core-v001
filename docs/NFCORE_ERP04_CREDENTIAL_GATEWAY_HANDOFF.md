@@ -1,6 +1,8 @@
 # ERP-04 — Gateway de autenticação e credenciais
 
-**Estado:** IMPLEMENTED_NOT_CERTIFIED. Base `0f4c23d63cccf94e2d87a299c7556631d32005c6`, árvore `fc0de6fbb9a060a396aa759257fb8c3a28de9b4b`. ERP-03 #676 integrada e certificada, CI #3936/gov #3340 SUCCESS (8.401 PASS/1 skip Python preexistente, 48 passos PASS/1 skip cache). Autorização expressa do proprietário na #676. Sem deploy ou conexão real.
+**Estado atual:** DONE_CERTIFIED_INTERNAL. #677 MERGED em main `0c2ef837e0a650344ba3a993e54ef52785a92d79`; [CI pós-merge #3938](https://github.com/faabio3131/nf-core-v001/actions/runs/48676367837), gov #3342, CI pré-merge #3937, gov #3341 e T2 #1779 SUCCESS. 8.470 testes PASS/1 skip Python preexistente. Master 26/51 (50,98%), ERP 4/18. ERP-05 liberada. Sem deploy.
+
+**Histórico da candidata:** Base `0f4c23d63cccf94e2d87a299c7556631d32005c6`, árvore `fc0de6fbb9a060a396aa759257fb8c3a28de9b4b`. ERP-03 #676 integrada e certificada, CI #3936/gov #3340 SUCCESS (8.401 PASS/1 skip Python preexistente, 48 passos PASS/1 skip cache). Autorização expressa do proprietário na #676. Sem deploy ou conexão real.
 
 ## Current → Target e impacto
 
@@ -18,4 +20,4 @@
 
 Casos com GSM fake no limite externo, vault/Control Plane/UoW e egress reais, S2S existente e sessão/MFA/CSRF reais (fixture registra step-up; cerimônia OTP coberta pela suíte vigente); API key, OAuth2/JWT, PKCS#12 mTLS, quatro eixos e dimensões de instalação, consentimento, scopes, pin, revogação, DNS privado/misto/rebinding, alteração após leitura, assinatura inválida, material malformado, cabeçalho CRLF, validade e clientAuth, permissões e revisão de rotação/revogação SQLite e PostgreSQL isolado. Testes escritos, execução local não comprovada; CI remota obrigatória.
 
-E2E deste bloco: preparação autorizada e lifecycle de metadados em sandbox, não conexão ERP. E2E HTTP/DB/ERP operacional, consentimento e troca de tokens reais, transporte e handshake TLS/mTLS externo, revogação de provedor, acesso IAM real e homologação: NÃO COMPROVADO. Registrar por fornecedor nas etapas correspondentes; sem bloquear construção nem declarar disponibilidade. ERP-04 só certificada após CI integral, governança, T2 efetiva, merge específico e CI pós-merge. ERP-05 permanece bloqueada. Master 25/51, ERP 3/18; depois da certificação 26/51 (50,98%), ERP 4/18. OLIST-G01–G15 preservadas. Auditoria independente final. Sem deploy.
+E2E deste bloco: preparação autorizada e lifecycle de metadados em sandbox, não conexão ERP. E2E HTTP/DB/ERP operacional, consentimento e troca de tokens reais, transporte e handshake TLS/mTLS externo, revogação de provedor, acesso IAM real e homologação: NÃO COMPROVADO. Registrar por fornecedor nas etapas correspondentes; sem bloquear construção nem declarar disponibilidade. ERP-04 certificada após CI integral, governança, T2 efetiva, merge específico e CI pós-merge. ERP-05 liberada. Master 26/51 (50,98%), ERP 4/18. OLIST-G01–G15 preservadas. Auditoria independente final. Sem deploy.
