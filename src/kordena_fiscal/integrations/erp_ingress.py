@@ -80,6 +80,13 @@ class ErpMappingAuthority(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class ErpPageRequest:
+    stream: str
+    sequence: int
+    cursor: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class ErpPageReceipt:
     sequence: int
     next_cursor: str | None
@@ -126,6 +133,18 @@ def _partition(resolved: ResolvedErpConnector) -> str:
     return hashlib.sha256(canonical_erp_json(
         list(resolved.selection.binding.identity_material),
     )).hexdigest()
+
+
+def _stream_key(resolved: ResolvedErpConnector, stream: str) -> str:
+    return _digest([
+        _partition(resolved), resolved.descriptor.manifest_sha256,
+        resolved.selection.configuration_reference,
+        resolved.selection.configuration_revision, resolved.operation.operation_id, stream,
+    ])
+
+
+def _page_key(stream_key: str, sequence: int) -> str:
+    return _digest([stream_key, sequence])
 
 
 def _semantic_payload(validated: ValidatedErpEnvelope) -> bytes:
@@ -349,6 +368,7 @@ class ErpDurableIngress:
     def receive_page(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
         raw: bytes, signature: WebhookSignature, *, now: datetime,
+        expected_request: ErpPageRequest | None = None,
     ) -> ErpPageReceipt:
         """Atomically persist one bounded pull/backfill page and its cursor.
 
@@ -379,6 +399,10 @@ class ErpDurableIngress:
             or (not records and next_cursor is not None)
         ):
             raise ErpIngressError("ERP page identity, cursor or limits are invalid")
+        if expected_request is not None and (
+            expected_request != ErpPageRequest(stream, sequence, cursor)
+        ):
+            raise ErpIngressError("ERP pull response differs from requested checkpoint")
         validated_records: list[tuple[ValidatedErpEnvelope, bytes]] = []
         for record in records:
             wire = canonical_erp_json(record)
@@ -387,22 +411,16 @@ class ErpDurableIngress:
                 wire,
             ))
         self._assert_current(resolved, scope, installation_id, operation_id)
-        stream_key = _digest([
-            _partition(resolved), resolved.descriptor.manifest_sha256,
-            resolved.selection.configuration_reference,
-            resolved.selection.configuration_revision, operation_id, stream,
-        ])
-        def page_key(index: int) -> str:
-            return _digest([stream_key, index])
+        stream_key = _stream_key(resolved, stream)
 
         def cursor_key(value: str | None) -> str:
             return _digest([stream_key, value])
 
-        key = page_key(sequence)
+        key = _page_key(stream_key, sequence)
         with self._uow_factory() as uow:
             inbox = FiscalInboxService(uow.inbox)
             if sequence:
-                previous_key = page_key(sequence - 1)
+                previous_key = _page_key(stream_key, sequence - 1)
                 previous = uow.inbox.get(build_inbox_entry_id(
                     scope=scope, producer=PAGE_PRODUCER, event_id=previous_key,
                 ))
@@ -439,6 +457,40 @@ class ErpDurableIngress:
         return ErpPageReceipt(
             sequence, next_cursor, checkpoint.replay, receipts, checkpoint.entry.entry_id,
         )
+
+    def next_page_request(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        stream: str, sequence: int,
+    ) -> ErpPageRequest | None:
+        """Trusted pull composition resumes from the previous committed cursor.
+
+        The caller supplies a sequence, not a cursor. Zero is the initial page;
+        a terminal predecessor returns None. Skipping a predecessor is denied.
+        No arbitrary checkpoint reader is exposed on the HTTP surface.
+        """
+        resolved = self._resolve(scope, installation_id, operation_id)
+        if (
+            resolved.operation.delivery_mode not in {"api", "batch"}
+            or not isinstance(stream, str) or not _STREAM.fullmatch(stream)
+            or type(sequence) is not int or not 0 <= sequence <= 2_147_483_647
+        ):
+            raise ErpIngressError("ERP pull request is invalid")
+        if sequence == 0:
+            return ErpPageRequest(stream, sequence, None)
+        key = _page_key(_stream_key(resolved, stream), sequence - 1)
+        with self._uow_factory() as uow:
+            entry = uow.inbox.get(build_inbox_entry_id(
+                scope=scope, producer=PAGE_PRODUCER, event_id=key,
+            ))
+            if entry is None or entry.scope.identity_partition_key != scope.identity_partition_key:
+                raise ErpIngressError("ERP pull predecessor is unavailable")
+            cursor = json.loads(entry.payload)["next_cursor"]
+            self._assert_current(resolved, scope, installation_id, operation_id)
+        if cursor is None:
+            return None
+        if not isinstance(cursor, str) or not _cursor(cursor):
+            raise ErpIngressError("ERP persisted cursor is invalid")
+        return ErpPageRequest(stream, sequence, cursor)
 
     def semantic_entry_id(
         self,
