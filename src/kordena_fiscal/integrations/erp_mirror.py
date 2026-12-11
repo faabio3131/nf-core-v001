@@ -19,8 +19,8 @@ from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind
 from kordena_fiscal.contingency.outbox import (
     FiscalDispatchResult,
     FiscalDispatchStatus,
-    FiscalOutboxEntry,
     FiscalOutboxEnqueueResult,
+    FiscalOutboxEntry,
     FiscalOutboxService,
     FiscalOutboxStatus,
     FiscalRetryPolicy,
