@@ -41,6 +41,8 @@ DELIVERY_PRODUCER = "erp-facts-delivery-v1"
 PROCESS_OPERATION = "erp_review_facts_v1"
 PAGE_PRODUCER = "erp-sync-page-v1"
 CURSOR_PRODUCER = "erp-sync-cursor-v1"
+HISTORY_PRODUCER = "erp-history-evidence-v1"
+MAPPING_REVIEW_PRODUCER = "erp-mapping-review-v1"
 MAX_PAGE_RECORDS = 100
 _STREAM = re.compile(r"[A-Za-z0-9._-]{1,128}")
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -73,6 +75,27 @@ class ErpIngressReceipt:
     semantic_replay: bool
     delivery_replay: bool
     facts_sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class ErpHistoryGrant:
+    """Current, scoped proof from the existing historical evidence authority.
+
+    The authority verifies issuer, artifact kind and competence through the
+    canonical import/review path. External claims cannot create this proof.
+    """
+
+    archive_entry_id: str
+    issuer_cnpj: str
+    artifact_kind: str
+    competence: str
+    reference: str
+
+
+class ErpHistoryAuthority(Protocol):
+    def current(
+        self, resolved: ResolvedErpConnector, validated: ValidatedErpEnvelope,
+    ) -> ErpHistoryGrant | None: ...
 
 
 class ErpMappingAuthority(Protocol):
@@ -199,11 +222,13 @@ class ErpDurableIngress:
         security_authority: ErpIngressSecurityAuthority,
         *,
         limiter: FixedWindowRateLimiter,
+        history: ErpHistoryAuthority | None = None,
     ) -> None:
         self._runtime = runtime
         self._uow_factory = uow_factory
         self._security_authority = security_authority
         self._limiter = limiter
+        self._history = history
 
     def _resolve(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
@@ -243,14 +268,68 @@ class ErpDurableIngress:
         if self._resolve(scope, installation_id, operation_id) != resolved:
             raise ErpIngressError("ERP installation changed during ingress")
 
+    def _verify_history(
+        self, uow: FiscalUnitOfWork, resolved: ResolvedErpConnector,
+        validated: ValidatedErpEnvelope, now: datetime,
+    ) -> str | None:
+        if validated.record_kind not in {"historical_artifact", "fiscal_document"}:
+            return None
+        if self._history is None:
+            raise ErpIngressError("ERP historical evidence authority unavailable")
+        wire = validated.payload()
+        facts = wire["record"]["facts"]
+        if validated.record_kind == "historical_artifact":
+            kind, reference = facts["artifact_kind"], facts["evidence"]
+        else:
+            kind, reference = facts["document_kind"] + "_xml", facts["xml"]
+        grant = self._history.current(resolved, validated)
+        if (
+            not isinstance(grant, ErpHistoryGrant)
+            or grant.issuer_cnpj != facts["issuer_cnpj"] or grant.artifact_kind != kind
+            or grant.competence != wire["competence"] or grant.reference != reference["reference"]
+        ):
+            raise ErpIngressError("ERP historical evidence proof differs")
+        entry = uow.archive.get(grant.archive_entry_id)
+        scope = resolved.selection.binding.scope
+        if (
+            entry is None or entry.entry_id != grant.archive_entry_id
+            or entry.scope.identity_partition_key != scope.identity_partition_key
+            or entry.media_type != reference["media_type"]
+            or len(entry.content) != reference["size_bytes"]
+            or entry.content_sha256 != reference["sha256"]
+            or hashlib.sha256(entry.content).hexdigest() != reference["sha256"]
+        ):
+            raise ErpIngressError("ERP historical evidence bytes or scope differ")
+        # Prevent a second logical import of the same file even if the
+        # source assigns a new external identifier. A conflicting identity
+        # requires reconciliation rather than a silent second review job.
+        key = _digest([_partition(resolved), grant.issuer_cnpj, kind, entry.content_sha256])
+        FiscalInboxService(uow.inbox).receive(
+            scope=_stable_scope(scope, key), producer=HISTORY_PRODUCER,
+            event_id=key, event_type="erp.history.evidence.v1",
+            payload=canonical_erp_json({
+                "semantic_key": validated.semantic_key,
+                "archive_entry_id": entry.entry_id, "competence": grant.competence,
+            }),
+            occurred_at=_EPOCH, received_at=now, idempotency_key=key,
+        )
+        if self._history.current(resolved, validated) != grant:
+            raise ErpIngressError("ERP historical evidence proof changed")
+        return entry.entry_id
+
     def _persist(
         self, uow: FiscalUnitOfWork, scope: ExecutionScope,
-        validated: ValidatedErpEnvelope, raw: bytes, now: datetime,
+        resolved: ResolvedErpConnector, validated: ValidatedErpEnvelope, raw: bytes, now: datetime,
         *, mapping_evidence: dict[str, object] | None = None,
     ) -> ErpIngressReceipt:
         occurred_at = _instant(validated.payload()["source"]["occurred_at"])
         inbox = FiscalInboxService(uow.inbox)
         payload = _delivery_payload(validated, raw)
+        history_entry = self._verify_history(uow, resolved, validated, now)
+        if history_entry is not None:
+            payload = canonical_erp_json({
+                **json.loads(payload), "historical_archive_entry_id": history_entry,
+            })
         if mapping_evidence is not None:
             payload = canonical_erp_json({
                 **json.loads(payload), "mapping_evidence": mapping_evidence,
@@ -297,7 +376,7 @@ class ErpDurableIngress:
         validated = self._runtime.validate_facts(scope, installation_id, operation_id, raw)
         self._assert_current(resolved, scope, installation_id, operation_id)
         with self._uow_factory() as uow:
-            receipt = self._persist(uow, scope, validated, raw, now)
+            receipt = self._persist(uow, scope, resolved, validated, raw, now)
             self._assert_current(resolved, scope, installation_id, operation_id)
             uow.commit()
         return receipt
@@ -346,6 +425,21 @@ class ErpDurableIngress:
         )
         self._assert_current(resolved, scope, installation_id, operation_id)
         if isinstance(mapped, MappingReview):
+            # A redacted rejection is durable audit evidence, not a validated
+            # fact or consumed delivery identity. No review outbox is created.
+            key = _digest([_partition(resolved), operation_id, hashlib.sha256(raw).hexdigest()])
+            with self._uow_factory() as uow:
+                FiscalInboxService(uow.inbox).receive(
+                    scope=_stable_scope(scope, key), producer=MAPPING_REVIEW_PRODUCER,
+                    event_id=key, event_type="erp.mapping.review.v1",
+                    payload=canonical_erp_json({
+                        "reason": mapped.reason, "mapping_sha256": mapped.mapping_sha256,
+                        "source_sha256": mapped.source_sha256, "field_path": list(mapped.field_path),
+                    }),
+                    occurred_at=_EPOCH, received_at=now, idempotency_key=key,
+                )
+                self._assert_current(resolved, scope, installation_id, operation_id)
+                uow.commit()
             return mapped
         engine.reconstruct_source(scope, installation_id, operation_id, mapped)
         validated = self._runtime.validate_facts(
@@ -353,7 +447,7 @@ class ErpDurableIngress:
         )
         provenance = mapped.provenance
         with self._uow_factory() as uow:
-            receipt = self._persist(uow, scope, validated, raw, now, mapping_evidence={
+            receipt = self._persist(uow, scope, resolved, validated, raw, now, mapping_evidence={
                 "mapping_sha256": provenance.mapping_sha256,
                 "mapping_revision": provenance.mapping_revision,
                 "source_sha256": provenance.source_sha256,
@@ -449,7 +543,7 @@ class ErpDurableIngress:
                 if existing is not None:
                     raise ErpIngressError("ERP page cursor cycle")
             receipts = tuple(
-                self._persist(uow, scope, validated, wire, now)
+                self._persist(uow, scope, resolved, validated, wire, now)
                 for validated, wire in validated_records
             )
             self._assert_current(resolved, scope, installation_id, operation_id)
