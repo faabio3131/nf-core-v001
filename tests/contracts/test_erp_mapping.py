@@ -142,7 +142,9 @@ def test_two_profiles_preserve_facts_but_partition_identity() -> None:
     results = []
     for index in (0, 1):
         runtime, _, binding, profile, source = _setup(index)
-        results.append(_map(_engine(runtime, profile), binding, profile, canonical_erp_json(source)))
+        results.append(
+            _map(_engine(runtime, profile), binding, profile, canonical_erp_json(source)),
+        )
     first, second = results
     assert isinstance(first, MappedErpFacts)
     assert isinstance(second, MappedErpFacts)
