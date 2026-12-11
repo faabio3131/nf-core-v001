@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -98,6 +99,8 @@ def _sha(raw: bytes) -> str:
 def _archive(
     uow: FiscalUnitOfWork, scope: ExecutionScope, document_id: str, entry_id: str,
 ) -> FiscalArchiveEntry:
+    if not isinstance(entry_id, str) or not re.fullmatch(r"[a-f0-9]{64}", entry_id):
+        raise ErpMirrorError("ERP mirror archive identity is invalid")
     entry = uow.archive.get(entry_id)
     if (
         entry is None or entry.entry_id != entry_id
