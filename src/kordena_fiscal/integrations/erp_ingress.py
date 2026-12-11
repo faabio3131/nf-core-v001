@@ -427,7 +427,9 @@ class ErpDurableIngress:
         if isinstance(mapped, MappingReview):
             # A redacted rejection is durable audit evidence, not a validated
             # fact or consumed delivery identity. No review outbox is created.
-            key = _digest([_partition(resolved), operation_id, hashlib.sha256(raw).hexdigest()])
+            key = _digest([
+                _partition(resolved), operation_id, hashlib.sha256(raw).hexdigest(),
+            ])
             with self._uow_factory() as uow:
                 FiscalInboxService(uow.inbox).receive(
                     scope=_stable_scope(scope, key), producer=MAPPING_REVIEW_PRODUCER,
