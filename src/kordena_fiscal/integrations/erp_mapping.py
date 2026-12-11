@@ -78,9 +78,10 @@ class ErpMappingError(ErpContractError):
 
 
 class _Review(Exception):
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, path: tuple[str, ...] = ()) -> None:
         super().__init__(code)
         self.code = code
+        self.path = path
 
 
 def _sha(raw: bytes) -> str:
@@ -360,12 +361,16 @@ def _apply(
     output: dict[str, Any] = {}
     for rule in rules:
         origin, target = (rule.target, rule.source) if reverse else (rule.source, rule.target)
-        value = _get(source, origin)
-        if value is _MISSING:
-            if rule.required:
-                raise _Review("missing_field")
-            continue
-        _put(output, target, _convert(value, rule, reverse))
+        try:
+            value = _get(source, origin)
+            if value is _MISSING:
+                if rule.required:
+                    raise _Review("missing_field")
+                continue
+            _put(output, target, _convert(value, rule, reverse))
+        except _Review as exc:
+            # Only approved field paths, never untrusted keys or values.
+            raise _Review(exc.code, rule.target + exc.path) from None
     return output
 
 
@@ -390,6 +395,7 @@ class MappingReview:
     reason: str
     mapping_sha256: str
     source_sha256: str | None
+    field_path: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -480,7 +486,7 @@ class ErpMappingEngine:
             if canonical_erp_json(restored) != source_canonical:
                 raise _Review("source_drift")
         except _Review as exc:
-            return MappingReview(exc.code, self._sha256, source_sha)
+            return MappingReview(exc.code, self._sha256, source_sha, exc.path)
         binding = resolved.selection.binding
         record = {"kind": self._plan.record_kind, "facts": projected["facts"]}
         envelope = {
