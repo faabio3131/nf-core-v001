@@ -123,13 +123,14 @@
         "schema_ref": {
           "enum": [
             "nfcore.erp-facts/v1#ingress",
+            "nfcore.erp-facts/v1#outbound",
             "provider-pinned"
           ]
         },
         "record_kinds": {
           "type": "array",
           "uniqueItems": true,
-          "maxItems": 13,
+          "maxItems": 14,
           "items": {
             "enum": [
               "installation",
@@ -144,7 +145,8 @@
               "payment",
               "assessment",
               "historical_artifact",
-              "batch_manifest"
+              "batch_manifest",
+              "fiscal_result"
             ]
           }
         }
@@ -176,13 +178,69 @@
                 "protocol": {
                   "const": "in_process"
                 },
-                "schema_ref": {
-                  "const": "nfcore.erp-facts/v1#ingress"
-                },
                 "record_kinds": {
                   "minItems": 1
+                },
+                "capability": {
+                  "enum": [
+                    "facts.validation",
+                    "fiscal_result.mirror"
+                  ]
                 }
-              }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "capability": {
+                        "const": "facts.validation"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "schema_ref": {
+                        "const": "nfcore.erp-facts/v1#ingress"
+                      },
+                      "record_kinds": {
+                        "items": {
+                          "not": {
+                            "const": "fiscal_result"
+                          }
+                        },
+                        "maxItems": 13
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "capability": {
+                        "const": "fiscal_result.mirror"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "schema_ref": {
+                        "const": "nfcore.erp-facts/v1#outbound"
+                      },
+                      "record_kinds": {
+                        "const": [
+                          "fiscal_result"
+                        ]
+                      },
+                      "delivery_mode": {
+                        "enum": [
+                          "api",
+                          "event"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         }
