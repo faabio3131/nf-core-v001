@@ -271,8 +271,13 @@ class ErpDurableIngress:
         signature: WebhookSignature,
         *,
         now: datetime,
+        expected_delivery_mode: str | None = None,
     ) -> ErpIngressReceipt:
         resolved = self._authenticate(scope, installation_id, operation_id, raw, signature, now)
+        if expected_delivery_mode is not None and (
+            resolved.operation.delivery_mode != expected_delivery_mode
+        ):
+            raise ErpIngressError("ERP delivery mode differs from the ingress route")
         validated = self._runtime.validate_facts(scope, installation_id, operation_id, raw)
         self._assert_current(resolved, scope, installation_id, operation_id)
         with self._uow_factory() as uow:
@@ -285,9 +290,14 @@ class ErpDurableIngress:
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
         raw: bytes, signature: WebhookSignature, *, now: datetime,
         mappings: ErpMappingAuthority,
+        expected_delivery_mode: str | None = None,
     ) -> ErpIngressReceipt | MappingReview:
         """Authenticate source AND delivery metadata, then reuse ERP-05."""
         resolved = self._authenticate(scope, installation_id, operation_id, raw, signature, now)
+        if expected_delivery_mode is not None and (
+            resolved.operation.delivery_mode != expected_delivery_mode
+        ):
+            raise ErpIngressError("ERP delivery mode differs from the ingress route")
         packet = _packet(raw, frozenset({
             "scope", "source_identity", "operation_id", "source_b64",
             "observed_at", "delivery", "causation_id",
