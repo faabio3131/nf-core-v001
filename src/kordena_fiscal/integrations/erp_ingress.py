@@ -194,10 +194,7 @@ class ErpDurableIngress:
             or scope.environment is not FiscalEnvironment.HOMOLOGATION
         ):
             raise ErpIngressError("ERP ingress requires internal homologation scope")
-        resolved = self._runtime.resolve(scope, installation_id, operation_id)
-        if resolved.descriptor.engine != "canonical_facts_sandbox":
-            raise ErpIngressError("ERP ingress requires a declared sandbox connector")
-        return resolved
+        return self._runtime.resolve_facts(scope, installation_id, operation_id)
 
     def _authenticate(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
