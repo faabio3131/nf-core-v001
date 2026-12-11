@@ -168,7 +168,7 @@ def _setup(tmp_path, *, database=None, unique_tenant=False, mutate=None):
         uow.commit()
     authority.grant = ErpMirrorGrant(
         selection, "mirror", doc, facts["result_reference"],
-        projection.entry_id, xml.entry_id, TAX_FIELDS, True,
+        projection.entry_id, xml.entry_id, TAX_FIELDS, True, review.content_sha256,
     )
     return ErpMirrorService(runtime, db, authority), runtime, authority, db, binding, doc
 
