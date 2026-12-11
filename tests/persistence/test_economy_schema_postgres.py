@@ -1597,6 +1597,7 @@ def _t13_review_journey(database, scope):
     assert not event["issuance_authorized"] and event["realized_cents"] is None
     assert not event["professional_registration_verified"]
     assert _t13_http(accountant, body | {"command": command}).json() == event
+    erp06 = _erp06_t13_mirror_journey(database, scope, event)
     assert _t13_http(accountant, body | {"command": command | {
         "request_id": "conflicting-review",
     }}).status_code == 409
@@ -1604,6 +1605,7 @@ def _t13_review_journey(database, scope):
     revoked = _t13_http(accountant, body | {"command": revoke}).json()
     assert revoked["status"] == "revoked" and revoked["current_version"] == 2
     assert revoked["latest"]["previous_digest"] == event["latest"]["event_digest"]
+    erp06()  # Previously queued mirror must not leave after real T13 revocation.
     reject = command | {"decision": "rejected", "request_id": "review-t13-3", "expected_version": 2}
     rejected = _t13_http(accountant, body | {"command": reject}).json()
     assert rejected["status"] == "rejected" and rejected["current_version"] == 3
@@ -1675,3 +1677,199 @@ def _t13_municipal_journey(database, scope, accountant):
     assert stale["status"] == "stale" and stale["subject"] is None
     assert stale["can_decide"] is False
     assert _t13_http(accountant, body | {"command": command}).status_code == 422
+
+
+def _erp06_t13_mirror_journey(database, scope, event):
+    """Use the actual approved T13 subject, archive pin and durable mirror worker."""
+    import copy
+    import hashlib
+    import json
+    from datetime import UTC, datetime, timedelta
+    from pathlib import Path
+
+    from kordena_fiscal.application.accounting_review import ReviewTarget
+    from kordena_fiscal.archive import (
+        FiscalArchiveEntry,
+        FiscalArchiveKind,
+        RetentionPolicyMetadata,
+    )
+    from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
+    from kordena_fiscal.integrations.erp_contract import (
+        ErpInstallationBinding,
+        canonical_erp_json,
+        erp_facts_digest,
+    )
+    from kordena_fiscal.integrations.erp_mirror import (
+        PROJECTION_MEDIA_TYPE,
+        ErpMirrorError,
+        ErpMirrorGrant,
+        ErpMirrorService,
+        build_erp_mirror_worker,
+    )
+    from kordena_fiscal.integrations.erp_registry import (
+        ErpConnectorRegistry,
+        ErpConnectorRuntime,
+        ErpInstallationSelection,
+    )
+    from kordena_fiscal.runtime.erp_canonical_evidence import (
+        CanonicalT13MirrorAuthority,
+        T13MirrorReviewLink,
+        current_t13_review_proof,
+    )
+
+    now = datetime(2026, 12, 1, 12, 5, tzinfo=UTC)
+    root = Path(__file__).resolve().parents[2] / "contracts" / "erp" / "v1"
+    manifest = json.loads((root / "examples/connector-manifests.json").read_text())[
+        "manifests"
+    ][0]
+    manifest["operations"].append({
+        "operation_id": "mirror", "capability": "fiscal_result.mirror",
+        "protocol": "in_process", "delivery_mode": "event",
+        "schema_ref": "nfcore.erp-facts/v1#outbound", "record_kinds": ["fiscal_result"],
+    })
+    manifest_raw = canonical_erp_json(manifest)
+    digest = hashlib.sha256(manifest_raw).hexdigest()
+    registry = ErpConnectorRegistry(
+        [(manifest_raw, digest)],
+        approved_source_contracts={"erp-facts-v1": hashlib.sha256(
+            (root / "schemas/erp-facts.schema.json").read_bytes(),
+        ).hexdigest()},
+    )
+    binding = ErpInstallationBinding(
+        scope, manifest["provider"], manifest["product"], manifest["product_version"],
+        "erp06-t13-install", "account", "company", "branch",
+    )
+    selected = ErpInstallationSelection(
+        binding=binding, manifest_sha256=digest,
+        configuration_profile=manifest["configuration_profile"],
+        configuration_reference="cfg.t13", configuration_revision=1,
+        enabled_operations=frozenset({"mirror"}), active=True,
+    )
+
+    class Authority:
+        grants = {}
+        links = {}
+
+        def resolve_active(self, requested_scope):
+            return selected if requested_scope == scope else None
+
+        def current(self, resolved, document_id):
+            return self.grants.get(document_id)
+
+    authority = Authority()
+    runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
+
+    def reader(requested_scope):
+        return database.economy(requested_scope, read_only=True)
+
+    canonical = CanonicalT13MirrorAuthority(
+        authority, lambda resolved, grant: authority.links.get(grant.document_id),
+        database, reader,
+    )
+    service = ErpMirrorService(runtime, database, canonical)
+    fixture = next(
+        x for x in json.loads((root / "examples/wire-fixtures.json").read_text())["envelopes"]
+        if x["record"]["kind"] == "fiscal_result"
+    )
+
+    def archive(doc, kind, raw, media_type):
+        return FiscalArchiveEntry.build(
+            scope=scope, document_reference=doc, kind=kind,
+            content=raw, media_type=media_type, archived_at=now,
+            retention=RetentionPolicyMetadata("synthetic-erp06", 1),
+        )
+
+    def evidence(entry):
+        return {
+            "reference": entry.entry_id, "sha256": entry.content_sha256,
+            "media_type": entry.media_type, "size_bytes": len(entry.content),
+        }
+
+    def prepare(doc, received):
+        wire = copy.deepcopy(fixture)
+        wire["scope"] = binding.scope_claims()
+        wire["source"].update(binding.source_claims())
+        wire["correlation_id"] = scope.correlation_id
+        wire["source"]["external_id"] = doc
+        wire["delivery"]["event_id"] = doc
+        facts = wire["record"]["facts"]
+        facts["document_id"] = doc
+        facts["result_reference"] = "result-" + doc
+        link = T13MirrorReviewLink(
+            doc, facts["result_reference"], date(2026, 1, 1),
+            ReviewTarget(kind="annual_comparison"),
+            event["latest"]["event_digest"],
+        )
+        proof = current_t13_review_proof(database, reader, scope, link)
+        assert proof is not None
+        assert json.loads(proof)["issuance_authorized"] is False
+        assert json.loads(proof)["event_digest"] == event["latest"]["event_digest"]
+        assert b"actor_id" not in proof and b"professional_reference" not in proof
+        xml = archive(doc, FiscalArchiveKind.AUTHORIZED_XML, b"<synthetic/>", "application/xml")
+        review = archive(doc, FiscalArchiveKind.OTHER, proof, "application/json")
+        facts["archive_reference"] = evidence(xml)
+        facts["review_reference"] = evidence(review)
+        for line in facts["tax_lines"]:
+            line["evidence"] = evidence(xml)
+        wire["facts_sha256"] = erp_facts_digest(wire["record"])
+        projection = archive(
+            doc, FiscalArchiveKind.OTHER, canonical_erp_json(wire), PROJECTION_MEDIA_TYPE,
+        )
+        with database() as uow:
+            for entry in (xml, review, projection):
+                uow.archive.append(entry)
+            uow.commit()
+        authority.grants[doc] = ErpMirrorGrant(
+            selected, "mirror", doc, facts["result_reference"],
+            projection.entry_id, xml.entry_id,
+            frozenset({
+                "cBenef", "vICMSDeson_minor", "ibs_minor", "cbs_minor", "ibs_cbs_base_minor",
+                "cst_ibs_cbs", "cClassTrib",
+            }), True,
+        )
+        authority.links[doc] = link
+        return service.enqueue(scope, binding.installation_id, "mirror", doc, now=received)
+
+    class Transport:
+        values = {}
+        publish_count = 0
+
+        def transport(self, resolved, grant):
+            return self
+
+        def read_digest(self, key):
+            return self.values.get(key)
+
+        def publish_once(self, key, payload, digest):
+            assert hashlib.sha256(payload).hexdigest() == digest
+            wire = json.loads(payload)
+            line = wire["record"]["facts"]["tax_lines"][0]
+            assert line["cBenef"] == "SP000000" and line["ibs_minor"] == 20
+            self.values[key] = digest
+            self.publish_count += 1
+
+    transport = Transport()
+    first = prepare("erp06-t13-approved", now)
+    worker = build_erp_mirror_worker(service, database, transport, scope, lambda: now)
+    outcomes = worker.run_once(now=now)
+    assert len(outcomes) == 1 and outcomes[0].entry_id == first.entry.entry_id
+    assert outcomes[0].status is FiscalOutboxStatus.SUCCEEDED
+    assert transport.publish_count == 1
+    later = now + timedelta(seconds=1)
+    second = prepare("erp06-t13-before-revoke", later)
+
+    def after_revocation():
+        link = authority.links["erp06-t13-before-revoke"]
+        assert current_t13_review_proof(database, reader, scope, link) is None
+        with pytest.raises(ErpMirrorError):
+            service.enqueue(
+                scope, binding.installation_id, "mirror", link.document_id, now=later,
+            )
+        outcomes = build_erp_mirror_worker(
+            service, database, transport, scope, lambda: later,
+        ).run_once(now=later)
+        assert len(outcomes) == 1 and outcomes[0].entry_id == second.entry.entry_id
+        assert outcomes[0].status is FiscalOutboxStatus.DEAD_LETTER
+        assert transport.publish_count == 1
+
+    return after_revocation
