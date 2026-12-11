@@ -436,7 +436,8 @@ class ErpDurableIngress:
                     event_id=key, event_type="erp.mapping.review.v1",
                     payload=canonical_erp_json({
                         "reason": mapped.reason, "mapping_sha256": mapped.mapping_sha256,
-                        "source_sha256": mapped.source_sha256, "field_path": list(mapped.field_path),
+                        "source_sha256": mapped.source_sha256,
+                        "field_path": list(mapped.field_path),
                     }),
                     occurred_at=_EPOCH, received_at=now, idempotency_key=key,
                 )
