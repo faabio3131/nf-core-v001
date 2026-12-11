@@ -18,6 +18,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kordena_fiscal.application.outbox_worker import DurableFiscalOutboxWorker
+from kordena_fiscal.archive import FiscalArchiveEntry, FiscalArchiveKind, RetentionPolicyMetadata
 from kordena_fiscal.contingency.outbox import (
     FiscalOutboxStatus,
     FiscalRetryPolicy,
@@ -35,6 +36,7 @@ from kordena_fiscal.integrations.erp_contract import (
 from kordena_fiscal.integrations.erp_ingress import (
     PROCESS_OPERATION,
     ErpDurableIngress,
+    ErpHistoryGrant,
     ErpIngressError,
     ErpIngressReceipt,
     ErpPageRequest,
@@ -95,7 +97,12 @@ def _setup(tmp_path, *, quota: int = 30, database=None, unique_tenant: bool = Fa
     manifest = copy.deepcopy(MANIFESTS[0])
     base = manifest["operations"][0]
     manifest["operations"] = [
-        {**base, "operation_id": mode, "delivery_mode": mode}
+        {
+            **base, "operation_id": mode, "delivery_mode": mode,
+            "record_kinds": [
+                "purchase", "historical_artifact", "fiscal_document", "batch_manifest",
+            ],
+        }
         for mode in ("api", "event", "batch")
     ] + [{
         "operation_id": "mirror", "capability": "fiscal_result.mirror",
@@ -680,3 +687,74 @@ def test_page_and_review_journey_real_postgresql(tmp_path) -> None:
         assert worker.run_once(now=NOW) == ()
     finally:
         db.close()
+
+
+def _history_setup(tmp_path):
+    _, runtime, _, auth, security, db, binding, _ = _setup(tmp_path)
+    wire = copy.deepcopy(next(x for x in FACTS if x["record"]["kind"] == "historical_artifact"))
+    wire["scope"] = binding.scope_claims()
+    wire["source"].update(binding.source_claims())
+    facts = wire["record"]["facts"]
+    archive = FiscalArchiveEntry.build(
+        scope=binding.scope, document_reference="history-fixture",
+        kind=FiscalArchiveKind.OTHER, content=b"synthetic EFD evidence",
+        media_type="text/plain", archived_at=NOW,
+        retention=RetentionPolicyMetadata("synthetic", 1),
+    )
+    with db.unit_of_work() as uow:
+        uow.archive.append(archive)
+        uow.commit()
+    facts["evidence"].update({
+        "sha256": archive.content_sha256, "size_bytes": len(archive.content),
+    })
+    wire["facts_sha256"] = erp_facts_digest(wire["record"])
+
+    class History:
+        grant = ErpHistoryGrant(
+            archive.entry_id, facts["issuer_cnpj"], facts["artifact_kind"],
+            wire["competence"], facts["evidence"]["reference"],
+        )
+
+        def current(self, resolved, validated):
+            return self.grant
+
+    history = History()
+    service = ErpDurableIngress(
+        runtime, db, auth,
+        limiter=FixedWindowRateLimiter(max_requests=30, window_seconds=60),
+        history=history,
+    )
+    return service, history, security, db, binding, wire, archive
+
+
+def test_history_file_evidence_deduped_across_event_and_batch(tmp_path):
+    service, _, security, db, binding, wire, archive = _history_setup(tmp_path)
+    first = _receive(service, security, binding, "event", _wire(wire, "event"))
+    page = _page(binding, wire, operation="batch")
+    backfill = _receive_page(service, security, binding, page, operation="batch")
+    assert backfill.records[0].semantic_replay
+    assert first.outbox_entry_id == backfill.records[0].outbox_entry_id
+    with db.unit_of_work() as uow:
+        delivery = uow.inbox.get(first.delivery_entry_id)
+        assert delivery is not None
+        assert json.loads(delivery.payload)["historical_archive_entry_id"] == archive.entry_id
+    changed = copy.deepcopy(wire)
+    changed["source"]["external_id"] = "another-external-id"
+    with pytest.raises(InboxConflictError):
+        _receive(service, security, binding, "event", _wire(changed, "event", "delivery-2"))
+
+
+@pytest.mark.parametrize("field", ["issuer_cnpj", "competence", "archive_entry_id", "reference"])
+def test_history_requires_current_canonical_evidence(tmp_path, field):
+    service, history, security, _, binding, wire, _ = _history_setup(tmp_path)
+    history.grant = replace(history.grant, **{field: "different"})
+    with pytest.raises(ErpIngressError):
+        _receive(service, security, binding, "event", _wire(wire, "event"))
+
+
+def test_history_refuses_digest_or_length_mismatch(tmp_path):
+    service, _, security, _, binding, wire, _ = _history_setup(tmp_path)
+    wire["record"]["facts"]["evidence"]["size_bytes"] += 1
+    wire["facts_sha256"] = erp_facts_digest(wire["record"])
+    with pytest.raises(ErpIngressError, match="bytes or scope"):
+        _receive(service, security, binding, "event", _wire(wire, "event"))
