@@ -151,9 +151,9 @@ def _load_manifest(
     if len({op.operation_id for op in operations}) != len(operations):
         raise ErpRegistryError("ERP manifest has duplicate operation identifiers")
     if value["engine"] == "canonical_facts_sandbox" and any(
-        op.capability != "facts.validation" for op in operations
+        op.capability not in {"facts.validation", "fiscal_result.mirror"} for op in operations
     ):
-        raise ErpRegistryError("ERP sandbox supports facts validation only")
+        raise ErpRegistryError("ERP sandbox supports facts validation or archived mirror only")
     return ErpConnectorDescriptor(
         key=ErpConnectorKey(value["provider"], value["product"], value["product_version"]),
         revision=value["revision"],
@@ -319,13 +319,25 @@ class ErpConnectorRuntime:
         operation = descriptor.require_operation(operation_id)
         return ResolvedErpConnector(descriptor, operation, selected)
 
-    def validate_facts(
-        self,
-        scope: ExecutionScope,
-        installation_id: str,
-        operation_id: str,
-        raw: bytes,
-    ) -> ValidatedErpEnvelope:
+    def resolve_facts(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+    ) -> ResolvedErpConnector:
+        resolved = self._resolve_sandbox(scope, installation_id, operation_id)
+        if resolved.operation.capability != "facts.validation":
+            raise ErpRegistryError("ERP operation is not a facts ingress")
+        return resolved
+
+    def resolve_mirror(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+    ) -> ResolvedErpConnector:
+        resolved = self._resolve_sandbox(scope, installation_id, operation_id)
+        if resolved.operation.capability != "fiscal_result.mirror":
+            raise ErpRegistryError("ERP operation is not an archived mirror")
+        return resolved
+
+    def _resolve_sandbox(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+    ) -> ResolvedErpConnector:
         if (
             not isinstance(scope, ExecutionScope)
             or not self._sandbox_enabled
@@ -335,8 +347,17 @@ class ErpConnectorRuntime:
         resolved = self.resolve(scope, installation_id, operation_id)
         if resolved.descriptor.engine != "canonical_facts_sandbox":
             raise ErpRegistryError("ERP connector is reference-only; execution is not declared")
-        # There is intentionally one executable branch. Configuration cannot
-        # choose a callable, import module, transport, URL or fiscal operation.
+        return resolved
+
+    def validate_facts(
+        self,
+        scope: ExecutionScope,
+        installation_id: str,
+        operation_id: str,
+        raw: bytes,
+    ) -> ValidatedErpEnvelope:
+        resolved = self.resolve_facts(scope, installation_id, operation_id)
+        # Configuration cannot choose a callable, import module, URL or fiscal operation.
         validated = validate_erp_ingress(raw, resolved.selection.binding)
         mode = validated.payload()["delivery"]["mode"]
         if (
