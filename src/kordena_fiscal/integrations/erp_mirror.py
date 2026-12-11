@@ -65,6 +65,7 @@ class ErpMirrorGrant:
     result_archive_entry_id: str
     allowed_tax_fields: frozenset[str]
     allow_review_reference: bool
+    review_proof_sha256: str | None = None
 
 
 class ErpMirrorAuthority(Protocol):
@@ -136,6 +137,11 @@ def _projection(
         or not isinstance(grant.allowed_tax_fields, frozenset)
         or not grant.allowed_tax_fields.issubset(_TAX_FIELDS)
         or type(grant.allow_review_reference) is not bool
+        or grant.review_proof_sha256 is not None and (
+            not grant.allow_review_reference
+            or not isinstance(grant.review_proof_sha256, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", grant.review_proof_sha256)
+        )
     ):
         raise ErpMirrorError("ERP mirror grant is not the current declared capability")
     projection = _archive(uow, scope, grant.document_id, grant.projection_entry_id)
@@ -165,7 +171,11 @@ def _projection(
     if "review_reference" in facts:
         if not grant.allow_review_reference:
             raise ErpMirrorError("ERP review reference not supported by destination contract")
-        _evidence(uow, scope, grant.document_id, facts["review_reference"])
+        review = _evidence(uow, scope, grant.document_id, facts["review_reference"])
+        if grant.review_proof_sha256 is None or review.content_sha256 != grant.review_proof_sha256:
+            raise ErpMirrorError("ERP review evidence differs from the approved proof")
+    elif grant.review_proof_sha256 is not None:
+        raise ErpMirrorError("ERP approved review reference is missing from projection")
     for line in facts["tax_lines"]:
         if not (set(line) - {"line_id", "evidence"}).issubset(grant.allowed_tax_fields):
             raise ErpMirrorError("ERP tax mirror fields not supported by destination contract")
@@ -196,6 +206,7 @@ def _job_payload(
         "projection_sha256": _sha(validated.canonical_bytes),
         "allowed_tax_fields": sorted(grant.allowed_tax_fields),
         "allow_review_reference": grant.allow_review_reference,
+        "review_proof_sha256": grant.review_proof_sha256,
     })
 
 
