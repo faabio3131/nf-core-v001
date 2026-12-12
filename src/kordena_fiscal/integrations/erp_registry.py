@@ -154,6 +154,19 @@ def _load_manifest(
         op.capability not in {"facts.validation", "fiscal_result.mirror"} for op in operations
     ):
         raise ErpRegistryError("ERP sandbox supports facts validation or archived mirror only")
+    if value["engine"] == "native_bling_v3":
+        expected = {
+            ("fetch_order", "provider.fetch_order", "https_json", "api"),
+            ("set_status", "provider.set_status", "https_json", "api"),
+            ("verify_oauth_company", "provider.verify_oauth_company", "https_json", "api"),
+            ("receive_order_event", "provider.receive_order_event", "https_webhook", "event"),
+        }
+        actual = {
+            (op.operation_id, op.capability, op.protocol, op.delivery_mode)
+            for op in operations
+        }
+        if actual != expected:
+            raise ErpRegistryError("Native Bling operations differ from the pinned contract")
     return ErpConnectorDescriptor(
         key=ErpConnectorKey(value["provider"], value["product"], value["product_version"]),
         revision=value["revision"],
