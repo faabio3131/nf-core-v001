@@ -1,0 +1,72 @@
+# ERP-08 — Bling na arquitetura universal
+
+**CURRENT — IN_PROGRESS / FATIA NATIVA CANDIDATA.** Base certificada ERP-07:
+PR #680 MERGED em `989da84ba58ee7244609a9ddff971efea29d6660`;
+CI #3991 e governança #3395 SUCCESS, 8.618 testes PASS, zero falhas,
+1 skip Python preexistente. Proprietário autorizou ERP-08 após a certificação.
+Master 29/51 (56,86%), ERP 7/18. ERP-09 permanece bloqueada.
+
+## Current → Target e mapa de impacto
+
+O Bling já possui cliente HTTPS v3, OAuth com state/session e AES-GCM/CAS,
+webhook HMAC do corpo bruto, autoridade de instalação/empresa, normalizador,
+snapshots, política fiscal, revisão, emissão por caminho canônico e outbox de
+status. Não criar segunda persistência, auth, endpoint, fila, worker ou
+motor fiscal. A evolução é conectar esses ativos ao registry ERP-03/SDK
+ERP-07 por um adaptador nativo específico e pinado, sem converter
+manifesto reference-only em executor genérico.
+
+| Componente | Candidata inicial |
+|---|---|
+| Manifesto | `native_bling_v3` em erp_contracts/bling-native-v3.json, revisão 2.0.0, mesma chave bling/Bling ERP/v3; pin SHA-256 69d74168f5a59149d76c0b39f456fcc3fec5b53dfb5f61131a5f699f4b2198de |
+| Contrato | Pin OpenAPI já versionado acadd51a045644fd8f87577f3f89cfdfaef9449c8372d93b78173f35536486bb; fetch_order, set_status, verify_oauth_company, receive_order_event, sem operações novas |
+| Registry | Schema e validação fechada de identidade e tuplas de operação; reference_only histórico preservado; runtime genérico de fatos/mirror continua rejeitando execução nativa |
+| Instalação | BlingUniversalInstallationAuthority projeta instalação CONNECTED, empresa, revisão e escopo do repositório e binding existentes; nenhuma tabela ou credencial nova; status exige policy ativa |
+| Ingress | HMAC/empresa e resolução fiscal continuam existentes; novo gate de operação antes de persistir no inbox/outbox existente |
+| Worker | Composição multi-tenant verifica contrato/instalação antes do preflight OAuth e antes/depois de obter credencial para GET/PATCH; usa handlers e claim existentes; caminho single-company legado não migrado nesta fatia |
+| OAuth | Acesso/refresh de instalação ativa revalidam contrato/seleção, sem alterar state, AAD, lease, verificação da empresa ou persistência |
+| Testes | Novo contrato/pins negativos; jornadas SQLite e PostgreSQL de seleção, isolamento, HMAC/replay, revisão e pausa; regressão das suítes Bling existentes na CI |
+
+A projeção usa IDs externos do host account/unit já vinculados como aliases
+de escopo no binding universal. Não afirma que sejam IDs de filiais físicas
+ou contas independentes fornecidos pela API Bling. A seleção é condição
+necessária, não autorização suficiente para despacho; OAuth/HMAC/consentimento,
+política, sessão, revisões e fiscal path permanecem autoridades efetivas.
+
+## Capacidades e limites comprováveis
+
+Fonte interna: contracts/integrations/bling-v3.json v2, contrato OpenAPI
+verificado e pinado em 09/11/2026. Consulta pública ao portal oficial em
+12/12/2026 confirma REST/JSON e OAuth2: https://developer.bling.com.br/bling-api .
+A URL histórica do JSON OpenAPI não ficou acessível nesta sessão; não foi
+possível comparar o hash atual do provedor. Preservar o pin já versionado;
+não ampliar operações até validar drift e obter contrato aplicável.
+
+- API: GET pedido e empresa; PATCH situação configurada. HMAC eventos de pedido.
+- Fiscal: preparação e aprovação de snapshot/política, NF-e modelo 55 em
+  homologação interna, nunca emissão automática a partir de evento.
+- Resultado: consulta S2S e webhook de resultado existentes, status via outbox.
+- XML importado do provedor: false no contrato. Não declarar NFC-e, NFS-e,
+  importação XML, outros objetos, histórico 60 meses ou homologação real.
+- Projeções fiscais ERP-02 que exijam campos de negócio/identidade não
+  demonstrados no contrato continuam bloqueadas; não preencher por inferência.
+- Sem ativação de produção, URLs dinâmicas, novos protocolos, segredos ou chamadas reais.
+- Ingress nativo fiscal production é rejeitado, coerente com o contrato
+  homologation-only e com o bloqueio já existente no worker.
+
+## Gates e próximas ações
+
+- [x] Confirmar main, #680, CI #3991/gov #3395, nenhuma PR concorrente.
+- [x] Reconciliar AGENTS, cronogramas, ledgers, handoffs e Master.
+- [x] Implementar primeira fatia nativa na mesma linha de execução.
+- [x] Escrever provas de seleção, drift, isolamento, HMAC/replay e pins.
+- [ ] CI integral no HEAD exato e revisão das provas; corrigir pela causa.
+- [ ] Completar auditoria de todas as composições/rotas Bling (incluindo
+  OAuth inicial, recuperação, Portal e retorno S2S), comprovar regressão
+  integral de ciclo e cobertura das capacidades com fixtures versionadas.
+- [ ] T2 efetiva, autorização específica, merge, pós-merge e atualização Master.
+
+ERP-08 ainda não certificada. Não iniciar ERP-09, não alterar TaxRuleEngine,
+migrations, UI fiscal, OLIST-G01–G15, 51 internas/18 ERP/59 IDs, ERP-16 antes
+ERP-13, T23 após ERP-15, N2 SALES ou production
+`a489cfb090f52ac40ecaa0a8da47ed697c6db8ff`.
