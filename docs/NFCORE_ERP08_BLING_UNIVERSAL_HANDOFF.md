@@ -1,10 +1,30 @@
 # ERP-08 — Bling na arquitetura universal
 
-**CURRENT — IN_PROGRESS / FATIA NATIVA CANDIDATA.** Base certificada ERP-07:
+**CURRENT — IN_PROGRESS / CANDIDATA CUMULATIVA #681 EM VALIDAÇÃO.** Base certificada ERP-07:
 PR #680 MERGED em `989da84ba58ee7244609a9ddff971efea29d6660`;
 CI #3991 e governança #3395 SUCCESS, 8.618 testes PASS, zero falhas,
 1 skip Python preexistente. Proprietário autorizou ERP-08 após a certificação.
 Master 29/51 (56,86%), ERP 7/18. ERP-09 permanece bloqueada.
+
+## Reconciliação documental — 12/12/2026
+
+- Master corrente: `NFCore_Cronograma_Master_v4_1_ERP_Universal_2026-12-12_ERP08_EM_VALIDACAO.xlsx`.
+- SHA-256: `0b7158aa3ea7515f8e960f76b66b0a4965b71aa40d607c7a5d3234befbced89f`; 45.728 bytes; biblioteca
+  `libfile_74737cab6b64819186b95ed6b4f97225`.
+- A planilha identifica a candidata técnica `483d5db0d5eb867b3e7d7f31ee4579e1a1856bf9` e a
+  [CI #3995](https://github.com/faabio3131/nf-core-v001/actions/runs/48977801571);
+  não é evidência de aprovação do próximo commit documental.
+- Base anterior certificada preservada: `NFCore_Cronograma_Master_v4_1_ERP_Universal_2026-12-12_ERP07_CERTIFICADA.xlsx`,
+  SHA-256 `b09831666e7532f7d631a18eaf69f3ed10a8276d2102dd347b7b16f6f9855730`.
+- 7 abas, 277 fórmulas e caches preservados, zero violações de trava;
+  validação estrutural, sem inspeção visual no Excel. Quatro células de
+  metadados atualizadas; ERP-08 EM EXECUÇÃO e data de entrega vazia.
+- Evidências e limites: [auditoria documental #620](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7652223915).
+  Governança #3399 e completudes Draft #1846/#1847 SUCCESS na candidata
+  técnica; CI integral e T2 efetiva ainda não certificadas.
+- Este ajuste é somente documental. O HEAD subsequente exige seus próprios
+  checks, sem substituir evidência de execução por identidade de código.
+  Sem merge, deploy, alteração fiscal ou antecipação de ERP-09.
 
 ## Current → Target e mapa de impacto
 
