@@ -1,0 +1,53 @@
+{
+  "fixture_version": "nfcore.erp-sdk-fixtures/v1",
+  "description": "Synthetic connector onboarding and explicit protocol-version upgrade. Bling remains reference-only.",
+  "connector": {
+    "provider": "sdk-example",
+    "product": "SDK Example",
+    "versions": [
+      "1.0",
+      "2.0"
+    ],
+    "configuration_profile": "sdk.example",
+    "source_reference": "erp-facts-v1",
+    "source_sha256": "202fea77013302364d64e80763bdf5ddc094e3598329e5da90f8aeeaaa910f95",
+    "operations": [
+      {
+        "operation_id": "pull-purchases",
+        "capability": "facts.validation",
+        "protocol": "in_process",
+        "delivery_mode": "api",
+        "schema_ref": "nfcore.erp-facts/v1#ingress",
+        "record_kinds": [
+          "purchase"
+        ]
+      },
+      {
+        "operation_id": "purchase-event",
+        "capability": "facts.validation",
+        "protocol": "in_process",
+        "delivery_mode": "event",
+        "schema_ref": "nfcore.erp-facts/v1#ingress",
+        "record_kinds": [
+          "purchase"
+        ]
+      }
+    ]
+  },
+  "references": {
+    "wire_fixture": "wire-fixtures.json",
+    "mapping_fixture": "mapping-fixtures.json",
+    "record_kind": "purchase",
+    "expected_total_minor": 2500,
+    "expected_quantity": "1.250",
+    "bling": {
+      "contract": "contracts/integrations/bling-v3.json",
+      "manifest_index": 2,
+      "reference_mode": "reference_only",
+      "expected_source_sha256": "acadd51a045644fd8f87577f3f89cfdfaef9449c8372d93b78173f35536486bb",
+      "expected_order_id": "101",
+      "expected_sale_total_minor": 2700,
+      "provider_xml_import": false
+    }
+  }
+}
