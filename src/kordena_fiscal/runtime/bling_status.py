@@ -54,9 +54,11 @@ def build_bling_status_router(
                 raise HTTPException(404, "Bling order not found")
             view = views[0]
             try:
-                require_bling_installation_binding(
+                host = require_bling_installation_binding(
                     installations, FiscalApplicationService(database), authority.scope, view,
                 )
+                if host != authority.host_scope:
+                    raise FiscalValidationError("Bling query host binding mismatch")
             except FiscalValidationError:
                 raise HTTPException(404, "Bling order not found") from None
             selected_company = view.company_id

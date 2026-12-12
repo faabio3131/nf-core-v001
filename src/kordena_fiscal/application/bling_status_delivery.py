@@ -52,6 +52,10 @@ class BlingStatusPublisher:
             ).hexdigest()
             if fingerprint != row.get("order_fingerprint"):
                 raise ValueError("fiscal order data changed before writeback")
+            if self.validate_binding is not None:
+                self.validate_binding()
+            if self.orders.get(order_id) != row:
+                raise ValueError("Bling result revision changed before writeback")
             current_status = current["situacao"]["id"]
             if type(current_status) is not int:
                 raise ValueError("invalid current status")
@@ -63,6 +67,10 @@ class BlingStatusPublisher:
             original = self.orders.snapshot(order_id)["raw"]["situacao"]["id"]
             if type(original) is not int or current_status != original:
                 raise ValueError("business status changed outside this integration")
+            if self.validate_binding is not None:
+                self.validate_binding()
+            if self.orders.get(order_id) != row:
+                raise ValueError("Bling result revision changed before writeback")
             self.update(order_id, target)
             return FiscalDispatchResult(
                 FiscalDispatchStatus.SUCCEEDED,

@@ -32,6 +32,7 @@ from kordena_fiscal.lifecycle import FiscalDocumentState
 from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 
+from .bling_universal import require_bling_declared_operation
 from .canonical_fiscal_composition import build_runtime_fiscal_handler_factory
 from .config import RuntimeConfigurationError
 from .fiscal_runtime import CanonicalFiscalOperationPath
@@ -174,13 +175,17 @@ def build_bling_worker(
         value = token()
         digest = hashlib.sha256(value.encode()).hexdigest()
         if digest != validated_token_digest:
+            require_bling_declared_operation("verify_oauth_company")
             verify_company(value, orders.company_id)
             validated_token_digest = digest
         return value
 
     def validate_binding() -> None:
         current = build_bling_orders(database, environ)
-        if current.scope.identity_partition_key != scope.identity_partition_key:
+        if (
+            current.scope.identity_partition_key != scope.identity_partition_key
+            or current.company_id != orders.company_id
+        ):
             raise RuntimeConfigurationError("Bling installation binding changed")
 
     status_mapping: dict[str, int] | None = None
@@ -193,10 +198,17 @@ def build_bling_worker(
             raise RuntimeConfigurationError("Bling status mapping is invalid") from None
         status_mapping = {"authorized": authorized, "rejected": rejected}
 
+    def legacy_operation_guard(operation: str) -> None:
+        # Historical single-company composition has no durable installation ID.
+        # Validate the same native manifest; never manufacture an active grant.
+        validate_binding()
+        require_bling_declared_operation(operation)
+
     return build_scoped_bling_handlers(
         database, orders,
         token=scoped_token,
         validate_binding=validate_binding,
         status_mapping=status_mapping,
         vault=EncryptedA1Vault.from_environ(),
+        operation_guard=legacy_operation_guard,
     )

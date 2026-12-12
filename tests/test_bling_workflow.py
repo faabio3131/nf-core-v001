@@ -684,6 +684,41 @@ def test_writeback_does_not_overwrite_intervening_business_status(installation):
     assert orders.get(9001)["state"] == "authorized"
 
 
+def test_writeback_rejects_local_snapshot_drift_during_provider_get(installation):
+    from kordena_fiscal.application.bling_orders import PUBLISH_STATUS
+    from kordena_fiscal.application.bling_status_delivery import BlingStatusPublisher
+
+    db, application, orders = installation
+    raw = {**RAW, "situacao": {"id": 1}}
+    row = orders.stage(9001, raw, event_id="first", now=NOW)
+    prepare(application, orders.scope)
+    orders.approve_prepared(
+        9001, snapshot_sha256=row["snapshot_sha256"], document_id="doc-test",
+        actor_id="operator", now=NOW,
+    )
+    DurableFiscalOutboxWorker(
+        uow_factory=db,
+        handler=handler_for(application, orders, Transport()),
+        claim_selection=OutboxClaimSelection(orders.scope, frozenset({ISSUE_ORDER})),
+    ).run_once(now=NOW)
+
+    def fetch(order_id):
+        orders.stage(
+            order_id, {**raw, "total": "9.99"}, event_id="new-snapshot",
+            now=NOW + timedelta(seconds=1),
+        )
+        return raw
+
+    update = Mock()
+    publisher = BlingStatusPublisher(orders, {"authorized": 10}, fetch, update)
+    (job,) = DurableFiscalOutboxWorker(
+        uow_factory=db, handler=publisher,
+        claim_selection=OutboxClaimSelection(orders.scope, frozenset({PUBLISH_STATUS})),
+    ).run_once(now=NOW + timedelta(seconds=2))
+    assert job.status is FiscalOutboxStatus.DEAD_LETTER
+    update.assert_not_called()
+
+
 def test_concurrent_approval_creates_only_one_fiscal_job(installation):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier

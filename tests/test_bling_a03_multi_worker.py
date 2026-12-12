@@ -18,8 +18,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_bling_a02_oauth import FakeOAuthClient
 
+from kordena_fiscal.application.bling_operations import (
+    BlingOperationalError,
+    BlingOperationsService,
+)
 from kordena_fiscal.application.bling_orders import PROCESS_ORDER, BlingOrders
 from kordena_fiscal.application.service import FiscalApplicationService
+from kordena_fiscal.connectors.bling_oauth import BlingOAuthError
 from kordena_fiscal.contingency import (
     FiscalDispatchResult,
     FiscalDispatchStatus,
@@ -425,6 +430,17 @@ def test_native_oauth_setup_and_recovery_recheck_exact_binding(
         state = svc.begin(
             scope, pending.installation_id, actor_id="a", session_id="s",
         ).split("state=")[1]
+        # A state issued before a pause cannot be used to reconnect silently.
+        pending = store.transition(
+            scope, pending.installation_id, expected_revision=pending.revision,
+            state=BlingInstallationState.PAUSED,
+        )
+        with pytest.raises(BlingOAuthUnavailable):
+            svc.complete(scope, state=state, code="approved", actor_id="a", session_id="s")
+        assert client.exchange_calls == 0
+        state = svc.begin(
+            scope, pending.installation_id, actor_id="a", session_id="s",
+        ).split("state=")[1]
         exchange = client.exchange
 
         def drift(code):
@@ -453,6 +469,24 @@ def test_native_oauth_setup_and_recovery_recheck_exact_binding(
         svc.complete(scope, state=state, code="approved", actor_id="a", session_id="s")
         assert seen == [("access-one", pending.company_id)]
         assert svc.access_token(scope, pending.installation_id) == "access-one"
+        active = store.get_for_scope(scope, pending.installation_id)
+        assert active is not None
+
+        def fetch_with_drift(order_id, token):
+            store.configure_status_mapping(
+                scope, active.installation_id, expected_revision=active.revision,
+                authorized_status_id=501, rejected_status_id=502,
+            )
+            return {"id": order_id, "itens": [], "total": "1.00"}
+
+        operations = BlingOperationsService(
+            db, store, svc, fetch=fetch_with_drift, verify=lambda token, company: None,
+        )
+        with pytest.raises(BlingOperationalError, match="BLING_RECOVERY_REQUIRED"):
+            operations.reconcile(
+                scope, active.installation_id, 105, request_id="drift", actor_id="operator",
+            )
+        assert BlingOrders(db, scope, active.company_id).get(105) is None
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
@@ -511,3 +545,63 @@ def test_native_s2s_result_reuses_query_authority_and_rejects_ambiguity(tmp_path
                 environment=FiscalEnvironment.HOMOLOGATION,
             )
             assert client.get(url, headers=headers).status_code == 404
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+def test_native_oauth_stale_refresh_and_revoke_preserve_newer_authority(
+    tmp_path, backend, monkeypatch,
+):
+    with database_fixture(tmp_path, backend) as db:
+        store, views = setup_installations(db)
+        view, scope = views[0]
+        client = FakeOAuthClient()
+        svc = BlingOAuthService(
+            db, store, BlingTokenCipher(b"K" * 32), client,
+            lambda token, company: None,
+            required_scopes=frozenset({"pedidos_vendas"}),
+            webhook_secret="synthetic-erp08-revoke-secret",
+        )
+
+        def connect():
+            state = svc.begin(
+                scope, view.installation_id, actor_id="a", session_id="s",
+            ).split("state=")[1]
+            svc.complete(scope, state=state, code="approved", actor_id="a", session_id="s")
+
+        connect()
+        active = store.get_for_scope(scope, view.installation_id)
+        assert active is not None
+        with db.connection() as connection:
+            connection.execute(
+                "UPDATE fm_bling_credentials SET access_expires_at = ? WHERE installation_id = ?",
+                ((datetime.now(UTC) - timedelta(minutes=2)).isoformat(), view.installation_id),
+            )
+            connection.commit()
+
+        def stale_refresh(token):
+            store.transition(
+                scope, view.installation_id, expected_revision=active.revision,
+                state=BlingInstallationState.PAUSED,
+            )
+            raise BlingOAuthError(retryable=False, needs_reauth=True)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(client, "refresh", stale_refresh)
+            with pytest.raises(BlingOAuthUnavailable):
+                svc.access_token(scope, view.installation_id)
+        paused = store.get_for_scope(scope, view.installation_id)
+        assert paused is not None and paused.state is BlingInstallationState.PAUSED
+
+        def revoke_then_reconnect(token):
+            connect()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(client, "revoke", revoke_then_reconnect, raising=False)
+            with pytest.raises(PersistenceConflictError):
+                svc.revoke_local(scope, view.installation_id)
+        assert svc.access_token(scope, view.installation_id) == "access-one"
+        with db.connection() as connection:
+            row = connection.execute(
+                "SELECT token_revision FROM fm_bling_credentials WHERE installation_id = ?",
+                (view.installation_id,),
+            ).fetchone()
+        assert row is not None and int(row[0]) == 2

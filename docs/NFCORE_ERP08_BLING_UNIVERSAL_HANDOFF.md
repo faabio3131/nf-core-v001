@@ -97,6 +97,38 @@ Essa prova pertence à primeira fatia, não à candidata nova.
   caminhos Portal/revisão/retorno de status e legado, fixtures e evidências
   completas. Não alterar a política fiscal nem promover T2 nesta fatia.
 
+## Terceira fatia — fechamento de concorrência e compatibilidade
+
+- State OAuth de uso único mantém 64 caracteres hexadecimais e 208 bits
+  aleatórios, incluindo versão e revisão da instalação autenticadas pelo
+  digest existente. State anterior à mudança/pausa/reconexão não autoriza
+  troca de código; flows do formato anterior devem reiniciar (TTL de 5 min).
+  Nenhuma migration. Erro de refresh obsoleto não altera uma pausa mais
+  recente; CAS de refresh/revogação inclui revisão e escopo, sem apagar
+  credencial de reconexão concorrente. A revogação no provedor real ainda
+  depende de homologação do comportamento externo.
+- Modo legado continua exclusivo e sem instalação fictícia: ingress e
+  worker consultam as operações declaradas no mesmo manifesto pinado;
+  preservam binding explícito e HMAC/OAuth existentes. Retorno de status
+  revalida receipt e binding antes de PATCH. S2S multi exige também o
+  host scope autenticado exato, não apenas a partição fiscal resolvida.
+- Fixture sintética versionada de GET/PATCH/empresa/HMAC e operações
+  não declaradas: contracts/erp/v1/examples/bling-native-v3-fixtures.json.
+  Discovery B-02 preservado como compatibilidade histórica, não
+  certificação do OpenAPI externo; XML importado, NFC-e/NFS-e e demais
+  capacidades não demonstradas não são promovidas.
+- Novas provas escritas: state obsoleto antes de exchange, mudança
+  durante exchange, reauth obsoleta, revogação/reconexão concorrente,
+  recuperação com drift (SQLite/PG), retorno fiscal com snapshot
+  alterado (SQLite/PG), fixture/pin e HMAC. Portal reutiliza RBAC,
+  CSRF, revisão/prepare/approve e fila canônica; worker continua sendo
+  a única autorização para despacho externo. Revisão histórica não
+  implica instalação conectada ou autorização fiscal.
+- CI #3994 observada em execução no SHA da segunda fatia; nova CI
+  cumulativa obrigatória no HEAD final. Revisar evidências, verificar
+  testes E2E/legado/Portal, governança e T2 efetiva antes de declarar
+  candidata completa ou solicitar autorização de merge.
+
 ## Gates e próximas ações
 
 - [x] Confirmar main, #680, CI #3991/gov #3395, nenhuma PR concorrente.

@@ -11,6 +11,7 @@ from kordena_fiscal.connectors.bling_webhook import BlingWebhookError, verify_or
 from kordena_fiscal.domain import FiscalEnvironment, FiscalValidationError, HostNamespace, HostScope
 from kordena_fiscal.events.inbox import InboxConflictError
 
+from .bling_universal import require_bling_declared_operation
 from .config import RuntimeConfigurationError
 
 
@@ -55,6 +56,7 @@ def build_bling_ingress(
             raise HTTPException(400, "Bling notification rejected") from None
 
         try:
+            require_bling_declared_operation("receive_order_event")
             scope = await run_in_threadpool(
                 application.resolve_scope,
                 host_scope,
