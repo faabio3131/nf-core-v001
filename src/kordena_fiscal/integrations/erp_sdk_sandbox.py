@@ -15,7 +15,7 @@ from kordena_fiscal.domain import FiscalEnvironment
 from kordena_fiscal.integrations.erp_contract import MAX_ENVELOPE_BYTES
 from kordena_fiscal.integrations.erp_ingress import ErpPageRequest
 from kordena_fiscal.integrations.erp_pull import ErpPullTransport
-from kordena_fiscal.integrations.erp_registry import ResolvedErpConnector, ErpRegistryError
+from kordena_fiscal.integrations.erp_registry import ErpRegistryError, ResolvedErpConnector
 from kordena_fiscal.security.s2s import WebhookSecurity, WebhookSignature
 
 MAX_FIXTURE_PAGES = 100
