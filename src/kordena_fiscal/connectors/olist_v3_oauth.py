@@ -86,8 +86,10 @@ class OlistOAuthClient:
             response = connection.getresponse()
             if response.status != 200:
                 raise OlistOAuthError(
-                    retryable=response.status == 429 or response.status >= 500,
-                    needs_reauth=response.status in {400, 401, 403},
+                    # A failed token POST may already have consumed the code or
+                    # rotating refresh token; do not recommend a blind retry.
+                    retryable=False,
+                    needs_reauth=True,
                 )
             raw = response.read(_MAX_RESPONSE + 1)
         except (OSError, HTTPException):

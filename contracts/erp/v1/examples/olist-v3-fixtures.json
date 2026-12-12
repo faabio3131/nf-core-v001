@@ -51,7 +51,9 @@
     "valorFrete": "3.00",
     "valorDesconto": "1.00",
     "valorOutrasDespesas": "2.00",
-    "valorTotalPedido": "29.00"
+    "valorTotalPedido": "29.00",
+    "situacao": 3,
+    "origemPedido": 0
   },
   "page": {
     "itens": [

@@ -113,7 +113,10 @@ def _product(raw: bytes) -> tuple[int, dict[str, Any]]:
 
 def _partner(value: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     document = _document(value.get("cpfCnpj"))
-    kind = {"F": "cpf", "J": "cnpj"}.get(value.get("tipoPessoa"))
+    person_type = value.get("tipoPessoa")
+    if not isinstance(person_type, str):
+        raise OlistReviewRequired("Olist partner document type requires review")
+    kind = {"F": "cpf", "J": "cnpj"}.get(person_type)
     if kind is None or len(document) != (11 if kind == "cpf" else 14):
         raise OlistReviewRequired("Olist partner document type requires review")
     facts: dict[str, Any] = {
@@ -135,10 +138,17 @@ def _partner(value: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 def _sale(
     value: dict[str, Any], product_snapshots: Mapping[int, bytes],
 ) -> tuple[str, dict[str, Any], list[str]]:
+    status = value.get("situacao")
+    origin = value.get("origemPedido")
+    # Only explicitly approved, ordinary sales enter this restricted projection.
+    # This is commercial status, NEVER fiscal readiness or authorization.
+    if type(status) is not int or status != 3 or type(origin) is not int or origin != 0:
+        raise OlistReviewRequired("Olist order status or origin requires review")
     # Payment schedules, actual payments, marketplace splits and existing
     # fiscal references are not silently converted into empty facts.
     if any(value.get(name) not in (None, {}, [], 0, "") for name in (
         "pagamento", "pagamentosIntegrados", "intermediador", "notaFiscal", "idNotaFiscal",
+        "ecommerce",
     )):
         raise OlistReviewRequired("Olist payment/marketplace/fiscal reference requires review")
     customer = _mapping(value.get("cliente"), "customer")

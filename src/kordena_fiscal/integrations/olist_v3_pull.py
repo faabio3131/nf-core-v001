@@ -122,8 +122,12 @@ class OlistSandboxPageTransport:
         for identifier, detail in zip(page.ids, collected.details, strict=True):
             if positive_id(decode_olist_object(detail.raw).get("id")) != identifier:
                 raise OlistReviewRequired("Olist detail identity differs from page")
-            if detail.observed_at > now:
-                raise OlistReviewRequired("Olist observation is later than collection clock")
+            if (
+                now.tzinfo is None or now.utcoffset() is None
+                or detail.observed_at.tzinfo is None or detail.observed_at.utcoffset() is None
+                or detail.observed_at > now
+            ):
+                raise OlistReviewRequired("Olist observation or collection clock invalid")
             request_id = hashlib.sha256(canonical_erp_json([
                 "olist-page-delivery/v1", *binding.identity_material,
                 self._resolved.selection.configuration_reference,

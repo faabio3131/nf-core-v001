@@ -123,6 +123,8 @@ def test_sale_uses_enriched_product_and_reconciles_all_totals():
     {"valorOutrasDespesas": "0.001"}, {"data": "2026-11-01"},
     {"pagamento": {"parcelas": [{"valor": "29.00"}]}},
     {"idNotaFiscal": 123}, {"intermediador": {"id": 2}},
+    {"ecommerce": {"id": 2}}, {"situacao": None}, {"situacao": 2},
+    {"situacao": 1}, {"situacao": 10}, {"situacao": True}, {"origemPedido": 1},
 ])
 def test_sale_fails_closed_on_unproven_or_inconsistent_facts(changes):
     with pytest.raises(OlistReviewRequired):
@@ -424,3 +426,10 @@ def test_scoped_page_checkpoint_review_and_replay(olist_page_database):
     with db.unit_of_work() as uow:
         assert uow.inbox.get(first.checkpoint_id) is not None
         assert uow.inbox.get(second.checkpoint_id) is not None
+
+
+def test_partner_non_string_type_fails_closed():
+    for value in (None, [], {}, 1, True):
+        source = canonical_erp_json({**FIXTURES["partner"], "tipoPessoa": value})
+        with pytest.raises(OlistReviewRequired):
+            project("partner", source)

@@ -97,3 +97,13 @@ CI [#3999](https://github.com/faabio3131/nf-core-v001/actions/runs/49015871290):
 - Contato não vira cliente sem confirmação explícita da composição; pedido usa seu cliente declarado.
 - Provas escritas de rollback lógico, cursor ausente, drift, replay, isolamento por tenant/unidade/host/ambiente e worker review-only em SQLite e PostgreSQL. CI deve comprovar. Offset não comprova ordenação estável/incremental externa; mudanças de mesma cardinalidade seguem risco G07.
 - Ainda não existe autoridade Olist persistida de instalação/consentimento e escrita de tokens: o vault genérico atual resolve segredos, não concede persistência de refresh tokens. Não criar armazenamento paralelo nem habilitar OAuth vivo sem desenho/contrato seguro. A fonte desta fatia é sandbox; não confundir com composição de transporte live.
+
+## Terceira fatia — 12/12/2026 — correção e configuração governada
+
+CI [#4000](https://github.com/faabio3131/nf-core-v001/actions/runs/49016268247) FAILURE no Mypy, arquivo olist_v3.py:116 (Any | None em chave str); Ruff/segurança/plan/migrations PASS; Pytest não executado. Gov #3404 e Draft #1856 PASS. Correção: estreitar tipo do parceiro antes do lookup; regressão para valores nulos e não textuais.
+
+Revalidada documentação oficial de pedido, produto, contato, info e OAuth. Pedido: situacao 3 (aprovada) e origemPedido 0 (venda) são o recorte conservador interno, nunca autorização fiscal; outros estados e PDV seguem para revisão. Não ignorar ecommerce. O token POST ambíguo não recomenda retry cego. Clock de polling explicitamente timezone-aware. Fonte oficial: https://api-docs.erp.olist.com/api-reference/pedidos/obter-pedido e https://api-docs.erp.olist.com/documentacao/comecando/autenticacao.
+
+Autoridade interna OlistSandboxInstallationAuthority usa bindings canônicos, configuração comercial durável já existente, lock/CAS, escopo exato, manifesto, operações permitidas e auditoria. Alteração exige sessão válida, CSRF, integração.manage, administrador da plataforma e MFA recente. State OAuth aleatório de uso único (somente hash persistido), TTL 5 min, vínculo à sessão/ator/instalação/revisão e CAS. Testes parametrizados em SQLite/PostgreSQL de persistência, isolamento, pause/resume, revisão, state expirado e replay e RBAC/CSRF/MFA. Nenhum token, código, segredo ou autorização fiscal nos recibos. Não é autorização externa, verificação real de conta/filial ou callback live. Renovação persistente de token/lease e revogação no provedor permanecem pendentes; reutilizar vault correto, não duplicar armazenamento Bling.
+
+Sem migração, alteração do motor, mudança dos gates ou execução local comprovada. A nova CI é obrigatória. Master continua 30/51 e ERP 8/18. ERP-10 bloqueada.
