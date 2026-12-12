@@ -10,6 +10,7 @@ import os
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import google_crc32c
 import psycopg
@@ -216,13 +217,13 @@ def _client_certificate(now, *, client_auth=True, expired=False):
 
 
 class _World:
-    def __init__(self, database, method=ErpCredentialMethod.API_KEY):
+    def __init__(self, database, method=ErpCredentialMethod.API_KEY, *, tenant_id="erp04-tenant"):
         self.db = database
         self.now = datetime.now(UTC)
         self.host = HostScope(HostNamespace("synthetic-erp"), "external-tenant", "external-unit")
         account_binding = FiscalAccountBinding(
             "synthetic-binding", self.host,
-            FiscalAccountId("erp04-tenant"), FiscalUnitId("erp04-unit"),
+            FiscalAccountId(tenant_id), FiscalUnitId("erp04-unit"),
         )
         self.scope = account_binding.to_execution_scope(
             environment=FiscalEnvironment.HOMOLOGATION, correlation_id=CORRELATION,
@@ -655,7 +656,7 @@ def test_rotation_and_revocation_durable_postgres():
 
 def _sdk_credential_journey(database):
     """An SDK upgrade cannot inherit the prior version's vault or egress grant."""
-    world = _World(database)
+    world = _World(database, tenant_id=f"sdk-credentials-{uuid4().hex}")
     descriptor = world.runtime.resolve_facts(
         world.scope, world.binding.installation_id, OPERATION,
     ).descriptor
@@ -748,7 +749,9 @@ def _sdk_credential_journey(database):
         )
         assert isinstance(mapped, MappedErpFacts)
         assert mapped.envelope.payload()["source"]["product_version"] == "2.0"
-        restored = engine.reconstruct_source(world.scope, updated.installation_id, OPERATION, mapped)
+        restored = engine.reconstruct_source(
+            world.scope, updated.installation_id, OPERATION, mapped,
+        )
         assert restored == source
     with pytest.raises(SecretResolutionError):
         prepared.header()
@@ -766,10 +769,7 @@ def test_sdk_version_upgrade_credential_mapping_postgresql():
     dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
     if not dsn:
         pytest.skip("real PostgreSQL CI DSN is required")
-    # Existing disposable PostgreSQL CI fixture pattern; never use production.
-    with psycopg.connect(dsn, autocommit=True) as connection:
-        connection.execute("DROP SCHEMA public CASCADE")
-        connection.execute("CREATE SCHEMA public")
+    # Use a unique synthetic tenant; no schema reset for this new test.
     database = PostgresFiscalDatabase(dsn)
     database.initialize()
     try:
