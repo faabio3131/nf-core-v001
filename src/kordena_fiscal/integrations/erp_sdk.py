@@ -11,14 +11,18 @@ import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from kordena_fiscal.domain import FiscalEnvironment
 from kordena_fiscal.integrations.erp_contract import canonical_erp_json
+from kordena_fiscal.integrations.erp_mapping import MAPPING_VERSION, ErpMappingEngine
 from kordena_fiscal.integrations.erp_registry import (
     MANIFEST_VERSION,
     ErpConnectorDescriptor,
     ErpConnectorKey,
     ErpConnectorRegistry,
+    ErpConnectorRuntime,
     ErpOperationDescriptor,
     ErpRegistryError,
+    ResolvedErpConnector,
 )
 
 
@@ -135,3 +139,60 @@ def compare_connector_versions(
         if not old.record_kinds.issubset(new.record_kinds):
             reasons.append(f"RECORD_KIND_REMOVED:{old.operation_id}")
     return ConnectorCompatibility(not reasons, tuple(reasons))
+
+
+@dataclass(frozen=True, slots=True)
+class MappingCandidate:
+    """Canonical mapping profile and candidate digest, not an activation."""
+
+    profile: bytes
+    sha256: str
+
+
+def build_mapping_candidate(
+    runtime: ErpConnectorRuntime,
+    resolved: ResolvedErpConnector,
+    *,
+    mapping_id: str,
+    revision: int,
+    record_kind: str,
+    rules: Iterable[Mapping[str, object]],
+) -> MappingCandidate:
+    """Create the ERP-05 profile from a trusted, current registry resolution.
+
+    Compile through the existing mapping engine. Never infer fiscal fields or
+    change a profile's pin during execution. Governance must approve the
+    resulting exact bytes independently before the mapping is used.
+    """
+    selected = resolved.selection
+    binding = selected.binding
+    if (
+        binding.scope.environment is not FiscalEnvironment.HOMOLOGATION
+        or runtime.resolve_facts(
+            binding.scope, binding.installation_id, resolved.operation.operation_id,
+        ) != resolved
+        or record_kind not in resolved.operation.record_kinds
+    ):
+        raise ErpRegistryError("ERP SDK mapping requires a current declared sandbox operation")
+    profile = canonical_erp_json({
+        "mapping_version": MAPPING_VERSION,
+        "mapping_id": mapping_id,
+        "revision": revision,
+        "provider": binding.provider,
+        "product": binding.product,
+        "product_version": binding.product_version,
+        "manifest_sha256": resolved.descriptor.manifest_sha256,
+        "source_contract_sha256": resolved.descriptor.source_sha256,
+        "configuration_reference": selected.configuration_reference,
+        "configuration_revision": selected.configuration_revision,
+        "operation_id": resolved.operation.operation_id,
+        "record_kind": record_kind,
+        "rules": [dict(rule) for rule in rules],
+    })
+    digest = hashlib.sha256(profile).hexdigest()
+    ErpMappingEngine(runtime, mapping=profile, approved_sha256=digest)
+    if runtime.resolve_facts(
+        binding.scope, binding.installation_id, resolved.operation.operation_id,
+    ) != resolved:
+        raise ErpRegistryError("ERP SDK mapping selection changed during authoring")
+    return MappingCandidate(profile, digest)
