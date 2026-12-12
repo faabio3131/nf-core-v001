@@ -6,6 +6,7 @@ effect is enabled. The two persistence backends execute the same journey.
 
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
 import json
@@ -30,6 +31,7 @@ from kordena_fiscal.integrations.erp_contract import (
     validate_erp_ingress,
 )
 from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress, ErpPageRequest
+from kordena_fiscal.integrations.erp_mapping import ErpMappingEngine, MappedErpFacts
 from kordena_fiscal.integrations.erp_pull import ErpPullCoordinator
 from kordena_fiscal.integrations.erp_registry import (
     ErpConnectorKey,
@@ -41,9 +43,11 @@ from kordena_fiscal.integrations.erp_registry import (
 )
 from kordena_fiscal.integrations.erp_review_worker import build_erp_review_worker
 from kordena_fiscal.integrations.erp_sdk import (
+    build_mapping_candidate,
     build_sandbox_candidate,
     compare_connector_versions,
 )
+from kordena_fiscal.integrations.erp_sdk_sandbox import FixturePullTransport
 from kordena_fiscal.persistence import SqliteFiscalDatabase
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.runtime.erp_sandbox_ingress import build_erp_sandbox_ingress
@@ -62,6 +66,9 @@ WIRE = json.loads((EXAMPLES / "wire-fixtures.json").read_text(encoding="utf-8"))
 MANIFESTS = json.loads((EXAMPLES / "connector-manifests.json").read_text(encoding="utf-8"))
 BLING = json.loads((ROOT / "contracts/integrations/bling-v3.json").read_text(encoding="utf-8"))
 NOW = datetime(2026, 12, 1, 12, 5, tzinfo=UTC)
+MAPPING_CASE = json.loads((EXAMPLES / "mapping-fixtures.json").read_text(encoding="utf-8"))[
+    "cases"
+][0]
 
 
 def _sha(raw):
@@ -235,29 +242,40 @@ def _journey(db):
         limiter=FixedWindowRateLimiter(max_requests=30, window_seconds=60),
     )
 
-    class SimulatedPull:
-        calls = []
-
-        def transport(self, resolved):
-            return self if resolved.selection == authority.selected else None
-
-        def fetch(self, request):
-            self.calls.append(request)
-            raw = canonical_erp_json({
-                "scope": binding.scope_claims(), "source_identity": binding.source_claims(),
-                "operation_id": "pull-purchases", "stream": request.stream,
-                "sequence": request.sequence, "cursor": request.cursor, "next_cursor": None,
-                "records": [_wire(binding, "api", "sdk-pull-v1")],
-            })
-            return raw, authority.security.sign(raw, now=NOW)
-
-    transport = SimulatedPull()
+    operation = "pull-purchases"
+    resolved = runtime.resolve_facts(scope, binding.installation_id, operation)
+    mapping1 = build_mapping_candidate(
+        runtime, resolved, mapping_id="sdk-purchase", revision=1,
+        record_kind="purchase", rules=MAPPING_CASE["rules"],
+    )
+    engine1 = ErpMappingEngine(runtime, mapping=mapping1.profile, approved_sha256=mapping1.sha256)
+    source = canonical_erp_json(MAPPING_CASE["source"])
+    mapped = engine1.map(
+        scope, binding.installation_id, operation, source,
+        observed_at="2026-12-01T12:05:00Z",
+        delivery={"mode": "api", "request_id": "sdk-pull-v1"},
+    )
+    assert isinstance(mapped, MappedErpFacts)
+    assert engine1.reconstruct_source(scope, binding.installation_id, operation, mapped) == source
+    page = canonical_erp_json({
+        "scope": binding.scope_claims(), "source_identity": binding.source_claims(),
+        "operation_id": operation, "stream": "sdk-stream", "sequence": 0,
+        "cursor": None, "next_cursor": None, "records": [mapped.envelope.payload()],
+    })
+    request = ErpPageRequest("sdk-stream", 0, None)
+    transport = FixturePullTransport(
+        resolved, {request: page}, authority.security, lambda: NOW,
+        fail_once=frozenset({request}),
+    )
     coordinator = ErpPullCoordinator(runtime, ingress, transport)
-    args = (scope, binding.installation_id, "pull-purchases", "sdk-stream")
+    args = (scope, binding.installation_id, operation, "sdk-stream")
+    with pytest.raises(TimeoutError, match="simulated transport timeout"):
+        coordinator.pull_next(*args, 0, now=NOW)
     first = coordinator.pull_next(*args, 0, now=NOW)
     assert first is not None and len(first.records) == 1
+    assert not first.replay and not first.records[0].semantic_replay
     assert coordinator.pull_next(*args, 1, now=NOW) is None
-    assert transport.calls == [ErpPageRequest("sdk-stream", 0, None)]
+    assert transport.attempts(request) == 2
     receipt = first.records[0]
     # Upgrade requires a new approved manifest and configuration revision,
     # not a change to the fiscal core or business identity.
@@ -272,10 +290,40 @@ def _journey(db):
             scope, binding.installation_id, "purchase-event", old_wire,
             authority.security.sign(old_wire, now=NOW), now=NOW,
         )
+    with pytest.raises(ErpContractError):
+        build_mapping_candidate(
+            runtime, resolved, mapping_id="sdk-stale", revision=1,
+            record_kind="purchase", rules=MAPPING_CASE["rules"],
+        )
+    assert transport.transport(
+        runtime.resolve_facts(scope, upgraded.installation_id, operation),
+    ) is None
+    event_operation = "purchase-event"
+    resolved2 = runtime.resolve_facts(scope, upgraded.installation_id, event_operation)
+    mapping2 = build_mapping_candidate(
+        runtime, resolved2, mapping_id="sdk-purchase", revision=2,
+        record_kind="purchase", rules=MAPPING_CASE["rules"],
+    )
+    assert mapping2.sha256 != mapping1.sha256
+    engine2 = ErpMappingEngine(runtime, mapping=mapping2.profile, approved_sha256=mapping2.sha256)
+
+    class Mappings:
+        def mapping(self, current):
+            return engine2 if current == resolved2 else None
+
     app = FastAPI()
-    app.include_router(build_erp_sandbox_ingress(ingress, authority, lambda: NOW, enabled=True))
-    url = "/internal/erp-sync/v1/installations/sdk-install/operations/purchase-event/events"
-    raw = canonical_erp_json(_wire(upgraded, "event", "sdk-event-v2"))
+    app.include_router(build_erp_sandbox_ingress(
+        ingress, authority, lambda: NOW, enabled=True, mappings=Mappings(),
+    ))
+    prefix = "/internal/erp-sync/v1/installations/sdk-install/operations/purchase-event/"
+    url = prefix + "mapped-events"
+    packet = {
+        "scope": upgraded.scope_claims(), "source_identity": upgraded.source_claims(),
+        "operation_id": event_operation, "source_b64": base64.b64encode(source).decode("ascii"),
+        "observed_at": "2026-12-01T12:05:00Z",
+        "delivery": {"mode": "event", "event_id": "sdk-event-v2"}, "causation_id": None,
+    }
+    raw = canonical_erp_json(packet)
     headers = {"X-NFCore-ERP-Signature": authority.security.sign(raw, now=NOW).header_value}
     client = TestClient(app)
     assert client.post(url, content=raw, headers=headers).status_code == 202
@@ -284,6 +332,23 @@ def _journey(db):
     assert replay.json()["semantic_entry_id"] == receipt.semantic_entry_id
     assert replay.json()["outbox_entry_id"] == receipt.outbox_entry_id
     assert replay.json()["delivery_replay"] is True
+    with db.unit_of_work() as uow:
+        delivered = uow.inbox.get(replay.json()["delivery_entry_id"])
+        assert delivered is not None
+        provenance = json.loads(delivered.payload)["mapping_evidence"]
+        assert provenance["mapping_sha256"] == mapping2.sha256
+        assert provenance["source_sha256"] == _sha(source)
+    assert client.post(url, content=raw + b" ", headers=headers).status_code == 401
+    bad_source = copy.deepcopy(MAPPING_CASE["source"])
+    del bad_source["purchase"]["partner"]
+    bad_packet = canonical_erp_json({
+        **packet, "source_b64": base64.b64encode(canonical_erp_json(bad_source)).decode("ascii"),
+        "delivery": {"mode": "event", "event_id": "sdk-invalid-source"},
+    })
+    bad_headers = {
+        "X-NFCore-ERP-Signature": authority.security.sign(bad_packet, now=NOW).header_value,
+    }
+    assert client.post(url, content=bad_packet, headers=bad_headers).status_code == 422
     changed = _wire(upgraded, "event", "sdk-conflict")
     changed["record"]["facts"]["partner_external_id"] = "another-supplier"
     changed["facts_sha256"] = erp_facts_digest(changed["record"])
