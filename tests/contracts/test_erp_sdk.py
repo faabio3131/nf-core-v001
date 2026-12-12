@@ -119,7 +119,8 @@ def test_compatibility_is_explicit_and_conservative():
     assert compare_connector_versions(old, new).compatible
     assert not compare_connector_versions(old, old).compatible
     assert not compare_connector_versions(old, replace(new, source_sha256="0" * 64)).compatible
-    assert not compare_connector_versions(old, replace(new, configuration_profile="other")).compatible
+    changed_profile = replace(new, configuration_profile="other")
+    assert not compare_connector_versions(old, changed_profile).compatible
     assert not compare_connector_versions(old, replace(new, engine="reference_only")).compatible
     removed = replace(new, operations=new.operations[:1])
     result = compare_connector_versions(old, removed)
