@@ -1,15 +1,21 @@
 """A-03 acceptance: exact partition claims, per-unit policy and fail-closed worker."""
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import os
 import sqlite3
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from kordena_fiscal.application.bling_orders import PROCESS_ORDER
 from kordena_fiscal.application.service import FiscalApplicationService
@@ -31,11 +37,19 @@ from kordena_fiscal.domain import (
     HostScope,
 )
 from kordena_fiscal.integrations.bling_contracts import BlingInstallationState
+from kordena_fiscal.integrations.erp_registry import ErpConnectorRuntime, ErpRegistryError
 from kordena_fiscal.persistence.bling_installations import BlingInstallationRepository
 from kordena_fiscal.persistence.ports import PersistenceConflictError
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.persistence.sqlite import SqliteFiscalDatabase
 from kordena_fiscal.runtime.bling_multi_worker import BlingMultiTenantWorkerComposition
+from kordena_fiscal.runtime.bling_multitenant_ingress import build_multitenant_bling_ingress
+from kordena_fiscal.runtime.bling_universal import (
+    BLING_KEY,
+    BlingUniversalInstallationAuthority,
+    bling_native_registry,
+    require_bling_operation,
+)
 from kordena_fiscal.runtime.config import RuntimeConfigurationError
 from kordena_fiscal.runtime.worker_composition import build_production_worker_runtime
 
@@ -273,3 +287,78 @@ def test_worker_registry_cursor_and_pause(tmp_path: Path) -> None:
         active, _ = store.list_connected_for_worker()
         assert len(active) == 3
         assert all(v.installation_id != view.installation_id for v in active)
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+def test_universal_native_bling_resolves_existing_authority_and_hmac(tmp_path, backend):
+    with database_fixture(tmp_path, backend) as db:
+        store, views = setup_installations(db)
+        view, scope = views[0]
+        app_service = FiscalApplicationService(db)
+        registry = bling_native_registry()
+        descriptor = registry.require(BLING_KEY)
+        assert descriptor.engine == "native_bling_v3"
+        operations = ("receive_order_event", "fetch_order", "verify_oauth_company", "set_status")
+        for operation in operations:
+            result = require_bling_operation(store, app_service, scope, view, operation)
+            assert result.descriptor == descriptor
+            assert result.selection.binding.installation_id == view.installation_id
+            assert result.selection.binding.external_company_id == view.company_id
+            assert result.selection.configuration_revision == view.revision
+        authority = BlingUniversalInstallationAuthority(store, app_service, view)
+        runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
+        with pytest.raises(ErpRegistryError):
+            runtime.resolve_facts(scope, view.installation_id, "fetch_order")
+        with pytest.raises(ErpRegistryError):
+            runtime.resolve_mirror(scope, view.installation_id, "set_status")
+        for other_scope in (
+            views[2][1],
+            views[1][1],
+            replace(scope, host_namespace="other"),
+            replace(scope, environment=FiscalEnvironment.PRODUCTION),
+        ):
+            with pytest.raises(ErpRegistryError):
+                require_bling_operation(store, app_service, other_scope, view, "fetch_order")
+        with pytest.raises(ErpRegistryError):
+            require_bling_operation(store, app_service, scope, view, "import_xml")
+
+        key = b"synthetic-universal-bling-key-only"
+
+        class Secret:
+            def webhook_secret(self, installation_id):
+                assert installation_id == view.installation_id
+                return key
+
+        body = json.dumps({
+            "eventId": "universal-event-1", "companyId": view.company_id,
+            "data": {"id": 101}, "event": "order.created",
+            "date": datetime.now(UTC).isoformat(), "version": "v1",
+        }).encode()
+        signature = "sha256=" + hmac.new(key, body, hashlib.sha256).hexdigest()
+        app = FastAPI()
+        app.include_router(build_multitenant_bling_ingress(app_service, store, Secret()))
+        url = f"/webhooks/bling/installations/{view.installation_id}"
+        headers = {"X-Bling-Signature-256": signature}
+        with TestClient(app) as client:
+            assert client.post(url, content=body, headers=headers).status_code == 202
+            assert client.post(url, content=body, headers=headers).status_code == 202
+            assert client.post(url, content=body + b" ", headers=headers).status_code == 400
+        with db() as uow:
+            entries = uow.outbox.list_for_scope(scope)
+            assert len(entries) == 1
+            assert entries[0].operation == PROCESS_ORDER
+        updated = store.configure_status_mapping(
+            scope, view.installation_id, expected_revision=view.revision,
+            authorized_status_id=700, rejected_status_id=701,
+        )
+        with pytest.raises(ErpRegistryError):
+            require_bling_operation(store, app_service, scope, view, "fetch_order")
+        assert require_bling_operation(
+            store, app_service, scope, updated, "set_status",
+        ).selection.configuration_revision == updated.revision
+        store.transition(
+            scope, updated.installation_id, expected_revision=updated.revision,
+            state=BlingInstallationState.PAUSED,
+        )
+        with pytest.raises(ErpRegistryError):
+            require_bling_operation(store, app_service, scope, updated, "fetch_order")
