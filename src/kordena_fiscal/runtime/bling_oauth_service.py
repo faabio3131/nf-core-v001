@@ -17,12 +17,13 @@ from typing import Protocol
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.connectors.bling_oauth import (
     BlingOAuthClient,
     BlingOAuthError,
     BlingTokenSet,
 )
-from kordena_fiscal.domain import ExecutionScope
+from kordena_fiscal.domain import ExecutionScope, FiscalValidationError
 from kordena_fiscal.integrations.bling_contracts import (
     BlingInstallationState,
     BlingInstallationView,
@@ -32,6 +33,8 @@ from kordena_fiscal.persistence.bling_installations import (
     Database,
 )
 from kordena_fiscal.persistence.ports import PersistenceConflictError
+
+from .bling_universal import require_bling_operation
 
 
 class BlingOAuthUnavailable(RuntimeError):
@@ -275,10 +278,22 @@ class BlingOAuthService:
         except PersistenceConflictError:
             pass
 
+    def _require_active_contract(
+        self, scope: ExecutionScope, current: BlingInstallationView,
+    ) -> None:
+        try:
+            require_bling_operation(
+                self.installations, FiscalApplicationService(self.database),
+                scope, current, "verify_oauth_company",
+            )
+        except FiscalValidationError:
+            raise BlingOAuthUnavailable("Bling installation contract unavailable") from None
+
     def access_token(self, scope: ExecutionScope, installation_id: str) -> str:
         current = self._scope(scope, installation_id)
         if current.state is not BlingInstallationState.CONNECTED:
             raise BlingOAuthUnavailable("Bling installation requires authorization")
+        self._require_active_contract(scope, current)
         with self.database.connection() as connection:
             row = connection.execute(
                 "SELECT access_ciphertext, refresh_ciphertext, access_expires_at, "
@@ -292,7 +307,9 @@ class BlingOAuthService:
         now = datetime.now(UTC)
         expiry = datetime.fromisoformat(str(row[2]))
         if expiry > now + timedelta(seconds=120):
-            return self.cipher.open(installation_id, "access", str(row[0]))
+            value = self.cipher.open(installation_id, "access", str(row[0]))
+            self._require_active_contract(scope, current)
+            return value
         refresh_expiry = datetime.fromisoformat(str(row[3]))
         if refresh_expiry <= now:
             self._mark_reauth(scope, installation_id)
@@ -317,12 +334,15 @@ class BlingOAuthService:
             connection.commit()
         try:
             token = self.cipher.open(installation_id, "refresh", str(row[1]))
+            self._require_active_contract(scope, current)
             fresh = self.client.refresh(token)
             self._validate_tokens(fresh)
             self.verifier(fresh.access_token, current.company_id)
+            self._require_active_contract(scope, current)
             self._replace_credentials(
                 installation_id, fresh, expected_revision=int(str(row[4])), lease_owner=owner,
             )
+            self._require_active_contract(scope, current)
             return fresh.access_token
         except BlingOAuthError as exc:
             if exc.needs_reauth:
