@@ -347,3 +347,24 @@ def test_status_retry_requires_proven_dead_letter_and_keeps_idempotency(
         request_id="approved-retry", actor_id="operator",
     )
     assert repeated.operation_id == retry.operation_id
+
+def test_recovery_rejects_revision_change_during_provider_fetch(tmp_path: Path) -> None:
+    db, store, view, scope, service, _seen, _fetched, _pauses = setup(tmp_path)
+    current = store.get_for_scope(scope, view.installation_id)
+    assert current is not None
+
+    def fetch_with_drift(order_id: int, token: str):
+        store.configure_status_mapping(
+            scope, view.installation_id, expected_revision=current.revision,
+            authorized_status_id=501, rejected_status_id=502,
+        )
+        return {"id": order_id, "itens": [], "total": "1.00"}
+
+    with patch.object(service, "_fetch", side_effect=fetch_with_drift):
+        with pytest.raises(BlingOperationalError, match="BLING_RECOVERY_REQUIRED"):
+            service.reconcile(
+                scope, view.installation_id, 105, request_id="drift", actor_id="operator",
+            )
+    assert BlingOrders(db, scope, "expected-company").get(105) is None
+    with db() as uow:
+        assert sum(uow.outbox.counts_by_status().values()) == 0

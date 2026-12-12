@@ -26,6 +26,11 @@ from kordena_fiscal.integrations.erp_registry import (
     ErpInstallationSelection,
     ErpRegistryError,
 )
+from kordena_fiscal.runtime.bling_universal import (
+    BLING_MANIFEST_SHA256,
+    BLING_OPENAPI_SHA256,
+    bling_native_registry,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "contracts" / "erp" / "v1"
@@ -375,3 +380,45 @@ def test_configuration_projection_cannot_smuggle_paths_or_types(change) -> None:
     manifest = _manifest()
     with pytest.raises(ErpRegistryError):
         replace(_selection(manifest, _wire(manifest), "purchase-read"), **change)
+
+
+def test_native_bling_manifest_matches_versioned_contract_and_pins():
+    manifest_path = (
+        ROOT / "src" / "kordena_fiscal" / "integrations" / "erp_contracts" / "bling-native-v3.json"
+    )
+    raw = manifest_path.read_bytes()
+    assert _sha(raw) == BLING_MANIFEST_SHA256
+    descriptor = bling_native_registry().require(ErpConnectorKey("bling", "Bling ERP", "v3"))
+    assert descriptor.source_sha256 == BLING_OPENAPI_SHA256 == _pins()["bling-v3-openapi"]
+    contract = json.loads(
+        (ROOT / "contracts" / "integrations" / "bling-v3.json").read_text(encoding="utf-8"),
+    )
+    assert {op.operation_id for op in descriptor.operations} == {
+        *contract["operations"], "receive_order_event",
+    }
+    assert contract["result"]["provider_xml_import"] is False
+    assert contract["fiscal_handoff"]["automatic_order_to_signed_document"] is False
+    with pytest.raises(ErpRegistryError):
+        ErpConnectorRegistry(
+            [(raw + b" ", BLING_MANIFEST_SHA256)], approved_source_contracts=_pins(),
+        )
+
+
+@pytest.mark.parametrize("change", ["provider", "version", "protocol", "capability", "operation"])
+def test_native_bling_manifest_cannot_expand_or_swap_operations(change):
+    path = (
+        ROOT / "src" / "kordena_fiscal" / "integrations" / "erp_contracts" / "bling-native-v3.json"
+    )
+    manifest = json.loads(path.read_bytes())
+    if change == "provider":
+        manifest["provider"] = "unknown"
+    elif change == "version":
+        manifest["product_version"] = "v4"
+    elif change == "protocol":
+        manifest["operations"][0]["protocol"] = "https_webhook"
+    elif change == "capability":
+        manifest["operations"][0]["capability"] = "provider.set_status"
+    else:
+        manifest["operations"][0]["operation_id"] = "import_xml"
+    with pytest.raises(ErpRegistryError):
+        _registry(manifest)

@@ -41,6 +41,10 @@ from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkF
 class BlingOAuthAccess(Protocol):
     def access_token(self, scope: ExecutionScope, installation_id: str) -> str: ...
 
+    def require_operation(
+        self, scope: ExecutionScope, current: BlingInstallationView, operation: str,
+    ) -> None: ...
+
 
 class BlingOperationalError(RuntimeError):
     """No provider payload, credential, account number or raw tax facts in errors."""
@@ -337,9 +341,19 @@ class BlingOperationsService:
             correlation_id=request_id,
         )
 
+    def _require_revision(
+        self, scope: ExecutionScope, view: BlingInstallationView, operation: str,
+    ) -> None:
+        if self._bound(scope, view.installation_id, active=True) != view:
+            raise BlingOperationalError("BLING_RECOVERY_REQUIRED")
+        self.oauth.require_operation(scope, view, operation)
+
     def _provider_token(self, scope: ExecutionScope, view: BlingInstallationView) -> str:
+        self._require_revision(scope, view, "verify_oauth_company")
         token = self.oauth.access_token(scope, view.installation_id)
+        self._require_revision(scope, view, "verify_oauth_company")
         self._verify(token, view.company_id)
+        self._require_revision(scope, view, "verify_oauth_company")
         return token
 
     def reconcile(
@@ -361,9 +375,10 @@ class BlingOperationsService:
             )
             return self._result(installation_id, order_id, request_id, operation, result)
         token = self._provider_token(scope, view)
+        self._require_revision(scope, view, "fetch_order")
         raw = self._fetch(order_id, token)
-        # Re-read installation to reject revocation while the network call was pending.
-        self._bound(scope, installation_id, active=True)
+        # Recheck the exact authorized revision, not merely a connected state.
+        self._require_revision(scope, view, "fetch_order")
         if type(raw.get("id")) is not int or raw["id"] != order_id:
             raise BlingOperationalError("BLING_RECOVERY_REQUIRED")
         row = orders.stage(
@@ -446,7 +461,9 @@ class BlingOperationsService:
         if not 1 <= page <= 100_000:
             raise BlingOperationalError("BLING_INVALID_CURSOR")
         token = self._provider_token(scope, view)
+        # Historical B-02 discovery is not an added universal manifest operation.
         rows = self._search(page, limit, token)
+        self._require_revision(scope, view, "verify_oauth_company")
         items: list[dict[str, object]] = []
         orders = BlingOrders(self.factory, scope, view.company_id)
         for row in rows:
@@ -473,6 +490,7 @@ class BlingOperationsService:
         # Rate limit is account-wide, not instance-wide; propagate 429 without
         # looping or pretending that a partial scan was fully reconciled.
         rows = self._search(page, limit, token)
+        self._require_revision(scope, view, "verify_oauth_company")
         recovered = 0
         already_recorded = 0
         for row in rows:
@@ -483,10 +501,11 @@ class BlingOperationsService:
                 already_recorded += 1
                 continue
             self._pause(0.36)
+            self._require_revision(scope, view, "fetch_order")
             raw = self._fetch(order_id, token)
             if type(raw.get("id")) is not int or raw["id"] != order_id:
                 raise BlingOperationalError("BLING_RECOVERY_REQUIRED")
-            self._bound(scope, installation_id, active=True)
+            self._require_revision(scope, view, "fetch_order")
             event_key = hashlib.sha256(
                 f"{installation_id}:backfill:{order_id}:{request_id}".encode()
             ).hexdigest()

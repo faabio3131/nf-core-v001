@@ -927,6 +927,9 @@ def create_runtime_app(
             BlingOperationsService(runtime.database, installations, oauth),
             preparer=BlingSalePreparer(os.environ),
         ))
+        app.include_router(build_bling_status_router(
+            runtime.database, None, composition.bridge_security, installations=installations,
+        ))
     else:
         bling_router = build_bling_ingress(
             composition.fiscal_application if composition is not None else None,

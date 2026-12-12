@@ -35,7 +35,8 @@
     "engine": {
       "enum": [
         "canonical_facts_sandbox",
-        "reference_only"
+        "reference_only",
+        "native_bling_v3"
       ]
     },
     "source_contract": {
@@ -255,6 +256,74 @@
                 },
                 "record_kinds": {
                   "maxItems": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "engine": {
+            "const": "native_bling_v3"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "provider": {
+            "const": "bling"
+          },
+          "product": {
+            "const": "Bling ERP"
+          },
+          "product_version": {
+            "const": "v3"
+          },
+          "source_contract": {
+            "properties": {
+              "reference": {
+                "const": "bling-v3-openapi"
+              }
+            }
+          },
+          "configuration_profile": {
+            "const": "bling.native-v3"
+          },
+          "operations": {
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "properties": {
+                "operation_id": {
+                  "enum": [
+                    "fetch_order",
+                    "set_status",
+                    "verify_oauth_company",
+                    "receive_order_event"
+                  ]
+                },
+                "capability": {
+                  "enum": [
+                    "provider.fetch_order",
+                    "provider.set_status",
+                    "provider.verify_oauth_company",
+                    "provider.receive_order_event"
+                  ]
+                },
+                "protocol": {
+                  "enum": [
+                    "https_json",
+                    "https_webhook"
+                  ]
+                },
+                "delivery_mode": {
+                  "enum": [
+                    "api",
+                    "event"
+                  ]
                 }
               }
             }
