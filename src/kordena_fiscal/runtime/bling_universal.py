@@ -66,7 +66,10 @@ class BlingUniversalInstallationAuthority:
             return None
         expected = self._expected
         current = self._installations.get_for_scope(scope, expected.installation_id)
-        if current != expected or current.state is not BlingInstallationState.CONNECTED:
+        if (
+            current is None or current != expected
+            or current.state is not BlingInstallationState.CONNECTED
+        ):
             return None
         host = self._installations.host_binding(current.installation_id)
         if host is None or self._application.resolve_scope(
