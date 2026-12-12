@@ -71,6 +71,7 @@ def build_scoped_bling_handlers(
     validate_binding: Callable[[], None],
     status_mapping: Mapping[str, int] | None = None,
     vault: EncryptedA1Vault | None = None,
+    operation_guard: Callable[[str], None] | None = None,
 ) -> ScopedWorkerHandlerComposition:
     """Shared handler composition for legacy and multi-installation modes.
 
@@ -97,9 +98,17 @@ def build_scoped_bling_handlers(
             raise RuntimeConfigurationError("Bling requires a prepared NF-e")
         vault.resolve(scope=scope, issuer_cnpj=request.access_key.value[6:20])
 
+    def provider_token(operation: str) -> str:
+        if operation_guard is not None:
+            operation_guard(operation)
+        value = token()
+        if operation_guard is not None:
+            operation_guard(operation)
+        return value
+
     handler = BlingProcessingHandler(
         orders=orders,
-        fetch=lambda order_id: fetch_sales_order(order_id, token()),
+        fetch=lambda order_id: fetch_sales_order(order_id, provider_token("fetch_order")),
         fiscal_path=CanonicalFiscalOperationPath(application, handlers=handlers),
         before_issue=before_issue,
         validate_binding=validate_binding,
@@ -117,9 +126,9 @@ def build_scoped_bling_handlers(
         registered[PUBLISH_STATUS] = BlingStatusPublisher(
             orders,
             {"authorized": authorized, "rejected": rejected},
-            fetch=lambda order_id: fetch_sales_order(order_id, token()),
+            fetch=lambda order_id: fetch_sales_order(order_id, provider_token("fetch_order")),
             update=lambda order_id, status: update_sales_order_status(
-                order_id, status, token()
+                order_id, status, provider_token("set_status")
             ),
             validate_binding=validate_binding,
         )
