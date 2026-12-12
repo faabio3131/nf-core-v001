@@ -11,6 +11,8 @@ import copy
 import hashlib
 import json
 import os
+import subprocess
+import sys
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,6 +49,7 @@ from kordena_fiscal.integrations.erp_sdk import (
     build_sandbox_candidate,
     compare_connector_versions,
 )
+from kordena_fiscal.integrations.erp_sdk_cli import generate_candidate
 from kordena_fiscal.integrations.erp_sdk_sandbox import FixturePullTransport
 from kordena_fiscal.persistence import SqliteFiscalDatabase
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
@@ -390,3 +393,51 @@ def test_new_erp_and_version_upgrade_postgresql():
         _journey(db)
     finally:
         db.close()
+
+
+def test_executable_template_cli_emits_candidate_not_approval():
+    template = EXAMPLES / "sdk-certification-fixtures.json"
+    contract = CONTRACT / "schemas/erp-facts.schema.json"
+    pin = _pins()["erp-facts-v1"]
+    generated = generate_candidate(
+        template.read_bytes(), contract.read_bytes(),
+        approved_source_sha256=pin, version="1.0", revision="1.0.0",
+    )
+    assert generated == _candidate("1.0")
+    args = [
+        sys.executable, "-m", "kordena_fiscal.integrations.erp_sdk_cli",
+        "--template", str(template), "--source-contract", str(contract),
+        "--approved-source-sha256", pin, "--version", "1.0",
+    ]
+    result = subprocess.run(args, capture_output=True, check=False, timeout=30)
+    assert result.returncode == 0
+    assert result.stdout == generated.manifest
+    assert generated.sha256.encode() in result.stderr
+    assert b"approval=NOT_GRANTED" in result.stderr
+    result = subprocess.run(
+        args[:-1] + ["unlisted"], capture_output=True, check=False, timeout=30,
+    )
+    assert result.returncode == 2 and result.stdout == b""
+
+
+@pytest.mark.parametrize("change", ["source", "pin", "duplicate", "operation", "version"])
+def test_template_rejects_unreviewed_contract_and_malformed_declarations(change):
+    contract = (CONTRACT / "schemas/erp-facts.schema.json").read_bytes()
+    value = copy.deepcopy(FIXTURE)
+    pin = _pins()["erp-facts-v1"]
+    version = "1.0"
+    if change == "source":
+        contract += b" "
+    elif change == "pin":
+        value["connector"]["source_sha256"] = "0" * 64
+    elif change == "operation":
+        value["connector"]["operations"][0]["protocol"] = "https_json"
+    elif change == "version":
+        version = "unlisted"
+    raw = canonical_erp_json(value)
+    if change == "duplicate":
+        raw = b'{"fixture_version":"duplicate",' + raw[1:]
+    with pytest.raises(ErpRegistryError):
+        generate_candidate(
+            raw, contract, approved_source_sha256=pin, version=version, revision="1.0.0",
+        )
