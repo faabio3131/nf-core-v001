@@ -69,6 +69,34 @@ ADR, política de segurança ou motor fiscal. Nova CI obrigatória; prova local
 limitada às três asserções isoladas do detector AST, sem suíte integral local.
 O Master conserva 29/51 e 7/18; nenhum critério certificado nesta correção.
 
+## Segunda fatia — 12/12/2026
+
+CI #3993, governança #3397 e completude Draft #1844 SUCCESS no SHA
+`3e52a20866dc786ae81e7b9dd9858c4a76c0b815`, 8.463 Python PASS/1 skip,
+128 Playwright, Mypy 529; evidências de correção no [checkpoint](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7651959381).
+Essa prova pertence à primeira fatia, não à candidata nova.
+
+- Bootstrap OAuth: manifesto pinado e binding exato antes do início e do
+  callback; revalidação antes/depois de verificar empresa, sem tornar uma
+  instalação inativa apta ao runtime. State/session, CAS, AES-GCM preservados.
+- Recuperação: mesmos handlers/portas e operações declaradas para GET
+  individual; revisão exata antes/depois de I/O, sem emissão automática.
+  B-02 histórico possui busca paginada documentada, mas não no manifesto
+  nativo pinado. Preservar compatibilidade existente; não declará-la como
+  operação universal validada. EXTERNAL_CONTRACT_GAP: revalidar artefato
+  oficial e evidência de versão para listagem /pedidos/vendas, responsável
+  integração Bling; teste de contrato positivo/negativo antes de promover.
+- Resultado S2S: reutilizar a URL e fiscal.query existentes no modo
+  multi-instalação, com binding exato e nenhuma inferência quando existem
+  múltiplas instalações/históricos na partição. Nenhuma consulta de
+  credencial ou efeito fiscal; compatibilidade single-company preservada.
+- Testes escritos: bootstrap/reconexão e drift durante OAuth em SQLite/PG,
+  resultado S2S autenticado e isolamento/ambiguidade SQLite/PG, recuperação
+  rejeitada após mudança de revisão (SQLite). Não alegar execução local.
+- Pendências: revisar concorrência restante do ciclo OAuth/revogação,
+  caminhos Portal/revisão/retorno de status e legado, fixtures e evidências
+  completas. Não alterar a política fiscal nem promover T2 nesta fatia.
+
 ## Gates e próximas ações
 
 - [x] Confirmar main, #680, CI #3991/gov #3395, nenhuma PR concorrente.

@@ -8,7 +8,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
@@ -16,8 +16,9 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from test_bling_a02_oauth import FakeOAuthClient
 
-from kordena_fiscal.application.bling_orders import PROCESS_ORDER
+from kordena_fiscal.application.bling_orders import PROCESS_ORDER, BlingOrders
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.contingency import (
     FiscalDispatchResult,
@@ -44,6 +45,12 @@ from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.persistence.sqlite import SqliteFiscalDatabase
 from kordena_fiscal.runtime.bling_multi_worker import BlingMultiTenantWorkerComposition
 from kordena_fiscal.runtime.bling_multitenant_ingress import build_multitenant_bling_ingress
+from kordena_fiscal.runtime.bling_oauth_service import (
+    BlingOAuthService,
+    BlingOAuthUnavailable,
+    BlingTokenCipher,
+)
+from kordena_fiscal.runtime.bling_status import build_bling_status_router
 from kordena_fiscal.runtime.bling_universal import (
     BLING_KEY,
     BlingUniversalInstallationAuthority,
@@ -51,7 +58,20 @@ from kordena_fiscal.runtime.bling_universal import (
     require_bling_operation,
 )
 from kordena_fiscal.runtime.config import RuntimeConfigurationError
+from kordena_fiscal.runtime.fiscal_runtime import (
+    CanonicalBridgeSecurityBoundary,
+    CanonicalFiscalOperationPath,
+)
 from kordena_fiscal.runtime.worker_composition import build_production_worker_runtime
+from kordena_fiscal.security.s2s import (
+    CallerIdentity,
+    FiscalCapability,
+    HostScopeGrant,
+    InMemorySecurityAuditSink,
+    S2SAuthorizer,
+    WorkloadAuthenticator,
+    WorkloadCredentialRecord,
+)
 
 
 @contextmanager
@@ -377,3 +397,117 @@ def test_universal_native_bling_resolves_existing_authority_and_hmac(
         )
         with pytest.raises(ErpRegistryError):
             require_bling_operation(store, app_service, scope, updated, "fetch_order")
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+def test_native_oauth_setup_and_recovery_recheck_exact_binding(
+    tmp_path, backend, monkeypatch,
+):
+    with database_fixture(tmp_path, backend) as db:
+        store, views = setup_installations(db)
+        view, scope = views[0]
+        pending = store.transition(
+            scope, view.installation_id, expected_revision=view.revision,
+            state=BlingInstallationState.NOT_CONFIGURED,
+        )
+        client = FakeOAuthClient()
+        seen = []
+        svc = BlingOAuthService(
+            db, store, BlingTokenCipher(b"K" * 32), client,
+            lambda token, company: seen.append((token, company)),
+            required_scopes=frozenset({"pedidos_vendas"}),
+            webhook_secret="synthetic-erp08-oauth-secret",
+        )
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "host_binding", lambda installation_id: None)
+            with pytest.raises(BlingOAuthUnavailable):
+                svc.begin(scope, pending.installation_id, actor_id="a", session_id="s")
+        assert client.exchange_calls == 0
+        state = svc.begin(
+            scope, pending.installation_id, actor_id="a", session_id="s",
+        ).split("state=")[1]
+        exchange = client.exchange
+
+        def drift(code):
+            tokens = exchange(code)
+            store.transition(
+                scope, pending.installation_id, expected_revision=pending.revision,
+                state=BlingInstallationState.PAUSED,
+            )
+            return tokens
+
+        with monkeypatch.context() as patch:
+            patch.setattr(client, "exchange", drift)
+            with pytest.raises(BlingOAuthUnavailable):
+                svc.complete(scope, state=state, code="approved", actor_id="a", session_id="s")
+        assert seen == []
+        with db.connection() as connection:
+            assert connection.execute(
+                "SELECT token_revision FROM fm_bling_credentials WHERE installation_id = ?",
+                (pending.installation_id,),
+            ).fetchone() is None
+        with pytest.raises(BlingOAuthUnavailable):
+            svc.complete(scope, state=state, code="approved", actor_id="a", session_id="s")
+        state = svc.begin(
+            scope, pending.installation_id, actor_id="a", session_id="s",
+        ).split("state=")[1]
+        svc.complete(scope, state=state, code="approved", actor_id="a", session_id="s")
+        assert seen == [("access-one", pending.company_id)]
+        assert svc.access_token(scope, pending.installation_id) == "access-one"
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+def test_native_s2s_result_reuses_query_authority_and_rejects_ambiguity(tmp_path, backend):
+    with database_fixture(tmp_path, backend) as db:
+        store, views = setup_installations(db)
+        view, scope = views[0]
+        other, other_scope = views[2]
+        now = datetime.now(UTC)
+        for record, partition in ((view, scope), (other, other_scope)):
+            BlingOrders(db, partition, record.company_id).stage(
+                9001, {"id": 9001, "contato": {"nome": record.company_id}, "itens": []},
+                event_id="s2s-result", now=now,
+            )
+        caller = CallerIdentity(
+            caller_id="synthetic", host_namespace=HostNamespace("bling"),
+            capabilities=frozenset({FiscalCapability.QUERY}),
+            environments=frozenset({FiscalEnvironment.HOMOLOGATION}),
+            scope_grants=(HostScopeGrant(tenant_id="a", unit_id="1"),),
+        )
+        credential = WorkloadCredentialRecord.from_secret(
+            credential_id="synthetic", caller=caller, secret="s" * 40,
+            valid_from=now - timedelta(days=1), expires_at=now + timedelta(days=1),
+        )
+        security = CanonicalBridgeSecurityBoundary(
+            authenticator=WorkloadAuthenticator((credential,)),
+            authorizer=S2SAuthorizer(
+                bindings=CanonicalFiscalOperationPath(FiscalApplicationService(db)),
+                audit_sink=InMemorySecurityAuditSink(),
+            ),
+        )
+        app = FastAPI()
+        app.include_router(build_bling_status_router(db, None, security, installations=store))
+        headers = {
+            "Authorization": "Bearer " + "s" * 40,
+            "X-FM-Workload-Credential-Id": "synthetic",
+            "X-FM-Host-Namespace": "bling",
+            "X-FM-Tenant-Id": "a",
+            "X-FM-Unit-Id": "1",
+            "X-FM-Environment": "homologation",
+            "X-Correlation-Id": "result",
+        }
+        url = "/v1/integrations/bling/orders/9001"
+        with TestClient(app) as client:
+            response = client.get(url, headers=headers)
+            assert response.status_code == 200
+            assert response.json()["snapshot_sha256"] == BlingOrders(
+                db, scope, view.company_id,
+            ).get(9001)["snapshot_sha256"]
+            assert view.company_id not in response.text
+            assert other.company_id not in response.text
+            assert client.get(url, headers={**headers, "X-FM-Tenant-Id": "b"}).status_code == 403
+            store.create(
+                host_scope=HostScope(HostNamespace("bling"), "a", "1"),
+                company_id="ambiguous-history",
+                environment=FiscalEnvironment.HOMOLOGATION,
+            )
+            assert client.get(url, headers=headers).status_code == 404

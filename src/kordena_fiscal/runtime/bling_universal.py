@@ -11,7 +11,12 @@ from functools import lru_cache
 from importlib.resources import files
 
 from kordena_fiscal.application.service import FiscalApplicationService
-from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
+from kordena_fiscal.domain import (
+    ExecutionScope,
+    FiscalEnvironment,
+    FiscalValidationError,
+    HostScope,
+)
 from kordena_fiscal.integrations.bling_contracts import (
     BlingInstallationState,
     BlingInstallationView,
@@ -45,6 +50,53 @@ def bling_native_registry() -> ErpConnectorRegistry:
     )
 
 
+def require_bling_declared_operation(operation: str) -> None:
+    """Validate the pinned native contract without claiming an active grant."""
+    descriptor = bling_native_registry().require(BLING_KEY)
+    if descriptor.engine != "native_bling_v3":
+        raise ErpRegistryError("Native Bling adapter is not declared")
+    descriptor.require_operation(operation)
+
+
+def require_bling_installation_binding(
+    installations: BlingInstallationRepository,
+    application: FiscalApplicationService,
+    scope: ExecutionScope,
+    expected: BlingInstallationView,
+) -> HostScope:
+    """Resolve the existing binding, including inactive onboarding/history."""
+    if scope.environment is not FiscalEnvironment.HOMOLOGATION:
+        raise ErpRegistryError("Bling fiscal environment is not supported")
+    host = installations.host_binding(expected.installation_id)
+    if host is None or scope.host_namespace != host.namespace.value:
+        raise ErpRegistryError("Bling installation binding unavailable")
+    try:
+        current = installations.get_for_scope(scope, expected.installation_id)
+        resolved = application.resolve_scope(
+            host, environment=scope.environment, correlation_id=scope.correlation_id,
+        )
+    except FiscalValidationError:
+        raise ErpRegistryError("Bling installation binding unavailable") from None
+    if current != expected or resolved != scope:
+        raise ErpRegistryError("Bling installation binding changed")
+    if installations.host_binding(expected.installation_id) != host:
+        raise ErpRegistryError("Bling installation binding changed")
+    if installations.get_for_scope(scope, expected.installation_id) != expected:
+        raise ErpRegistryError("Bling installation revision changed")
+    return host
+
+
+def require_bling_oauth_setup(
+    installations: BlingInstallationRepository,
+    application: FiscalApplicationService,
+    scope: ExecutionScope,
+    expected: BlingInstallationView,
+) -> None:
+    """Authorization-code bootstrap is not an active runtime selection."""
+    require_bling_declared_operation("verify_oauth_company")
+    require_bling_installation_binding(installations, application, scope, expected)
+
+
 class BlingUniversalInstallationAuthority:
     """Read-only projection of the existing exact installation and host binding."""
 
@@ -59,23 +111,14 @@ class BlingUniversalInstallationAuthority:
         self._expected = expected
 
     def resolve_active(self, scope: ExecutionScope) -> ErpInstallationSelection | None:
-        if scope.environment is not FiscalEnvironment.HOMOLOGATION:
+        current = self._expected
+        if current.state is not BlingInstallationState.CONNECTED:
             return None
-        expected = self._expected
-        # Derive the namespace from the canonical installation, not a new
-        # product-name branch. Reject foreign scopes before the scoped read.
-        host = self._installations.host_binding(expected.installation_id)
-        if host is None or scope.host_namespace != host.namespace.value:
-            return None
-        current = self._installations.get_for_scope(scope, expected.installation_id)
-        if (
-            current is None or current != expected
-            or current.state is not BlingInstallationState.CONNECTED
-        ):
-            return None
-        if self._application.resolve_scope(
-            host, environment=scope.environment, correlation_id=scope.correlation_id,
-        ) != scope:
+        try:
+            host = require_bling_installation_binding(
+                self._installations, self._application, scope, current,
+            )
+        except FiscalValidationError:
             return None
         status = self._installations.status_mapping_for_scope(scope, current.installation_id)
         operations = {"fetch_order", "verify_oauth_company", "receive_order_event"}

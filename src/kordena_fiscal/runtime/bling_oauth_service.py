@@ -34,7 +34,7 @@ from kordena_fiscal.persistence.bling_installations import (
 )
 from kordena_fiscal.persistence.ports import PersistenceConflictError
 
-from .bling_universal import require_bling_operation
+from .bling_universal import require_bling_oauth_setup, require_bling_operation
 
 
 class BlingOAuthUnavailable(RuntimeError):
@@ -131,7 +131,8 @@ class BlingOAuthService:
         self, scope: ExecutionScope, installation_id: str, *,
         actor_id: str, session_id: str,
     ) -> str:
-        self._scope(scope, installation_id)
+        current = self._scope(scope, installation_id)
+        self._require_setup_contract(scope, current)
         if not actor_id or not session_id:
             raise BlingOAuthUnavailable("Bling session required")
         state = secrets.token_hex(32)
@@ -176,10 +177,13 @@ class BlingOAuthService:
             state, actor_id=actor_id, session_id=session_id,
         )
         current = self._scope(scope, installation_id)
+        self._require_setup_contract(scope, current)
         try:
             tokens = self.client.exchange(code)
             self._validate_tokens(tokens)
+            self._require_setup_contract(scope, current)
             self.verifier(tokens.access_token, current.company_id)
+            self._require_setup_contract(scope, current)
         except Exception:
             raise BlingOAuthUnavailable("Bling OAuth connection unavailable") from None
         # Token and installation state are one canonical transaction, preventing
@@ -278,16 +282,31 @@ class BlingOAuthService:
         except PersistenceConflictError:
             pass
 
-    def _require_active_contract(
+    def _require_setup_contract(
         self, scope: ExecutionScope, current: BlingInstallationView,
+    ) -> None:
+        try:
+            require_bling_oauth_setup(
+                self.installations, FiscalApplicationService(self.database), scope, current,
+            )
+        except FiscalValidationError:
+            raise BlingOAuthUnavailable("Bling installation contract unavailable") from None
+
+    def require_operation(
+        self, scope: ExecutionScope, current: BlingInstallationView, operation: str,
     ) -> None:
         try:
             require_bling_operation(
                 self.installations, FiscalApplicationService(self.database),
-                scope, current, "verify_oauth_company",
+                scope, current, operation,
             )
         except FiscalValidationError:
             raise BlingOAuthUnavailable("Bling installation contract unavailable") from None
+
+    def _require_active_contract(
+        self, scope: ExecutionScope, current: BlingInstallationView,
+    ) -> None:
+        self.require_operation(scope, current, "verify_oauth_company")
 
     def access_token(self, scope: ExecutionScope, installation_id: str) -> str:
         current = self._scope(scope, installation_id)
