@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import pytest
 
+from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
 from kordena_fiscal.domain import (
     FiscalAccountBinding,
@@ -19,10 +20,16 @@ from kordena_fiscal.domain import (
     HostNamespace,
     HostScope,
 )
-from kordena_fiscal.integrations.erp_contract import ErpInstallationBinding
+from kordena_fiscal.integrations.erp_contract import ErpInstallationBinding, canonical_erp_json
+from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress
 from kordena_fiscal.integrations.erp_registry import ErpConnectorRuntime, ErpRegistryError
+from kordena_fiscal.integrations.erp_review_worker import build_erp_review_worker
 from kordena_fiscal.integrations.olist_installation import OlistSandboxInstallationAuthority
-from kordena_fiscal.integrations.olist_v3 import OlistReviewRequired, olist_sandbox_registry
+from kordena_fiscal.integrations.olist_v3 import (
+    OlistReviewRequired,
+    OlistSandboxIngress,
+    olist_sandbox_registry,
+)
 from kordena_fiscal.persistence import SqliteFiscalDatabase
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.security.human_identity import (
@@ -34,6 +41,11 @@ from kordena_fiscal.security.human_identity import (
     ScryptPasswordHasher,
 )
 from kordena_fiscal.security.human_mfa import HumanMfaService, InMemoryHumanMfaStore
+from kordena_fiscal.security.s2s import (
+    FixedWindowRateLimiter,
+    InMemoryWebhookKeyRing,
+    WebhookSecurity,
+)
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
@@ -203,3 +215,49 @@ def test_installation_denies_missing_csrf_and_step_up(db):
     with pytest.raises(OlistReviewRequired):
         world.change(0, credentials=world.credentials(no_mfa))
     assert world.authority().resolve_active(world.scope) is None
+
+
+def test_persisted_authority_composes_with_same_transaction_ingress_and_worker(db):
+    world = World(db)
+    selected = world.change(0, operations=frozenset({"read-product"}))
+    authority = world.authority()
+    runtime = ErpConnectorRuntime(
+        olist_sandbox_registry(), authority, sandbox_enabled=True,
+    )
+    security = WebhookSecurity(
+        key_resolver=InMemoryWebhookKeyRing(
+            active_key_id="test-key", keys={"test-key": b"o" * 32},
+        ), signing_key_id="test-key",
+    )
+
+    class SecurityAuthority:
+        def verification_security(self, resolved):
+            return security if resolved.selection == selected else None
+
+    def adapter():
+        return OlistSandboxIngress(runtime, ErpDurableIngress(
+            runtime, db, SecurityAuthority(),
+            limiter=FixedWindowRateLimiter(max_requests=20, window_seconds=60),
+        ), security)
+
+    raw = canonical_erp_json({
+        "id": 71, "sku": "SKU-71", "descricao": "Synthetic product", "unidade": "UN",
+    })
+    kwargs = {
+        "captured_at": world.now, "observed_at": world.now,
+        "competence": world.now.strftime("%Y-%m"), "request_id": "read-1",
+    }
+    args = (world.scope, "installation-1", "product", raw)
+    first = adapter().receive(*args, **kwargs)
+    replay = adapter().receive(*args, **kwargs)
+    assert replay.semantic_replay and replay.delivery_replay
+    assert replay.outbox_entry_id == first.outbox_entry_id
+    worker = build_erp_review_worker(db, world.authority(), world.scope, lambda: world.now)
+    result = worker.run_once(now=world.now)
+    assert len(result) == 1
+    assert result[0].entry_id == first.outbox_entry_id
+    assert result[0].status is FiscalOutboxStatus.SUCCEEDED
+    assert worker.run_once(now=world.now) == ()
+    world.change(1, active=False)
+    with pytest.raises(ErpRegistryError):
+        adapter().receive(*args, **kwargs)

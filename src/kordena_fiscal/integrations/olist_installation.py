@@ -52,7 +52,7 @@ def _text(data: Mapping[str, object], key: str) -> str:
 
 
 def _key(scope: ExecutionScope) -> str:
-    return "erp-olist-installation:" + _digest(list(scope.identity_material))
+    return "erp-olist-installation-" + _digest(list(scope.identity_material))
 
 
 class OlistSandboxInstallationAuthority:
@@ -163,12 +163,22 @@ class OlistSandboxInstallationAuthority:
         row = uow.commercial.configuration_receipt(scope, _key(scope))
         return None if row is None else self._selection(scope, row, host_id)
 
+    def resolve_active_in_transaction(
+        self, scope: ExecutionScope, uow: FiscalUnitOfWork,
+    ) -> ErpInstallationSelection | None:
+        self._now(scope)
+        host_id = self._canonical(uow, scope)
+        if uow.commercial.configuration_receipt(scope, _key(scope)) is None:
+            return None
+        # Serialize revision/consent changes with the same local fiscal transaction.
+        uow.lock_configuration_command(scope, _key(scope))
+        selected = self._read(uow, scope, host_id)
+        return selected if selected is not None and selected.active else None
+
     def resolve_active(self, scope: ExecutionScope) -> ErpInstallationSelection | None:
         try:
-            self._now(scope)
             with self._factory() as uow:
-                selected = self._read(uow, scope, self._canonical(uow, scope))
-                return selected if selected is not None and selected.active else None
+                return self.resolve_active_in_transaction(scope, uow)
         except Exception:
             # A corrupt/missing/revoked binding is never a positive grant.
             return None
@@ -201,9 +211,13 @@ class OlistSandboxInstallationAuthority:
             raise OlistReviewRequired("Olist installation change invalid")
         key = _key(scope)
         with self._factory() as uow:
-            uow.lock_configuration_command(scope, key)
             host_id = self._canonical(uow, scope)
             previous = uow.commercial.configuration_receipt(scope, key)
+            if previous is not None:
+                uow.lock_configuration_command(scope, key)
+                previous = uow.commercial.configuration_receipt(scope, key)
+            # Initial creation reserves the unique command before completing it.
+            # Never lock a historical row before it exists.
             current = None if previous is None else self._selection(scope, previous, host_id)
             if (0 if current is None else current.configuration_revision) != expected_revision:
                 raise OlistReviewRequired("Olist configuration revision changed")

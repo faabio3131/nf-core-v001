@@ -232,13 +232,14 @@ class ErpDurableIngress:
 
     def _resolve(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        *, uow: FiscalUnitOfWork | None = None,
     ) -> ResolvedErpConnector:
         if (
             not isinstance(scope, ExecutionScope)
             or scope.environment is not FiscalEnvironment.HOMOLOGATION
         ):
             raise ErpIngressError("ERP ingress requires internal homologation scope")
-        return self._runtime.resolve_facts(scope, installation_id, operation_id)
+        return self._runtime.resolve_facts(scope, installation_id, operation_id, uow=uow)
 
     def _authenticate(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
@@ -264,8 +265,9 @@ class ErpDurableIngress:
     def _assert_current(
         self, resolved: ResolvedErpConnector, scope: ExecutionScope,
         installation_id: str, operation_id: str,
+        *, uow: FiscalUnitOfWork | None = None,
     ) -> None:
-        if self._resolve(scope, installation_id, operation_id) != resolved:
+        if self._resolve(scope, installation_id, operation_id, uow=uow) != resolved:
             raise ErpIngressError("ERP installation changed during ingress")
 
     def _verify_history(
@@ -384,7 +386,7 @@ class ErpDurableIngress:
         self._assert_current(resolved, scope, installation_id, operation_id)
         with self._uow_factory() as uow:
             receipt = self._persist(uow, scope, resolved, validated, raw, now)
-            self._assert_current(resolved, scope, installation_id, operation_id)
+            self._assert_current(resolved, scope, installation_id, operation_id, uow=uow)
             uow.commit()
         return receipt
 
@@ -448,7 +450,7 @@ class ErpDurableIngress:
                     }),
                     occurred_at=_EPOCH, received_at=now, idempotency_key=key,
                 )
-                self._assert_current(resolved, scope, installation_id, operation_id)
+                self._assert_current(resolved, scope, installation_id, operation_id, uow=uow)
                 uow.commit()
             return mapped
         engine.reconstruct_source(scope, installation_id, operation_id, mapped)
@@ -465,7 +467,7 @@ class ErpDurableIngress:
                 "binding_sha256": provenance.binding_sha256,
                 "facts_sha256": provenance.facts_sha256,
             })
-            self._assert_current(resolved, scope, installation_id, operation_id)
+            self._assert_current(resolved, scope, installation_id, operation_id, uow=uow)
             uow.commit()
         return receipt
 
@@ -559,7 +561,7 @@ class ErpDurableIngress:
                 self._persist(uow, scope, resolved, validated, wire, now)
                 for validated, wire in validated_records
             )
-            self._assert_current(resolved, scope, installation_id, operation_id)
+            self._assert_current(resolved, scope, installation_id, operation_id, uow=uow)
             uow.commit()
         return ErpPageReceipt(
             sequence, next_cursor, checkpoint.replay, receipts, checkpoint.entry.entry_id,
@@ -592,7 +594,7 @@ class ErpDurableIngress:
             if entry is None or entry.scope.identity_partition_key != scope.identity_partition_key:
                 raise ErpIngressError("ERP pull predecessor is unavailable")
             cursor = json.loads(entry.payload)["next_cursor"]
-            self._assert_current(resolved, scope, installation_id, operation_id)
+            self._assert_current(resolved, scope, installation_id, operation_id, uow=uow)
         if cursor is None:
             return None
         if not isinstance(cursor, str) or not _cursor(cursor):
