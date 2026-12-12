@@ -146,7 +146,8 @@ def test_reference_bling_contract_is_pinned_but_not_executable():
     claims = sale["source"]
     scope = ExecutionScope(
         tenant_id=sale["scope"]["tenant_id"], unit_id=sale["scope"]["unit_id"],
-        host_namespace=sale["scope"]["host_namespace"], environment=FiscalEnvironment.HOMOLOGATION,
+        host_namespace=sale["scope"]["host_namespace"],
+        environment=FiscalEnvironment.HOMOLOGATION,
         correlation_id=sale["correlation_id"],
     )
     binding = ErpInstallationBinding(
