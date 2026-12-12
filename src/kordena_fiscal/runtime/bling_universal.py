@@ -59,20 +59,21 @@ class BlingUniversalInstallationAuthority:
         self._expected = expected
 
     def resolve_active(self, scope: ExecutionScope) -> ErpInstallationSelection | None:
-        if (
-            scope.host_namespace != "bling"
-            or scope.environment is not FiscalEnvironment.HOMOLOGATION
-        ):
+        if scope.environment is not FiscalEnvironment.HOMOLOGATION:
             return None
         expected = self._expected
+        # Derive the namespace from the canonical installation, not a new
+        # product-name branch. Reject foreign scopes before the scoped read.
+        host = self._installations.host_binding(expected.installation_id)
+        if host is None or scope.host_namespace != host.namespace.value:
+            return None
         current = self._installations.get_for_scope(scope, expected.installation_id)
         if (
             current is None or current != expected
             or current.state is not BlingInstallationState.CONNECTED
         ):
             return None
-        host = self._installations.host_binding(current.installation_id)
-        if host is None or self._application.resolve_scope(
+        if self._application.resolve_scope(
             host, environment=scope.environment, correlation_id=scope.correlation_id,
         ) != scope:
             return None

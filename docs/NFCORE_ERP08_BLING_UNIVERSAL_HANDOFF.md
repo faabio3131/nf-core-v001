@@ -54,6 +54,21 @@ não ampliar operações até validar drift e obter contrato aplicável.
 - Ingress nativo fiscal production é rejeitado, coerente com o contrato
   homologation-only e com o bloqueio já existente no worker.
 
+## Incidente de CI e correção — 12/12/2026
+
+[CI #3992](https://github.com/faabio3131/nf-core-v001/actions/runs/48927582939) no SHA
+`057c1b1a7f800ebf1b912ca22a72222bac052e0d`: FAILURE, 8.462 Python PASS,
+1 FAIL, 1 skip preexistente; Ruff, Mypy e governança PASS. Causa comprovada:
+`test_namespace_comparisons_in_engine` detectou uma comparação literal de
+namespace adicionada em `runtime/bling_universal.py` (ADR-UIR-001 0 → 1).
+O adaptador passa a derivar o namespace do binding de instalação canônico,
+recusar scope incompatível antes da consulta escopada e conservar a resolução
+fiscal integral, revisão, estado e revalidação final. Provas adicionais de
+binding ausente/divergente na jornada SQLite/PostgreSQL. Não alterar baseline,
+ADR, política de segurança ou motor fiscal. Nova CI obrigatória; prova local
+limitada às três asserções isoladas do detector AST, sem suíte integral local.
+O Master conserva 29/51 e 7/18; nenhum critério certificado nesta correção.
+
 ## Gates e próximas ações
 
 - [x] Confirmar main, #680, CI #3991/gov #3395, nenhuma PR concorrente.

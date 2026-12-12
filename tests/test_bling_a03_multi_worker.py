@@ -290,7 +290,9 @@ def test_worker_registry_cursor_and_pause(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
-def test_universal_native_bling_resolves_existing_authority_and_hmac(tmp_path, backend):
+def test_universal_native_bling_resolves_existing_authority_and_hmac(
+    tmp_path, backend, monkeypatch,
+):
     with database_fixture(tmp_path, backend) as db:
         store, views = setup_installations(db)
         view, scope = views[0]
@@ -319,6 +321,19 @@ def test_universal_native_bling_resolves_existing_authority_and_hmac(tmp_path, b
         ):
             with pytest.raises(ErpRegistryError):
                 require_bling_operation(store, app_service, other_scope, view, "fetch_order")
+        # Binding authority is mandatory, even when the installation row and
+        # supplied fiscal scope are otherwise valid.
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "host_binding", lambda installation_id: None)
+            with pytest.raises(ErpRegistryError):
+                require_bling_operation(store, app_service, scope, view, "fetch_order")
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                store, "host_binding",
+                lambda installation_id: HostScope(HostNamespace("bling"), "a", "2"),
+            )
+            with pytest.raises(ErpRegistryError):
+                require_bling_operation(store, app_service, scope, view, "fetch_order")
         with pytest.raises(ErpRegistryError):
             require_bling_operation(store, app_service, scope, view, "import_xml")
 
