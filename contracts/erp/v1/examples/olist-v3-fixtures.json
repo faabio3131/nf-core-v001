@@ -1,0 +1,76 @@
+{
+  "description": "Synthetic fixtures for reviewed documentation subset; not captured provider traffic.",
+  "company": {
+    "razaoSocial": "Synthetic company",
+    "cpfCnpj": "11222333000181"
+  },
+  "partner": {
+    "id": 21,
+    "nome": "Synthetic buyer",
+    "tipoPessoa": "F",
+    "cpfCnpj": "52998224725",
+    "endereco": {
+      "pais": "BR",
+      "uf": "SP",
+      "municipio": "Sao Paulo"
+    }
+  },
+  "product": {
+    "id": 71,
+    "sku": "SKU-71",
+    "descricao": "Synthetic product",
+    "unidade": "UN",
+    "ncm": "12345678"
+  },
+  "order": {
+    "id": 91,
+    "data": "2026-12-12",
+    "cliente": {
+      "id": 21,
+      "nome": "Synthetic buyer",
+      "tipoPessoa": "F",
+      "cpfCnpj": "52998224725",
+      "endereco": {
+        "pais": "BR",
+        "uf": "SP",
+        "municipio": "Sao Paulo"
+      }
+    },
+    "itens": [
+      {
+        "produto": {
+          "id": 71,
+          "sku": "SKU-71",
+          "descricao": "Synthetic product"
+        },
+        "quantidade": 2,
+        "valorUnitario": "12.50"
+      }
+    ],
+    "valorTotalProdutos": "25.00",
+    "valorFrete": "3.00",
+    "valorDesconto": "1.00",
+    "valorOutrasDespesas": "2.00",
+    "valorTotalPedido": "29.00"
+  },
+  "page": {
+    "itens": [
+      {
+        "id": 91
+      }
+    ],
+    "paginacao": {
+      "limit": 1,
+      "offset": 0,
+      "total": 2
+    }
+  },
+  "unavailable": [
+    "receive_order_event",
+    "write_xml",
+    "issue",
+    "cancel",
+    "nfse",
+    "rtc"
+  ]
+}

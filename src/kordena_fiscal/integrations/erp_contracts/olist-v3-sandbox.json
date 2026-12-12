@@ -1,0 +1,56 @@
+{
+  "manifest_version": "nfcore.erp-connector/v1",
+  "revision": "1.0.0",
+  "configuration_schema": "nfcore.erp-installation-selection/v1",
+  "provider": "olist",
+  "product": "Olist ERP",
+  "product_version": "v3",
+  "engine": "canonical_facts_sandbox",
+  "source_contract": {
+    "reference": "olist-v3-reviewed-subset",
+    "sha256": "32fa036371930948310358ea52a17fca6c15fb430d096142db929e7f361cf8d3"
+  },
+  "configuration_profile": "olist.v3-internal-sandbox",
+  "operations": [
+    {
+      "operation_id": "read-company",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "company"
+      ]
+    },
+    {
+      "operation_id": "read-partner",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "partner"
+      ]
+    },
+    {
+      "operation_id": "read-product",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "product"
+      ]
+    },
+    {
+      "operation_id": "read-sale",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "sale"
+      ]
+    }
+  ]
+}
