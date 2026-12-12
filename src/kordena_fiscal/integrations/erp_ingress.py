@@ -371,8 +371,11 @@ class ErpDurableIngress:
         *,
         now: datetime,
         expected_delivery_mode: str | None = None,
+        expected_resolution: ResolvedErpConnector | None = None,
     ) -> ErpIngressReceipt:
         resolved = self._authenticate(scope, installation_id, operation_id, raw, signature, now)
+        if expected_resolution is not None and resolved != expected_resolution:
+            raise ErpIngressError("ERP installation changed before ingress")
         if expected_delivery_mode is not None and (
             resolved.operation.delivery_mode != expected_delivery_mode
         ):
@@ -470,6 +473,7 @@ class ErpDurableIngress:
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
         raw: bytes, signature: WebhookSignature, *, now: datetime,
         expected_request: ErpPageRequest | None = None,
+        expected_resolution: ResolvedErpConnector | None = None,
     ) -> ErpPageReceipt:
         """Atomically persist one bounded pull/backfill page and its cursor.
 
@@ -478,6 +482,8 @@ class ErpDurableIngress:
         A crash rolls back the whole page; replay never adds a second review job.
         """
         resolved = self._authenticate(scope, installation_id, operation_id, raw, signature, now)
+        if expected_resolution is not None and resolved != expected_resolution:
+            raise ErpIngressError("ERP installation changed before page ingress")
         packet = _packet(raw, frozenset({
             "scope", "source_identity", "operation_id", "stream", "sequence",
             "cursor", "next_cursor", "records",

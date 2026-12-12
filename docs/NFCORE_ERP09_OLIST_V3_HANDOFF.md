@@ -1,0 +1,99 @@
+# ERP-09 — Tiny/Olist API v3
+
+**CURRENT — IN_PROGRESS / PR #682, candidata interna em evolução.**
+
+> **CURRENT — 12/12/2026 — ERP-08 DONE_CERTIFIED_INTERNAL; ERP-09 em execução.** PR #681 MERGED na main `7ea8634a7e2447dd15fe035fa5a19fa4b57714d2`, HEAD autorizado `beadbac4b13860fcf904f428eb12ab0717096bbe`, árvore idêntica `69aebd948425434977b1231cd7a96f903b6a405e`. CI pré #3997, gov #3401, T2 efetiva #1853, [CI pós-merge #3998](https://github.com/faabio3131/nf-core-v001/actions/runs/48997639584) e gov #3402 SUCCESS. 8.479 Python PASS/1 skip preexistente, 128 Playwright, 32 frontend, 3 SDK TS = 8.642 PASS; Mypy 529; segurança, containers e restore PASS. Master 30/51 (58,82%), ERP 8/18 (44,44%), Central 22/22, externas 0/6. Master certificado `NFCore_Cronograma_Master_v4_1_ERP_Universal_2026-12-12_ERP08_CERTIFICADA.xlsx`, SHA-256 `63d8760f82988ff5c4642c446c4705d6ccc93eeb692a6f3bbba711041564708a`, 45.734 bytes, biblioteca `libfile_49ebed9386d88191b28194369887b5c7`; 7 abas/277 fórmulas preservadas, validação estrutural, não visual. [Checkpoint de certificação](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7657271807) e [Master](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7657306089). ERP-09 autorizada e única frente ativa na branch `feat/nfcore-erp09-olist-v3-universal`: extrato oficial revisado Olist v3 pinado localmente (não OpenAPI bruto), cliente read-only TLS e OAuth wire, projeção ERP-02, registry/ingress sandbox ERP-03/06 e testes escritos. Candidata parcial, IN_PROGRESS; persistência governada OAuth, identidade conta/filial, polling/recovery em sandbox integrado; provas PG escritas, composição externa e mapeamentos adicionais ainda pendentes, nenhuma ativação real. Preservar OLIST-G01–G15, 51 internas/18 ERP/59 IDs, ERP-16 antes ERP-13, T23 após ERP-15, #593/#613/#616 e N2 SALES. ERP-10 bloqueada; production `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff` preservada.
+
+## CURRENT → TARGET e áreas protegidas
+
+CURRENT: ERP-01 inventariou o normalizador `TINY_ERP` legado em
+`connectors/erp_pme.py`; ERP-02 valida fatos, ERP-03 resolve catálogo e
+instalação, ERP-04 fornece vault/S2S/consentimento em sandbox, ERP-05
+mapeia dados, ERP-06 possui inbox/outbox e revisão duráveis, ERP-07 SDK,
+ERP-08 Bling nativo. Não duplicar persistência, autenticação, rotas,
+autoridade de tenant ou motor fiscal. Não transformar sandbox em autorização
+de tráfego externo. TARGET: conector Olist v3 com composição explícita e
+provas internas; cada capacidade externa depende de evidência própria.
+
+## Fontes e pins
+
+- [Índice oficial](https://api-docs.erp.olist.com/llms.txt), consultado
+  12/12/2026; rotulado API v3, última entrada de changelog 3.1.24;
+  sem prova de versão exata do OpenAPI servido.
+- [OAuth](https://api-docs.erp.olist.com/documentacao/comecando/autenticacao),
+  [limites](https://api-docs.erp.olist.com/documentacao/comecando/limites-de-consulta),
+  [webhooks](https://api-docs.erp.olist.com/documentacao/webhooks/webhooks),
+  [pedido](https://api-docs.erp.olist.com/api-reference/pedidos/obter-pedido),
+  [listagem](https://api-docs.erp.olist.com/api-reference/pedidos/listar-pedidos),
+  [produto](https://api-docs.erp.olist.com/api-reference/produtos/obter-produto),
+  [XML](https://api-docs.erp.olist.com/api-reference/notas/incluir-nota-fiscal-por-xml).
+- Extrato técnico local, **não arquivo OpenAPI do fornecedor**:
+  `src/kordena_fiscal/integrations/erp_contracts/olist-v3-reviewed-subset.json`,
+  SHA-256 `32fa036371930948310358ea52a17fca6c15fb430d096142db929e7f361cf8d3`. Inclui operações, limites, capacidades bloqueadas,
+  URL por operação e os quinze IDs OLIST-G.
+- Manifesto **sandbox**, mesma chave Olist ERP/v3, quatro projeções in_process,
+  SHA-256 `d34180aec2846883c296042e4339ad2f168b3638baebeedc2f8d66a8796df1bf`. Sem declaração de dispatch nativo ou mudança
+  dos gates genéricos de credentials/ingress.
+- Fixtures sintéticas versionadas, não respostas capturadas.
+
+## Primeira fatia executável
+
+| Área | Entrega e restrição |
+|---|---|
+| Wire | GET info, pedido/contato/produto e listagens offset/limit; TLS fixo, sem URL de entrada, sem redirect, tamanho e IDs exatos, Decimal e erros redigidos. Sem chamadas reais. |
+| OAuth wire | authorization_code e refresh no host oficial, state em formato estrito, redirect HTTPS fixado pela composição, token redigido, limites conservadores; não confundir scope openid com consentimento de recursos. Não implementa persistência/lease/CAS/session ou revoke real. |
+| Facts | Reaproveitar validadores de erp_pme e ERP-02. CPF/CNPJ, identidade de produto e unidade, valores declarados, despesas/totais reconciliados, NCM como hint com hash do produto, CFOP não inventado. Somente recorte BRL revisado; contato customer quando relação comprovada pela composição. |
+| Runtime sandbox | Seleção canônica ERP-03, projeção por operação, revalidação antes do ingresso ERP-06, HMAC interno NFCore, inbox/outbox já existentes, replay. Sem exposição HTTP nova. |
+| Recuperação | Listagem paginada rejeita duplicatas, offset divergente, páginas parciais ambíguas; sem declarar checkpoint incremental estável. |
+| Bloqueios | Webhook sem autenticação demonstrada; XML multipart documentado, porém idempotência, reconciliação e efeitos estoque/financeiro não comprovados; nenhuma escrita. Pagamentos, marketplace e referências fiscais incompletos exigem revisão, sem zerar dados. |
+
+A data de captura estável é metadado da coleta, não horário de emissão
+ou transação inferido. Não atribuir origem de filial/conta a CPF/CNPJ
+sem outra evidência. HMAC utilizado apenas na fronteira interna, não
+atribuir assinatura à Olist. Sem novas credenciais ou migrations.
+
+## Matriz de continuidade OLIST-G01–G15
+
+| ID | Estado da candidata |
+|---|---|
+| G01 | Extrato local pinado; OpenAPI bruto EXTERNAL_CONTRACT_GAP |
+| G02 | NCM de produto com proveniência de bytes; arquivo/consulta real pendente |
+| G03 | CFOP não declarado, revisão obrigatória |
+| G04 | Binding ERP-03 e CNPJ info; conta/filial e composição persistente pendentes |
+| G05 | Webhook bloqueado |
+| G06 | Dedupe interno; evento oficial não declarado |
+| G07 | Offset/limit e checkpoint durável ERP-06 compostos em sandbox; semântica incremental externa não comprovada |
+| G08 | Precisão e totais testados por escrita de testes; mapeamentos completos pendentes |
+| G09 | XML não executado; idempotência não demonstrada |
+| G10 | Flags estoque/contas documentadas; efeitos não demonstrados |
+| G11 | Checkpoint/replay de páginas internos; sem retry automático OAuth/GET; retorno XML pendente |
+| G12 | Status não confundido com resultado fiscal; retorno e referências pendentes |
+| G13 | Wire OAuth, erros redigidos; state/session/vault/CAS/lease pendentes |
+| G14 | Sandbox interno; testes SQLite/PG escritos; CI #3999 falhou em lint; nova CI obrigatória; sem homologação real |
+| G15 | NFS-e e RTC não declarados |
+
+## Gates
+
+- [x] Confirmar CURRENT e ERP-08 certificada; congelar recorte e áreas protegidas.
+- [x] Reconciliar Markdown e referenciar Master ERP08_CERTIFICADA.
+- [x] Implementar wire read-only, OAuth wire, extrato pinado, projeção e sandbox.
+- [ ] Executar CI integral do HEAD e revisar provas; não alegar execução local.
+- [ ] Completar composição canônica da instalação/OAuth/vault, consentimento,
+  renovação/revogação concorrentes, limites por conta, polling e checkpoint
+  duráveis, backfill/recovery, mapeamento pagamentos/referências/marketplace
+  quando demonstrado, testes PostgreSQL/isolamento/Portal/restart e retorno
+  somente onde contrato permita. Delimitar lacunas externas sem inventar.
+- [ ] T2 efetiva, autorização específica de merge, pós-merge, Master final.
+
+ERP-10 bloqueada. Sem deploy, efeitos fiscais ou comerciais reais.
+
+## Segunda fatia — checkpoint interno e regressões
+
+PR [#682](https://github.com/faabio3131/nf-core-v001/pull/682), commit inicial `61416b4f8df9ed5bf3dcc40b1aa66b50e5f6cdeb`.
+CI [#3999](https://github.com/faabio3131/nf-core-v001/actions/runs/49015871290): FAILURE no Ruff (I001/E501 na mesma importação de teste); etapas Mypy/Pytest e demais não executadas. Governança #3403 e completude draft #1854 aprovadas para o commit inicial. Correção da importação no commit seguinte; nova CI necessária.
+
+- `olist_v3_pull.py` compõe `ErpPullCoordinator` e `ErpDurableIngress.receive_page`; cursor restrito a limite/total/offset, precedência ERP-06, comparação de total e identidade de detalhe, recusa lote parcial ou divergente. Capturas e datas estáveis vêm de porta interna confiável, não de requisição externa.
+- Ingresso canônico aceita resolução esperada opcional, verificando revisão antes de persistir; o coordenador repassa a resolução utilizada na coleta. Nenhuma mudança de schema ou autorização de tráfego externo.
+- Contato não vira cliente sem confirmação explícita da composição; pedido usa seu cliente declarado.
+- Provas escritas de rollback lógico, cursor ausente, drift, replay, isolamento por tenant/unidade/host/ambiente e worker review-only em SQLite e PostgreSQL. CI deve comprovar. Offset não comprova ordenação estável/incremental externa; mudanças de mesma cardinalidade seguem risco G07.
+- Ainda não existe autoridade Olist persistida de instalação/consentimento e escrita de tokens: o vault genérico atual resolve segredos, não concede persistência de refresh tokens. Não criar armazenamento paralelo nem habilitar OAuth vivo sem desenho/contrato seguro. A fonte desta fatia é sandbox; não confundir com composição de transporte live.
