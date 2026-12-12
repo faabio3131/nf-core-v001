@@ -34,6 +34,7 @@ from kordena_fiscal.integrations.erp_registry import (
     ErpInstallationSelection,
     ErpRegistryError,
 )
+from kordena_fiscal.integrations.erp_sdk_sandbox import FixtureMirrorTransport
 from kordena_fiscal.persistence import SqliteFiscalDatabase
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 
@@ -288,5 +289,58 @@ def test_mirror_real_postgresql(tmp_path):
             tmp_path, database=db, unique_tenant=True,
         )
         _journey(service, authority, db, binding, doc)
+    finally:
+        db.close()
+
+
+def _sdk_mirror_journey(service, runtime, authority, db, binding, doc):
+    job = _enqueue(service, binding, doc).entry
+    resolved = runtime.resolve_mirror(binding.scope, binding.installation_id, "mirror")
+    grant = authority.grant
+    with db.unit_of_work() as uow:
+        projection = uow.archive.get(grant.projection_entry_id)
+        assert projection is not None
+        digest = projection.content_sha256
+    transport = FixtureMirrorTransport(
+        resolved, grant, key=job.deduplication_key, expected_digest=digest,
+        lose_ack_once=True,
+    )
+    assert transport.transport(resolved, replace(grant, result_reference="other")) is None
+    assert transport.transport(
+        replace(resolved, selection=replace(resolved.selection, active=False)), grant,
+    ) is None
+    with pytest.raises(ErpRegistryError):
+        transport.read_digest("0" * 64)
+    with pytest.raises(ErpRegistryError):
+        transport.publish_once(job.deduplication_key, b"unapproved", digest)
+    now = NOW
+    worker = build_erp_mirror_worker(
+        service, db, transport, binding.scope, lambda: now,
+        retry_policy=FiscalRetryPolicy(max_attempts=3, initial_delay_seconds=3),
+    )
+    lost = worker.run_once(now=now)[0]
+    assert lost.status is FiscalOutboxStatus.RETRY_WAIT
+    assert transport.publish_count == 1
+    now += timedelta(seconds=3)
+    confirmed = worker.run_once(now=now)[0]
+    assert confirmed.status is FiscalOutboxStatus.SUCCEEDED
+    assert confirmed.attempt_count == 2
+    assert transport.read_digest(job.deduplication_key) == digest
+    assert transport.publish_count == 1
+    assert worker.run_once(now=now) == ()
+    assert _enqueue(service, binding, doc).replay
+
+
+def test_sdk_mirror_transport_sqlite(tmp_path):
+    _sdk_mirror_journey(*_setup(tmp_path))
+
+
+def test_sdk_mirror_transport_postgresql(tmp_path):
+    dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("real PostgreSQL CI DSN is required")
+    db = PostgresFiscalDatabase(dsn)
+    try:
+        _sdk_mirror_journey(*_setup(tmp_path, database=db, unique_tenant=True))
     finally:
         db.close()

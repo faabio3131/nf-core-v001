@@ -10,6 +10,7 @@ import os
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import google_crc32c
 import psycopg
@@ -47,10 +48,16 @@ from kordena_fiscal.integrations.erp_credentials import (
     credential_provider_id,
     credential_reference,
 )
+from kordena_fiscal.integrations.erp_mapping import ErpMappingEngine, MappedErpFacts
 from kordena_fiscal.integrations.erp_registry import (
     ErpConnectorRegistry,
     ErpConnectorRuntime,
     ErpInstallationSelection,
+)
+from kordena_fiscal.integrations.erp_sdk import (
+    build_mapping_candidate,
+    build_sandbox_candidate,
+    compare_connector_versions,
 )
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.persistence.sqlite import SqliteFiscalDatabase
@@ -210,13 +217,13 @@ def _client_certificate(now, *, client_auth=True, expired=False):
 
 
 class _World:
-    def __init__(self, database, method=ErpCredentialMethod.API_KEY):
+    def __init__(self, database, method=ErpCredentialMethod.API_KEY, *, tenant_id="erp04-tenant"):
         self.db = database
         self.now = datetime.now(UTC)
         self.host = HostScope(HostNamespace("synthetic-erp"), "external-tenant", "external-unit")
         account_binding = FiscalAccountBinding(
             "synthetic-binding", self.host,
-            FiscalAccountId("erp04-tenant"), FiscalUnitId("erp04-unit"),
+            FiscalAccountId(tenant_id), FiscalUnitId("erp04-unit"),
         )
         self.scope = account_binding.to_execution_scope(
             environment=FiscalEnvironment.HOMOLOGATION, correlation_id=CORRELATION,
@@ -643,5 +650,129 @@ def test_rotation_and_revocation_durable_postgres():
     database.initialize()
     try:
         _rotation_lifecycle(database)
+    finally:
+        database.close()
+
+
+def _sdk_credential_journey(database):
+    """An SDK upgrade cannot inherit the prior version's vault or egress grant."""
+    world = _World(database, tenant_id=f"sdk-credentials-{uuid4().hex}")
+    descriptor = world.runtime.resolve_facts(
+        world.scope, world.binding.installation_id, OPERATION,
+    ).descriptor
+    pins = {"erp-facts-v1": hashlib.sha256(
+        (CONTRACT / "schemas/erp-facts.schema.json").read_bytes(),
+    ).hexdigest()}
+
+    def candidate(version):
+        return build_sandbox_candidate(
+            provider=world.binding.provider, product=world.binding.product,
+            product_version=version, revision="1.0.0",
+            configuration_profile=descriptor.configuration_profile,
+            source_reference=descriptor.source_reference, source_sha256=descriptor.source_sha256,
+            approved_source_contracts=pins, operations=descriptor.operations,
+        )
+
+    old, new = candidate("1.0"), candidate("2.0")
+    assert compare_connector_versions(old.descriptor, new.descriptor).compatible
+    registry = ErpConnectorRegistry(
+        [(old.manifest, old.sha256), (new.manifest, new.sha256)],
+        approved_source_contracts=pins,
+    )
+    world.authority.selection = replace(world.selection, manifest_sha256=old.sha256)
+    world.authority.grant = replace(world.grant, selection=world.authority.selection)
+    world.runtime = ErpConnectorRuntime(registry, world.authority, sandbox_enabled=True)
+    with world.prepare() as prepared:
+        assert prepared.header() == ("X-API-Key", API_KEY)
+    assert world.access.calls == [world.secret.version_name]
+
+    # An explicit configuration upgrade does not authorize use of old secrets.
+    updated = replace(world.binding, product_version="2.0")
+    selected = replace(
+        world.authority.selection, binding=updated, manifest_sha256=new.sha256,
+        configuration_revision=2,
+    )
+    world.authority.selection = selected
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("old credential grant must not authorize upgraded selection")
+    world.authority.grant = replace(
+        world.authority.grant, selection=selected, consent_revision=2,
+    )
+    reference = credential_reference(updated, world.method)
+    destination = credential_destination_id(updated, world.method, OPERATION)
+    assert reference != world.reference and destination != world.destination
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("version two has no approved secret binding")
+    assert world.access.calls == [world.secret.version_name]
+
+    # Simulate explicit trusted provisioning, using exactly the existing stores.
+    secret = replace(
+        world.secret, reference_id=reference.reference_id, provider_id=reference.provider_id,
+        canonical_version="sdk-v2", cloud_version="2",
+    )
+    with database() as uow:
+        uow.control_plane.add_secret_reference(reference)
+        uow.secret_bindings.put(secret, expected_revision=0)
+        uow.commercial.put_webhook_destination(WebhookDestinationConfig(
+            destination, world.scope.tenant_id, world.scope.unit_id,
+            world.scope.environment, URL,
+        ))
+        version = uow.commercial.advance_configuration_version(
+            world.scope, "webhooks", destination, 0,
+        )
+        uow.commercial.record_webhook_approval(
+            world.scope, destination, status="approved", version=version,
+            expires_at=(world.now + timedelta(hours=1)).isoformat(),
+            url_sha256=hashlib.sha256(URL.encode()).hexdigest(),
+            requested_by="synthetic-requester", approved_by="synthetic-reviewer",
+        )
+        uow.commit()
+    world.authority.grant = replace(world.authority.grant, canonical_version="sdk-v2")
+    world.access.set_material(secret, b"sdk-version-two-synthetic")
+    resolved = world.runtime.resolve_facts(world.scope, updated.installation_id, OPERATION)
+    fixture = json.loads((CONTRACT / "examples/mapping-fixtures.json").read_bytes())["cases"][0]
+    profile = build_mapping_candidate(
+        world.runtime, resolved, mapping_id="sdk-credential-mapping", revision=2,
+        record_kind="purchase", rules=fixture["rules"],
+    )
+    engine = ErpMappingEngine(
+        world.runtime, mapping=profile.profile, approved_sha256=profile.sha256,
+    )
+    source = canonical_erp_json(fixture["source"])
+    with world.prepare() as prepared:
+        # Synthetic in-process adapter, no outbound request.
+        assert prepared.header() == ("X-API-Key", b"sdk-version-two-synthetic")
+        mapped = engine.map(
+            world.scope, updated.installation_id, OPERATION, source,
+            observed_at="2026-12-01T12:05:00Z",
+            delivery={"mode": "api", "request_id": "sdk-credential-v2"},
+        )
+        assert isinstance(mapped, MappedErpFacts)
+        assert mapped.envelope.payload()["source"]["product_version"] == "2.0"
+        restored = engine.reconstruct_source(
+            world.scope, updated.installation_id, OPERATION, mapped,
+        )
+        assert restored == source
+    with pytest.raises(SecretResolutionError):
+        prepared.header()
+    world.authority.grant = replace(world.authority.grant, consent_active=False)
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("revoked consent must prevent credential preparation")
+    assert world.access.calls == [world.secret.version_name, secret.version_name]
+
+
+def test_sdk_version_upgrade_credential_mapping_sqlite(db):
+    _sdk_credential_journey(db)
+
+
+def test_sdk_version_upgrade_credential_mapping_postgresql():
+    dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("real PostgreSQL CI DSN is required")
+    # Use a unique synthetic tenant; no schema reset for this new test.
+    database = PostgresFiscalDatabase(dsn)
+    database.initialize()
+    try:
+        _sdk_credential_journey(database)
     finally:
         database.close()
