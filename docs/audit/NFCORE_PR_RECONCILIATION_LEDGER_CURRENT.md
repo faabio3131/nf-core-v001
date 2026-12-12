@@ -29,7 +29,7 @@
 | Encerrada | #641 | MERGED, CI pós-merge #3921 SUCCESS, reconciliação 1E certificada internamente. |
 | Única ativa | #639 | T21, candidata reconciliada, CI/T2/merge/pós-merge pendentes. |
 
-#639/T21, #672/T22, #673/ERP-01 e complemento #674 certificados; fila histórica de reconciliação concluída. ERP-02 #675 certificada; ERP-03 #676 certificada; ERP-04 #677 certificada; ERP-05 #678 certificada; ERP-06 #679 e ERP-07 #680 certificadas; ERP-08 é a única frente ativa; ERP-09 bloqueada até sua certificação. Extensão SALES NFS-e exige N2 própria; curadoria #593 e publicação governada seguem seus gates. Não confundir fechamento de PRs com conclusão global da V1.
+#639/T21, #672/T22, #673/ERP-01 e complemento #674 certificados; fila histórica de reconciliação concluída. ERP-02 #675 certificada; ERP-03 #676 certificada; ERP-04 #677 certificada; ERP-05 #678 certificada; ERP-06 #679 e ERP-07 #680 certificadas; ERP-08 #681 certificada; ERP-09 #682 é a única frente ativa; ERP-10 bloqueada até sua certificação. Extensão SALES NFS-e exige N2 própria; curadoria #593 e publicação governada seguem seus gates. Não confundir fechamento de PRs com conclusão global da V1.
 
 ---
 

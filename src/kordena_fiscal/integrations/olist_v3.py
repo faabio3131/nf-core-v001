@@ -203,6 +203,7 @@ def project_olist_snapshot(
     competence: str,
     request_id: str,
     product_snapshots: Mapping[int, bytes] | None = None,
+    customer_confirmed: bool = False,
 ) -> ValidatedErpEnvelope:
     """Project reviewed, BRL-only facts; times come from durable collection metadata.
 
@@ -229,6 +230,8 @@ def project_olist_snapshot(
                 raise OlistReviewRequired("Olist company binding differs")
             facts = {"cnpj": external, "legal_name": _text(value.get("razaoSocial"), "name")}
         elif kind == "partner":
+            if customer_confirmed is not True:
+                raise OlistReviewRequired("Olist customer relationship requires proof")
             external, facts = _partner(value)
         elif kind == "product":
             identifier, facts = _product(raw)
@@ -274,6 +277,7 @@ class OlistSandboxIngress:
         self, scope: ExecutionScope, installation_id: str, kind: str, raw: bytes, *,
         captured_at: datetime, observed_at: datetime, competence: str, request_id: str,
         product_snapshots: Mapping[int, bytes] | None = None,
+        customer_confirmed: bool = False,
     ) -> ErpIngressReceipt:
         operation = _OPERATIONS.get(kind)
         if operation is None:
@@ -287,11 +291,11 @@ class OlistSandboxIngress:
         wire = project_olist_snapshot(
             selected.selection.binding, kind, raw, captured_at=captured_at,
             observed_at=observed_at, competence=competence, request_id=request_id,
-            product_snapshots=product_snapshots,
+            product_snapshots=product_snapshots, customer_confirmed=customer_confirmed,
         ).canonical_bytes
         if self._runtime.resolve_facts(scope, installation_id, operation) != selected:
             raise OlistReviewRequired("Olist installation changed during projection")
         return self._ingress.receive(
             scope, installation_id, operation, wire, self._security.sign(wire, now=observed_at),
-            now=observed_at, expected_delivery_mode="api",
+            now=observed_at, expected_delivery_mode="api", expected_resolution=selected,
         )

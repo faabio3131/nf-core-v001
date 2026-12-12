@@ -3,25 +3,29 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock
 from urllib.parse import parse_qs
+from uuid import uuid4
 
 import pytest
 
 from kordena_fiscal.connectors import olist_v3_api, olist_v3_oauth
 from kordena_fiscal.connectors.olist_v3_api import OlistApiError, OlistV3ReadClient, parse_page
 from kordena_fiscal.connectors.olist_v3_oauth import OlistOAuthClient, OlistOAuthError
+from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.integrations.erp_contract import ErpInstallationBinding, canonical_erp_json
-from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress
+from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress, ErpIngressError
 from kordena_fiscal.integrations.erp_registry import (
     ErpConnectorRuntime,
     ErpInstallationSelection,
     ErpRegistryError,
 )
+from kordena_fiscal.integrations.erp_review_worker import build_erp_review_worker
 from kordena_fiscal.integrations.olist_v3 import (
     OLIST_KEY,
     OLIST_SANDBOX_SHA256,
@@ -31,8 +35,18 @@ from kordena_fiscal.integrations.olist_v3 import (
     olist_sandbox_registry,
     project_olist_snapshot,
 )
+from kordena_fiscal.integrations.olist_v3_pull import (
+    OlistCollectedDetail,
+    OlistCollectedPage,
+    OlistSandboxPull,
+)
 from kordena_fiscal.persistence import SqliteFiscalDatabase
-from kordena_fiscal.security.s2s import FixedWindowRateLimiter, InMemoryWebhookKeyRing, WebhookSecurity
+from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
+from kordena_fiscal.security.s2s import (
+    FixedWindowRateLimiter,
+    InMemoryWebhookKeyRing,
+    WebhookSecurity,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = json.loads(
@@ -61,6 +75,7 @@ def project(kind, source, *, context=None, products=None, request_id="read-1"):
     return project_olist_snapshot(
         context or binding(), kind, source, captured_at=NOW, observed_at=NOW,
         competence="2026-12", request_id=request_id, product_snapshots=products,
+        customer_confirmed=kind == "partner",
     )
 
 
@@ -264,3 +279,148 @@ def test_real_durable_sandbox_ingress_reuses_inbox_outbox_and_replay(tmp_path):
     authority.selection = replace(selected, active=False)
     with pytest.raises(ErpRegistryError):
         restarted.receive(scope, context.installation_id, "sale", raw("order"), **kwargs)
+
+
+def test_contact_cannot_be_assumed_to_be_customer():
+    with pytest.raises(OlistReviewRequired, match="relationship"):
+        project_olist_snapshot(
+            binding(), "partner", raw("partner"), captured_at=NOW, observed_at=NOW,
+            competence="2026-12", request_id="partner-without-proof",
+        )
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def olist_page_database(request, tmp_path):
+    if request.param == "postgres":
+        dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+        if not dsn:
+            pytest.skip("real PostgreSQL CI DSN is required")
+        db = PostgresFiscalDatabase(dsn)
+    else:
+        db = SqliteFiscalDatabase(tmp_path / "olist-pages.sqlite3")
+    db.initialize()
+    try:
+        yield db
+    finally:
+        if request.param == "postgres":
+            db.close()
+
+
+def test_scoped_page_checkpoint_review_and_replay(olist_page_database):
+    db = olist_page_database
+    context = binding()
+    context = replace(context, scope=replace(context.scope, tenant_id=f"olist-{uuid4().hex}"))
+    scope = context.scope
+    selected = ErpInstallationSelection(
+        binding=context, manifest_sha256=OLIST_SANDBOX_SHA256,
+        configuration_profile="olist.v3-internal-sandbox",
+        configuration_reference="olist.synthetic", configuration_revision=1,
+        enabled_operations=frozenset({"read-product"}), active=True,
+    )
+
+    class Authority:
+        selection = selected
+
+        def resolve_active(self, scope):
+            return self.selection
+
+    authority = Authority()
+    runtime = ErpConnectorRuntime(olist_sandbox_registry(), authority, sandbox_enabled=True)
+    security = WebhookSecurity(
+        key_resolver=InMemoryWebhookKeyRing(
+            active_key_id="test-key", keys={"test-key": b"p" * 32},
+        ), signing_key_id="test-key",
+    )
+
+    class SignatureAuthority:
+        def verification_security(self, resolved):
+            return security if resolved.selection == selected else None
+
+    class Source:
+        total = 2
+        wrong_detail = False
+        change_revision = False
+        calls = []
+
+        def collect(self, resolved, kind, *, limit, offset):
+            assert resolved.selection == selected
+            assert kind == "product" and limit == 1
+            self.calls.append(offset)
+            identifier = 71 + offset
+            detail_id = identifier + 1 if self.wrong_detail else identifier
+            detail = canonical_erp_json({**FIXTURES["product"], "id": detail_id})
+            page = canonical_erp_json({
+                "itens": [{"id": identifier}],
+                "paginacao": {"limit": limit, "offset": offset, "total": self.total},
+            })
+            if self.change_revision:
+                authority.selection = replace(selected, configuration_revision=2)
+            return OlistCollectedPage(
+                page, (OlistCollectedDetail(detail, NOW, NOW, "2026-12"),),
+            )
+
+    source = Source()
+
+    def adapter():
+        ingress = ErpDurableIngress(
+            runtime, db, SignatureAuthority(),
+            limiter=FixedWindowRateLimiter(max_requests=100, window_seconds=60),
+        )
+        return OlistSandboxPull(runtime, ingress, source, security, lambda: NOW, limit=1)
+
+    args = (scope, context.installation_id, "read-product", "catalog")
+    with pytest.raises(ErpIngressError, match="predecessor"):
+        adapter().pull_next(*args, 1, now=NOW)
+    assert source.calls == []
+
+    source.wrong_detail = True
+    with pytest.raises(OlistReviewRequired, match="detail identity"):
+        adapter().pull_next(*args, 0, now=NOW)
+    source.wrong_detail = False
+    source.change_revision = True
+    with pytest.raises(ErpIngressError, match="changed after pull"):
+        adapter().pull_next(*args, 0, now=NOW)
+    authority.selection = selected
+    source.change_revision = False
+    first = adapter().pull_next(*args, 0, now=NOW)
+    assert first is not None and first.next_cursor == "olist-v3:1:2:1"
+    assert not first.replay and not first.records[0].semantic_replay
+    replay = adapter().pull_next(*args, 0, now=NOW)
+    assert replay is not None and replay.replay
+    assert replay.checkpoint_id == first.checkpoint_id
+    assert replay.records[0].outbox_entry_id == first.records[0].outbox_entry_id
+
+    source.total = 3
+    with pytest.raises(OlistReviewRequired, match="total changed"):
+        adapter().pull_next(*args, 1, now=NOW)
+    source.total = 2
+    with pytest.raises(ErpIngressError, match="predecessor"):
+        adapter().pull_next(*args, 2, now=NOW)
+    second = adapter().pull_next(*args, 1, now=NOW)
+    assert second is not None and second.next_cursor is None
+    assert adapter().pull_next(*args, 2, now=NOW) is None
+
+    for foreign_scope in (
+        replace(scope, tenant_id="foreign-tenant"), replace(scope, unit_id="foreign-unit"),
+        replace(scope, host_namespace="foreign-host"),
+        replace(scope, environment=FiscalEnvironment.PRODUCTION),
+    ):
+        with pytest.raises(ErpRegistryError):
+            adapter().pull_next(
+                foreign_scope, context.installation_id, "read-product", "catalog", 0, now=NOW,
+            )
+    authority.selection = replace(selected, active=False)
+    with pytest.raises(ErpRegistryError):
+        adapter().pull_next(*args, 0, now=NOW)
+    authority.selection = selected
+
+    worker = build_erp_review_worker(db, authority, scope, lambda: NOW)
+    results = worker.run_once(now=NOW)
+    assert {item.entry_id for item in results} == {
+        first.records[0].outbox_entry_id, second.records[0].outbox_entry_id,
+    }
+    assert all(item.status is FiscalOutboxStatus.SUCCEEDED for item in results)
+    assert worker.run_once(now=NOW) == ()
+    with db.unit_of_work() as uow:
+        assert uow.inbox.get(first.checkpoint_id) is not None
+        assert uow.inbox.get(second.checkpoint_id) is not None

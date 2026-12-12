@@ -65,5 +65,5 @@ class ErpPullCoordinator:
             raise ErpIngressError("ERP installation changed after pull")
         return self._ingress.receive_page(
             scope, installation_id, operation_id, raw, signature, now=now,
-            expected_request=request,
+            expected_request=request, expected_resolution=resolved,
         )
