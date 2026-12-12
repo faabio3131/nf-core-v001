@@ -605,3 +605,167 @@ def test_native_oauth_stale_refresh_and_revoke_preserve_newer_authority(
                 (view.installation_id,),
             ).fetchone()
         assert row is not None and int(row[0]) == 2
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+@pytest.mark.parametrize("pause_at", ["never", "intake", "issue"])
+def test_native_multitenant_worker_real_composition(
+    tmp_path, backend, pause_at, monkeypatch,
+):
+    """Real ingress, OAuth, scoped worker, portal approval and status outbox.
+
+    Only the external provider/certificate boundaries are synthetic. In
+    particular, do not replace the worker's scoped factory or the outbox.
+    """
+    from unittest.mock import Mock
+
+    from test_bling_workflow import RAW, Transport, prepare
+
+    from kordena_fiscal.gateway import FiscalGatewayClient
+    from kordena_fiscal.runtime import bling_worker
+    from kordena_fiscal.runtime.bling_operations import build_bling_operations_router
+    from kordena_fiscal.runtime.provider_issuance_handler import build_provider_issuance_handler
+    from kordena_fiscal.security.human_identity import (
+        HumanAccount,
+        HumanIdentityService,
+        InMemoryHumanAccountRepository,
+        InMemoryWebSessionRepository,
+        PortalRole,
+        ScryptPasswordHasher,
+    )
+    from kordena_fiscal.web import create_app
+
+    with database_fixture(tmp_path, backend) as db:
+        store, views = setup_installations(db)
+        view, scope = views[0]
+        for other, partition in views[1:]:
+            store.transition(
+                partition, other.installation_id, expected_revision=other.revision,
+                state=BlingInstallationState.PAUSED,
+            )
+        application = FiscalApplicationService(db)
+        secret = "synthetic-worker-journey-hmac"
+        oauth = BlingOAuthService(
+            db, store, BlingTokenCipher(b"K" * 32), FakeOAuthClient(),
+            lambda token, company: None,
+            required_scopes=frozenset({"pedidos_vendas"}),
+            webhook_secret=secret,
+        )
+        state = oauth.begin(
+            scope, view.installation_id, actor_id="operator", session_id="synthetic-session",
+        ).split("state=")[1]
+        oauth.complete(
+            scope, state=state, code="approved",
+            actor_id="operator", session_id="synthetic-session",
+        )
+        active = store.get_for_scope(scope, view.installation_id)
+        assert active is not None
+        orders = BlingOrders(db, scope, active.company_id)
+        provider = Transport()
+        remote = {**RAW, "situacao": {"id": 1}}
+        calls = []
+        writes = []
+
+        def fetch(order_id, token):
+            assert order_id == 9001 and token == "access-one"
+            calls.append(order_id)
+            if (pause_at == "intake" and len(calls) == 1) or (
+                pause_at == "issue" and len(calls) == 2
+            ):
+                store.transition(
+                    scope, active.installation_id, expected_revision=active.revision,
+                    state=BlingInstallationState.PAUSED,
+                )
+            return {**remote}
+
+        def update(order_id, status_id, token):
+            assert order_id == 9001 and token == "access-one" and status_id == 100
+            writes.append((order_id, status_id))
+            remote["situacao"] = {"id": status_id}
+
+        # Reuse the real canonical provider issuance handler, with a synthetic
+        # fiscal transport in place of real SEFAZ/A1 configuration.
+        def fiscal_factory(*, certificate_vault):
+            assert certificate_vault is not None
+            return lambda service: {
+                "issueFiscalDocument": build_provider_issuance_handler(
+                    service,
+                    resolve_prepared=service.load_prepared_document_authorization,
+                    gateway=FiscalGatewayClient(provider),
+                ),
+            }
+
+        monkeypatch.setattr(bling_worker, "fetch_sales_order", fetch)
+        monkeypatch.setattr(bling_worker, "update_sales_order_status", update)
+        monkeypatch.setattr(bling_worker, "build_runtime_fiscal_handler_factory", fiscal_factory)
+        worker = BlingMultiTenantWorkerComposition(db, store, oauth, vault=Mock())
+
+        password = "synthetic-native-worker-journey"
+        hasher = ScryptPasswordHasher()
+        identity = HumanIdentityService(
+            accounts=InMemoryHumanAccountRepository((HumanAccount(
+                account_id="operator", email="operator@example.test",
+                password_hash=hasher.hash(password), tenant_id=scope.tenant_id,
+                role=PortalRole("owner"), unit_ids=frozenset({scope.unit_id}),
+            ),)),
+            sessions=InMemoryWebSessionRepository(), password_hasher=hasher,
+        )
+        app = create_app(human_identity=identity)
+        app.include_router(build_multitenant_bling_ingress(application, store, oauth))
+        app.include_router(build_bling_operations_router(
+            identity, store, BlingOperationsService(db, store, oauth),
+        ))
+        body = json.dumps({
+            "eventId": "native-worker-journey", "companyId": active.company_id,
+            "event": "order.created", "data": {"id": 9001},
+            "date": datetime.now(UTC).isoformat(), "version": "v1",
+        }).encode()
+        signed = {"X-Bling-Signature-256": "sha256=" + hmac.digest(
+            secret.encode(), body, "sha256",
+        ).hex()}
+        webhook = f"/webhooks/bling/installations/{active.installation_id}"
+        detail = f"/v1/portal/integrations/bling/installations/{active.installation_id}/orders/9001"
+        with TestClient(app, base_url="https://nfcore.test") as client:
+            assert client.post(webhook, content=body, headers=signed).status_code == 202
+            assert client.post(webhook, content=body, headers=signed).status_code == 202
+            first = worker.run_cycle()
+            assert first.claimed == 1
+            assert calls == [9001] and provider.calls == 0 and writes == []
+            if pause_at == "intake":
+                assert first.succeeded == 0
+                assert orders.get(9001) is None
+                assert worker.run_cycle().claimed == 0
+                return
+            assert first.succeeded == 1
+            row = orders.get(9001)
+            assert row is not None and row["state"] == "review_required"
+            for other, partition in views[1:]:
+                assert BlingOrders(db, partition, other.company_id).get(9001) is None
+
+            assert client.post("/v1/auth/login", json={
+                "email": "operator@example.test", "password": password,
+            }).status_code == 200
+            assert client.get(detail).json()["order"]["snapshot_sha256"] == row["snapshot_sha256"]
+            prepare(application, scope)
+            decision = {"snapshot_sha256": row["snapshot_sha256"], "document_id": "doc-test"}
+            assert client.post(detail + "/approve-prepared", json=decision).status_code == 403
+            csrf = {"X-CSRF-Token": client.cookies.get("nfcore_csrf")}
+            approved = client.post(detail + "/approve-prepared", json=decision, headers=csrf)
+            assert approved.status_code == 200 and approved.json()["order"]["state"] == "queued"
+            second = worker.run_cycle()
+            assert second.claimed == 1
+            if pause_at == "issue":
+                assert calls == [9001, 9001]
+                assert second.succeeded == 0 and provider.calls == 0 and writes == []
+                assert orders.get(9001)["state"] == "queued"
+                assert worker.run_cycle().claimed == 0
+                return
+
+            assert second.succeeded == 1 and provider.calls == 1
+            third = worker.run_cycle()
+            assert third.claimed == third.succeeded == 1
+            assert calls == [9001, 9001, 9001] and writes == [(9001, 100)]
+            assert orders.get(9001)["state"] == "authorized"
+            assert client.get(detail).json()["order"]["state"] == "authorized"
+            assert client.post(webhook, content=body, headers=signed).status_code == 202
+            assert worker.run_cycle().claimed == 0
+            assert provider.calls == 1 and writes == [(9001, 100)]

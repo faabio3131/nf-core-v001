@@ -149,6 +149,33 @@ Essa prova pertence à primeira fatia, não à candidata nova.
   testes E2E/legado/Portal, governança e T2 efetiva antes de declarar
   candidata completa ou solicitar autorização de merge.
 
+## Revisão adversarial pós-CI #3996 — 12/12/2026
+
+- [CI #3996](https://github.com/faabio3131/nf-core-v001/actions/runs/48978787074) SUCCESS
+  na candidata documental `a89820ed4d924eba910bfd40045b3145885abc77`: 8.473 Python PASS/1 skip
+  preexistente, 128 Playwright, 32 frontend, 3 SDK TS (8.636 PASS),
+  Mypy 529, 48 passos SUCCESS/1 RFB cache HIT skip. Gov #3400 e
+  completude Draft #1849 SUCCESS. Checkout sintético da PR
+  `b86aa335c4a6082f7ff39588fa891a5e5e2f7907` tem a mesma árvore
+  `058109546430e1bc712d122838e6abe8923ca1d6`, pais main certificada e candidata.
+- A jornada HTTP/worker/status histórica e testes de isolamento, OAuth,
+  Portal, HMAC e S2S passaram; Playwright usa mocks das APIs, não
+  homologação real. Na auditoria da composição positiva multi-instalação,
+  teste anterior substitui scoped_factory. Além disso, o processamento
+  recebia GET do provedor sem revalidar binding antes de stage/dispatch.
+- Correção mínima em BlingProcessingHandler: revalidar a autoridade já
+  existente após GET antes de stage e antes de execute(issueFiscalDocument).
+  Sem nova autoridade, contrato, regra, migration, motor ou workflow.
+- Novo teste parametrizado SQLite/PostgreSQL: OAuth real do serviço com
+  transporte sintético, HMAC com segredo de teste cifrado, inbox/outbox,
+  composição default do worker, GET/PATCH simulados, sessão/RBAC/CSRF,
+  aprovação explícita, handler canônico de emissão com transportes
+  sintéticos e replay; duas regressões de pausa durante GET (intake/issue)
+  sem snapshot indevido ou autorização fiscal. Testes escritos, não
+  executados localmente; a CI do novo SHA deverá comprová-los.
+- OpenAPI atual e comportamento externo de revoke continuam externos.
+  ERP-08 permanece IN_PROGRESS e Master 29/51; ERP-09 bloqueada.
+
 ## Gates e próximas ações
 
 - [x] Confirmar main, #680, CI #3991/gov #3395, nenhuma PR concorrente.
