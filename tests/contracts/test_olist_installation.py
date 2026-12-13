@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import pytest
 
+from kordena_fiscal.connectors.olist_v3_oauth import OlistTokenSet
 from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
 from kordena_fiscal.domain import (
@@ -25,10 +26,19 @@ from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress
 from kordena_fiscal.integrations.erp_registry import ErpConnectorRuntime, ErpRegistryError
 from kordena_fiscal.integrations.erp_review_worker import build_erp_review_worker
 from kordena_fiscal.integrations.olist_installation import OlistSandboxInstallationAuthority
+from kordena_fiscal.integrations.olist_oauth_lifecycle import (
+    OlistAccountProof,
+    OlistSandboxOAuthLifecycle,
+)
 from kordena_fiscal.integrations.olist_v3 import (
     OlistReviewRequired,
     OlistSandboxIngress,
     olist_sandbox_registry,
+)
+from kordena_fiscal.integrations.olist_v3_pull import (
+    OlistCollectedDetail,
+    OlistCollectedPage,
+    OlistSandboxPull,
 )
 from kordena_fiscal.persistence import SqliteFiscalDatabase
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
@@ -46,6 +56,7 @@ from kordena_fiscal.security.s2s import (
     InMemoryWebhookKeyRing,
     WebhookSecurity,
 )
+from kordena_fiscal.vault.local_signing_vault import LocalSigningVault
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
@@ -261,3 +272,205 @@ def test_persisted_authority_composes_with_same_transaction_ingress_and_worker(d
     world.change(1, active=False)
     with pytest.raises(ErpRegistryError):
         adapter().receive(*args, **kwargs)
+
+
+@pytest.mark.parametrize("failure", ["none", "timeout", "pause", "wrong-account", "in-flight"])
+def test_oauth_encrypted_rotation_fencing_and_recovery(db, tmp_path, failure):
+    world = World(db)
+    selected = world.change(0)
+    authority = world.authority()
+    key = bytes(range(32))
+    directory = tmp_path / "olist-token-vault"
+    directory.mkdir(mode=0o700)
+    calls = []
+    service = None
+
+    class Transport:
+        def exchange(self, code, *, now):
+            assert code == "synthetic-code"
+            calls.append("exchange")
+            return self.tokens("one", now)
+
+        def refresh(self, refresh_token, *, now):
+            assert refresh_token == "synthetic-refresh-one"
+            calls.append("refresh")
+            if failure == "timeout":
+                raise TimeoutError("synthetic-refresh-one")
+            if failure == "pause":
+                world.change(1, active=False)
+            if failure == "in-flight":
+                with pytest.raises(OlistReviewRequired):
+                    service.access_token(world.scope, "installation-1")
+            return self.tokens("two", now)
+
+        @staticmethod
+        def tokens(suffix, now):
+            return OlistTokenSet(
+                "synthetic-access-" + suffix, "synthetic-refresh-" + suffix,
+                now + timedelta(minutes=1), now + timedelta(hours=2),
+                frozenset({"openid"}),
+            )
+
+    class Verify:
+        def verify(self, selection, access_token):
+            binding = selection.binding
+            company = (
+                "wrong" if failure == "wrong-account" and access_token.endswith("two")
+                else binding.external_company_id
+            )
+            return OlistAccountProof(
+                binding.external_account_id, company, binding.external_branch_id,
+                selection.enabled_operations,
+            )
+
+    def restarted():
+        return OlistSandboxOAuthLifecycle(
+            world.authority(), db, LocalSigningVault(directory=directory, master_key=key),
+            Transport(), Verify(), runtime_environment="test", enabled=True,
+            clock=lambda: world.now,
+        )
+
+    args = (world.scope, "installation-1")
+    state = authority.begin_oauth(*args, **world.credentials())
+    service = restarted()
+    service.complete(*args, state, "synthetic-code", **world.credentials())
+    with pytest.raises(OlistReviewRequired):
+        service.complete(*args, state, "synthetic-code", **world.credentials())
+    assert service.access_token(*args) == "synthetic-access-one"
+    assert restarted().access_token(*args) == "synthetic-access-one"
+    assert calls == ["exchange"]
+    secret_files = list(directory.iterdir())
+    assert len(secret_files) == 1
+    assert b"synthetic-access" not in secret_files[0].read_bytes()
+    assert b"synthetic-refresh" not in secret_files[0].read_bytes()
+    with db() as uow:
+        receipts = uow.commercial.list_configuration_receipts(
+            world.scope, "erp-olist-oauth-token-",
+        )
+        assert len(receipts) == 1
+        assert receipts[0]["version"] == 1
+        assert receipts[0]["status"] == "active"
+        assert "synthetic-access" not in repr(receipts)
+        assert "synthetic-refresh" not in repr(receipts)
+
+    world.now += timedelta(seconds=40)
+    if failure in {"none", "in-flight"}:
+        assert restarted().access_token(*args) == "synthetic-access-two"
+        assert len(list(directory.iterdir())) == 2
+        assert restarted().access_token(*args) == "synthetic-access-two"
+        world.change(1, active=False)
+    else:
+        with pytest.raises(OlistReviewRequired, match="fresh authorization"):
+            restarted().access_token(*args)
+    with pytest.raises(OlistReviewRequired):
+        restarted().access_token(*args)
+    assert calls == ["exchange", "refresh"]
+    assert authority.resolve_active(world.scope) != selected or failure in {
+        "timeout", "wrong-account",
+    }
+    if failure in {"timeout", "wrong-account"}:
+        fresh_state = authority.begin_oauth(*args, **world.credentials())
+        restarted().complete(*args, fresh_state, "synthetic-code", **world.credentials())
+        assert restarted().access_token(*args) == "synthetic-access-one"
+        assert calls == ["exchange", "refresh", "exchange"]
+
+
+def test_oauth_lifecycle_disabled_never_calls_provider(db, tmp_path):
+    world = World(db)
+    world.change(0)
+    authority = world.authority()
+    args = (world.scope, "installation-1")
+    state = authority.begin_oauth(*args, **world.credentials())
+
+    class Denied:
+        def exchange(self, *args, **kwargs):
+            pytest.fail("disabled composition called exchange")
+
+        def refresh(self, *args, **kwargs):
+            pytest.fail("disabled composition called refresh")
+
+        def verify(self, *args, **kwargs):
+            pytest.fail("disabled composition called verifier")
+
+    vault = LocalSigningVault(directory=tmp_path, master_key=bytes(range(32)))
+    for environment, enabled in (("test", False), ("production", True)):
+        service = OlistSandboxOAuthLifecycle(
+            authority, db, vault, Denied(), Denied(), runtime_environment=environment,
+            enabled=enabled, clock=lambda: world.now,
+        )
+        with pytest.raises(OlistReviewRequired):
+            service.complete(*args, state, "synthetic-code", **world.credentials())
+        with pytest.raises(OlistReviewRequired):
+            service.access_token(*args)
+
+
+def test_projected_capture_survives_restart_before_ingress_and_replay(db):
+    world = World(db)
+    selected = world.change(0, operations=frozenset({"read-product"}))
+    runtime = ErpConnectorRuntime(
+        olist_sandbox_registry(), world.authority(), sandbox_enabled=True,
+    )
+    security = WebhookSecurity(
+        key_resolver=InMemoryWebhookKeyRing(
+            active_key_id="test-key", keys={"test-key": b"c" * 32},
+        ), signing_key_id="test-key",
+    )
+
+    class SecurityAuthority:
+        def verification_security(self, resolved):
+            return security if resolved.selection == selected else None
+
+    calls = []
+
+    class Source:
+        def collect(self, resolved, kind, *, limit, offset):
+            calls.append(offset)
+            assert kind == "product"
+            identifier = 71 + offset
+            detail = canonical_erp_json({
+                "id": identifier, "sku": "SKU-71",
+                "descricao": "Synthetic product", "unidade": "UN",
+            })
+            page = canonical_erp_json({
+                "itens": [{"id": identifier}],
+                "paginacao": {"limit": limit, "offset": offset, "total": 2},
+            })
+            return OlistCollectedPage(page, (
+                OlistCollectedDetail(detail, world.now, world.now, world.now.strftime("%Y-%m")),
+            ))
+
+    def adapter():
+        ingress = ErpDurableIngress(
+            runtime, db, SecurityAuthority(),
+            limiter=FixedWindowRateLimiter(max_requests=20, window_seconds=60),
+        )
+        pull = OlistSandboxPull(
+            runtime, ingress, Source(), security, lambda: world.now,
+            limit=1, capture_factory=db,
+        )
+        return ingress, pull
+
+    args = (world.scope, "installation-1", "read-product", "catalog")
+    ingress, pull = adapter()
+    request = ingress.next_page_request(*args, 0)
+    resolved = runtime.resolve_facts(*args[:3])
+    transport = pull.transport(resolved)
+    assert transport is not None and request is not None
+    transport.fetch(request)
+    # Simulate a crash after immutable capture but before ERP-06 commit.
+    assert calls == [0]
+    world.now += timedelta(seconds=1)
+    first = adapter()[1].pull_next(*args, 0, now=world.now)
+    assert first is not None and not first.replay
+    replay = adapter()[1].pull_next(*args, 0, now=world.now)
+    assert replay is not None and replay.replay
+    assert first.checkpoint_id == replay.checkpoint_id
+    assert first.records[0].outbox_entry_id == replay.records[0].outbox_entry_id
+    assert calls == [0]
+    second = adapter()[1].pull_next(*args, 1, now=world.now)
+    assert second is not None and second.next_cursor is None
+    assert adapter()[1].pull_next(*args, 2, now=world.now) is None
+    assert calls == [0, 1]
+    world.change(1, active=False)
+    with pytest.raises(ErpRegistryError):
+        adapter()[1].pull_next(*args, 0, now=world.now)

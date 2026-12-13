@@ -9,8 +9,8 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import Protocol
 
 from kordena_fiscal.connectors.olist_v3_api import (
@@ -19,14 +19,15 @@ from kordena_fiscal.connectors.olist_v3_api import (
     positive_id,
 )
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
-from kordena_fiscal.integrations.erp_contract import canonical_erp_json
+from kordena_fiscal.events.inbox import FiscalInboxService, build_inbox_entry_id
+from kordena_fiscal.integrations.erp_contract import MAX_ENVELOPE_BYTES, canonical_erp_json
 from kordena_fiscal.integrations.erp_ingress import (
     MAX_PAGE_RECORDS,
     ErpDurableIngress,
     ErpPageReceipt,
     ErpPageRequest,
 )
-from kordena_fiscal.integrations.erp_pull import ErpPullCoordinator
+from kordena_fiscal.integrations.erp_pull import ErpPullCoordinator, ErpPullTransport
 from kordena_fiscal.integrations.erp_registry import ErpConnectorRuntime, ResolvedErpConnector
 from kordena_fiscal.integrations.olist_v3 import (
     OLIST_KEY,
@@ -34,6 +35,7 @@ from kordena_fiscal.integrations.olist_v3 import (
     OlistReviewRequired,
     project_olist_snapshot,
 )
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 from kordena_fiscal.security.s2s import WebhookSecurity, WebhookSignature
 
 _KINDS = {"read-product": "product", "read-partner": "partner", "read-sale": "sale"}
@@ -155,6 +157,89 @@ class OlistSandboxPageTransport:
         return packet, self._security.sign(packet, now=now)
 
 
+_CAPTURE_PRODUCER = "erp-olist-projected-page-v1"
+_CAPTURE_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+class OlistCapturedPageTransport:
+    """Stage the validated canonical packet, not a second raw ERP data store.
+
+    A process restart or concurrent fetch reuses the first immutable capture
+    for the same stream and revision. The ERP-06 checkpoint is still the sole
+    authority for consumed pages. No token or raw provider payload is stored.
+    """
+
+    def __init__(
+        self, resolved: ResolvedErpConnector, runtime: ErpConnectorRuntime,
+        factory: FiscalUnitOfWorkFactory, transport: OlistSandboxPageTransport,
+        security: WebhookSecurity, clock: Callable[[], datetime], *, limit: int,
+    ) -> None:
+        self._resolved = resolved
+        self._runtime = runtime
+        self._factory = factory
+        self._transport = transport
+        self._security = security
+        self._clock = clock
+        self._limit = limit
+
+    def _assert_current(self, uow: FiscalUnitOfWork) -> None:
+        selected = self._resolved.selection
+        if self._runtime.resolve_facts(
+            selected.binding.scope, selected.binding.installation_id,
+            self._resolved.operation.operation_id, uow=uow,
+        ) != self._resolved:
+            raise OlistReviewRequired("Olist capture installation changed")
+
+    def _existing(
+        self, uow: FiscalUnitOfWork, scope: ExecutionScope, key: str,
+    ) -> bytes | None:
+        entry = uow.inbox.get(build_inbox_entry_id(
+            scope=scope, producer=_CAPTURE_PRODUCER, event_id=key,
+        ))
+        if entry is None:
+            return None
+        if (
+            entry.scope.identity_partition_key != scope.identity_partition_key
+            or entry.scope.correlation_id != key
+            or entry.event_type != "erp.olist.projected-page.v1"
+            or not 0 < len(entry.payload) <= MAX_ENVELOPE_BYTES
+        ):
+            raise OlistReviewRequired("Olist capture identity invalid")
+        return entry.payload
+
+    def fetch(self, request: ErpPageRequest) -> tuple[bytes, WebhookSignature]:
+        selected = self._resolved.selection
+        scope = selected.binding.scope
+        key = hashlib.sha256(canonical_erp_json([
+            _CAPTURE_PRODUCER, *selected.binding.identity_material,
+            selected.manifest_sha256, selected.configuration_reference,
+            selected.configuration_revision, self._resolved.operation.operation_id,
+            request.stream, request.sequence, request.cursor, self._limit,
+        ])).hexdigest()
+        with self._factory() as uow:
+            self._assert_current(uow)
+            existing = self._existing(uow, scope, key)
+        if existing is None:
+            candidate, _ = self._transport.fetch(request)
+            if not 0 < len(candidate) <= MAX_ENVELOPE_BYTES:
+                raise OlistReviewRequired("Olist capture exceeds ingress limit")
+            with self._factory() as uow:
+                self._assert_current(uow)
+                existing = self._existing(uow, scope, key)
+                if existing is None:
+                    result = FiscalInboxService(uow.inbox).receive(
+                        scope=replace(scope, correlation_id=key),
+                        producer=_CAPTURE_PRODUCER, event_id=key,
+                        event_type="erp.olist.projected-page.v1", payload=candidate,
+                        occurred_at=_CAPTURE_EPOCH, received_at=self._clock(),
+                        idempotency_key=key,
+                    )
+                    existing = result.entry.payload
+                self._assert_current(uow)
+                uow.commit()
+        return existing, self._security.sign(existing, now=self._clock())
+
+
 class OlistSandboxPull:
     """Compose the canonical coordinator; no second cursor, inbox, or outbox."""
 
@@ -162,18 +247,27 @@ class OlistSandboxPull:
         self, runtime: ErpConnectorRuntime, ingress: ErpDurableIngress,
         source: OlistSnapshotSource, security: WebhookSecurity,
         clock: Callable[[], datetime], *, limit: int = 20,
+        capture_factory: FiscalUnitOfWorkFactory | None = None,
     ) -> None:
+        self._runtime = runtime
+        self._capture_factory = capture_factory
         self._source = source
         self._security = security
         self._clock = clock
         self._limit = limit
         self._coordinator = ErpPullCoordinator(runtime, ingress, self)
 
-    def transport(self, resolved: ResolvedErpConnector) -> OlistSandboxPageTransport | None:
+    def transport(self, resolved: ResolvedErpConnector) -> ErpPullTransport | None:
         if _kind(resolved) is None:
             return None
-        return OlistSandboxPageTransport(
+        transport = OlistSandboxPageTransport(
             resolved, self._source, self._security, self._clock, limit=self._limit,
+        )
+        if self._capture_factory is None:
+            return transport
+        return OlistCapturedPageTransport(
+            resolved, self._runtime, self._capture_factory, transport,
+            self._security, self._clock, limit=self._limit,
         )
 
     def pull_next(
