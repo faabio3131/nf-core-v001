@@ -6,9 +6,15 @@ server-side composition. It does not enable a production route, webhook or write
 from __future__ import annotations
 
 import json
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from http.client import HTTPException, HTTPSConnection
+from functools import partial
+from http.client import HTTPException, HTTPResponse, HTTPSConnection
+from math import isfinite
+from threading import Lock
+from time import monotonic
 from typing import Any, NoReturn
 from urllib.parse import urlencode
 
@@ -27,6 +33,100 @@ class OlistApiError(RuntimeError):
         super().__init__("Olist API unavailable or response invalid")
         self.status = status
         self.retryable = retryable
+
+
+class _AccountReadWindow:
+    def __init__(self) -> None:
+        self.lock = Lock()
+        self.attempts: deque[float] = deque()
+        self.blocked_until = 0.0
+        self.last = 0.0
+
+
+class OlistSandboxAccountReadBudget:
+    """Shared process-local GET budget, keyed by independently verified account.
+
+    A configured ceiling is an internal safety cap, not the provider's plan.
+    Serialize calls for the same account, consume attempts even on errors,
+    and respect provider exhaustion and reset seconds. No automatic retry.
+    This is not a distributed production quota authority.
+    """
+
+    def __init__(
+        self, *, max_requests: int, clock: Callable[[], float] = monotonic,
+    ) -> None:
+        if type(max_requests) is not int or not 1 <= max_requests <= 10_000:
+            raise OlistApiError(None, retryable=False)
+        self._maximum = max_requests
+        self._clock = clock
+        self._windows: dict[str, _AccountReadWindow] = {}
+        self._lock = Lock()
+
+    def _now(self, window: _AccountReadWindow) -> float:
+        now = self._clock()
+        if not isfinite(now) or now < window.last:
+            raise OlistApiError(None, retryable=False)
+        window.last = now
+        return now
+
+    def _window(self, account: str) -> _AccountReadWindow:
+        if not isinstance(account, str) or not account or len(account) > 256:
+            raise OlistApiError(None, retryable=False)
+        with self._lock:
+            existing = self._windows.get(account)
+            if existing is not None:
+                return existing
+            if len(self._windows) >= 4096:
+                raise OlistApiError(None, retryable=False)
+            window = _AccountReadWindow()
+            self._windows[account] = window
+            return window
+
+    def _observe(self, window: _AccountReadWindow, response: HTTPResponse) -> None:
+        now = self._now(window)
+        names = ("x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset")
+        values: dict[str, int] = {}
+        valid = True
+        for name, value in response.getheaders():
+            key = name.lower()
+            if key not in names:
+                continue
+            if (
+                key in values or not value.isascii() or not value.isdecimal()
+                or len(value) > 9
+            ):
+                valid = False
+                break
+            values[key] = int(value)
+        if valid and set(values) == set(names):
+            limit, remaining, reset = (values[key] for key in names)
+            valid = limit > 0 and 0 <= remaining <= limit and 0 <= reset <= 60
+        if not valid or set(values) != set(names):
+            window.blocked_until = now + 60
+            if response.status == 200:
+                raise OlistApiError(200, retryable=False)
+            return
+        if response.status == 429 or values[names[1]] == 0:
+            window.blocked_until = now + max(1, values[names[2]])
+
+    def run(
+        self, account: str,
+        send: Callable[[Callable[[HTTPResponse], None]], bytes],
+    ) -> bytes:
+        window = self._window(account)
+        with window.lock:
+            now = self._now(window)
+            while window.attempts and window.attempts[0] <= now - 60:
+                window.attempts.popleft()
+            if now < window.blocked_until or len(window.attempts) >= self._maximum:
+                raise OlistApiError(429, retryable=True)
+            window.attempts.append(now)
+            try:
+                return send(partial(self._observe, window))
+            except OlistApiError as error:
+                if error.status is None:
+                    window.blocked_until = self._now(window) + 60
+                raise
 
 
 def _reject_constant(_value: str) -> NoReturn:
@@ -117,17 +217,39 @@ def parse_page(raw: bytes, *, limit: int, offset: int) -> OlistPage:
 class OlistV3ReadClient:
     """Only seven documented read operations; caller cannot supply a URL."""
 
-    @staticmethod
-    def _get(path: str, token: str) -> bytes:
+    def __init__(
+        self, *, connection_factory: Callable[..., HTTPSConnection] | None = None,
+        budget: OlistSandboxAccountReadBudget | None = None, account_id: str | None = None,
+        before_send: Callable[[], None] | None = None,
+    ) -> None:
+        if (budget is None) != (account_id is None):
+            raise OlistApiError(None, retryable=False)
+        self._connection_factory = connection_factory
+        self._budget = budget
+        self._account_id = account_id
+        self._before_send = before_send
+
+    def _get(self, path: str, token: str) -> bytes:
         if not safe_token(token):
             raise OlistApiError(None, retryable=False)
-        connection = HTTPSConnection(_API_HOST, timeout=10)
+        if self._budget is not None and self._account_id is not None:
+            return self._budget.run(self._account_id, partial(self._send, path, token))
+        return self._send(path, token)
+
+    def _send(
+        self, path: str, token: str, observe: Callable[[HTTPResponse], None] | None = None,
+    ) -> bytes:
+        if self._before_send is not None:
+            self._before_send()
+        connection = (self._connection_factory or HTTPSConnection)(_API_HOST, timeout=10)
         try:
             connection.request(
                 "GET", _API_PREFIX + path,
                 headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
             )
             response = connection.getresponse()
+            if observe is not None:
+                observe(response)
             if response.status != 200:
                 raise OlistApiError(
                     response.status,

@@ -128,10 +128,17 @@ def _partner(value: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         address = _mapping(value["endereco"], "address")
         if address.get("pais") not in ("BR", "Brasil"):
             raise OlistReviewRequired("Olist partner jurisdiction requires review")
-        facts["address"] = {
+        mapped = {
             "country": "BR", "state": _text(address.get("uf"), "UF"),
             "municipality": _text(address.get("municipio"), "municipality"),
         }
+        for field, target in (
+            ("endereco", "street"), ("numero", "number"),
+            ("bairro", "district"), ("cep", "postal_code"),
+        ):
+            if address.get(field) not in (None, ""):
+                mapped[target] = _text(address[field], target)
+        facts["address"] = mapped
     return str(positive_id(value.get("id"))), facts
 
 
@@ -239,6 +246,8 @@ def project_olist_snapshot(
             if external != binding.external_company_id or len(external) != 14:
                 raise OlistReviewRequired("Olist company binding differs")
             facts = {"cnpj": external, "legal_name": _text(value.get("razaoSocial"), "name")}
+            if value.get("fantasia") not in (None, ""):
+                facts["trade_name"] = _text(value["fantasia"], "trade name")
         elif kind == "partner":
             if customer_confirmed is not True:
                 raise OlistReviewRequired("Olist customer relationship requires proof")

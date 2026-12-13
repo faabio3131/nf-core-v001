@@ -6,10 +6,12 @@ import hashlib
 import os
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
+from kordena_fiscal.connectors.olist_v3_api import OlistSandboxAccountReadBudget
 from kordena_fiscal.connectors.olist_v3_oauth import OlistTokenSet
 from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
@@ -25,6 +27,7 @@ from kordena_fiscal.integrations.erp_contract import ErpInstallationBinding, can
 from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress
 from kordena_fiscal.integrations.erp_registry import ErpConnectorRuntime, ErpRegistryError
 from kordena_fiscal.integrations.erp_review_worker import build_erp_review_worker
+from kordena_fiscal.integrations.olist_authenticated_source import OlistAuthenticatedSnapshotSource
 from kordena_fiscal.integrations.olist_installation import OlistSandboxInstallationAuthority
 from kordena_fiscal.integrations.olist_oauth_lifecycle import (
     OlistAccountProof,
@@ -474,3 +477,124 @@ def test_projected_capture_survives_restart_before_ingress_and_replay(db):
     world.change(1, active=False)
     with pytest.raises(ErpRegistryError):
         adapter()[1].pull_next(*args, 0, now=world.now)
+
+
+@pytest.mark.parametrize("scenario", ["success", "pause", "disabled", "missing-product-permission"])
+def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenario):
+    world = World(db)
+    operations = frozenset({"read-sale", "read-product"})
+    if scenario == "missing-product-permission":
+        operations = frozenset({"read-sale"})
+    selected = world.change(0, operations=operations)
+    authority = world.authority()
+    runtime = ErpConnectorRuntime(
+        olist_sandbox_registry(), authority, sandbox_enabled=True,
+    )
+    security = WebhookSecurity(
+        key_resolver=InMemoryWebhookKeyRing(
+            active_key_id="test-key", keys={"test-key": b"a" * 32},
+        ), signing_key_id="test-key",
+    )
+
+    class SecurityAuthority:
+        def verification_security(self, resolved):
+            return security if resolved.selection == selected else None
+
+    class OAuth:
+        def exchange(self, code, *, now):
+            assert code == "synthetic-code"
+            return OlistTokenSet(
+                "synthetic-access", "synthetic-refresh",
+                now + timedelta(hours=1), now + timedelta(hours=2),
+                frozenset({"openid"}),
+            )
+
+        def refresh(self, *args, **kwargs):
+            pytest.fail("unexpected refresh")
+
+    class Verify:
+        def verify(self, selection, access_token):
+            assert access_token == "synthetic-access"
+            return OlistAccountProof(
+                selection.binding.external_account_id, selection.binding.external_company_id,
+                selection.binding.external_branch_id, selection.enabled_operations,
+            )
+
+    vault = LocalSigningVault(directory=tmp_path, master_key=bytes(range(32)))
+
+    def lifecycle():
+        return OlistSandboxOAuthLifecycle(
+            authority, db, vault, OAuth(), Verify(), runtime_environment="test",
+            enabled=True, clock=lambda: world.now,
+        )
+
+    args = (world.scope, "installation-1")
+    state = authority.begin_oauth(*args, **world.credentials())
+    lifecycle().complete(*args, state, "synthetic-code", **world.credentials())
+    budget = OlistSandboxAccountReadBudget(max_requests=10)
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.getheaders.return_value = [
+        ("X-RateLimit-Limit", "120"), ("X-RateLimit-Remaining", "100"),
+        ("X-RateLimit-Reset", "05"),
+    ]
+    product = {"id": 71, "sku": "SKU-71", "descricao": "Synthetic product", "unidade": "UN"}
+    sale = {
+        "id": 91, "situacao": 3, "origemPedido": 0, "data": world.now.date().isoformat(),
+        "cliente": {"id": 41, "nome": "Synthetic customer", "tipoPessoa": "J",
+                    "cpfCnpj": "11222333000181"},
+        "itens": [{"produto": {"id": 71, "sku": "SKU-71",
+                              "descricao": "Synthetic product"},
+                   "quantidade": 1, "valorUnitario": 10}],
+        "valorTotalProdutos": 10, "valorFrete": 0, "valorDesconto": 0,
+        "valorOutrasDespesas": 0, "valorTotalPedido": 10,
+    }
+    page = {"itens": [{"id": 91}], "paginacao": {"limit": 1, "offset": 0, "total": 1}}
+    payloads = iter([page, sale, product])
+
+    def read(_maximum):
+        payload = next(payloads)
+        if scenario == "pause":
+            world.change(1, active=False)
+        return canonical_erp_json(payload)
+
+    response.read.side_effect = read
+    factory = Mock(return_value=connection)
+    ingress = ErpDurableIngress(
+        runtime, db, SecurityAuthority(),
+        limiter=FixedWindowRateLimiter(max_requests=20, window_seconds=60),
+    )
+
+    def pull():
+        return OlistAuthenticatedSnapshotSource(
+            runtime, lifecycle(), budget, lambda: world.now, connection_factory=factory,
+            runtime_environment="test", enabled=scenario != "disabled",
+        ).pull(ingress, security, db, limit=1)
+
+    job = (*args, "read-sale", "sales")
+    if scenario != "success":
+        with pytest.raises((OlistReviewRequired, ErpRegistryError)):
+            pull().pull_next(*job, 0, now=world.now)
+        assert connection.request.call_count == (1 if scenario == "pause" else 0)
+        return
+
+    resolved = runtime.resolve_facts(*args, "read-sale")
+    request = ingress.next_page_request(*job, 0)
+    transport = pull().transport(resolved)
+    assert request is not None and transport is not None
+    transport.fetch(request)
+    assert [call.args[:2] for call in connection.request.call_args_list] == [
+        ("GET", "/public-api/v3/pedidos?limit=1&offset=0"),
+        ("GET", "/public-api/v3/pedidos/91"),
+        ("GET", "/public-api/v3/produtos/71"),
+    ]
+    for call in connection.request.call_args_list:
+        assert call.kwargs["headers"]["Authorization"] == "Bearer synthetic-access"
+    world.now += timedelta(seconds=1)
+    receipt = pull().pull_next(*job, 0, now=world.now)
+    assert receipt is not None and receipt.next_cursor is None
+    replay = pull().pull_next(*job, 0, now=world.now)
+    assert replay is not None and replay.replay
+    assert replay.checkpoint_id == receipt.checkpoint_id
+    assert connection.request.call_count == 3

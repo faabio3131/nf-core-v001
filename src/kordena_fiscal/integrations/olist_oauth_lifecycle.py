@@ -349,12 +349,17 @@ class OlistSandboxOAuthLifecycle:
         except Exception:
             raise OlistReviewRequired("Olist encrypted credential unavailable") from None
 
-    def access_token(self, scope: ExecutionScope, installation_id: str) -> str:
+    def access_token(
+        self, scope: ExecutionScope, installation_id: str, *,
+        expected_selection: ErpInstallationSelection | None = None,
+    ) -> str:
         """Internal only; never return through a route. Refresh at most once per call."""
         for attempt in range(2):
             now = self._now(scope)
             with self._factory() as uow:
                 selected = self._current(uow, scope, installation_id)
+                if expected_selection is not None and selected != expected_selection:
+                    raise OlistReviewRequired("Olist credential installation changed")
                 row = uow.commercial.configuration_receipt(scope, _key(selected))
                 if row is None or not _same(row, selected) or row.get("status") != "active":
                     raise OlistReviewRequired("Olist OAuth authorization unavailable")

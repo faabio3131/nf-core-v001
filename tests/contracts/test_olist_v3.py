@@ -14,7 +14,12 @@ from uuid import uuid4
 import pytest
 
 from kordena_fiscal.connectors import olist_v3_api, olist_v3_oauth
-from kordena_fiscal.connectors.olist_v3_api import OlistApiError, OlistV3ReadClient, parse_page
+from kordena_fiscal.connectors.olist_v3_api import (
+    OlistApiError,
+    OlistSandboxAccountReadBudget,
+    OlistV3ReadClient,
+    parse_page,
+)
 from kordena_fiscal.connectors.olist_v3_oauth import OlistOAuthClient, OlistOAuthError
 from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
@@ -433,3 +438,82 @@ def test_partner_non_string_type_fails_closed():
         source = canonical_erp_json({**FIXTURES["partner"], "tipoPessoa": value})
         with pytest.raises(OlistReviewRequired):
             project("partner", source)
+
+
+def test_complementary_documented_company_and_contact_fields():
+    company = project("company", canonical_erp_json({
+        **FIXTURES["company"], "fantasia": "Nome comercial",
+    })).payload()["record"]["facts"]
+    assert company["trade_name"] == "Nome comercial"
+    partner = project("partner", canonical_erp_json({
+        **FIXTURES["partner"], "endereco": {
+            "pais": "BR", "uf": "SP", "municipio": "Osasco",
+            "endereco": "Rua Teste", "numero": "12",
+            "bairro": "Centro", "cep": "06000-000",
+        },
+    })).payload()["record"]["facts"]
+    assert partner["address"] == {
+        "country": "BR", "state": "SP", "municipality": "Osasco",
+        "street": "Rua Teste", "number": "12", "district": "Centro",
+        "postal_code": "06000-000",
+    }
+
+
+def test_account_budget_counts_every_get_and_honors_shared_provider_reset():
+    now = [100.0]
+    budget = OlistSandboxAccountReadBudget(max_requests=3, clock=lambda: now[0])
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.read.return_value = raw("product")
+    response.getheaders.return_value = [
+        ("X-RateLimit-Limit", "120"), ("X-RateLimit-Remaining", "0"),
+        ("X-RateLimit-Reset", "05"),
+    ]
+    factory = Mock(return_value=connection)
+
+    def client(account):
+        return OlistV3ReadClient(connection_factory=factory, budget=budget, account_id=account)
+
+    assert client("same-account").detail("product", 71, "first") == raw("product")
+    with pytest.raises(OlistApiError) as error:
+        client("same-account").detail("product", 71, "other-installation")
+    assert error.value.status == 429
+    assert connection.request.call_count == 1
+    assert client("different-account").detail("product", 71, "third") == raw("product")
+    now[0] += 5
+    response.getheaders.return_value[1] = ("X-RateLimit-Remaining", "100")
+    for _ in range(2):
+        assert client("same-account").detail("product", 71, "first") == raw("product")
+    with pytest.raises(OlistApiError, match="unavailable"):
+        client("same-account").detail("product", 71, "first")
+    assert connection.request.call_count == 4
+    now[0] += 60
+    assert client("same-account").detail("product", 71, "first") == raw("product")
+
+
+@pytest.mark.parametrize("status,headers", [
+    (429, []),
+    (200, [("X-RateLimit-Limit", "120"), ("X-RateLimit-Remaining", "121"),
+           ("X-RateLimit-Reset", "05")]),
+    (200, [("X-RateLimit-Limit", "120"), ("X-RateLimit-Limit", "120"),
+           ("X-RateLimit-Remaining", "1"), ("X-RateLimit-Reset", "05")]),
+])
+def test_guarded_read_fails_closed_on_invalid_headers_or_429(status, headers):
+    now = [100.0]
+    budget = OlistSandboxAccountReadBudget(max_requests=100, clock=lambda: now[0])
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = status
+    response.getheaders.return_value = headers
+    response.read.return_value = raw("product")
+    client = OlistV3ReadClient(
+        connection_factory=Mock(return_value=connection),
+        budget=budget, account_id="account",
+    )
+    with pytest.raises(OlistApiError):
+        client.detail("product", 71, "synthetic-token")
+    with pytest.raises(OlistApiError) as error:
+        client.detail("product", 71, "synthetic-token")
+    assert error.value.status == 429
+    assert connection.request.call_count == 1
