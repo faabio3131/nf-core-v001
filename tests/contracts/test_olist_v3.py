@@ -4,9 +4,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Barrier
 from unittest.mock import Mock
 from urllib.parse import parse_qs
 from uuid import uuid4
@@ -517,3 +519,49 @@ def test_guarded_read_fails_closed_on_invalid_headers_or_429(status, headers):
         client.detail("product", 71, "synthetic-token")
     assert error.value.status == 429
     assert connection.request.call_count == 1
+
+
+def test_account_budget_serializes_concurrent_installations():
+    budget = OlistSandboxAccountReadBudget(max_requests=100, clock=lambda: 100.0)
+    barrier = Barrier(2, timeout=5)
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.read.return_value = raw("product")
+    response.getheaders.return_value = [
+        ("X-RateLimit-Limit", "120"), ("X-RateLimit-Remaining", "0"),
+        ("X-RateLimit-Reset", "10"),
+    ]
+    factory = Mock(return_value=connection)
+
+    def attempt(token):
+        client = OlistV3ReadClient(
+            connection_factory=factory, budget=budget, account_id="shared-account",
+        )
+        barrier.wait()
+        try:
+            client.detail("product", 71, token)
+            return 200
+        except OlistApiError as error:
+            return error.status
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(attempt, ("installation-one", "installation-two")))
+    assert sorted(results) == [200, 429]
+    assert connection.request.call_count == 1
+
+
+def test_guarded_connection_failure_is_redacted_and_no_immediate_retry():
+    budget = OlistSandboxAccountReadBudget(max_requests=100, clock=lambda: 100.0)
+    factory = Mock(side_effect=OSError("private-network-detail"))
+    client = OlistV3ReadClient(
+        connection_factory=factory, budget=budget, account_id="account",
+    )
+    with pytest.raises(OlistApiError) as error:
+        client.detail("product", 71, "synthetic-token")
+    assert error.value.status is None
+    assert "private-network-detail" not in str(error.value)
+    with pytest.raises(OlistApiError) as error:
+        client.detail("product", 71, "synthetic-token")
+    assert error.value.status == 429
+    assert factory.call_count == 1

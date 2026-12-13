@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import pytest
 
-from kordena_fiscal.connectors.olist_v3_api import OlistSandboxAccountReadBudget
+from kordena_fiscal.connectors.olist_v3_api import OlistApiError, OlistSandboxAccountReadBudget
 from kordena_fiscal.connectors.olist_v3_oauth import OlistTokenSet
 from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
@@ -479,7 +479,9 @@ def test_projected_capture_survives_restart_before_ingress_and_replay(db):
         adapter()[1].pull_next(*args, 0, now=world.now)
 
 
-@pytest.mark.parametrize("scenario", ["success", "pause", "disabled", "missing-product-permission"])
+@pytest.mark.parametrize("scenario", [
+    "success", "pause", "disabled", "missing-product-permission", "rate-limit",
+])
 def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenario):
     world = World(db)
     operations = frozenset({"read-sale", "read-product"})
@@ -531,7 +533,8 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
     args = (world.scope, "installation-1")
     state = authority.begin_oauth(*args, **world.credentials())
     lifecycle().complete(*args, state, "synthetic-code", **world.credentials())
-    budget = OlistSandboxAccountReadBudget(max_requests=10)
+    budget_now = [100.0]
+    budget = OlistSandboxAccountReadBudget(max_requests=10, clock=lambda: budget_now[0])
     connection = Mock()
     response = connection.getresponse.return_value
     response.status = 200
@@ -551,7 +554,11 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
         "valorOutrasDespesas": 0, "valorTotalPedido": 10,
     }
     page = {"itens": [{"id": 91}], "paginacao": {"limit": 1, "offset": 0, "total": 1}}
-    payloads = iter([page, sale, product])
+    if scenario == "rate-limit":
+        response.getheaders.return_value[1] = ("X-RateLimit-Remaining", "0")
+    payloads = iter([page, page, sale, product] if scenario == "rate-limit" else [
+        page, sale, product,
+    ])
 
     def read(_maximum):
         payload = next(payloads)
@@ -566,18 +573,30 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
         limiter=FixedWindowRateLimiter(max_requests=20, window_seconds=60),
     )
 
-    def pull():
+    def pull(*, enabled=True, environment="test"):
         return OlistAuthenticatedSnapshotSource(
             runtime, lifecycle(), budget, lambda: world.now, connection_factory=factory,
-            runtime_environment="test", enabled=scenario != "disabled",
+            runtime_environment=environment, enabled=enabled and scenario != "disabled",
         ).pull(ingress, security, db, limit=1)
 
     job = (*args, "read-sale", "sales")
-    if scenario != "success":
+    if scenario not in {"success", "rate-limit"}:
         with pytest.raises((OlistReviewRequired, ErpRegistryError)):
             pull().pull_next(*job, 0, now=world.now)
         assert connection.request.call_count == (1 if scenario == "pause" else 0)
         return
+
+    if scenario == "rate-limit":
+        with pytest.raises(OlistApiError) as error:
+            pull().pull_next(*job, 0, now=world.now)
+        assert error.value.status == 429
+        assert connection.request.call_count == 1
+        pending = ingress.next_page_request(*job, 0)
+        assert pending is not None and pending.sequence == 0 and pending.cursor is None
+        budget_now[0] += 60
+        response.getheaders.return_value[1] = ("X-RateLimit-Remaining", "100")
+        connection.request.reset_mock()
+        world.now += timedelta(seconds=1)
 
     resolved = runtime.resolve_facts(*args, "read-sale")
     request = ingress.next_page_request(*job, 0)
@@ -597,4 +616,8 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
     replay = pull().pull_next(*job, 0, now=world.now)
     assert replay is not None and replay.replay
     assert replay.checkpoint_id == receipt.checkpoint_id
+    assert connection.request.call_count == 3
+    for enabled, environment in ((False, "test"), (True, "production")):
+        with pytest.raises(OlistReviewRequired):
+            pull(enabled=enabled, environment=environment).pull_next(*job, 0, now=world.now)
     assert connection.request.call_count == 3

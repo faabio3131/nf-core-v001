@@ -198,6 +198,9 @@ class OlistAuthenticatedSnapshotSource:
         factory: FiscalUnitOfWorkFactory, *, limit: int = 20,
     ) -> OlistSandboxPull:
         """Authenticated composition always uses existing durable capture."""
+        if not self._enabled or self._environment not in {"test", "development"}:
+            raise OlistReviewRequired("Olist authenticated pull disabled")
+        self._now()
         return OlistSandboxPull(
             self._runtime, ingress, self, security, self._clock,
             limit=limit, capture_factory=factory,

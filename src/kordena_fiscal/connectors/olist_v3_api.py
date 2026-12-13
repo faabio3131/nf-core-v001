@@ -241,7 +241,10 @@ class OlistV3ReadClient:
     ) -> bytes:
         if self._before_send is not None:
             self._before_send()
-        connection = (self._connection_factory or HTTPSConnection)(_API_HOST, timeout=10)
+        try:
+            connection = (self._connection_factory or HTTPSConnection)(_API_HOST, timeout=10)
+        except (OSError, HTTPException):
+            raise OlistApiError(None, retryable=True) from None
         try:
             connection.request(
                 "GET", _API_PREFIX + path,
