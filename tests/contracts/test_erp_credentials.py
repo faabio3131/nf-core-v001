@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
+from kordena_fiscal.connectors.omie_v1_api import OMIE_PRODUCT_URL
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
 from kordena_fiscal.control_plane.commercial import WebhookDestinationConfig
 from kordena_fiscal.control_plane.webhook_policy import DurableWebhookEgressPolicy
@@ -58,6 +59,10 @@ from kordena_fiscal.integrations.erp_sdk import (
     build_mapping_candidate,
     build_sandbox_candidate,
     compare_connector_versions,
+)
+from kordena_fiscal.integrations.omie_v1 import (
+    OMIE_SANDBOX_SHA256,
+    omie_sandbox_registry,
 )
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.persistence.sqlite import SqliteFiscalDatabase
@@ -112,13 +117,14 @@ class _Authority:
 
 
 class _Dns:
-    def __init__(self):
+    def __init__(self, hostname="erp.example.test"):
+        self.hostname = hostname
         self.result = ("93.184.216.34",)
         self.calls = 0
         self.next_result = None
 
     def addresses(self, hostname):
-        assert hostname == "erp.example.test"
+        assert hostname == self.hostname
         self.calls += 1
         value = self.result
         if self.next_result is not None:
@@ -242,21 +248,37 @@ class _World:
         registry = ErpConnectorRegistry(
             [(raw, digest)], approved_source_contracts={"erp-facts-v1": source.hexdigest()},
         )
+        self.operation = OPERATION
+        self.url = URL
+        self.read_scope = "orders.read"
+        self.hostname = "erp.example.test"
+        profile = manifest["configuration_profile"]
+        if method is ErpCredentialMethod.OMIE_APP_PAIR:
+            self.binding = replace(
+                self.binding, provider="omie", product="Omie ERP", product_version="v1",
+            )
+            registry = omie_sandbox_registry()
+            digest = OMIE_SANDBOX_SHA256
+            profile = "omie.v1-internal-sandbox"
+            self.operation = "read-product"
+            self.url = OMIE_PRODUCT_URL
+            self.read_scope = "products.read"
+            self.hostname = "app.omie.com.br"
         self.selection = ErpInstallationSelection(
-            self.binding, digest, manifest["configuration_profile"],
-            "cfg.erp04", 1, frozenset({OPERATION}), True,
+            self.binding, digest, profile,
+            "cfg.erp04", 1, frozenset({self.operation}), True,
         )
         self.method = method
         self.reference = credential_reference(self.binding, method)
         token_method = method in {ErpCredentialMethod.OAUTH2, ErpCredentialMethod.JWT}
         self.grant = ErpCredentialGrant(
-            selection=self.selection, operation_id=OPERATION, method=method,
+            selection=self.selection, operation_id=self.operation, method=method,
             workload_id="nfcore-worker", caller_id="erp04-caller",
             consent_reference="consent.synthetic", consent_revision=1,
-            required_scopes=frozenset({"orders.read"}),
-            consented_scopes=frozenset({"orders.read"}), consent_active=True,
+            required_scopes=frozenset({self.read_scope}),
+            consented_scopes=frozenset({self.read_scope}), consent_active=True,
             valid_from=self.now - timedelta(minutes=1), expires_at=self.now + timedelta(hours=2),
-            secret_revision=1, canonical_version="v1", destination_url=URL,
+            secret_revision=1, canonical_version="v1", destination_url=self.url,
             issuer="synthetic-issuer" if token_method else None,
             audience="synthetic-audience" if token_method else None,
         )
@@ -270,7 +292,7 @@ class _World:
             kind="credentials", canonical_version="v1", resource=RESOURCE,
             cloud_version="1", not_after=self.now + timedelta(hours=1),
         )
-        self.destination = credential_destination_id(self.binding, method, OPERATION)
+        self.destination = credential_destination_id(self.binding, method, self.operation)
         with database() as uow:
             uow.control_plane.add_organization(
                 FiscalOrganization(self.scope.tenant_id, "Synthetic organization"),
@@ -282,7 +304,7 @@ class _World:
             uow.secret_bindings.put(self.secret, expected_revision=0)
             uow.commercial.put_webhook_destination(WebhookDestinationConfig(
                 self.destination, self.scope.tenant_id, self.scope.unit_id,
-                self.scope.environment, URL,
+                self.scope.environment, self.url,
             ))
             version = uow.commercial.advance_configuration_version(
                 self.scope, "webhooks", self.destination, 0,
@@ -290,7 +312,7 @@ class _World:
             uow.commercial.record_webhook_approval(
                 self.scope, self.destination, status="approved", version=version,
                 expires_at=(self.now + timedelta(hours=1)).isoformat(),
-                url_sha256=hashlib.sha256(URL.encode()).hexdigest(),
+                url_sha256=hashlib.sha256(self.url.encode()).hexdigest(),
                 requested_by="synthetic-requester", approved_by="synthetic-reviewer",
             )
             uow.commit()
@@ -300,6 +322,10 @@ class _World:
             self.material = _jwt(self.now)
         elif method is ErpCredentialMethod.MTLS:
             self.material = _client_certificate(self.now)
+        elif method is ErpCredentialMethod.OMIE_APP_PAIR:
+            self.material = canonical_erp_json({
+                "app_key": "synthetic-omie-key", "app_secret": "synthetic-omie-material",
+            })
         else:
             self.material = API_KEY
         self.access = _Access(self.secret, self.material)
@@ -312,7 +338,7 @@ class _World:
         self.vault = ExternalFiscalSecretVault(
             client=GoogleFiscalSecretClient(reader), audit=self.audit,
         )
-        self.dns = _Dns()
+        self.dns = _Dns(self.hostname)
         self.egress = DurableWebhookEgressPolicy(database, self.dns)
         self.identity = CallerIdentity(
             caller_id="erp04-caller", host_namespace=self.host.namespace,
@@ -349,7 +375,7 @@ class _World:
     def prepare(self, gateway=None, **changes):
         args = dict(
             caller=self.caller, host_scope=self.host, correlation_id=CORRELATION,
-            installation_id=self.binding.installation_id, operation_id=OPERATION,
+            installation_id=self.binding.installation_id, operation_id=self.operation,
         )
         args.update(changes)
         return (gateway or self.gateway()).prepare(**args)
@@ -371,13 +397,30 @@ def db(tmp_path):
 
 
 @pytest.mark.parametrize("method", list(ErpCredentialMethod))
-def test_prepare_four_methods_reuses_governed_vault_and_pinned_egress(db, method):
+def test_prepare_methods_reuses_governed_vault_and_pinned_egress(db, method):
     world = _World(db, method)
     with world.prepare() as prepared:
         assert prepared.method is method
         assert prepared.connection.address == "93.184.216.34"
-        assert prepared.connection.hostname == "erp.example.test"
-        if method is ErpCredentialMethod.MTLS:
+        assert prepared.connection.hostname == world.hostname
+        if method is ErpCredentialMethod.OMIE_APP_PAIR:
+            with pytest.raises(ErpCredentialError):
+                prepared.header()
+            with pytest.raises(ErpCredentialError):
+                prepared.client_pkcs12()
+            with prepared.omie_product_detail_body(71) as body:
+                assert repr(body) == "SecretMaterial(<redacted>)"
+                assert json.loads(body.reveal()) == {
+                    "call": "ConsultarProduto", "param": [{"codigo_produto": 71}],
+                    **json.loads(world.material),
+                }
+            with pytest.raises(SecretResolutionError):
+                body.reveal()
+            with prepared.omie_product_page_body(1, 20) as page:
+                assert json.loads(page.reveal())["call"] == "ListarProdutos"
+            with pytest.raises(SecretResolutionError):
+                page.reveal()
+        elif method is ErpCredentialMethod.MTLS:
             assert prepared.header() is None
             assert prepared.client_pkcs12() == world.material
         else:
@@ -394,6 +437,9 @@ def test_prepare_four_methods_reuses_governed_vault_and_pinned_egress(db, method
     assert API_KEY.decode() not in repr(world.audit.events)
     if method in {ErpCredentialMethod.OAUTH2, ErpCredentialMethod.JWT}:
         assert world.verifier.calls == 1
+    if method is ErpCredentialMethod.OMIE_APP_PAIR:
+        with pytest.raises(SecretResolutionError), prepared.omie_product_detail_body(71):
+            pytest.fail("closed body credential escaped")
 
 
 @pytest.mark.parametrize(
@@ -776,3 +822,72 @@ def test_sdk_version_upgrade_credential_mapping_postgresql():
         _sdk_credential_journey(database)
     finally:
         database.close()
+
+
+@pytest.mark.parametrize("case", ["foreign_provider", "wrong_method", "wrong_url", "wrong_scope"])
+def test_omie_pair_denies_wrong_contract_before_secret_resolution(db, case):
+    if case == "foreign_provider":
+        world = _World(db)
+        world.authority.grant = replace(world.grant, method=ErpCredentialMethod.OMIE_APP_PAIR)
+    else:
+        world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
+        changes = {
+            "wrong_method": {"method": ErpCredentialMethod.API_KEY},
+            "wrong_url": {"destination_url": URL},
+            "wrong_scope": {
+                "required_scopes": frozenset({"orders.read"}),
+                "consented_scopes": frozenset({"orders.read"}),
+            },
+        }
+        world.authority.grant = replace(world.grant, **changes[case])
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("credential escaped provider operation pin")
+    assert world.access.calls == []
+
+
+@pytest.mark.parametrize("material", [
+    b'{"app_key":"synthetic","app_secret":"synthetic","extra":"private-marker"}',
+    b'{"app_key":"synthetic","app_key":"second","app_secret":"private-marker"}',
+    b'{"app_key":"synthetic","app_secret":123}',
+    b'{"app_key":"synthetic","app_secret":"private-marker\\n"}',
+    b'{"app_key":"synthetic"}',
+    b"private-marker",
+])
+def test_omie_pair_rejects_malformed_vault_material_without_exposing_it(db, material):
+    world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
+    world.access.set_material(world.secret, material)
+    with pytest.raises(ErpCredentialError) as error, world.prepare():
+        pytest.fail("invalid pair escaped")
+    assert "private-marker" not in str(error.value)
+    assert "private-marker" not in repr(world.audit.events)
+
+
+@pytest.mark.parametrize("change", ["consent", "egress", "dns", "rotation"])
+def test_omie_pair_rechecks_authorities_after_vault_access(db, change):
+    world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
+    if change == "consent":
+        world.access.callback = lambda: setattr(
+            world.authority, "grant", replace(world.grant, consent_active=False),
+        )
+    elif change == "egress":
+        world.access.callback = world.revoke_egress
+    elif change == "dns":
+        world.dns.next_result = ("8.8.8.8",)
+    else:
+        def rotate():
+            with db() as uow:
+                uow.secret_bindings.put(
+                    replace(world.secret, revision=2, canonical_version="v2", cloud_version="2"),
+                    expected_revision=1,
+                )
+                uow.commit()
+        world.access.callback = rotate
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("changed Omie credential escaped")
+
+
+def test_omie_body_preparation_does_not_accept_other_credential_methods(db):
+    world = _World(db)
+    with world.prepare() as prepared:
+        with pytest.raises(ErpCredentialError), prepared.omie_product_detail_body(71):
+            pytest.fail("foreign credential escaped")

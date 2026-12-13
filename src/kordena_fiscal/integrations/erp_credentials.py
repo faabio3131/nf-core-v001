@@ -19,6 +19,12 @@ from cryptography import x509
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID
 
+from kordena_fiscal.connectors.omie_v1_api import (
+    OMIE_PRODUCT_URL,
+    decode_omie_app_pair,
+    detail_request,
+    list_request,
+)
 from kordena_fiscal.control_plane import SecretReference, SecretReferenceKind
 from kordena_fiscal.control_plane.webhook_policy import (
     ApprovedWebhookConnection,
@@ -70,6 +76,7 @@ class ErpCredentialMethod(StrEnum):
     OAUTH2 = "oauth2"
     JWT = "jwt"
     MTLS = "mtls"
+    OMIE_APP_PAIR = "omie_app_pair"
 
 
 def _aware(value: datetime) -> bool:
@@ -249,9 +256,36 @@ class ErpPreparedCredential:
         value = self._material.reveal()
         if self.method is ErpCredentialMethod.MTLS:
             return None
+        if self.method is ErpCredentialMethod.OMIE_APP_PAIR:
+            raise ErpCredentialError("ERP body credential cannot be used as a header")
         if self.method is ErpCredentialMethod.API_KEY:
             return "X-API-Key", value
         return "Authorization", b"Bearer " + value
+
+    def _omie_pair(self) -> tuple[str, str]:
+        if (
+            self.method is not ErpCredentialMethod.OMIE_APP_PAIR
+            or self.connection.canonical_url != OMIE_PRODUCT_URL
+        ):
+            raise ErpCredentialError("ERP credential is not for Omie product reads")
+        return decode_omie_app_pair(self._material.reveal())
+
+    @contextmanager
+    def omie_product_detail_body(self, identifier: int) -> Iterator[SecretMaterial]:
+        """Prepare a fixed read body; use only within the active gateway context."""
+        app_key, app_secret = self._omie_pair()
+        with SecretMaterial(
+            detail_request(identifier, app_key=app_key, app_secret=app_secret),
+        ) as body:
+            yield body
+
+    @contextmanager
+    def omie_product_page_body(self, page: int, limit: int) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair()
+        with SecretMaterial(
+            list_request(page, limit, app_key=app_key, app_secret=app_secret),
+        ) as body:
+            yield body
 
     def client_pkcs12(self) -> bytes:
         if self.method is not ErpCredentialMethod.MTLS:
@@ -286,6 +320,19 @@ def _current_grant(
         or grant.operation_id != operation_id
     ):
         raise ErpCredentialError("ERP credential grant is not current for this installation")
+    if (
+        resolved.descriptor.key.provider == "omie"
+        or grant.method is ErpCredentialMethod.OMIE_APP_PAIR
+    ):
+        key = resolved.descriptor.key
+        if (
+            (key.provider, key.product, key.product_version) != ("omie", "Omie ERP", "v1")
+            or grant.method is not ErpCredentialMethod.OMIE_APP_PAIR
+            or operation_id != "read-product"
+            or grant.destination_url != OMIE_PRODUCT_URL
+            or grant.required_scopes != frozenset({"products.read"})
+        ):
+            raise ErpCredentialError("ERP Omie credential contract differs")
     return grant
 
 
@@ -416,6 +463,8 @@ class ErpCredentialGateway:
         if grant.method is ErpCredentialMethod.API_KEY:
             if _HEADER.fullmatch(material) is None:
                 raise ErpCredentialError("ERP API key is not a safe header value")
+        elif grant.method is ErpCredentialMethod.OMIE_APP_PAIR:
+            decode_omie_app_pair(material)
         elif grant.method is ErpCredentialMethod.OAUTH2:
             if self._oauth2 is None or len(material) > 4096 or not _BEARER.fullmatch(material):
                 raise ErpCredentialError("ERP OAuth2 verifier or token is unavailable")

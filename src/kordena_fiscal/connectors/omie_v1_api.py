@@ -62,6 +62,21 @@ def _credential(value: str) -> bool:
     )
 
 
+def decode_omie_app_pair(material: bytes) -> tuple[str, str]:
+    """Closed vault payload for the body-authentication credential method."""
+    if not isinstance(material, bytes) or len(material) > 65_536:
+        raise OmieReadError("Omie credential shape invalid")
+    value = decode_omie_object(material)
+    if set(value) != {"app_key", "app_secret"}:
+        raise OmieReadError("Omie credential shape invalid")
+    app_key, app_secret = value["app_key"], value["app_secret"]
+    if not _credential(app_key) or not _credential(app_secret):
+        raise OmieReadError("Omie credential shape invalid")
+    if not isinstance(app_key, str) or not isinstance(app_secret, str):
+        raise OmieReadError("Omie credential shape invalid")
+    return app_key, app_secret
+
+
 def _body(
     call: str, param: dict[str, object], *, app_key: str, app_secret: str,
 ) -> bytes:
