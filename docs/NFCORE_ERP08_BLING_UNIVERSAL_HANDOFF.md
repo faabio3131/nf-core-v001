@@ -1,10 +1,10 @@
 # ERP-08 — Bling na arquitetura universal
 
-**CURRENT — IN_PROGRESS / CANDIDATA CUMULATIVA #681 EM VALIDAÇÃO.** Base certificada ERP-07:
+**CURRENT — DONE_CERTIFIED_INTERNAL / #681 MERGED.** Base certificada ERP-07:
 PR #680 MERGED em `989da84ba58ee7244609a9ddff971efea29d6660`;
 CI #3991 e governança #3395 SUCCESS, 8.618 testes PASS, zero falhas,
 1 skip Python preexistente. Proprietário autorizou ERP-08 após a certificação.
-Master 29/51 (56,86%), ERP 7/18. ERP-09 permanece bloqueada.
+Master 29/51 (56,86%), ERP 7/18. ERP-09 liberada após certificação abaixo.
 
 ## Reconciliação documental — 12/12/2026
 
@@ -182,13 +182,19 @@ Essa prova pertence à primeira fatia, não à candidata nova.
 - [x] Reconciliar AGENTS, cronogramas, ledgers, handoffs e Master.
 - [x] Implementar primeira fatia nativa na mesma linha de execução.
 - [x] Escrever provas de seleção, drift, isolamento, HMAC/replay e pins.
-- [ ] CI integral no HEAD exato e revisão das provas; corrigir pela causa.
-- [ ] Completar auditoria de todas as composições/rotas Bling (incluindo
+- [x] CI integral no HEAD exato e revisão das provas; #3997 SUCCESS.
+- [x] Completar auditoria de todas as composições/rotas Bling (incluindo
   OAuth inicial, recuperação, Portal e retorno S2S), comprovar regressão
   integral de ciclo e cobertura das capacidades com fixtures versionadas.
-- [ ] T2 efetiva, autorização específica, merge, pós-merge e atualização Master.
+- [x] T2 efetiva #1853, autorização específica, merge, pós-merge #3998/gov #3402 e atualização Master.
 
-ERP-08 ainda não certificada. Não iniciar ERP-09, não alterar TaxRuleEngine,
+ERP-08 certificada internamente; ERP-09 liberada. Não alterar TaxRuleEngine,
 migrations, UI fiscal, OLIST-G01–G15, 51 internas/18 ERP/59 IDs, ERP-16 antes
 ERP-13, T23 após ERP-15, N2 SALES ou production
 `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff`.
+
+## Certificação final — 12/12/2026, 13h50 BRT
+
+> **CURRENT — 12/12/2026 — ERP-08 DONE_CERTIFIED_INTERNAL; ERP-09 em execução.** PR #681 MERGED na main `7ea8634a7e2447dd15fe035fa5a19fa4b57714d2`, HEAD autorizado `beadbac4b13860fcf904f428eb12ab0717096bbe`, árvore idêntica `69aebd948425434977b1231cd7a96f903b6a405e`. CI pré #3997, gov #3401, T2 efetiva #1853, [CI pós-merge #3998](https://github.com/faabio3131/nf-core-v001/actions/runs/48997639584) e gov #3402 SUCCESS. 8.479 Python PASS/1 skip preexistente, 128 Playwright, 32 frontend, 3 SDK TS = 8.642 PASS; Mypy 529; segurança, containers e restore PASS. Master 30/51 (58,82%), ERP 8/18 (44,44%), Central 22/22, externas 0/6. Master certificado `NFCore_Cronograma_Master_v4_1_ERP_Universal_2026-12-12_ERP08_CERTIFICADA.xlsx`, SHA-256 `63d8760f82988ff5c4642c446c4705d6ccc93eeb692a6f3bbba711041564708a`, 45.734 bytes, biblioteca `libfile_49ebed9386d88191b28194369887b5c7`; 7 abas/277 fórmulas preservadas, validação estrutural, não visual. [Checkpoint de certificação](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7657271807) e [Master](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7657306089). ERP-09 autorizada e única frente ativa na branch `feat/nfcore-erp09-olist-v3-universal`: extrato oficial revisado Olist v3 pinado localmente (não OpenAPI bruto), cliente read-only TLS e OAuth wire, projeção ERP-02, registry/ingress sandbox ERP-03/06 e testes escritos. Candidata parcial, IN_PROGRESS; persistência governada OAuth, identidade conta/filial, polling/recovery duráveis, mapeamentos adicionais e provas PG ainda pendentes, nenhuma ativação real. Preservar OLIST-G01–G15, 51 internas/18 ERP/59 IDs, ERP-16 antes ERP-13, T23 após ERP-15, #593/#613/#616 e N2 SALES. ERP-10 bloqueada; production `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff` preservada.
+
+Limites externos da ERP-08 preservados. Sem produção ou homologação real.

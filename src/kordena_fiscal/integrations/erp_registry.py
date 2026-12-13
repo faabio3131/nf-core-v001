@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from importlib.resources import files
 from types import MappingProxyType
-from typing import Any, NoReturn, Protocol
+from typing import Any, NoReturn, Protocol, runtime_checkable
 
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.integrations.erp_contract import (
@@ -25,6 +25,7 @@ from kordena_fiscal.integrations.erp_contract import (
     canonical_erp_json,
     validate_erp_ingress,
 )
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork
 
 MANIFEST_VERSION = "nfcore.erp-connector/v1"
 MAX_MANIFEST_BYTES = 65_536
@@ -274,6 +275,24 @@ class ErpInstallationAuthority(Protocol):
     def resolve_active(self, scope: ExecutionScope) -> ErpInstallationSelection | None: ...
 
 
+@runtime_checkable
+class ErpTransactionalInstallationAuthority(ErpInstallationAuthority, Protocol):
+    """Optional same-UoW read/lock for persisted configuration authorities."""
+
+    def resolve_active_in_transaction(
+        self, scope: ExecutionScope, uow: FiscalUnitOfWork,
+    ) -> ErpInstallationSelection | None: ...
+
+
+def resolve_active_installation(
+    authority: ErpInstallationAuthority, scope: ExecutionScope,
+    *, uow: FiscalUnitOfWork | None = None,
+) -> ErpInstallationSelection | None:
+    if uow is not None and isinstance(authority, ErpTransactionalInstallationAuthority):
+        return authority.resolve_active_in_transaction(scope, uow)
+    return authority.resolve_active(scope)
+
+
 @dataclass(frozen=True, slots=True)
 class ResolvedErpConnector:
     descriptor: ErpConnectorDescriptor
@@ -303,6 +322,7 @@ class ErpConnectorRuntime:
 
     def resolve(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        *, uow: FiscalUnitOfWork | None = None,
     ) -> ResolvedErpConnector:
         if (
             not isinstance(scope, ExecutionScope)
@@ -311,7 +331,7 @@ class ErpConnectorRuntime:
             or not _token(operation_id)
         ):
             raise ErpRegistryError("ERP resolution requires a canonical scoped installation")
-        selected = self._authority.resolve_active(scope)
+        selected = resolve_active_installation(self._authority, scope, uow=uow)
         if (
             not isinstance(selected, ErpInstallationSelection)
             or not selected.active
@@ -334,8 +354,9 @@ class ErpConnectorRuntime:
 
     def resolve_facts(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        *, uow: FiscalUnitOfWork | None = None,
     ) -> ResolvedErpConnector:
-        resolved = self._resolve_sandbox(scope, installation_id, operation_id)
+        resolved = self._resolve_sandbox(scope, installation_id, operation_id, uow=uow)
         if resolved.operation.capability != "facts.validation":
             raise ErpRegistryError("ERP operation is not a facts ingress")
         return resolved
@@ -350,6 +371,7 @@ class ErpConnectorRuntime:
 
     def _resolve_sandbox(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        *, uow: FiscalUnitOfWork | None = None,
     ) -> ResolvedErpConnector:
         if (
             not isinstance(scope, ExecutionScope)
@@ -357,7 +379,7 @@ class ErpConnectorRuntime:
             or scope.environment is not FiscalEnvironment.HOMOLOGATION
         ):
             raise ErpRegistryError("ERP sandbox execution is not enabled for this environment")
-        resolved = self.resolve(scope, installation_id, operation_id)
+        resolved = self.resolve(scope, installation_id, operation_id, uow=uow)
         if resolved.descriptor.engine != "canonical_facts_sandbox":
             raise ErpRegistryError("ERP connector is reference-only; execution is not declared")
         return resolved

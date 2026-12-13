@@ -22,8 +22,9 @@ from kordena_fiscal.integrations.erp_ingress import PROCESS_OPERATION, SEMANTIC_
 from kordena_fiscal.integrations.erp_registry import (
     ErpInstallationAuthority,
     ErpInstallationSelection,
+    resolve_active_installation,
 )
-from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
+from kordena_fiscal.persistence.ports import FiscalUnitOfWork, FiscalUnitOfWorkFactory
 
 
 def _failure(code: str, *, retry: bool = False) -> FiscalDispatchResult:
@@ -36,8 +37,9 @@ def _failure(code: str, *, retry: bool = False) -> FiscalDispatchResult:
 
 def _selection(
     authority: ErpInstallationAuthority, scope: ExecutionScope, facts: dict[str, Any],
+    *, uow: FiscalUnitOfWork,
 ) -> ErpInstallationSelection | None:
-    selected = authority.resolve_active(scope)
+    selected = resolve_active_installation(authority, scope, uow=uow)
     if (
         selected is None or not selected.active
         or selected.binding.scope.identity_partition_key != scope.identity_partition_key
@@ -116,7 +118,7 @@ class ErpReviewHandler:
                 return _failure("ERP review evidence is invalid")
             if not isinstance(facts, dict):
                 return _failure("ERP review evidence is invalid")
-            selected = _selection(self._authority, job.scope, facts)
+            selected = _selection(self._authority, job.scope, facts, uow=uow)
             if selected is None:
                 return _failure("ERP installation inactive or scope differs")
             reference = f"erp-review-required:{entry.entry_id}"
@@ -134,7 +136,7 @@ class ErpReviewHandler:
                 entry.entry_id, expected_version=entry.version,
                 processed_at=now, outcome_reference=reference,
             )
-            if _selection(self._authority, job.scope, facts) != selected:
+            if _selection(self._authority, job.scope, facts, uow=uow) != selected:
                 return _failure("ERP installation changed during review", retry=True)
             # The inbox CAS is the idempotent local effect. If the process dies
             # before outbox finalization, the next lease observes this reference.
