@@ -481,6 +481,7 @@ def test_projected_capture_survives_restart_before_ingress_and_replay(db):
 
 @pytest.mark.parametrize("scenario", [
     "success", "pause", "disabled", "missing-product-permission", "rate-limit",
+    "slow-page", "rescan",
 ])
 def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenario):
     world = World(db)
@@ -564,6 +565,8 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
         payload = next(payloads)
         if scenario == "pause":
             world.change(1, active=False)
+        if scenario == "slow-page":
+            world.now += timedelta(seconds=45)
         return canonical_erp_json(payload)
 
     response.read.side_effect = read
@@ -580,7 +583,7 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
         ).pull(ingress, security, db, limit=1)
 
     job = (*args, "read-sale", "sales")
-    if scenario not in {"success", "rate-limit"}:
+    if scenario not in {"success", "rate-limit", "slow-page", "rescan"}:
         with pytest.raises((OlistReviewRequired, ErpRegistryError)):
             pull().pull_next(*job, 0, now=world.now)
         assert connection.request.call_count == (1 if scenario == "pause" else 0)
@@ -598,11 +601,17 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
         connection.request.reset_mock()
         world.now += timedelta(seconds=1)
 
-    resolved = runtime.resolve_facts(*args, "read-sale")
-    request = ingress.next_page_request(*job, 0)
-    transport = pull().transport(resolved)
-    assert request is not None and transport is not None
-    transport.fetch(request)
+    if scenario == "slow-page":
+        started = world.now
+        first = pull().pull_next(*job, 0, now=started)
+        assert first is not None and not first.replay
+        assert world.now >= started + timedelta(seconds=135)
+    else:
+        resolved = runtime.resolve_facts(*args, "read-sale")
+        request = ingress.next_page_request(*job, 0)
+        transport = pull().transport(resolved)
+        assert request is not None and transport is not None
+        transport.fetch(request)
     assert [call.args[:2] for call in connection.request.call_args_list] == [
         ("GET", "/public-api/v3/pedidos?limit=1&offset=0"),
         ("GET", "/public-api/v3/pedidos/91"),
@@ -613,6 +622,8 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
     world.now += timedelta(seconds=1)
     receipt = pull().pull_next(*job, 0, now=world.now)
     assert receipt is not None and receipt.next_cursor is None
+    if scenario == "slow-page":
+        assert receipt.replay and receipt.checkpoint_id == first.checkpoint_id
     replay = pull().pull_next(*job, 0, now=world.now)
     assert replay is not None and replay.replay
     assert replay.checkpoint_id == receipt.checkpoint_id
@@ -621,3 +632,14 @@ def test_authenticated_wire_to_durable_capture_and_recovery(db, tmp_path, scenar
         with pytest.raises(OlistReviewRequired):
             pull(enabled=enabled, environment=environment).pull_next(*job, 0, now=world.now)
     assert connection.request.call_count == 3
+    if scenario == "rescan":
+        world.now += timedelta(minutes=2)
+        budget_now[0] += 120
+        payloads = iter([page, sale, product])
+        repeated = pull().pull_next(*args, "read-sale", "sales-rescan", 0, now=world.now)
+        assert repeated is not None and not repeated.replay
+        assert repeated.records[0].semantic_replay
+        assert not repeated.records[0].delivery_replay
+        assert repeated.records[0].outbox_entry_id == receipt.records[0].outbox_entry_id
+        assert repeated.checkpoint_id != receipt.checkpoint_id
+        assert connection.request.call_count == 6

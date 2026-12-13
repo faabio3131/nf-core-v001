@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from kordena_fiscal.connectors.olist_v3_api import (
     decode_olist_object,
@@ -20,9 +20,15 @@ from kordena_fiscal.connectors.olist_v3_api import (
 )
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.events.inbox import FiscalInboxService, build_inbox_entry_id
-from kordena_fiscal.integrations.erp_contract import MAX_ENVELOPE_BYTES, canonical_erp_json
+from kordena_fiscal.integrations.erp_contract import (
+    MAX_ENVELOPE_BYTES,
+    ValidatedErpEnvelope,
+    canonical_erp_json,
+    validate_erp_ingress,
+)
 from kordena_fiscal.integrations.erp_ingress import (
     MAX_PAGE_RECORDS,
+    SEMANTIC_PRODUCER,
     ErpDurableIngress,
     ErpPageReceipt,
     ErpPageRequest,
@@ -158,6 +164,8 @@ class OlistSandboxPageTransport:
 
 
 _CAPTURE_PRODUCER = "erp-olist-projected-page-v1"
+_STAMP_PRODUCER = "erp-olist-snapshot-stamp-v1"
+_STAMP_TYPE = "erp.olist.snapshot-stamp.v1"
 _CAPTURE_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -166,7 +174,9 @@ class OlistCapturedPageTransport:
 
     A process restart or concurrent fetch reuses the first immutable capture
     for the same stream and revision. The ERP-06 checkpoint is still the sole
-    authority for consumed pages. No token or raw provider payload is stored.
+    authority for consumed pages. A minimal first-capture stamp in the same
+    inbox preserves immutable semantic timestamps across scan identities.
+    No token or raw provider payload is stored.
     """
 
     def __init__(
@@ -207,6 +217,108 @@ class OlistCapturedPageTransport:
             raise OlistReviewRequired("Olist capture identity invalid")
         return entry.payload
 
+    @staticmethod
+    def _stamp(
+        value: dict[str, Any], facts_sha256: str,
+    ) -> dict[str, str]:
+        if value.get("facts_sha256") != facts_sha256:
+            raise OlistReviewRequired("Olist snapshot facts differ from first capture")
+        instant, competence = value.get("occurred_at"), value.get("competence")
+        if not isinstance(instant, str) or not isinstance(competence, str):
+            raise OlistReviewRequired("Olist snapshot stamp invalid")
+        try:
+            captured = datetime.fromisoformat(instant.replace("Z", "+00:00"))
+        except ValueError:
+            raise OlistReviewRequired("Olist snapshot stamp invalid") from None
+        if captured.tzinfo is None or captured.utcoffset() is None:
+            raise OlistReviewRequired("Olist snapshot stamp invalid")
+        return {
+            "facts_sha256": facts_sha256,
+            "occurred_at": captured.astimezone(UTC).isoformat(),
+            "competence": competence,
+        }
+
+    def _stable_snapshot(
+        self, uow: FiscalUnitOfWork, validated: ValidatedErpEnvelope,
+    ) -> dict[str, Any]:
+        binding = self._resolved.selection.binding
+        scope = binding.scope
+        key = validated.semantic_key
+        wire = validated.payload()
+        source = wire["source"]
+        first = self._stamp({
+            "facts_sha256": validated.facts_sha256,
+            "occurred_at": source["occurred_at"], "competence": wire["competence"],
+        }, validated.facts_sha256)
+        # The canonical semantic inbox is authoritative if this version was
+        # already consumed (including by the existing direct sandbox ingress).
+        semantic = uow.inbox.get(build_inbox_entry_id(
+            scope=scope, producer=SEMANTIC_PRODUCER, event_id=key,
+        ))
+        if semantic is not None:
+            previous = decode_olist_object(semantic.payload)
+            if (
+                semantic.scope.identity_partition_key != scope.identity_partition_key
+                or semantic.scope.correlation_id != key
+                or semantic.event_type != "erp.facts.v1"
+                or previous.get("record") != wire["record"]
+            ):
+                raise OlistReviewRequired("Olist existing semantic identity differs")
+            first = self._stamp(previous, validated.facts_sha256)
+            if datetime.fromisoformat(first["occurred_at"]) != semantic.occurred_at:
+                raise OlistReviewRequired("Olist existing semantic timestamp differs")
+        stamp = uow.inbox.get(build_inbox_entry_id(
+            scope=scope, producer=_STAMP_PRODUCER, event_id=key,
+        ))
+        if stamp is not None:
+            if (
+                stamp.scope.identity_partition_key != scope.identity_partition_key
+                or stamp.scope.correlation_id != key
+                or stamp.event_type != _STAMP_TYPE
+                or stamp.occurred_at != _CAPTURE_EPOCH
+            ):
+                raise OlistReviewRequired("Olist snapshot stamp identity differs")
+            stored = self._stamp(decode_olist_object(stamp.payload), validated.facts_sha256)
+            if semantic is not None and stored != first:
+                raise OlistReviewRequired("Olist snapshot stamp and semantic record differ")
+            first = stored
+        if (
+            datetime.fromisoformat(first["occurred_at"])
+            > datetime.fromisoformat(source["observed_at"].replace("Z", "+00:00"))
+            or (validated.record_kind == "sale" and first["competence"] != wire["competence"])
+        ):
+            raise OlistReviewRequired("Olist snapshot observation or competence conflicts")
+        source["occurred_at"] = first["occurred_at"]
+        wire["competence"] = first["competence"]
+        stable = validate_erp_ingress(canonical_erp_json(wire), binding)
+        if stable.semantic_key != key or stable.delivery_key != validated.delivery_key:
+            raise OlistReviewRequired("Olist snapshot stamp changed identity")
+        if stamp is None:
+            FiscalInboxService(uow.inbox).receive(
+                scope=replace(scope, correlation_id=key),
+                producer=_STAMP_PRODUCER, event_id=key, event_type=_STAMP_TYPE,
+                payload=canonical_erp_json(first), occurred_at=_CAPTURE_EPOCH,
+                received_at=self._clock(), idempotency_key=key,
+            )
+        return stable.payload()
+
+    def _stabilize_packet(self, uow: FiscalUnitOfWork, candidate: bytes) -> bytes:
+        packet = decode_olist_object(candidate)
+        records = packet.get("records")
+        if not isinstance(records, list) or len(records) > MAX_PAGE_RECORDS:
+            raise OlistReviewRequired("Olist capture records invalid")
+        binding = self._resolved.selection.binding
+        packet["records"] = [
+            self._stable_snapshot(
+                uow, validate_erp_ingress(canonical_erp_json(record), binding),
+            )
+            for record in records
+        ]
+        stable = canonical_erp_json(packet)
+        if not 0 < len(stable) <= MAX_ENVELOPE_BYTES:
+            raise OlistReviewRequired("Olist stable capture exceeds ingress limit")
+        return stable
+
     def fetch(self, request: ErpPageRequest) -> tuple[bytes, WebhookSignature]:
         selected = self._resolved.selection
         scope = selected.binding.scope
@@ -227,6 +339,7 @@ class OlistCapturedPageTransport:
                 self._assert_current(uow)
                 existing = self._existing(uow, scope, key)
                 if existing is None:
+                    candidate = self._stabilize_packet(uow, candidate)
                     result = FiscalInboxService(uow.inbox).receive(
                         scope=replace(scope, correlation_id=key),
                         producer=_CAPTURE_PRODUCER, event_id=key,
@@ -255,7 +368,7 @@ class OlistSandboxPull:
         self._security = security
         self._clock = clock
         self._limit = limit
-        self._coordinator = ErpPullCoordinator(runtime, ingress, self)
+        self._coordinator = ErpPullCoordinator(runtime, ingress, self, receipt_clock=clock)
 
     def transport(self, resolved: ResolvedErpConnector) -> ErpPullTransport | None:
         if _kind(resolved) is None:
