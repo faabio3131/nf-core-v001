@@ -12,6 +12,7 @@ import hashlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Protocol
 
 from kordena_fiscal.connectors.olist_v3_api import decode_olist_object, safe_token
@@ -372,6 +373,6 @@ class OlistSandboxOAuthLifecycle:
             claim = self._claim(selected, "refreshing", now, expected=row)
             self._run(
                 selected, claim,
-                lambda: self._transport.refresh(tokens.refresh_token, now=now),
+                partial(self._transport.refresh, tokens.refresh_token, now=now),
             )
         raise OlistReviewRequired("Olist OAuth unavailable")
