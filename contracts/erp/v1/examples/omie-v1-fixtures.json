@@ -1,0 +1,25 @@
+{
+  "product": {
+    "codigo_produto": 71,
+    "codigo": "SKU-71",
+    "descricao": "Synthetic &amp; product",
+    "unidade": "UN",
+    "ncm": "9504.50.00",
+    "inativo": "N",
+    "valor_unitario": 12.34
+  },
+  "page": {
+    "pagina": 1,
+    "total_de_paginas": 1,
+    "registros": 1,
+    "total_de_registros": 1,
+    "produto_servico_cadastro": [
+      {
+        "codigo_produto": 71,
+        "codigo": "SKU-71",
+        "descricao": "Synthetic product",
+        "unidade": "UN"
+      }
+    ]
+  }
+}

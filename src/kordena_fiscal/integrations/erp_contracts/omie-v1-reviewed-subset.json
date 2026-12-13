@@ -1,0 +1,78 @@
+{
+  "contract_version": "nfcore.omie-v1-reviewed-subset/v1",
+  "source_kind": "reviewed_documentation_extract_not_raw_wsdl",
+  "reviewed_on": "2026-12-13",
+  "provider": "omie",
+  "product": "Omie ERP",
+  "product_version": "v1",
+  "raw_wsdl_sha256": null,
+  "api_origin": "https://app.omie.com.br",
+  "product_path": "/api/v1/geral/produtos/",
+  "http_method": "POST",
+  "content_type": "application/json",
+  "authentication": {
+    "fields": [
+      "app_key",
+      "app_secret"
+    ],
+    "location": "json_body",
+    "source": "https://ajuda.omie.com.br/pt-BR/articles/5412721-caracteristicas-e-recomendacoes-das-apis-do-omie",
+    "live_authorized": false
+  },
+  "reads": [
+    {
+      "call": "ConsultarProduto",
+      "param": [
+        "codigo_produto"
+      ],
+      "record_id": "codigo_produto"
+    },
+    {
+      "call": "ListarProdutos",
+      "param": [
+        "pagina",
+        "registros_por_pagina",
+        "apenas_importado_api",
+        "filtrar_apenas_omiepdv",
+        "ordem_decrescente"
+      ],
+      "response": [
+        "pagina",
+        "total_de_paginas",
+        "registros",
+        "total_de_registros",
+        "produto_servico_cadastro"
+      ],
+      "source": "https://app.omie.com.br/api/v1/geral/produtos/"
+    }
+  ],
+  "product_fields": [
+    "codigo_produto",
+    "codigo",
+    "descricao",
+    "unidade",
+    "ncm"
+  ],
+  "limits": {
+    "source": "https://ajuda.omie.com.br/pt-BR/articles/8112984-limites-de-consumo-da-api-do-omie",
+    "page_max": 100,
+    "ip_per_minute": 960,
+    "ip_app_method_per_minute": 240,
+    "ip_app_method_concurrent": 4,
+    "duplicate_query_cooldown_seconds": 60,
+    "trial_daily": 100,
+    "fit_daily": 500,
+    "trial_fit_per_minute": 60,
+    "actual_plan_proven": false
+  },
+  "gaps": [
+    "app_company_branch_identity",
+    "credential_pair_vault_egress",
+    "page_checkpoint_restart_incremental",
+    "customer_orders_payments",
+    "provider_error_retry_and_quota",
+    "external_xml_write_reconciliation",
+    "official_wsdl_pin_and_live_homologation"
+  ],
+  "effects": "no_network_or_fiscal_effects_in_this_slice"
+}

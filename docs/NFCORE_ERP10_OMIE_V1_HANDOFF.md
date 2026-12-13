@@ -1,0 +1,58 @@
+# ERP-10 — Omie v1 — Universal ERP Integration Hub
+
+> **CURRENT — 13/12/2026 — ERP-09 DONE_CERTIFIED_INTERNAL; ERP-10 Omie em execução.** PR #682 MERGED em `8af59254f15acc5ebdcca2201257a166734a3a2c`, HEAD autorizado `0fe656b245d419f8c2464c8d657a4015ddd3b4d0`, árvore `9c22027252d9eeef977833a7e46ef232b980b8e1` idêntica; CI pré #4008, gov #3412, T2 efetiva #1872, [CI pós-merge #4009](https://github.com/faabio3131/nf-core-v001/actions/runs/49163005222) e gov #3413 SUCCESS. 8.557 Python PASS/1 skip preexistente, 128 Playwright, 32 frontend, 3 SDK TS = 8.720 PASS; Mypy 536 fontes, segurança, containers, restore/readiness PASS. Master 31/51 (60,78%), ERP 9/18 (50%), Central 22/22, externas 0/6, zero violações; `NFCore_Cronograma_Master_v4_1_ERP_Universal_2026-12-13_ERP09_CERTIFICADA.xlsx`, SHA-256 `29286ad0ac7f5496bc311081d531a1ba416426055afa02edc1bbc3ec95bb40da`, biblioteca `libfile_68f1374b376c8191b33fc37e16ebf0a4`; sete abas/277 fórmulas preservadas, fonte anterior intacta. [Certificação](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7680738703) e [Master](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7680792498). ERP-09 certificada no recorte sandbox; OLIST-G01–G15, identidade real/contratos externos e riscos cofre produtivo/limpeza/quota distribuída permanecem registrados, nenhum live. ERP-10 autorizada, única frente `feat/nfcore-erp10-omie-v1-universal`, primeira fatia interna: contrato revisado Omie v1, codec POST JSON de leitura de produtos, paginação e projeção validada, manifesto sandbox e ingresso ERP-06, testes escritos; nenhuma execução local alegada, CI própria obrigatória. Autenticação governada da dupla de credenciais, identidade, coleta/replay, demais mapeamentos e retorno permanecem pendentes. ERP-11 bloqueada. Preservar 51 internas/18 ERP/59 IDs, ERP-16 antes ERP-13, T23 após ERP-15, #593/#613/#616 e N2 SALES. Auditoria independente global Claude Code ao final V1. Production `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff` preservada; sem merge de ERP-10, deploy ou chamadas reais.
+
+## CURRENT → TARGET, escopo e autoridade
+
+Base ERP-09 certificada. O inventário do tree da main não encontrou implementação Omie.
+A construção desta etapa foi autorizada pelo proprietário junto ao merge #682.
+Reutilizar ERP-02 (contrato), ERP-03 (registry/binding), ERP-04 (vault/S2S/egress),
+ERP-05 (transformação), ERP-06 (inbox/outbox/cursor) e ERP-07 (SDK).
+Não duplicar motor fiscal, identidade, persistência de negócio ou autenticação.
+A primeira fatia contém somente catálogo de produtos in-process. Sem rede ou segredo real.
+
+## Fontes oficiais consultadas em 13/12/2026
+
+- https://developer.omie.com.br/service-list/
+- https://app.omie.com.br/api/v1/geral/produtos/ — ConsultarProduto e ListarProdutos.
+- https://ajuda.omie.com.br/pt-BR/articles/5412721-caracteristicas-e-recomendacoes-das-apis-do-omie
+- https://ajuda.omie.com.br/pt-BR/articles/8112984-limites-de-consumo-da-api-do-omie
+
+Extrato revisado local (não WSDL oficial bruto): `omie-v1-reviewed-subset.json`,
+SHA-256 `31e037c615ad002c7f802d5f713278b89d50334bf39b72159bdf8e0efdc472d4`. Manifesto sandbox SHA-256 `ec50567ea01716e1d2a3749565f3b79a3aba3497db6e35ea00048f847dd1b1c1`.
+POST JSON com app_key/app_secret no corpo, sem GET, sem URL arbitrária.
+A chave estável de produto é codigo_produto, não SKU mutável.
+ListarProdutos, página 1-based e até 100 registros; paginação coerente e IDs distintos.
+Limites documentados: IP, app key + IP + método, simultaneidade e repetição de consulta;
+Trial/FIT têm limites adicionais. Não afirmar plano real, quota distribuída ou retry de escrita.
+NCM de 8 dígitos com proveniência do payload como hint; NCM de outro formato,
+serviço e produto inativo exigem revisão nesta fatia. Nenhum CFOP inferido.
+Fixtures são sintéticas e não respostas capturadas.
+
+## Mapa de impacto e gates
+
+| Área | Entrega interna / limite |
+|---|---|
+| Wire | Codec fechado para ConsultarProduto e ListarProdutos; POST body, sem dispatch. |
+| Contrato | Extrato e manifesto pinados, projeção produto ERP-02; sem alteração de schema. |
+| Segurança | Registry e autoridade de instalação existentes, assinatura interna NFCore, ingresso ERP-06, escopo e revisão conferidos; sem credencial produtiva. |
+| Persistência | Inbox/outbox canônicos, replay de entrega e semântica; sem novo banco ou migration. |
+| Testes | Contrato, dados inválidos, redaction, escopos, pausa, replay SQLite/PostgreSQL escritos; CI nova necessária. |
+
+## Pendências obrigatórias para fechamento ERP-10
+
+- Compor autoridade persistida de instalação/consentimento, provar app/empresa/filial;
+  adequar gateway ERP-04 para dupla de credenciais no corpo sem expor segredo,
+  reusar autorização de egress e vault; não tratar API_KEY genérica em header como suficiente.
+- Transporte POST governado, redaction de erros HTTP/corpo, limites por IP/app/método,
+  quota/duplicação/cooldown (inclusive 425/429/406/204), sem retry cego.
+- Compor captura durável, paginação e cursor ERP-06, recuperação e prova de rescan;
+  não duplicar mecanismo de replay ou inventar incremental.
+- Revisar contratos específicos de clientes, vendas, pagamentos, documentos e retorno,
+  implementar os fatos comprováveis e delimitar lacunas por capacidade.
+- E2E interno e regressão integral, governança, T2, autorização específica de merge,
+  CI pós-merge e Master. Auditoria independente global no fim da construção V1.
+- EXTERNAL_BLOCKED: WSDL/versão exatos, identidade e plano reais, credenciais autorizadas,
+  homologação e efeitos externos não demonstrados. Sem transmissão, deploy ou ativação.
+- ERP-11 permanece bloqueada; 31/51 e 9/18 até certificação posterior.
+
