@@ -95,7 +95,8 @@ class OmieFiscalReturnPlanner:
             invoice = root.find(f"{_NS}NFe/{_NS}infNFe")
             protocol = root.find(f"{_NS}protNFe/{_NS}infProt")
             if (
-                root.tag != f"{_NS}nfeProc" or root.getroottree().docinfo.doctype
+                root.tag != f"{_NS}nfeProc"
+                or bool(getattr(root.getroottree().docinfo, "doctype", ""))
                 or len(root.findall(f".//{_NS}infNFe")) != 1
                 or len(root.findall(f".//{_NS}infProt")) != 1
                 or invoice is None or protocol is None
