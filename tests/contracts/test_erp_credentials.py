@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock
+from urllib.parse import parse_qs
 from uuid import uuid4
 
 import google_crc32c
@@ -34,6 +35,22 @@ from kordena_fiscal.domain import (
     FiscalUnitId,
     HostNamespace,
     HostScope,
+)
+from kordena_fiscal.integrations.contaazul_oauth import TOKEN_URL, SandboxOAuth
+from kordena_fiscal.integrations.contaazul_sync import (
+    ORIGIN,
+    SCOPES,
+    Capture,
+    ContaAzulInstallation,
+    collect,
+    read,
+    rename_in_sandbox,
+)
+from kordena_fiscal.integrations.contaazul_v1 import (
+    MANIFEST,
+    ReviewRequired,
+    SandboxIngress,
+    sandbox_registry,
 )
 from kordena_fiscal.integrations.erp_contract import (
     ErpInstallationBinding,
@@ -239,7 +256,8 @@ def _client_certificate(now, *, client_auth=True, expired=False):
 
 
 class _World:
-    def __init__(self, database, method=ErpCredentialMethod.API_KEY, *, tenant_id="erp04-tenant"):
+    def __init__(self, database, method=ErpCredentialMethod.API_KEY, *,
+                 tenant_id="erp04-tenant", ca_product=None):
         self.db = database
         self.now = datetime.now(UTC)
         # A shared PostgreSQL database retains each test's canonical binding.
@@ -285,6 +303,17 @@ class _World:
             self.url = OMIE_PRODUCT_URL
             self.read_scope = "products.read"
             self.hostname = "app.omie.com.br"
+        if ca_product:
+            self.binding = replace(
+                self.binding, provider="contaazul", product="Conta Azul", product_version="v1",
+                external_company_id="11222333000181",
+            )
+            registry = sandbox_registry()
+            digest = MANIFEST
+            profile = "contaazul.v1-internal-sandbox"
+            self.operation = "read-product"
+            self.url = ORIGIN + "/" + ca_product
+            self.hostname = "api-v2.contaazul.com"
         self.selection = ErpInstallationSelection(
             self.binding, digest, profile,
             "cfg.erp04", 1, frozenset({self.operation}), True,
@@ -321,7 +350,7 @@ class _World:
             uow.control_plane.add_unit(
                 FiscalUnitRegistration(self.scope.tenant_id, self.scope.unit_id, "Synthetic unit"),
             )
-            if method is ErpCredentialMethod.OMIE_APP_PAIR:
+            if method is ErpCredentialMethod.OMIE_APP_PAIR or ca_product:
                 uow.bindings.add(account_binding)
             uow.control_plane.add_secret_reference(self.reference)
             uow.secret_bindings.put(self.secret, expected_revision=0)
@@ -916,7 +945,7 @@ def test_omie_body_preparation_does_not_accept_other_credential_methods(db):
             pytest.fail("foreign credential escaped")
 
 
-def _persist_omie_installation(world, operations=frozenset({"read-product"})):
+def _persist_inventory_installation(world, operations=frozenset({"read-product"}), *, ca=None):
     account = HumanAccount(
         account_id="omie-admin", email="omie-admin@example.test",
         password_hash="synthetic-unused-hash", tenant_id=world.scope.tenant_id,
@@ -930,7 +959,8 @@ def _persist_omie_installation(world, operations=frozenset({"read-product"})):
     actor = identity.authenticate_session(session_token=session.session_token, now=world.now)
     store = InMemoryHumanMfaStore()
     store.record_step_up(actor.session_id, account.account_id, world.now)
-    authority = OmieSandboxInstallationAuthority(
+    factory = ContaAzulInstallation if ca else OmieSandboxInstallationAuthority
+    authority = factory(
         world.db, world.host, identity, HumanMfaService(
             store=store, encryption_key=bytes(range(32)),
         ), runtime_environment="test", enabled=True, clock=lambda: world.now,
@@ -943,15 +973,19 @@ def _persist_omie_installation(world, operations=frozenset({"read-product"})):
         expires_at=world.now + timedelta(hours=1),
         secret_revision=1, canonical_version="v1", operations=operations,
     )
+    if ca:
+        args.pop("operations")
+        args.update(ca)
     selected = authority.configure(**args)
-    world.runtime = ErpConnectorRuntime(omie_sandbox_registry(), authority, sandbox_enabled=True)
+    registry = sandbox_registry() if ca else omie_sandbox_registry()
+    world.runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
     world.authority = authority
     return authority, selected, args
 
 
 def test_omie_persisted_installation_is_same_authority_for_grant_and_selection(db):
     world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
-    authority, selected, args = _persist_omie_installation(world)
+    authority, selected, args = _persist_inventory_installation(world)
     assert authority.resolve_active(world.scope) == selected
     grant = authority.current(selected, "read-product")
     assert grant is not None and grant.secret_revision == 1
@@ -973,7 +1007,7 @@ def test_omie_persisted_installation_is_same_authority_for_grant_and_selection(d
 
 def test_omie_prepared_context_rejects_revocation_before_dispatch(db):
     world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
-    authority, selected, args = _persist_omie_installation(world)
+    authority, selected, args = _persist_inventory_installation(world)
     with world.prepare() as prepared:
         assert prepared.selection == selected
         authority.configure(**{**args, "expected_revision": 1, "active": False})
@@ -995,7 +1029,7 @@ def test_authenticated_omie_catalogue_durable_journey(db, backend, scenario):
         world = _World(
             database, ErpCredentialMethod.OMIE_APP_PAIR, tenant_id=f"omie-{uuid4().hex}",
         )
-        authority, selected, args = _persist_omie_installation(world)
+        authority, selected, args = _persist_inventory_installation(world)
         proof = OmieIdentityProof(
             world.binding.external_account_id, world.binding.external_company_id,
             world.binding.external_branch_id, selected.configuration_revision, 1, "v1",
@@ -1170,7 +1204,7 @@ def test_omie_budget_shared_app_and_duplicate_reads():
 @pytest.mark.parametrize("operation", ["read-company", "read-partner", "read-sale", "read-payment"])
 def test_omie_complementary_grant_fixed_destination_and_body(db, operation):
     world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
-    authority, selected, _ = _persist_omie_installation(world, frozenset({operation}))
+    authority, selected, _ = _persist_inventory_installation(world, frozenset({operation}))
     contract = read_contract(operation)
     assert contract is not None
     url, scope, call, field = contract
@@ -1227,7 +1261,7 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
             database, ErpCredentialMethod.OMIE_APP_PAIR, tenant_id=f"omie-{uuid4().hex}",
         )
         operation = f"read-{kind}"
-        authority, selected, args = _persist_omie_installation(world, frozenset({operation}))
+        authority, selected, args = _persist_inventory_installation(world, frozenset({operation}))
         contract = read_contract(operation)
         assert contract is not None
         url, _, call_name, field = contract
@@ -1452,3 +1486,165 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
     finally:
         if backend == "postgres":
             database.close()
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def ca_storage(request, db):
+    if request.param == "sqlite":
+        yield db
+        return
+    dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("real PostgreSQL CI DSN is required")
+    database = PostgresFiscalDatabase(dsn)
+    database.initialize()
+    try:
+        yield database
+    finally:
+        database.close()
+
+
+@pytest.mark.parametrize("mode", ["ok", "wrong-scope", "wrong-account", "timeout", "denied",
+                                  "expired", "revoke", "ambiguous", "rate", "changed"])
+def test_contaazul_governed_inventory(ca_storage, mode):
+    db = ca_storage
+    pid = "c6fa0770-6e83-41a4-a4c3-8a0d23fa6069"
+    world = _World(db, ErpCredentialMethod.OAUTH2, ca_product=pid, tenant_id=f"ca-{uuid4().hex}")
+    world.verifier.proof = replace(world.verifier.proof, scopes=SCOPES)
+    product = {"id": pid, "codigo_sku": "CA1", "nome": "Antes", "status": "ATIVO",
+               "fiscal": {"unidade_medida": {"descricao": "UN"}}}
+    before = hashlib.sha256(canonical_erp_json(product)).hexdigest()
+    body = canonical_erp_json({"nome": "Depois"})
+    approval = (before, hashlib.sha256(body).hexdigest())
+    authority, selected, args = _persist_inventory_installation(world, ca={
+        "product_id": pid, "issuer": "synthetic-issuer", "audience": "synthetic-audience",
+        "rename": None if mode == "denied" else approval,
+    })
+    capture = Capture(selected, pid, world.now, world.now, world.now.strftime("%Y-%m"), "ca-1")
+
+    class Inventory:
+        calls = 0
+
+        def account(self):
+            b = selected.binding
+            return ("wrong" if mode == "wrong-account" else b.external_account_id,
+                    b.external_company_id, b.external_branch_id)
+
+        def get(self, url):
+            assert url == world.url
+            return (429 if mode == "rate" else 200), canonical_erp_json(product)
+
+        def patch(self, url, payload):
+            assert url == world.url and payload == body
+            self.calls += 1
+            if mode != "ambiguous":
+                product["nome"] = "Depois"
+            if mode in {"ambiguous", "timeout"}:
+                raise TimeoutError
+            return 204, b""
+
+    provider = Inventory()
+    if mode == "wrong-scope":
+        world.verifier.proof = replace(world.verifier.proof, scopes=frozenset({"openid"}))
+    if mode == "expired":
+        world.now += timedelta(hours=2)
+    if mode in {"wrong-scope", "expired"}:
+        with pytest.raises(ErpCredentialError), world.prepare():
+            pytest.fail("credential unexpectedly issued")
+        return
+    with world.prepare() as credential:
+        if mode == "revoke":
+            authority.configure(**{**args, "active": False, "expected_revision": 1})
+            with pytest.raises(ErpCredentialError):
+                read(capture, credential, provider)
+            return
+        if mode == "changed":
+            product["nome"] = "Outro"
+        if mode in {"wrong-account", "rate", "denied", "ambiguous", "changed"}:
+            for _ in range(2):
+                with pytest.raises(ReviewRequired):
+                    rename_in_sandbox(capture, credential, provider, authority,
+                                      before_sha256=before, name="Depois")
+            assert provider.calls == int(mode == "ambiguous")
+            return
+        for _ in range(2):
+            rename_in_sandbox(capture, credential, provider, authority,
+                              before_sha256=before, name="Depois")
+        assert provider.calls == 1
+        security = WebhookSecurity(
+            key_resolver=InMemoryWebhookKeyRing(
+                active_key_id="test-key", keys={"test-key": b"s" * 32},
+            ), signing_key_id="test-key",
+        )
+
+        class Signature:
+            def verification_security(self, resolved):
+                return security if resolved.selection == selected else None
+
+        ingress = SandboxIngress(world.runtime, ErpDurableIngress(
+            world.runtime, db, Signature(),
+            limiter=FixedWindowRateLimiter(max_requests=20, window_seconds=60),
+        ), security)
+        first = collect(capture, credential, provider, ingress)
+        replay = collect(capture, credential, provider, ingress)
+        assert replay.delivery_replay and first.outbox_entry_id == replay.outbox_entry_id
+
+
+@pytest.mark.parametrize("mode", ["normal", "expiry", "revoke", "scope", "rotation", "vault"])
+def test_ca_oauth_single_use_and_refresh(ca_storage, mode):
+    db = ca_storage
+    pid = str(uuid4())
+    world = _World(db, ErpCredentialMethod.OAUTH2, ca_product=pid, tenant_id=f"ca-{uuid4().hex}")
+    authority, selected, args = _persist_inventory_installation(world, ca={
+        "product_id": pid, "issuer": "synthetic-issuer", "audience": "synthetic-audience",
+    })
+    stored = []
+    attempts = []
+
+    def rotate(selection, pair, revision):
+        assert selection == selected and revision == 1
+        assert "SYNTHETIC" not in repr(pair)
+        stored.append(pair)
+        return mode != "vault"
+
+    def post(url, basic, body):
+        assert url == TOKEN_URL
+        assert basic == b"Basic " + base64.b64encode(b"synthetic-audience:synthetic-secret")
+        fields = parse_qs(body.decode())
+        attempts.append(fields["grant_type"][0])
+        if mode == "revoke":
+            authority.configure(**{**args, "expected_revision": 1, "active": False})
+        return 200, canonical_erp_json({
+            "access_token": "SYNTHETIC-ACCESS", "token_type": "Bearer", "expires_in": 3600,
+            "refresh_token": "SYNTHETIC-" + str(1 if mode == "rotation" else len(attempts)),
+            "scope": "openid" if mode == "scope" else " ".join(sorted(SCOPES)),
+        })
+
+    flow = SandboxOAuth(
+        authority, client_id="synthetic-audience", redirect="https://callback.example.test/ca",
+        transport=post, verify_and_rotate=rotate,
+    )
+    url = flow.begin(selected)
+    state = parse_qs(url.split("?")[1])["state"][0]
+    kwargs = {"state": state, "code": "test-only", "secret": "synthetic-secret"}
+    if mode == "expiry":
+        world.now += timedelta(minutes=6)
+    if mode in {"expiry", "scope", "revoke", "vault"}:
+        with pytest.raises(ReviewRequired):
+            flow.exchange(selected, **kwargs)
+        assert len(attempts) == int(mode != "expiry")
+        assert len(stored) == int(mode == "vault")
+        return
+    flow.exchange(selected, **kwargs)
+    with pytest.raises(ReviewRequired):
+        flow.exchange(selected, **kwargs)
+    refresh = dict(previous=stored[0].refresh, secret="synthetic-secret")
+    if mode == "rotation":
+        with pytest.raises(ReviewRequired):
+            flow.refresh(selected, **refresh)
+    else:
+        flow.refresh(selected, **refresh)
+        assert stored[-1].refresh == "SYNTHETIC-2"
+    with pytest.raises(ReviewRequired):
+        flow.refresh(selected, **refresh)
+    assert attempts == ["authorization_code", "refresh_token"]

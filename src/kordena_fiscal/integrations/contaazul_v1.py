@@ -24,9 +24,9 @@ from kordena_fiscal.integrations.erp_registry import (
     ErpConnectorKey,
     ErpConnectorRegistry,
     ErpConnectorRuntime,
+    ErpInstallationSelection,
 )
 from kordena_fiscal.security.s2s import WebhookSecurity
-
 
 KEY = ErpConnectorKey("contaazul", "Conta Azul", "v1")
 SOURCE = "09adf4b19cd8cab468031c3e77c28430b243e577fc016505a8b5da7206f2a3f0"
@@ -154,11 +154,13 @@ class SandboxIngress:
     def receive(
         self, scope: ExecutionScope, installation_id: str, raw: bytes, *, product_id: str,
         captured_at: datetime, observed_at: datetime, competence: str, request_id: str,
+        expected: ErpInstallationSelection | None = None,
     ) -> ErpIngressReceipt:
         operation = OPERATION
         selected = self._runtime.resolve_facts(scope, installation_id, operation)
         if (
-            selected.descriptor.key != KEY
+            (expected is not None and selected.selection != expected)
+            or selected.descriptor.key != KEY
             or selected.descriptor.manifest_sha256 != MANIFEST
         ):
             raise ReviewRequired("Conta Azul sandbox manifest differs")

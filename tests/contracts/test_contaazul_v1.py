@@ -32,7 +32,6 @@ from kordena_fiscal.security.s2s import (
     WebhookSecurity,
 )
 
-
 NOW = datetime(2026, 12, 14, 12, tzinfo=UTC)
 PID = "4e036aa9-09d1-41a2-a42f-ce935aeb7ed2"
 PRODUCT = {

@@ -276,6 +276,21 @@ class ErpPreparedCredential:
             raise ErpCredentialError("ERP dispatch revalidation unavailable")
         self._revalidate()
 
+    def assert_oauth_operation(
+        self, selection: ErpInstallationSelection, operation: str, destination: str,
+        scopes: frozenset[str],
+    ) -> None:
+        grant = self._grant
+        if (
+            grant is None or self.method is not ErpCredentialMethod.OAUTH2
+            or grant.method is not self.method or grant.selection != selection
+            or grant.operation_id != operation or grant.required_scopes != scopes
+            or grant.consented_scopes != scopes or grant.destination_url != destination
+            or self.connection.canonical_url != destination
+        ):
+            raise ErpCredentialError("OAuth operation differs from approved grant")
+        self.assert_current()
+
     def header(self) -> tuple[str, bytes] | None:
         value = self._material.reveal()
         if self.method is ErpCredentialMethod.MTLS:
