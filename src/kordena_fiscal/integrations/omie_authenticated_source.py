@@ -276,6 +276,7 @@ class OmieAuthenticatedCatalogue:
         self, resolved: ResolvedErpConnector, *, page: int, limit: int,
         identifier: int | None = None,
         receipts: tuple[date, date, int] | None = None,
+        changes: tuple[date, date] | None = None,
     ) -> bytes:
         proof = self._check(resolved)
         binding = resolved.selection.binding
@@ -286,7 +287,14 @@ class OmieAuthenticatedCatalogue:
         ) as prepared:
             self._assert_prepared(resolved, proof, prepared)
             operation = resolved.operation.operation_id
-            if receipts is not None:
+            if changes is not None:
+                if (
+                    operation not in {"read-partner", "read-sale"}
+                    or identifier is not None or receipts is not None
+                ):
+                    raise OmieReviewRequired("Omie change operation differs")
+                context = prepared.omie_change_page_body(operation, *changes, page, limit)
+            elif receipts is not None:
                 if operation != "read-payment" or identifier is not None:
                     raise OmieReviewRequired("Omie receipt operation differs")
                 context = prepared.omie_receipt_page_body(*receipts, limit)
@@ -312,6 +320,11 @@ class OmieAuthenticatedCatalogue:
         self, resolved: ResolvedErpConnector, *, start: date, end: date, cursor: int, limit: int,
     ) -> bytes:
         return self._read(resolved, page=1, limit=limit, receipts=(start, end, cursor))
+
+    def read_changes(
+        self, resolved: ResolvedErpConnector, *, start: date, end: date, page: int, limit: int,
+    ) -> bytes:
+        return self._read(resolved, page=page, limit=limit, changes=(start, end))
 
     def collect(
         self, resolved: ResolvedErpConnector, *, page: int, limit: int,

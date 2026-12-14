@@ -8,7 +8,9 @@ from datetime import datetime
 from typing import Protocol
 
 from kordena_fiscal.connectors.omie_v1_api import (
+    assert_change_detail,
     decode_omie_object,
+    parse_change_page,
     parse_product_page,
     parse_receipt_page,
     product_id,
@@ -116,6 +118,11 @@ class OmieFactEvidenceAuthority(Protocol):
 
 
 _DETAIL_STREAM = re.compile(r"detail-([1-9][0-9]{0,15})-[A-Za-z0-9._-]{1,96}")
+_CHANGE_STREAM = re.compile(r"changes-([0-9]{8})-([0-9]{8})-[A-Za-z0-9._-]{1,88}")
+_CHANGE_CURSOR = re.compile(
+    r"omie-changes-v1:([1-9][0-9]{0,2}):([1-9][0-9]{0,9}):"
+    r"([1-9][0-9]{0,9}):([1-9][0-9]{0,15})",
+)
 
 
 _RECEIPT_STREAM = re.compile(r"receipts-([0-9]{8})-([0-9]{8})-[A-Za-z0-9._-]{1,88}")
@@ -135,9 +142,60 @@ class OmieDetailPageTransport:
         self._clock = clock
         self._limit = limit
 
+    def _changes(
+        self, request: ErpPageRequest, match: re.Match[str],
+    ) -> tuple[tuple[tuple[int, bytes], ...], str | None]:
+        operation = self._resolved.operation.operation_id
+        if operation not in {"read-partner", "read-sale"}:
+            raise OmieReviewRequired("Omie change stream operation differs")
+        try:
+            start, end = (datetime.strptime(value, "%Y%m%d").date() for value in match.groups())
+        except ValueError:
+            raise OmieReviewRequired("Omie change period invalid") from None
+        now = self._clock()
+        if now.tzinfo is None or now.utcoffset() is None or end >= now.date():
+            raise OmieReviewRequired("Omie change window must end before the current day")
+        page, total, previous_id = 1, None, 0
+        if request.sequence != 0 or request.cursor is not None:
+            marker = _CHANGE_CURSOR.fullmatch(request.cursor or "")
+            if request.sequence < 1 or marker is None:
+                raise OmieReviewRequired("Omie change cursor invalid")
+            limit, total, page, previous_id = map(int, marker.groups())
+            if (
+                limit != self._limit or page != request.sequence + 1
+                or (page - 1) * limit >= total
+            ):
+                raise OmieReviewRequired("Omie change checkpoint differs")
+        raw = self._source.read_changes(
+            self._resolved, start=start, end=end, page=page, limit=self._limit,
+        )
+        parsed = parse_change_page(
+            raw, operation, start=start, end=end, page=page, limit=self._limit,
+        )
+        if (
+            total is not None and parsed.total != total
+            or parsed.ids and parsed.ids[0] <= previous_id
+        ):
+            raise OmieReviewRequired("Omie change scan drift; reconcile window")
+        rows = []
+        for identifier in parsed.ids:
+            detail = self._source.read_detail(self._resolved, identifier)
+            assert_change_detail(detail, operation, identifier, start=start, end=end)
+            rows.append((identifier, detail))
+        cursor = None
+        if parsed.next_page is not None:
+            cursor = (
+                f"omie-changes-v1:{self._limit}:{parsed.total}:"
+                f"{parsed.next_page}:{parsed.ids[-1]}"
+            )
+        return tuple(rows), cursor
+
     def _rows(
         self, request: ErpPageRequest,
     ) -> tuple[tuple[tuple[int, bytes], ...], str | None]:
+        change_match = _CHANGE_STREAM.fullmatch(request.stream)
+        if change_match is not None:
+            return self._changes(request, change_match)
         if self._resolved.operation.operation_id != "read-payment":
             match = _DETAIL_STREAM.fullmatch(request.stream)
             if request.sequence != 0 or request.cursor is not None or match is None:

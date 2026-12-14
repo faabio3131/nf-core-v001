@@ -1,6 +1,6 @@
 {
   "manifest_version": "nfcore.erp-connector/v1",
-  "revision": "1.1.0",
+  "revision": "1.2.0",
   "configuration_schema": "nfcore.erp-installation-selection/v1",
   "provider": "omie",
   "product": "Omie ERP",
@@ -8,7 +8,7 @@
   "engine": "canonical_facts_sandbox",
   "source_contract": {
     "reference": "omie-v1-reviewed-subset",
-    "sha256": "011e7c674941f26e1190873ea4105c3939e55471e82e443a0c49debf7f0abf87"
+    "sha256": "186ec956f37202eb4886e7124584035b3c527b07b4e23f3b78fa6678f2d7cbb9"
   },
   "configuration_profile": "omie.v1-internal-sandbox",
   "operations": [

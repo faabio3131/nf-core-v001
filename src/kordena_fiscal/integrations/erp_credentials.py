@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID
 
 from kordena_fiscal.connectors.omie_v1_api import (
+    change_request,
     decode_omie_app_pair,
     list_request,
     read_contract,
@@ -317,6 +318,16 @@ class ErpPreparedCredential:
         with SecretMaterial(
             receipt_request(start, end, cursor, limit, app_key=app_key, app_secret=app_secret),
         ) as body:
+            yield body
+
+    @contextmanager
+    def omie_change_page_body(
+        self, operation: str, start: date, end: date, page: int, limit: int,
+    ) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair(operation)
+        with SecretMaterial(change_request(
+            operation, start, end, page, limit, app_key=app_key, app_secret=app_secret,
+        )) as body:
             yield body
 
     @contextmanager

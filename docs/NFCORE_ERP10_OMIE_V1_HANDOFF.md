@@ -106,3 +106,21 @@ Gates restantes: regressão integral, jornadas completas por operação, T2 e me
 ### ERP-10 — atualização de candidata (13/12/2026)
 
 ERP-10 (#683) candidata interna em construção: autoridade persistida de instalação/consentimento, credencial ERP-04, transporte autenticado sandbox por operação (catálogo, empresa, parceiro, venda e recebimento), captura/cursor/replay ERP-06, projeções canônicas e testes de contratos/negação/jornadas sintéticas SQLite/PostgreSQL publicados. Nova CI integral obrigatória no HEAD final; nenhum PASS antecipado. Sem prova de identidade externa, TLS produtivo, quota distribuída, incremental completo e retorno fiscal; sem merge, deploy ou chamada real. Master 31/51, ERP 9/18, ERP-11 bloqueada. Auditoria independente global só após construção V1.
+
+
+## Sétima fatia — correção PostgreSQL e janelas de alteração
+
+CI #4017: Ruff/Mypy SUCCESS, Pytest FAILURE em sete cenários PostgreSQL por colisão de
+identificador de binding sintético e host compartilhado. Corrigida a fixture, sem
+relaxar constraints, testes ou autoridade. CI #4018 da correção iniciou.
+Candidata seguinte adiciona ListarClientes e ListarPedidos com janela inclusiva
+fechada de até 31 dias, inclusão OU alteração, sem filtro só de importados pela API.
+Cursor ERP-06 fixa página, limite, total e último ID; valida ordem, duplicidade,
+continuidade, quantidade e datas documentadas (info/infoCadastro dInc/dAlt);
+detalhe consultado e conferido antes da projeção; reusa assinatura, captura e
+checkpoint. Não comprova snapshot estável do provedor, exclusões, alterações
+concorrentes de igual cardinalidade ou cobertura automática entre janelas. Exige
+reconciliação/rescan, e bloqueia fatos sem semântica/evidência. Não avança watermark
+global nem afirma sincronização integral da conta. Fontes:
+https://app.omie.com.br/api/v1/geral/clientes/ e
+https://app.omie.com.br/api/v1/produtos/pedido/.

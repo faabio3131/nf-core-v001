@@ -33,7 +33,15 @@ _READ_CONTRACTS = {
         "payments.read", "ListarRecebimentosRealizados", "",
     ),
 }
-OMIE_READ_CALLS = frozenset(item[2] for item in _READ_CONTRACTS.values()) | {"ListarProdutos"}
+_CHANGE_CALLS = {
+    "read-partner": ("ListarClientes", "clientes_cadastro"),
+    "read-sale": ("ListarPedidos", "pedido_venda_produto"),
+}
+OMIE_READ_CALLS = (
+    frozenset(item[2] for item in _READ_CONTRACTS.values())
+    | frozenset(item[0] for item in _CHANGE_CALLS.values())
+    | {"ListarProdutos"}
+)
 
 
 def read_contract(operation: str) -> tuple[str, str, str, str] | None:
@@ -132,6 +140,24 @@ def record_request(
         contract[2], {contract[3]: product_id(identifier)},
         app_key=app_key, app_secret=app_secret,
     )
+
+
+def change_request(
+    operation: str, start: date, end: date, page: int, limit: int, *,
+    app_key: str, app_secret: str,
+) -> bytes:
+    """Bounded inclusive inclusion/alteration window, never filter only API imports."""
+    _receipt_bounds(start, end, 0, limit)
+    _page_bounds(page, limit)
+    contract = _CHANGE_CALLS.get(operation)
+    if contract is None:
+        raise OmieReadError("Omie change operation invalid")
+    return _body(contract[0], {
+        "pagina": page, "registros_por_pagina": limit, "apenas_importado_api": "N",
+        "filtrar_por_data_de": start.strftime("%d/%m/%Y"),
+        "filtrar_por_data_ate": end.strftime("%d/%m/%Y"),
+        "filtrar_apenas_inclusao": "N", "filtrar_apenas_alteracao": "N",
+    }, app_key=app_key, app_secret=app_secret)
 
 
 def _receipt_bounds(start: date, end: date, cursor: int, limit: int) -> None:
@@ -276,10 +302,10 @@ class OmieProductPage:
     next_page: int | None
 
 
-def parse_product_page(raw: bytes, *, page: int, limit: int) -> OmieProductPage:
+def _page_metadata(
+    value: dict[str, Any], rows: object, *, page: int, limit: int,
+) -> tuple[list[Any], int, int | None]:
     _page_bounds(page, limit)
-    value = decode_omie_object(raw)
-    rows = value.get("produto_servico_cadastro")
     if not isinstance(rows, list) or any(
         type(value.get(key)) is not int
         for key in ("pagina", "total_de_paginas", "registros", "total_de_registros")
@@ -298,10 +324,89 @@ def parse_product_page(raw: bytes, *, page: int, limit: int) -> OmieProductPage:
         or len(rows) != min(limit, max(0, total - offset))
     ):
         raise OmieReadError("Omie page is incomplete or inconsistent")
-    ids = tuple(
+    return rows, total, page + 1 if page < pages else None
+
+
+def _ordered_ids(ids: tuple[int, ...]) -> tuple[int, ...]:
+    if tuple(sorted(set(ids))) != ids:
+        raise OmieReadError("Omie page identities are ambiguous")
+    return ids
+
+
+def parse_product_page(raw: bytes, *, page: int, limit: int) -> OmieProductPage:
+    value = decode_omie_object(raw)
+    rows, total, next_page = _page_metadata(
+        value, value.get("produto_servico_cadastro"), page=page, limit=limit,
+    )
+    ids = _ordered_ids(tuple(
         product_id(row.get("codigo_produto") if isinstance(row, dict) else None)
         for row in rows
+    ))
+    return OmieProductPage(ids, page, total, next_page)
+
+
+def _change_identity(
+    value: dict[str, Any], operation: str, start: date, end: date,
+) -> int:
+    if operation == "read-partner":
+        identifier = product_id(value.get("codigo_cliente_omie"))
+        info = value.get("info")
+    elif operation == "read-sale":
+        header = value.get("cabecalho")
+        if not isinstance(header, dict):
+            raise OmieReadError("Omie sale identity missing")
+        identifier = product_id(header.get("codigo_pedido"))
+        info = value.get("infoCadastro")
+    else:
+        raise OmieReadError("Omie change operation invalid")
+    if not isinstance(info, dict):
+        raise OmieReadError("Omie change dates missing")
+    dates: list[date] = []
+    for field in ("dInc", "dAlt"):
+        stamp = info.get(field)
+        if stamp in (None, ""):
+            continue
+        if not isinstance(stamp, str):
+            raise OmieReadError("Omie change date invalid")
+        try:
+            day = datetime.strptime(stamp, "%d/%m/%Y").date()
+        except ValueError:
+            raise OmieReadError("Omie change date invalid") from None
+        if day.strftime("%d/%m/%Y") != stamp or day > end:
+            raise OmieReadError("Omie change date outside frozen window")
+        dates.append(day)
+    if not dates or not start <= max(dates) <= end:
+        raise OmieReadError("Omie record outside frozen change window")
+    return identifier
+
+
+def parse_change_page(
+    raw: bytes, operation: str, *, start: date, end: date, page: int, limit: int,
+) -> OmieProductPage:
+    _receipt_bounds(start, end, 0, limit)
+    contract = _CHANGE_CALLS.get(operation)
+    if contract is None:
+        raise OmieReadError("Omie change operation invalid")
+    value = decode_omie_object(raw)
+    rows, total, next_page = _page_metadata(
+        value, value.get(contract[1]), page=page, limit=limit,
     )
-    if tuple(sorted(set(ids))) != ids:
-        raise OmieReadError("Omie page product identities are ambiguous")
-    return OmieProductPage(ids, page, total, page + 1 if page < pages else None)
+    ids: list[int] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise OmieReadError("Omie change record invalid")
+        ids.append(_change_identity(row, operation, start, end))
+    return OmieProductPage(_ordered_ids(tuple(ids)), page, total, next_page)
+
+
+def assert_change_detail(
+    raw: bytes, operation: str, identifier: int, *, start: date, end: date,
+) -> None:
+    _receipt_bounds(start, end, 0, 1)
+    value = decode_omie_object(raw)
+    if operation == "read-sale":
+        value = value.get("pedido_venda_produto")
+        if not isinstance(value, dict):
+            raise OmieReadError("Omie sale detail missing")
+    if _change_identity(value, operation, start, end) != product_id(identifier):
+        raise OmieReadError("Omie change detail identity differs")

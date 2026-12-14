@@ -36,8 +36,8 @@ from kordena_fiscal.integrations.erp_registry import (
 from kordena_fiscal.security.s2s import WebhookSecurity
 
 OMIE_KEY = ErpConnectorKey("omie", "Omie ERP", "v1")
-OMIE_SOURCE_SHA256 = "011e7c674941f26e1190873ea4105c3939e55471e82e443a0c49debf7f0abf87"
-OMIE_SANDBOX_SHA256 = "81edda15d7670109f2a6b4101138182c5826c3d4b71951bedac5c2c58fe27514"
+OMIE_SOURCE_SHA256 = "186ec956f37202eb4886e7124584035b3c527b07b4e23f3b78fa6678f2d7cbb9"
+OMIE_SANDBOX_SHA256 = "3f98f745c7fac6253a8b1d4cacd632aa960e9a9a187cefdc54936dfc237649ff"
 _ENTITIES = {"amp": "&", "lt": "<", "gt": ">", "apos": "'", "quot": '"', "#124": "|"}
 _ENTITY = re.compile(r"&(?:amp|lt|gt|apos|quot|#124);")
 

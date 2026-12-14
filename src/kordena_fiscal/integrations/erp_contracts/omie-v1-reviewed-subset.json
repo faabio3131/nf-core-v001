@@ -137,5 +137,28 @@
       ],
       "notes": "Independent order linkage, payment method and actual time evidence required. Not a receivable or installment as payment."
     }
-  ]
+  ],
+  "change_windows": {
+    "calls": [
+      "ListarClientes",
+      "ListarPedidos"
+    ],
+    "sources": [
+      "https://app.omie.com.br/api/v1/geral/clientes/",
+      "https://app.omie.com.br/api/v1/produtos/pedido/"
+    ],
+    "date_fields": [
+      "filtrar_por_data_de",
+      "filtrar_por_data_ate",
+      "filtrar_apenas_inclusao",
+      "filtrar_apenas_alteracao"
+    ],
+    "response_rows": [
+      "clientes_cadastro",
+      "pedido_venda_produto"
+    ],
+    "max_window_days_internal": 31,
+    "provider_snapshot_proven": false,
+    "automatic_watermark": false
+  }
 }
