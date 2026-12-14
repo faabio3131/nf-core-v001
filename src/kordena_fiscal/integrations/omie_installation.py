@@ -81,7 +81,10 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
     def _validate_metadata(
         self, row: Mapping[str, object], selection: ErpInstallationSelection,
     ) -> None:
-        for operation in selection.enabled_operations:
+        reads = selection.enabled_operations - {"mirror-nfe-sandbox"}
+        if not reads:
+            raise OmieReviewRequired("Omie installation requires a declared read")
+        for operation in reads:
             self._grant(row, selection, operation)
 
     def resolve_active_in_transaction(
@@ -93,7 +96,7 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
         row = uow.commercial.configuration_receipt(scope, self._receipt_key(scope))
         if row is None:
             return None
-        for operation in selected.enabled_operations:
+        for operation in selected.enabled_operations - {"mirror-nfe-sandbox"}:
             self._grant(row, selected, operation).assert_consent(self._now(scope))
         return selected
 

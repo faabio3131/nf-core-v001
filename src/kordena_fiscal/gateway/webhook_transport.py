@@ -39,6 +39,15 @@ class _PinnedHttpsConnection(http.client.HTTPSConnection):
             raise
 
 
+def build_pinned_https_connection(
+    target: ApprovedWebhookConnection, timeout_seconds: float,
+) -> http.client.HTTPSConnection:
+    """Reuse the approved numeric-address TLS connection; no new DNS lookup."""
+    if not 0 < timeout_seconds <= 300:
+        raise ValueError("invalid pinned HTTPS timeout")
+    return _PinnedHttpsConnection(target, timeout_seconds)
+
+
 class PinnedWebhookTransport:
     def __init__(self, policy: WebhookDispatchPolicy, timeout_seconds: float = 10) -> None:
         if not 0 < timeout_seconds <= 300:
@@ -69,7 +78,7 @@ class PinnedWebhookTransport:
         }
         if any(name.lower() not in allowed for name, _value in request.headers):
             raise WebhookPolicyDenied("WEBHOOK_HEADERS_DENIED")
-        connection = _PinnedHttpsConnection(target, self._timeout)
+        connection = build_pinned_https_connection(target, self._timeout)
         try:
             connection.request(
                 "POST", target.path, body=request.body, headers=dict(request.headers)

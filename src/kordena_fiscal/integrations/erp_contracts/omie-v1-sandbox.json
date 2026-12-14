@@ -1,6 +1,6 @@
 {
   "manifest_version": "nfcore.erp-connector/v1",
-  "revision": "1.2.0",
+  "revision": "1.3.0",
   "configuration_schema": "nfcore.erp-installation-selection/v1",
   "provider": "omie",
   "product": "Omie ERP",
@@ -8,7 +8,7 @@
   "engine": "canonical_facts_sandbox",
   "source_contract": {
     "reference": "omie-v1-reviewed-subset",
-    "sha256": "186ec956f37202eb4886e7124584035b3c527b07b4e23f3b78fa6678f2d7cbb9"
+    "sha256": "17a1869b9ee9542595bebadd512e9bdf811d9140b7768ea28aaaa324a534e27a"
   },
   "configuration_profile": "omie.v1-internal-sandbox",
   "operations": [
@@ -60,6 +60,16 @@
       "schema_ref": "nfcore.erp-facts/v1#ingress",
       "record_kinds": [
         "payment"
+      ]
+    },
+    {
+      "operation_id": "mirror-nfe-sandbox",
+      "capability": "fiscal_result.mirror",
+      "protocol": "in_process",
+      "delivery_mode": "event",
+      "schema_ref": "nfcore.erp-facts/v1#outbound",
+      "record_kinds": [
+        "fiscal_result"
       ]
     }
   ]

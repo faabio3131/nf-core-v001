@@ -124,3 +124,21 @@ reconciliação/rescan, e bloqueia fatos sem semântica/evidência. Não avança
 global nem afirma sincronização integral da conta. Fontes:
 https://app.omie.com.br/api/v1/geral/clientes/ e
 https://app.omie.com.br/api/v1/produtos/pedido/.
+
+
+## Oitava fatia — planejamento de retorno NF-e e TLS reaproveitado
+
+Contrato oficial https://app.omie.com.br/api/v1/produtos/nfe/: ImportarNFe, ListarNFe.
+Manifesto 1.3.0 declara somente mirror-nfe-sandbox in_process, sem transporte de escrita.
+O planner usa ErpMirrorService.approved_projection e o mesmo grant/arquivo imutável
+do ERP-06, restringe NF-e modelo 55 autorizada de saída em homologação, confere chave,
+emitente, protocolo, ambiente, digest de arquivo e revalida grant; não reemite nem
+assina XML, não substitui autoridade fiscal Core. Parametros sem credenciais, escapes
+documentados, MD5 apenas checksum wire e quatro flags de supressão de efeitos.
+Listagem por chave valida estado 4, identidade, app, origem e IDs, mas nao confirma
+digest dos bytes do destino nem atomicidade; nao ligar ao handler como publish_once.
+Sem retry de escrita, NF-e real, NFS-e/NFC-e/cancelamento ou homologação de efeitos.
+A conexão TLS pinada comum já existente é exposta como fábrica explicitamente
+injetável (endereço numérico, SNI e verificação do certificado pelo SSLContext).
+Sem conexão real, sem mudança de política egress ou deploy. ERP-14 conserva
+observabilidade/quotas distribuídas; identidade, plano e efeitos reais externos.

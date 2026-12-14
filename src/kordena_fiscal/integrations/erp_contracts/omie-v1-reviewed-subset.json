@@ -74,7 +74,7 @@
     "external_xml_write_reconciliation",
     "official_wsdl_pin_and_live_homologation"
   ],
-  "effects": "sandbox_catalogue_transport_and_complementary_in_process_projections_only",
+  "effects": "sandbox_read_and_offline_nfe_import_plan_only",
   "complementary_projections": [
     {
       "kind": "company",
@@ -160,5 +160,22 @@
     "max_window_days_internal": 31,
     "provider_snapshot_proven": false,
     "automatic_watermark": false
+  },
+  "fiscal_return": {
+    "source": "https://app.omie.com.br/api/v1/produtos/nfe/",
+    "prepare_call": "ImportarNFe",
+    "reconcile_call": "ListarNFe",
+    "mode": "offline_authorized_model_55_sale_xml_plan_only",
+    "side_effect_suppression": [
+      "lNaoMovEstoque",
+      "lNaoGerarTitulo",
+      "lNaoIncluirCliente",
+      "lNaoIncluirProduto"
+    ],
+    "wire_checksum": "md5_escaped_utf8_not_security",
+    "archive_integrity": "sha256",
+    "provider_atomic_publish_once_proven": false,
+    "provider_xml_digest_proven": false,
+    "live_authorized": false
   }
 }
