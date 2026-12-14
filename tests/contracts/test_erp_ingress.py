@@ -93,8 +93,11 @@ class _SecurityAuthority:
         return None
 
 
-def _setup(tmp_path, *, quota: int = 30, database=None, unique_tenant: bool = False):
+def _setup(tmp_path, *, quota: int = 30, database=None, unique_tenant: bool = False,
+           partition=None, initialize=True):
     manifest = copy.deepcopy(MANIFESTS[0])
+    if partition:
+        manifest["provider"] = partition[2]
     base = manifest["operations"][0]
     manifest["operations"] = [
         {
@@ -118,6 +121,10 @@ def _setup(tmp_path, *, quota: int = 30, database=None, unique_tenant: bool = Fa
         [(raw, digest)], approved_source_contracts={"erp-facts-v1": schema_digest},
     )
     wire = copy.deepcopy(next(x for x in FACTS if x["record"]["kind"] == "purchase"))
+    if partition:
+        tenant, unit, provider = partition
+        wire["scope"].update(tenant_id=tenant, unit_id=unit)
+        wire["source"].update(provider=provider, installation_id="installation-" + unit)
     if unique_tenant:
         wire["scope"]["tenant_id"] = f"erp06-{uuid4().hex}"
     scope = ExecutionScope(
@@ -149,7 +156,8 @@ def _setup(tmp_path, *, quota: int = 30, database=None, unique_tenant: bool = Fa
     )
     auth = _SecurityAuthority(selection, security)
     db = database if database is not None else SqliteFiscalDatabase(tmp_path / "erp-sync.sqlite3")
-    db.initialize()
+    if initialize:
+        db.initialize()
     service = ErpDurableIngress(
         runtime, db, auth,
         limiter=FixedWindowRateLimiter(max_requests=quota, window_seconds=60),

@@ -1,6 +1,8 @@
 # ERP-13 — Central de integrações
 
-14/12/2026 · feat/nfcore-erp13-integration-center · base 2283efa8deaa3c422684f41bc5df1c3cc4349324 · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 14/12/2026 — ERP-13 DONE_CERTIFIED_INTERNAL • ERP-14 IN_PROGRESS.** #691 72884beed1e9cb73b6854431ac63b8eb5c6e3610 → 0181b2a22a785b715eff164cacff47284ebf5f0b, árvore 4c725bc08104ed90e991a4e1f53868cae3003eb7. CI #4047, governança #3448, T2 #1923 PASS. [Pós #4048](https://github.com/faabio3131/nf-core-v001/actions/runs/49399902642) e governança #3449 PASS. Python 9.081, frontend 32, SDK 3 e Playwright 130 (9.246 PASS, um skip preexistente em test_p02_t02_fiscal_surfaces.py:397). Portal Bling operacional no recorte interno, demais contratos consultivos. Master 38/51 (74,51%), ERP 16/18. Seguir feat/nfcore-erp14-resilience. ERP-15 bloqueada. Sem deploy.
+
+Histórico pré-merge de 14/12/2026 · feat/nfcore-erp13-integration-center · base 2283efa8deaa3c422684f41bc5df1c3cc4349324 · IMPLEMENTED_NOT_CERTIFIED
 
 ## Escopo
 

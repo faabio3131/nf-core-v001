@@ -1,0 +1,41 @@
+# ERP-14 — Resiliência e escala do ingresso ERP
+
+14/12/2026 · feat/nfcore-erp14-resilience · base 0181b2a22a785b715eff164cacff47284ebf5f0b · IMPLEMENTED_NOT_CERTIFIED
+
+## Aceite interno
+
+O ingresso durável usa o limitador existente por instalação e por conta do provedor no escopo da organização, ambiente e host. A reserva sob uma trava impede consumo parcial. Uma conta em duas unidades compartilha a cota. Uma janela vencida é descartada na rotação, com tolerância de uma janela anterior. Não compartilhar relógio fornecido por cliente. As cotas são locais ao processo e exigem instância compartilhada. Não há promessa de limite distribuído entre réplicas.
+
+Em leitura paginada, pull_next preserva o contrato original. pull_resilient permite até cinco tentativas com FiscalRetryPolicy, respeita o intervalo declarado e revalida a seleção. Timeout de leitura, 429, 500, 502, 503 e 504 são transitórios. Atraso superior ao orçamento encerra o ciclo. Não repetir emissão, escrita ou confirmação incerta. Retomar pela sequência durável e tratar divergência por revisão humana.
+
+## Execução reproduzível
+
+Usar PostgreSQL descartável, vazio e exclusivo com dependências de desenvolvimento, ERP e postgres. Definir NFCORE_TEST_POSTGRES_DSN somente no executor. O ensaio cria tabelas e retém evidências sintéticas. Descartar a base de teste ao final.
+
+```sh
+PYTHONPATH=src ERP14_ISOLATED=yes python tests/contracts/erp14_load.py --full
+PYTHONPATH=src python -m pytest -s tests/contracts/test_erp*.py tests/security
+```
+
+Sem --full, apenas ensaio curto. Resultado local em PostgreSQL 16.2 isolado, 9 CPUs lógicas disponíveis, 10.206.448 KiB de RAM reportada, 12 threads no gerador. Dez organizações, duas unidades cada, dois perfis sintéticos, vinte partições. O gerador alterna versões fora de ordem e intercala 10% de reentregas. Cada evento atravessa assinatura, validação, inbox, outbox, revisão local e leitura de confirmação. O cronômetro inclui espera desde o agendamento. A concorrência é entre partições. Testes de disputa na mesma instalação e falhas são executados separadamente.
+
+| Fase | Eventos | Aceitação p50 / p95 / p99 (ms) | Conclusão p50 / p95 / p99 (ms) |
+|---|---:|---|---|
+| 10/s por 1.800 s | 18.000 | 4,975 / 6,543 / 10,034 | 9,815 / 14,020 / 17,682 |
+| 50/s por 60 s | 3.000 | 4,124 / 4,877 / 6,562 | 8,540 / 11,691 / 14,111 |
+
+Limites internos do ADR atendidos nesta execução. Drenagem dentro do período de pico, zero deadlocks reportados. Máximo de duas tarefas pendentes no gerador. As amostras de locks a cada 30 s não cobrem todos os instantes. CPU e RSS são do processo Python. Resumo bruto do ensaio, em segundos, KiB e bytes conforme o campo. O resumo de recibos depende dos IDs isolados por execução.
+
+```jsonl
+{"seconds": 1800, "rate": 10, "ack_ms": {"50": 4.975, "95": 6.543, "99": 10.034}, "review_ms": {"50": 9.815, "95": 14.02, "99": 17.682}, "drain_s": 0, "max_inflight": 2, "waiting_locks_sample_max": 0, "wall_s": 1799.914132842, "cpu_s": 112.24918281400001, "rss_kib": 82956}
+{"seconds": 60, "rate": 50, "ack_ms": {"50": 4.124, "95": 4.877, "99": 6.562}, "review_ms": {"50": 8.54, "95": 11.691, "99": 14.111}, "drain_s": 0, "max_inflight": 2, "waiting_locks_sample_max": 0, "wall_s": 1859.904082817, "cpu_s": 128.01239937399998, "rss_kib": 83048}
+{"processed": 21000, "replays": 2100, "quota": {"accepted": 23100, "denied": 0, "active_buckets": 80}, "commits_deadlocks_bytes": [107193, 0, 178139619], "receipt_digest": "15ff13ea15b765d500d98cf49eb26e414e55ef327a2da41f179be36248c750b0"}
+```
+
+21.000 efeitos únicos, 2.100 reentregas vinculadas aos mesmos recibos. Escopo, versão processada e referência de confirmação conferidos por evento. Backfill de 60 competências de 2022 a 2026, uma compra por página, retomada na página 31, comparação de checksums. PostgreSQL 1,313 s e 171.148 bytes de pico rastreado em Python. SQLite 0,991 s e 145.981 bytes. Este é o volume demonstrado por fluxo histórico. Não extrapolar para 60 meses de produção. A carga exercita o ingresso de eventos, sem dependência do adaptador de leitura paginada. A suíte dirigida final cobriu a correção de compatibilidade do timeout do SDK e as falhas simuladas separadamente, com 591 PASS.
+
+## Operação e privacidade
+
+Registrar register_erp_admission uma vez por limitador no MetricsRegistry do processo de homologação. Acompanhar nfcore_erp_admission_total por accepted/denied e nfcore_erp_quota_buckets. São contadores locais desde a inicialização, sem empresa, instalação, URL ou conteúdo. Não confundir admissão com confirmação durável. Verificar também dead-letter, idade e progresso do outbox. Se houver saturação, suspender novas páginas da conta afetada, conferir janela, revisão e último checkpoint e só depois retomar. Manter o histórico de evidência no armazenamento canônico, sob as permissões originais. Não copiar payloads para tickets ou telemetria. Em reversão, retirar o uso da leitura resiliente e reverter a PR pelo fluxo autorizado, preservando recibos.
+
+A trilha de revisão continua no inbox/outbox com referência ao evento, escopo, versão e resultado. A inspeção interna não substitui avaliação jurídica LGPD, política de retenção por cliente, auditoria independente, RPO/RTO em homologação ou SLO de disponibilidade mensal. Sem tráfego externo, deploy ou alteração produtiva. ERP-15 exige merge autorizado e pós-merge verde.
