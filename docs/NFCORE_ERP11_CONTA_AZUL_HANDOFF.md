@@ -1,6 +1,8 @@
 # ERP-11 — Conta Azul Pro, API atual v2 e recursos /v1
 
-14/12/2026 · PR #684 · IN_PROGRESS · branch `feat/nfcore-erp11-conta-azul-v1`
+> **CURRENT — 14/12/2026 — ERP-11 DONE_CERTIFIED_INTERNAL • ERP-12A Odoo IN_PROGRESS.** [#684](https://github.com/faabio3131/nf-core-v001/pull/684) integrada na main `41f65c463e23cb72dfe1d1db81a6da1c34e17161` a partir de `ba0cf0035c5e89ba70b0510f026c0517c92c67b5`, árvore idêntica `bc73a599d01370dd6f763f7ae3d92195760c0d0a`. CI #4029, governança #3433 e T2 efetiva #1901 PASS. [CI pós #4030](https://github.com/faabio3131/nf-core-v001/actions/runs/49308420650) e governança #3434 SUCCESS. Python 8.771 PASS e 1 skip preexistente fora da Conta Azul, frontend 32, SDK 3 e Playwright 128 (8.934 PASS). Segurança, imagens, restore e readiness PASS. Master 33/51 (64,71%), ERP 11/18. Conta Azul limitada ao escopo documentado, homologação externa pendente. Branch `feat/nfcore-erp12a-odoo19`. Sem deploy. ERP-12B bloqueada.
+
+Histórico pré-merge de 14/12/2026 · PR #684 · IN_PROGRESS · branch `feat/nfcore-erp11-conta-azul-v1`
 
 A ERP-10 foi integrada na #683 em `e4071a7a342e0c000405a086df5f020ff55c380b`. CI pós #4026 e governança #3430 PASS. Master 32/51, ERP 10/18. Sem deploy.
 

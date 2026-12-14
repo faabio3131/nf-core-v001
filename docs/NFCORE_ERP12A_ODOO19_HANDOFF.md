@@ -1,0 +1,21 @@
+# ERP-12A — Odoo 19.0 Custom
+
+14/12/2026 · IMPLEMENTED_NOT_CERTIFIED · branch feat/nfcore-erp12a-odoo19 · main 41f65c463e23cb72dfe1d1db81a6da1c34e17161
+
+## Contrato e limites
+
+A ERP-11 foi certificada internamente na #684. A Master registra 33/51 e 11/18 ERP. A ERP-12B exige fechamento da ERP-12A.
+
+O alvo aprovado no inventário ERP-01 é [JSON-2](https://www.odoo.com/documentation/19.0/developer/reference/external_api.html) com [localização brasileira](https://www.odoo.com/documentation/19.0/applications/finance/fiscal_localizations/brazil.html). A instalação fixa banco, domínio hospedado em odoo.com, empresa, CNPJ, edição, módulos e SHA-256 do extrato de /doc. Os campos do manifesto são requisitos da instalação. Devem ser confirmados no banco de homologação. l10n_br_reports depende do uso contábil. Sem Avalara ou RPC legado.
+
+## Fluxo
+
+1. A autoridade existente exige sessão, permissão, CSRF, MFA, versão esperada, auditoria e vínculo canônico. O gateway ERP-04 verifica workload, destino, consentimento e revisão do cofre. O cabeçalho Authorization usa Bearer. No simulador o banco é argumento explícito equivalente a X-Odoo-Database. O transporte interno nunca recebe a chave.
+2. A leitura por ID limita allowed_company_ids e verifica identidade em cada operação. Empresa brasileira, parceiro, produto e venda entram no contrato ERP-02 e na inbox/outbox ERP-06. Linhas de venda exigem evidência da mesma instalação, perfil e pedido. Valores divergentes, descontos ou tributos não suportados, moeda diferente de BRL e registros compartilhados exigem revisão. Sem recálculo fiscal.
+3. O retorno interno permite apenas default_code de produto, com autorização vinculada aos hashes da leitura e corpo. A aprovação é consumida antes da chamada simulada. Após timeout, reler e comparar. Na dúvida, reconciliar antes de nova aprovação. A credencial de leitura nunca é enviada para escrita externa.
+
+## Verificação
+
+Ruff e Mypy passaram nos arquivos alterados. Regressão local em tests/contracts/test_contaazul_v1.py e tests/contracts/test_erp_credentials.py com 185 PASS e 56 casos PostgreSQL reservados à CI. Testes Odoo incluem recusa de edição, versão, módulo, domínio, empresa, escopo, documento alterado, revogação, duplicidade, falha HTTP, replay e timeout. Conferir a execução mais recente da PR para o resultado PostgreSQL.
+
+Homologação externa pendente com administrador Odoo para validar API habilitada, permissões, módulos, /doc, respostas, concorrência e efeitos reais. Sem ativação de transporte real, emissão fiscal, instalação de módulos, credenciais reais, migrations ou deploy. Exigir T2, autorização no SHA, CI pós-merge e atualização da Master.
