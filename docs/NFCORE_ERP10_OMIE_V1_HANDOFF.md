@@ -101,3 +101,8 @@ numérica, e exige prova independente do pedido/título, método e timestamp da 
 Nenhum pagamento inferido de parcela, transferência ou conta a receber. Sem homologação
 real ou retorno fiscal. Fonte oficial: https://app.omie.com.br/api/v1/financas/contareceber/.
 Gates restantes: regressão integral, jornadas completas por operação, T2 e merge autorizado.
+
+
+### ERP-10 — atualização de candidata (13/12/2026)
+
+ERP-10 (#683) candidata interna em construção: autoridade persistida de instalação/consentimento, credencial ERP-04, transporte autenticado sandbox por operação (catálogo, empresa, parceiro, venda e recebimento), captura/cursor/replay ERP-06, projeções canônicas e testes de contratos/negação/jornadas sintéticas SQLite/PostgreSQL publicados. Nova CI integral obrigatória no HEAD final; nenhum PASS antecipado. Sem prova de identidade externa, TLS produtivo, quota distribuída, incremental completo e retorno fiscal; sem merge, deploy ou chamada real. Master 31/51, ERP 9/18, ERP-11 bloqueada. Auditoria independente global só após construção V1.

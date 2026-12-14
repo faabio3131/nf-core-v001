@@ -816,3 +816,8 @@ Mudança de formato no runtime sem atualizar contracts/v2 e o teste de conformid
 
 
 **Complemento normativo Olist v3 — 09/12/2026:** aplicar os critérios e lacunas OLIST-G01–G15 do [cronograma universal ERP](docs/NFCORE_V1_UNIVERSAL_ERP_INTEGRATION_EXECUTION_SCHEDULE.md#complemento-normativo--olist-erp-api-v3-tiny-09122026). Preservar ordem, IDs, estados e gates; sem antecipar ERP-09, sem homologação presumida ou deploy. O normalizador legado não comprova compatibilidade v3; Core único e capacidades fail-closed.
+
+
+### ERP-10 — atualização de candidata (13/12/2026)
+
+ERP-10 (#683) candidata interna em construção: autoridade persistida de instalação/consentimento, credencial ERP-04, transporte autenticado sandbox por operação (catálogo, empresa, parceiro, venda e recebimento), captura/cursor/replay ERP-06, projeções canônicas e testes de contratos/negação/jornadas sintéticas SQLite/PostgreSQL publicados. Nova CI integral obrigatória no HEAD final; nenhum PASS antecipado. Sem prova de identidade externa, TLS produtivo, quota distribuída, incremental completo e retorno fiscal; sem merge, deploy ou chamada real. Master 31/51, ERP 9/18, ERP-11 bloqueada. Auditoria independente global só após construção V1.

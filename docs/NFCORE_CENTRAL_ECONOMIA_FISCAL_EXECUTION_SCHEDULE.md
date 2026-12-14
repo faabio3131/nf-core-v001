@@ -483,3 +483,8 @@ O proprietário declarou que não possui mais arquivos para enviar. Cinco lotes 
 ### T09 — Separação de critérios internos e externos — decisão do proprietário, 22/11/2026
 
 O **aceite humano da curadoria** é um gate **EXTERNO de promoção/ativação**, e **não impede o fechamento T09-INT**. Também são externos o parecer assinado da contabilidade, homologações reais, certificados e concessões individuais de contribuintes. **Continuam internos e obrigatórios:** pesquisa normativa completa e provada por UF, capturas oficiais e hashes, efeitos por competência, LC160/CONFAZ/adoção, requisitos CNAE/NCM/CFOP/ST/DIFAL, condições de necessidade/dispensa de concessão individual, casos legais executados, revisão técnica independente e CI final. A decisão não implica redução de gates, não concede crédito tributário e não autoriza importação/produção. Documentação: `NFCORE_T09_CURATORIAL_GATE_HANDOFF_20261122.md` e fila `NFCORE_T09_NORMATIVE_CONSOLIDATION_WORK_QUEUE_V1.json`.
+
+
+### ERP-10 — atualização de candidata (13/12/2026)
+
+ERP-10 (#683) candidata interna em construção: autoridade persistida de instalação/consentimento, credencial ERP-04, transporte autenticado sandbox por operação (catálogo, empresa, parceiro, venda e recebimento), captura/cursor/replay ERP-06, projeções canônicas e testes de contratos/negação/jornadas sintéticas SQLite/PostgreSQL publicados. Nova CI integral obrigatória no HEAD final; nenhum PASS antecipado. Sem prova de identidade externa, TLS produtivo, quota distribuída, incremental completo e retorno fiscal; sem merge, deploy ou chamada real. Master 31/51, ERP 9/18, ERP-11 bloqueada. Auditoria independente global só após construção V1.

@@ -169,3 +169,8 @@ Lacunas não bloqueiam ERP-02–08; capacidades sem evidência ficam não declar
 **Handoff ERP-09:** [Olist v3](NFCORE_ERP09_OLIST_V3_HANDOFF.md). ERP-09 certificada internamente; ERP-10 liberada.
 
 **Handoff ERP-10:** [Omie v1](NFCORE_ERP10_OMIE_V1_HANDOFF.md). Primeira fatia candidata; ERP-11 bloqueada.
+
+
+### ERP-10 — atualização de candidata (13/12/2026)
+
+ERP-10 (#683) candidata interna em construção: autoridade persistida de instalação/consentimento, credencial ERP-04, transporte autenticado sandbox por operação (catálogo, empresa, parceiro, venda e recebimento), captura/cursor/replay ERP-06, projeções canônicas e testes de contratos/negação/jornadas sintéticas SQLite/PostgreSQL publicados. Nova CI integral obrigatória no HEAD final; nenhum PASS antecipado. Sem prova de identidade externa, TLS produtivo, quota distribuída, incremental completo e retorno fiscal; sem merge, deploy ou chamada real. Master 31/51, ERP 9/18, ERP-11 bloqueada. Auditoria independente global só após construção V1.

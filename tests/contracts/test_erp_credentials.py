@@ -73,6 +73,7 @@ from kordena_fiscal.integrations.omie_installation import OmieSandboxInstallatio
 from kordena_fiscal.integrations.omie_pull import OmieSandboxPull
 from kordena_fiscal.integrations.omie_v1 import (
     OMIE_SANDBOX_SHA256,
+    OmieFactProof,
     OmieReviewRequired,
     omie_sandbox_registry,
 )
@@ -1184,3 +1185,152 @@ def test_omie_complementary_grant_fixed_destination_and_body(db, operation):
                 wire = json.loads(body.reveal())
                 assert wire["call"] == call and wire["param"] == [{field: 71}]
         prepared.assert_current()
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+@pytest.mark.parametrize(("kind", "identifier"), [
+    ("company", 8), ("partner", 41), ("sale", 91), ("payment", 101),
+])
+def test_omie_complementary_authenticated_durable_journey(db, backend, kind, identifier):
+    database = db
+    if backend == "postgres":
+        dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+        if not dsn:
+            pytest.skip("real PostgreSQL CI DSN is required")
+        database = PostgresFiscalDatabase(dsn)
+        database.initialize()
+    try:
+        world = _World(
+            database, ErpCredentialMethod.OMIE_APP_PAIR, tenant_id=f"omie-{uuid4().hex}",
+        )
+        operation = f"read-{kind}"
+        authority, selected, args = _persist_omie_installation(world, frozenset({operation}))
+        contract = read_contract(operation)
+        assert contract is not None
+        url, _, call_name, field = contract
+        destination = credential_destination_id(world.binding, world.method, operation)
+        with database() as uow:
+            uow.commercial.put_webhook_destination(WebhookDestinationConfig(
+                destination, world.scope.tenant_id, world.scope.unit_id,
+                world.scope.environment, url,
+            ))
+            version = uow.commercial.advance_configuration_version(
+                world.scope, "webhooks", destination, 0,
+            )
+            uow.commercial.record_webhook_approval(
+                world.scope, destination, status="approved", version=version,
+                expires_at=(world.now + timedelta(hours=1)).isoformat(),
+                url_sha256=hashlib.sha256(url.encode()).hexdigest(),
+                requested_by="synthetic-requester", approved_by="synthetic-reviewer",
+            )
+            uow.commit()
+        proof = OmieIdentityProof(
+            world.binding.external_account_id, world.binding.external_company_id,
+            world.binding.external_branch_id, selected.configuration_revision, 1, "v1",
+        )
+
+        class Identity:
+            def current(self, selection, now):
+                return proof if selection == selected else None
+
+        class Evidence:
+            def current(self, resolved, fact_kind, raw, now):
+                assert resolved.selection == selected and fact_kind == kind
+                return OmieFactProof(
+                    world.binding.identity_material, hashlib.sha256(raw).hexdigest(),
+                    role="customer", brl_confirmed=True, receivable_id=201, order_id=91,
+                    payment_method="verified-bank-receipt", received_at=world.now,
+                )
+
+        security = WebhookSecurity(
+            key_resolver=InMemoryWebhookKeyRing(
+                active_key_id="test-key", keys={"test-key": b"o" * 32},
+            ), signing_key_id="test-key",
+        )
+
+        class Security:
+            def verification_security(self, resolved):
+                return security if resolved.selection == selected else None
+
+        value = json.loads((CONTRACT / "examples/omie-v1-fixtures.json").read_text())[kind]
+        stream = f"detail-{identifier}-scan"
+        if kind == "sale":
+            value["pedido_venda_produto"]["infoCadastro"]["dFat"] = (
+                world.now.strftime("%d/%m/%Y")
+            )
+        if kind == "payment":
+            value["data_baixa"] = world.now.strftime("%d/%m/%Y")
+            stream = f"receipts-{world.now:%Y%m%d}-{world.now:%Y%m%d}-scan"
+            payloads = [
+                {
+                    "success": True, "dados": [value], "quantidade": 1,
+                    "valor_total": 20, "proximo_codigo_baixa": identifier,
+                },
+                {
+                    "success": True, "dados": [{**value, "codigo_baixa": identifier + 1}],
+                    "quantidade": 1, "valor_total": 20, "proximo_codigo_baixa": 0,
+                },
+            ]
+        else:
+            payloads = [value]
+        connection = Mock()
+        response = connection.getresponse.return_value
+        response.status = 200
+        response.read.side_effect = [
+            json.dumps(item, separators=(",", ":")).encode() for item in payloads
+        ]
+        factory = Mock(return_value=connection)
+        budget = OmieSandboxReadBudget(clock=lambda: 100.0)
+        ingress = ErpDurableIngress(
+            world.runtime, database, Security(),
+            limiter=FixedWindowRateLimiter(max_requests=100, window_seconds=60),
+        )
+
+        def pull(evidence):
+            return OmieSandboxPull(
+                world.runtime, ingress, OmieAuthenticatedCatalogue(
+                    world.runtime, world.gateway(), Identity(), budget, world.caller,
+                    world.host, lambda: world.now, connection_factory=factory,
+                    runtime_environment="test", enabled=True,
+                ), database, security, lambda: world.now,
+                limit=1, enabled=True, runtime_environment="test", evidence=evidence,
+            )
+
+        job = (world.scope, world.binding.installation_id, stream)
+        if kind != "company":
+            with pytest.raises(OmieReviewRequired):
+                pull(None).pull_next(*job, 0, now=world.now, operation_id=operation)
+            assert connection.request.call_count == 0
+        first = pull(Evidence()).pull_next(*job, 0, now=world.now, operation_id=operation)
+        assert first is not None and len(first.records) == 1
+        replay = pull(Evidence()).pull_next(*job, 0, now=world.now, operation_id=operation)
+        assert replay is not None and replay.replay and replay.checkpoint_id == first.checkpoint_id
+        assert connection.request.call_count == 1
+        wire = json.loads(connection.request.call_args.kwargs["body"])
+        assert wire["call"] == call_name and "Authorization" not in (
+            connection.request.call_args.kwargs["headers"]
+        )
+        assert connection.request.call_args.args == ("POST", url.removeprefix(
+            "https://app.omie.com.br",
+        ))
+        if kind == "payment":
+            assert wire["param"][0]["ultimo_codigo_baixa"] == 0
+            assert first.next_cursor == "omie-receipts-v1:101"
+            second = pull(Evidence()).pull_next(*job, 1, now=world.now, operation_id=operation)
+            assert second is not None and second.next_cursor is None
+            assert second.records[0].outbox_entry_id != first.records[0].outbox_entry_id
+            assert connection.request.call_count == 2
+            assert json.loads(connection.request.call_args.kwargs["body"])["param"][0][
+                "ultimo_codigo_baixa"
+            ] == identifier
+        else:
+            assert wire["param"] == [{field: identifier}]
+            assert first.next_cursor is None
+        authority.configure(**{**args, "expected_revision": 1, "active": False})
+        count = connection.request.call_count
+        with pytest.raises((ErpRegistryError, ErpCredentialError, OmieReviewRequired)):
+            pull(Evidence()).pull_next(*job, 0, now=world.now, operation_id=operation)
+        assert connection.request.call_count == count
+    finally:
+        if backend == "postgres":
+            database.close()
