@@ -21,5 +21,73 @@
         "unidade": "UN"
       }
     ]
+  },
+  "company": {
+    "codigo_empresa": 8,
+    "cnpj": "11.222.333/0001-81",
+    "razao_social": "Synthetic company",
+    "nome_fantasia": "Synthetic"
+  },
+  "partner": {
+    "codigo_cliente_omie": 41,
+    "cnpj_cpf": "11.222.333/0001-81",
+    "razao_social": "Synthetic partner",
+    "pessoa_fisica": "N",
+    "inativo": "N",
+    "estado": "SP",
+    "cidade": "OSASCO (SP)",
+    "endereco": "Rua Teste",
+    "endereco_numero": "10",
+    "bairro": "Centro",
+    "cep": "06000-000"
+  },
+  "sale": {
+    "pedido_venda_produto": {
+      "cabecalho": {
+        "codigo_pedido": 91,
+        "codigo_cliente": 41,
+        "quantidade_itens": 1
+      },
+      "infoCadastro": {
+        "faturado": "S",
+        "autorizado": "S",
+        "cancelado": "N",
+        "denegado": "N",
+        "devolvido": "N",
+        "devolvido_parcial": "N",
+        "dFat": "13/12/2026"
+      },
+      "det": [
+        {
+          "ide": {
+            "codigo_item": 1
+          },
+          "produto": {
+            "codigo_produto": 71,
+            "quantidade": 2,
+            "valor_unitario": 10.5,
+            "valor_mercadoria": 21,
+            "unidade": "UN"
+          }
+        }
+      ],
+      "frete": {
+        "valor_frete": 1,
+        "valor_seguro": 0,
+        "outras_despesas": 0
+      },
+      "total_pedido": {
+        "valor_mercadorias": 21,
+        "valor_descontos": 2,
+        "valor_total_pedido": 20
+      }
+    }
+  },
+  "payment": {
+    "codigo_baixa": 101,
+    "codigo_lancamento": 201,
+    "valor": 20,
+    "data_baixa": "13/12/2026",
+    "conciliada": "S"
   }
 }

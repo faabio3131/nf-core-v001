@@ -1,6 +1,6 @@
 {
   "manifest_version": "nfcore.erp-connector/v1",
-  "revision": "1.0.0",
+  "revision": "1.1.0",
   "configuration_schema": "nfcore.erp-installation-selection/v1",
   "provider": "omie",
   "product": "Omie ERP",
@@ -8,7 +8,7 @@
   "engine": "canonical_facts_sandbox",
   "source_contract": {
     "reference": "omie-v1-reviewed-subset",
-    "sha256": "31e037c615ad002c7f802d5f713278b89d50334bf39b72159bdf8e0efdc472d4"
+    "sha256": "011e7c674941f26e1190873ea4105c3939e55471e82e443a0c49debf7f0abf87"
   },
   "configuration_profile": "omie.v1-internal-sandbox",
   "operations": [
@@ -20,6 +20,46 @@
       "schema_ref": "nfcore.erp-facts/v1#ingress",
       "record_kinds": [
         "product"
+      ]
+    },
+    {
+      "operation_id": "read-company",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "company"
+      ]
+    },
+    {
+      "operation_id": "read-partner",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "partner"
+      ]
+    },
+    {
+      "operation_id": "read-sale",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "sale"
+      ]
+    },
+    {
+      "operation_id": "read-payment",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "payment"
       ]
     }
   ]

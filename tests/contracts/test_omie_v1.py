@@ -29,9 +29,11 @@ from kordena_fiscal.integrations.omie_v1 import (
     OMIE_KEY,
     OMIE_SANDBOX_SHA256,
     OMIE_SOURCE_SHA256,
+    OmieFactProof,
     OmieReviewRequired,
     OmieSandboxIngress,
     omie_sandbox_registry,
+    project_omie_fact,
     project_omie_product,
 )
 from kordena_fiscal.persistence import SqliteFiscalDatabase
@@ -216,3 +218,137 @@ def test_sandbox_product_reuses_durable_ingress_and_scope(database):
     authority.selection = replace(selected, active=False)
     with pytest.raises(ErpRegistryError):
         adapter().receive_product(*args, **kwargs)
+
+
+def fact_proof(context, data):
+    return OmieFactProof(
+        context.identity_material, hashlib.sha256(data).hexdigest(), role="customer",
+        brl_confirmed=True, receivable_id=201, order_id=91,
+        payment_method="verified-bank-receipt", received_at=NOW,
+    )
+
+
+@pytest.mark.parametrize("kind,identifier", [
+    ("company", 8), ("partner", 41), ("sale", 91), ("payment", 101),
+])
+def test_complementary_facts_are_projected_without_fiscal_effects(kind, identifier):
+    context = binding()
+    data = raw(FIXTURES[kind])
+    result = project_omie_fact(
+        context, kind, data, expected_id=identifier, captured_at=NOW, observed_at=NOW,
+        competence="2026-12", request_id="fact-1", proof=fact_proof(context, data),
+    ).payload()
+    facts = result["record"]["facts"]
+    assert result["record"]["kind"] == kind
+    assert result["source"]["source_sha256"] == hashlib.sha256(data).hexdigest()
+    if kind == "company":
+        assert facts["cnpj"] == context.external_company_id
+    elif kind == "partner":
+        assert facts["role"] == "customer" and facts["address"]["municipality"] == "OSASCO"
+    elif kind == "sale":
+        assert facts["totals"]["total_minor"] == 2000
+        assert facts["payment_external_ids"] == []
+        assert facts["lines"][0]["gross_minor"] == 2100
+    else:
+        assert facts["order_external_id"] == "91" and facts["amount_minor"] == 2000
+        assert facts["observed_status"] == "settled"
+
+
+@pytest.mark.parametrize("kind,identifier", [("partner", 41), ("sale", 91), ("payment", 101)])
+def test_complementary_facts_require_independent_bound_evidence(kind, identifier):
+    context = binding()
+    data = raw(FIXTURES[kind])
+    proof = fact_proof(context, data)
+    for evidence in (None, replace(proof, identity=binding().identity_material),
+                     replace(proof, source_sha256="0" * 64)):
+        with pytest.raises(OmieReviewRequired):
+            project_omie_fact(
+                context, kind, data, expected_id=identifier, captured_at=NOW,
+                observed_at=NOW, competence="2026-12", request_id="fact-1", proof=evidence,
+            )
+
+
+@pytest.mark.parametrize("kind,identifier,field,value", [
+    ("company", 8, "cnpj", "00.000.000/0000-00"),
+    ("partner", 41, "inativo", "S"),
+    ("partner", 41, "pessoa_fisica", "S"),
+    ("payment", 101, "conciliada", "N"),
+    ("payment", 101, "codigo_lancamento", 999),
+    ("payment", 101, "data_baixa", "12/12/2026"),
+])
+def test_complementary_fact_identity_and_status_denials(kind, identifier, field, value):
+    context = binding()
+    data = raw({**FIXTURES[kind], field: value})
+    with pytest.raises(OmieReviewRequired):
+        project_omie_fact(
+            context, kind, data, expected_id=identifier, captured_at=NOW, observed_at=NOW,
+            competence="2026-12", request_id="fact-1", proof=fact_proof(context, data),
+        )
+
+
+@pytest.mark.parametrize("change", ["total", "cancelled", "unbilled", "duplicate", "line"])
+def test_sale_rejects_inconsistent_or_unsupported_order(change):
+    context = binding()
+    value = json.loads(raw(FIXTURES["sale"]))
+    order = value["pedido_venda_produto"]
+    if change == "total":
+        order["total_pedido"]["valor_total_pedido"] = 21
+    elif change == "cancelled":
+        order["infoCadastro"]["cancelado"] = "S"
+    elif change == "unbilled":
+        order["infoCadastro"]["faturado"] = "N"
+    elif change == "duplicate":
+        order["det"].append(order["det"][0])
+        order["cabecalho"]["quantidade_itens"] = 2
+    else:
+        order["det"][0]["produto"]["valor_mercadoria"] = 20
+    data = raw(value)
+    with pytest.raises(OmieReviewRequired):
+        project_omie_fact(
+            context, "sale", data, expected_id=91, captured_at=NOW, observed_at=NOW,
+            competence="2026-12", request_id="fact-1", proof=fact_proof(context, data),
+        )
+
+
+@pytest.mark.parametrize("kind,identifier", [
+    ("company", 8), ("partner", 41), ("sale", 91), ("payment", 101),
+])
+def test_complementary_fact_durable_ingress_reuses_canonical_store(database, kind, identifier):
+    context = binding()
+    operation = f"read-{kind}"
+    selected = ErpInstallationSelection(
+        binding=context, manifest_sha256=OMIE_SANDBOX_SHA256,
+        configuration_profile="omie.v1-internal-sandbox", configuration_reference="omie.facts",
+        configuration_revision=1, enabled_operations=frozenset({operation}), active=True,
+    )
+
+    class Authority:
+        def resolve_active(self, scope):
+            return selected if scope == context.scope else None
+
+    runtime = ErpConnectorRuntime(omie_sandbox_registry(), Authority(), sandbox_enabled=True)
+    security = WebhookSecurity(
+        key_resolver=InMemoryWebhookKeyRing(
+            active_key_id="test-key", keys={"test-key": b"m" * 32},
+        ), signing_key_id="test-key",
+    )
+
+    class SignatureAuthority:
+        def verification_security(self, resolved):
+            return security if resolved.selection == selected else None
+
+    ingress = ErpDurableIngress(
+        runtime, database, SignatureAuthority(),
+        limiter=FixedWindowRateLimiter(max_requests=100, window_seconds=60),
+    )
+    adapter = OmieSandboxIngress(runtime, ingress, security)
+    data = raw(FIXTURES[kind])
+    args = (context.scope, context.installation_id, kind, data)
+    kwargs = dict(
+        expected_id=identifier, captured_at=NOW, observed_at=NOW, competence="2026-12",
+        request_id="fact-1", proof=fact_proof(context, data),
+    )
+    first = adapter.receive_fact(*args, **kwargs)
+    replay = adapter.receive_fact(*args, **kwargs)
+    assert replay.semantic_replay and replay.delivery_replay
+    assert first.outbox_entry_id == replay.outbox_entry_id

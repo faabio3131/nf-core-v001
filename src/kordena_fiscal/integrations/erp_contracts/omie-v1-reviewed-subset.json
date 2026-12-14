@@ -74,5 +74,68 @@
     "external_xml_write_reconciliation",
     "official_wsdl_pin_and_live_homologation"
   ],
-  "effects": "no_network_or_fiscal_effects_in_this_slice"
+  "effects": "sandbox_catalogue_transport_and_complementary_in_process_projections_only",
+  "complementary_projections": [
+    {
+      "kind": "company",
+      "call": "ConsultarEmpresa",
+      "source": "https://app.omie.com.br/api/v1/geral/empresas/",
+      "identity": "cnpj",
+      "fields": [
+        "codigo_empresa",
+        "cnpj",
+        "razao_social",
+        "nome_fantasia"
+      ],
+      "notes": "Only canonical company CNPJ; never retain certificate/password fields."
+    },
+    {
+      "kind": "partner",
+      "call": "ConsultarCliente",
+      "source": "https://app.omie.com.br/api/v1/geral/clientes/",
+      "identity": "codigo_cliente_omie",
+      "fields": [
+        "cnpj_cpf",
+        "razao_social",
+        "pessoa_fisica",
+        "inativo",
+        "estado",
+        "cidade",
+        "endereco",
+        "endereco_numero",
+        "bairro",
+        "cep"
+      ],
+      "notes": "Trusted relationship proof required; customer/supplier/carrier cannot be inferred from endpoint."
+    },
+    {
+      "kind": "sale",
+      "call": "ConsultarPedido",
+      "source": "https://app.omie.com.br/api/v1/produtos/pedido/",
+      "identity": "pedido_venda_produto.cabecalho.codigo_pedido",
+      "fields": [
+        "cabecalho",
+        "det.ide.codigo_item",
+        "det.produto",
+        "frete",
+        "total_pedido",
+        "infoCadastro"
+      ],
+      "notes": "Narrow billed/authorized BRL order subset with reconciled totals; no fiscal result or payment inference."
+    },
+    {
+      "kind": "payment",
+      "call": "ListarRecebimentosRealizados",
+      "source": "https://app.omie.com.br/api/v1/financas/contareceber/",
+      "identity": "dados[].codigo_baixa",
+      "fields": [
+        "codigo_lancamento",
+        "codigo_baixa",
+        "valor",
+        "data_baixa",
+        "conciliada"
+      ],
+      "notes": "Independent order linkage, payment method and actual time evidence required. Not a receivable or installment as payment."
+    }
+  ]
 }

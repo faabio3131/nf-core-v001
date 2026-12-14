@@ -31,10 +31,10 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
         self, binding: ErpInstallationBinding, *, active: bool, expected_revision: int,
         session_token: str, csrf_token: str, workload_id: str, caller_id: str,
         valid_from: datetime, expires_at: datetime, secret_revision: int,
-        canonical_version: str,
+        canonical_version: str, operations: frozenset[str] = frozenset({"read-product"}),
     ) -> ErpInstallationSelection:
         return self._change(
-            binding, frozenset({"read-product"}), active=active,
+            binding, operations, active=active,
             expected_revision=expected_revision, session_token=session_token,
             csrf_token=csrf_token, metadata={
                 "workload_id": workload_id, "caller_id": caller_id,
@@ -95,7 +95,7 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
     def current(
         self, selection: ErpInstallationSelection, operation_id: str,
     ) -> ErpCredentialGrant | None:
-        if operation_id != "read-product":
+        if operation_id != "read-product" or operation_id not in selection.enabled_operations:
             return None
         scope = selection.binding.scope
         try:
