@@ -1,0 +1,21 @@
+{
+  "provider": "contaazul",
+  "version": "v1",
+  "reviewed": "2026-12-14",
+  "origin": "https://api-v2.contaazul.com",
+  "sources": [
+    "https://developers.contaazul.com/open-api-docs/open-api-inventory/v1/retornarprodutoporid",
+    "https://developers.contaazul.com/open-api-docs/open-api-inventory/v1/atualizarprodutoparcialmente",
+    "https://developers.contaazul.com/open-api-docs/open-api-inventory/v1/retornarlistagemdeprodutos",
+    "https://developers.contaazul.com/requestingcode"
+  ],
+  "scopes": [
+    "openid",
+    "profile",
+    "aws.cognito.signin.user.admin"
+  ],
+  "read": "GET /v1/produtos/{id}",
+  "write": "PATCH /v1/produtos/{id} nome only, 204 then GET",
+  "list": "GET /v1/produtos items totalItems",
+  "ncm": "fiscal.ncm.codigo only, never PATCH integer ID"
+}

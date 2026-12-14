@@ -1,0 +1,26 @@
+{
+  "manifest_version": "nfcore.erp-connector/v1",
+  "revision": "1.0.0",
+  "configuration_schema": "nfcore.erp-installation-selection/v1",
+  "provider": "contaazul",
+  "product": "Conta Azul",
+  "product_version": "v1",
+  "engine": "canonical_facts_sandbox",
+  "source_contract": {
+    "reference": "contaazul-v1-reviewed-subset",
+    "sha256": "09adf4b19cd8cab468031c3e77c28430b243e577fc016505a8b5da7206f2a3f0"
+  },
+  "configuration_profile": "contaazul.v1-internal-sandbox",
+  "operations": [
+    {
+      "operation_id": "read-product",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "product"
+      ]
+    }
+  ]
+}
