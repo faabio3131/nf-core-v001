@@ -242,9 +242,13 @@ class _World:
     def __init__(self, database, method=ErpCredentialMethod.API_KEY, *, tenant_id="erp04-tenant"):
         self.db = database
         self.now = datetime.now(UTC)
-        self.host = HostScope(HostNamespace("synthetic-erp"), "external-tenant", "external-unit")
+        # A shared PostgreSQL database retains each test's canonical binding.
+        # Isolate both host identity and binding ID per synthetic tenant.
+        self.host = HostScope(
+            HostNamespace("synthetic-erp"), f"external-{tenant_id}", "external-unit",
+        )
         account_binding = FiscalAccountBinding(
-            "synthetic-binding", self.host,
+            f"binding-{tenant_id}", self.host,
             FiscalAccountId(tenant_id), FiscalUnitId("erp04-unit"),
         )
         self.scope = account_binding.to_execution_scope(
