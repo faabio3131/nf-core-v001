@@ -231,6 +231,22 @@ class ErpMirrorService:
             raise ErpMirrorError("ERP mirror has no current approved projection")
         return resolved, grant
 
+    def approved_projection(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        document_id: str,
+    ) -> tuple[
+        ResolvedErpConnector, ErpMirrorGrant, ValidatedErpEnvelope, FiscalArchiveEntry,
+    ]:
+        """Read the same approved archive as enqueue; no delivery or state change."""
+        args = (scope, installation_id, operation_id, document_id)
+        resolved, grant = self.current(*args)
+        with self._uow_factory() as uow:
+            validated = _projection(uow, resolved, grant)
+            archive = _archive(uow, scope, document_id, grant.result_archive_entry_id)
+        if self.current(*args) != (resolved, grant):
+            raise ErpMirrorError("ERP mirror approval changed before planning")
+        return resolved, grant, validated, archive
+
     def enqueue(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
         document_id: str, *, now: datetime,

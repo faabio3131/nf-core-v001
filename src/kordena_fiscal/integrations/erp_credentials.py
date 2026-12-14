@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Protocol
 
@@ -19,6 +19,14 @@ from cryptography import x509
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID
 
+from kordena_fiscal.connectors.omie_v1_api import (
+    change_request,
+    decode_omie_app_pair,
+    list_request,
+    read_contract,
+    receipt_request,
+    record_request,
+)
 from kordena_fiscal.control_plane import SecretReference, SecretReferenceKind
 from kordena_fiscal.control_plane.webhook_policy import (
     ApprovedWebhookConnection,
@@ -70,6 +78,7 @@ class ErpCredentialMethod(StrEnum):
     OAUTH2 = "oauth2"
     JWT = "jwt"
     MTLS = "mtls"
+    OMIE_APP_PAIR = "omie_app_pair"
 
 
 def _aware(value: datetime) -> bool:
@@ -236,22 +245,98 @@ class ErpJwtVerifier(Protocol):
 class ErpPreparedCredential:
     """Redacted short-lived material; NOT authorization to dispatch network I/O."""
 
-    __slots__ = ("method", "connection", "_material")
+    __slots__ = ("method", "connection", "_material", "_grant", "_revalidate")
 
     def __init__(
         self, method: ErpCredentialMethod, connection: ApprovedWebhookConnection, material: bytes,
+        *, grant: ErpCredentialGrant | None = None,
+        revalidate: Callable[[], None] | None = None,
     ) -> None:
         self.method = method
         self.connection = connection
         self._material = SecretMaterial(material)
+        self._grant = grant
+        self._revalidate = revalidate
+
+    @property
+    def secret_revision(self) -> int | None:
+        return None if self._grant is None else self._grant.secret_revision
+
+    @property
+    def canonical_version(self) -> str | None:
+        return None if self._grant is None else self._grant.canonical_version
+
+    @property
+    def selection(self) -> ErpInstallationSelection | None:
+        return None if self._grant is None else self._grant.selection
+
+    def assert_current(self) -> None:
+        self._material.reveal()
+        if self._revalidate is None:
+            raise ErpCredentialError("ERP dispatch revalidation unavailable")
+        self._revalidate()
 
     def header(self) -> tuple[str, bytes] | None:
         value = self._material.reveal()
         if self.method is ErpCredentialMethod.MTLS:
             return None
+        if self.method is ErpCredentialMethod.OMIE_APP_PAIR:
+            raise ErpCredentialError("ERP body credential cannot be used as a header")
         if self.method is ErpCredentialMethod.API_KEY:
             return "X-API-Key", value
         return "Authorization", b"Bearer " + value
+
+    def _omie_pair(self, operation: str) -> tuple[str, str]:
+        contract = read_contract(operation)
+        if (
+            self.method is not ErpCredentialMethod.OMIE_APP_PAIR
+            or self._grant is None or self._grant.operation_id != operation
+            or contract is None or self.connection.canonical_url != contract[0]
+        ):
+            raise ErpCredentialError("ERP credential is not for this Omie read")
+        return decode_omie_app_pair(self._material.reveal())
+
+    @contextmanager
+    def omie_product_detail_body(self, identifier: int) -> Iterator[SecretMaterial]:
+        """Prepare a fixed read body; use only within the active gateway context."""
+        with self.omie_record_body("read-product", identifier) as body:
+            yield body
+
+    @contextmanager
+    def omie_record_body(self, operation: str, identifier: int) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair(operation)
+        with SecretMaterial(
+            record_request(operation, identifier, app_key=app_key, app_secret=app_secret),
+        ) as body:
+            yield body
+
+    @contextmanager
+    def omie_receipt_page_body(
+        self, start: date, end: date, cursor: int, limit: int,
+    ) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair("read-payment")
+        with SecretMaterial(
+            receipt_request(start, end, cursor, limit, app_key=app_key, app_secret=app_secret),
+        ) as body:
+            yield body
+
+    @contextmanager
+    def omie_change_page_body(
+        self, operation: str, start: date, end: date, page: int, limit: int,
+    ) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair(operation)
+        with SecretMaterial(change_request(
+            operation, start, end, page, limit, app_key=app_key, app_secret=app_secret,
+        )) as body:
+            yield body
+
+    @contextmanager
+    def omie_product_page_body(self, page: int, limit: int) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair("read-product")
+        with SecretMaterial(
+            list_request(page, limit, app_key=app_key, app_secret=app_secret),
+        ) as body:
+            yield body
 
     def client_pkcs12(self) -> bytes:
         if self.method is not ErpCredentialMethod.MTLS:
@@ -286,6 +371,20 @@ def _current_grant(
         or grant.operation_id != operation_id
     ):
         raise ErpCredentialError("ERP credential grant is not current for this installation")
+    if (
+        resolved.descriptor.key.provider == "omie"
+        or grant.method is ErpCredentialMethod.OMIE_APP_PAIR
+    ):
+        key = resolved.descriptor.key
+        contract = read_contract(operation_id)
+        if (
+            (key.provider, key.product, key.product_version) != ("omie", "Omie ERP", "v1")
+            or grant.method is not ErpCredentialMethod.OMIE_APP_PAIR
+            or contract is None
+            or grant.destination_url != contract[0]
+            or grant.required_scopes != frozenset({contract[1]})
+        ):
+            raise ErpCredentialError("ERP Omie credential contract differs")
     return grant
 
 
@@ -416,6 +515,8 @@ class ErpCredentialGateway:
         if grant.method is ErpCredentialMethod.API_KEY:
             if _HEADER.fullmatch(material) is None:
                 raise ErpCredentialError("ERP API key is not a safe header value")
+        elif grant.method is ErpCredentialMethod.OMIE_APP_PAIR:
+            decode_omie_app_pair(material)
         elif grant.method is ErpCredentialMethod.OAUTH2:
             if self._oauth2 is None or len(material) > 4096 or not _BEARER.fullmatch(material):
                 raise ErpCredentialError("ERP OAuth2 verifier or token is unavailable")
@@ -526,7 +627,40 @@ class ErpCredentialGateway:
             # Token expiry may be shorter than the grant: revalidate at final time.
             if material_expiry is not None and final_time >= material_expiry:
                 raise ErpCredentialError("ERP credential expired during preparation")
-            prepared = ErpPreparedCredential(grant.method, connection, material.credential_bytes)
+            def assert_current() -> None:
+                try:
+                    current_time = self._clock()
+                    self._authenticator.revalidate(caller, now=current_time)
+                    grant.assert_consent(current_time)
+                    if self._destination(grant, current_time) != connection:
+                        raise ErpCredentialError("ERP egress changed before dispatch")
+                    current_time = self._clock()
+                    self._authenticator.revalidate(caller, now=current_time)
+                    grant.assert_consent(current_time)
+                    current_scope = self._authorizer.authorize(
+                        caller=caller, host_scope=host_scope,
+                        environment=FiscalEnvironment.HOMOLOGATION,
+                        capability=FiscalCapability.CAPABILITIES_READ,
+                        correlation_id=correlation_id, now=current_time,
+                    ).scope
+                    if (
+                        current_scope != scope
+                        or _current_grant(
+                            self._runtime, self._grants, scope, installation_id, operation_id,
+                        ) != grant
+                        or self._binding(grant, current_time) != initial
+                        or (material_expiry is not None and current_time >= material_expiry)
+                    ):
+                        raise ErpCredentialError("ERP authorization changed before dispatch")
+                except ErpCredentialError:
+                    raise
+                except Exception:
+                    raise ErpCredentialError("ERP dispatch authorization denied") from None
+
+            prepared = ErpPreparedCredential(
+                grant.method, connection, material.credential_bytes,
+                grant=grant, revalidate=assert_current,
+            )
         except ErpCredentialError:
             raise
         except Exception:

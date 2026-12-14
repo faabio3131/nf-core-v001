@@ -1,0 +1,149 @@
+# ERP-10 — Omie v1 — Universal ERP Integration Hub
+
+> **CURRENT — 13/12/2026 — ERP-09 DONE_CERTIFIED_INTERNAL; ERP-10 Omie em execução.** PR #682 MERGED em `8af59254f15acc5ebdcca2201257a166734a3a2c`, HEAD autorizado `0fe656b245d419f8c2464c8d657a4015ddd3b4d0`, árvore `9c22027252d9eeef977833a7e46ef232b980b8e1` idêntica; CI pré #4008, gov #3412, T2 efetiva #1872, [CI pós-merge #4009](https://github.com/faabio3131/nf-core-v001/actions/runs/49163005222) e gov #3413 SUCCESS. 8.557 Python PASS/1 skip preexistente, 128 Playwright, 32 frontend, 3 SDK TS = 8.720 PASS; Mypy 536 fontes, segurança, containers, restore/readiness PASS. Master 31/51 (60,78%), ERP 9/18 (50%), Central 22/22, externas 0/6, zero violações; `NFCore_Cronograma_Master_v4_1_ERP_Universal_2026-12-13_ERP09_CERTIFICADA.xlsx`, SHA-256 `29286ad0ac7f5496bc311081d531a1ba416426055afa02edc1bbc3ec95bb40da`, biblioteca `libfile_68f1374b376c8191b33fc37e16ebf0a4`; sete abas/277 fórmulas preservadas, fonte anterior intacta. [Certificação](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7680738703) e [Master](https://github.com/faabio3131/nf-core-v001/issues/620#issuecomment-7680792498). ERP-09 certificada no recorte sandbox; OLIST-G01–G15, identidade real/contratos externos e riscos cofre produtivo/limpeza/quota distribuída permanecem registrados, nenhum live. ERP-10 autorizada, única frente `feat/nfcore-erp10-omie-v1-universal`, primeira fatia interna: contrato revisado Omie v1, codec POST JSON de leitura de produtos, paginação e projeção validada, manifesto sandbox e ingresso ERP-06, testes escritos; nenhuma execução local alegada, CI própria obrigatória. Autenticação governada da dupla de credenciais, identidade, coleta/replay, demais mapeamentos e retorno permanecem pendentes. ERP-11 bloqueada. Preservar 51 internas/18 ERP/59 IDs, ERP-16 antes ERP-13, T23 após ERP-15, #593/#613/#616 e N2 SALES. Auditoria independente global Claude Code ao final V1. Production `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff` preservada; sem merge de ERP-10, deploy ou chamadas reais. CI #4010 SUCCESS na primeira fatia `4f5b6d57734d0d8e4e1b718a0af7bad2f1ea4971`, árvore `bd123c353bf7e5a7a4619a3560a1629d58dcadd5` idêntica ao checkout `e30ac528a91f948f61061ed5a5672298b1a5d1a0`; gov #3414 e Draft #1873 SUCCESS; 8.575 Python PASS/1 skip preexistente, 128 Playwright, 32 frontend, 3 SDK TS = 8.738 PASS, Mypy 538 fontes. Segunda fatia candidata: método OMIE_APP_PAIR no gateway ERP-04, par JSON fechado no vault existente, pin de provider/produto/versão/operação/URL/escopo interno products.read, corpo redigido com duração explícita e sem header genérico, revalidação das autoridades e egress existentes. Testes novos escritos para segregação, material inválido, revogação, DNS, rotação e fechamento de buffers. Não afirmar prova de identidade real, transporte ou consentimento persistido Omie; ainda pendentes, juntamente com limites, cursor/captura, demais fatos e retorno. Nova CI integral obrigatória. Sem chamada real, alteração de main/production ou deploy. Master 31/51, ERP 9/18 e ERP-11 bloqueada. CI #4011 SUCCESS no HEAD b6cfcbe8f2141cb7c5900962f1d5c33376f892a1: 8.754 PASS/1 skip preexistente, Mypy 538, gov #3415 e Draft #1875. Nova candidata: extração de autoridade persistida e captura comuns sem alterar chaves/schema/producer Olist; consentimento Omie e grant pinado na mesma receipt, CAS/MFA/CSRF; revalidação explícita de credencial após preparação. Testes de persistência, pausa e revogação escritos; nova CI necessária. Transporte, orçamento, composição do pull Omie, demais fatos e retorno ainda em construção. Sem merge/deploy, Master 31/51 e ERP 9/18, ERP-11 bloqueada. Continuação terceira fatia B: composição autenticada do catálogo com prova independente injetada vinculada a revisão/versionamento de credencial, POST fixo e redigido, revalidação de grant/egress antes e após dispatch e replay, orçamento conservador por App Key e método no processo, cooldown/denial, paginação 1-based e captura durável ERP-06, regressões de replay/rescan/pausa/prova ausente/425 SQLite/PostgreSQL e limites escritas. Sem fábrica de conexão default ou ligação live; identidade real, TLS produtivo, quota distribuída e outros fatos/retorno ainda não certificados. Nova CI obrigatória; não declarar DONE. Master 31/51, ERP 9/18 e ERP-11 bloqueada. Quarta fatia: mapeamentos de empresa, parceiro, pedido faturado/autorizado e recebimento conciliado implementados via ERP-02/06 em-processo, com provas de relação, moeda, vínculo e timestamp quando necessários. Manifesto revisão 1.1.0 e extrato revisado pinados (011e7c674941f26e1190873ea4105c3939e55471e82e443a0c49debf7f0abf87; 81edda15d7670109f2a6b4101138182c5826c3d4b71951bedac5c2c58fe27514); testes de contrato, negação e ingresso SQLite/PostgreSQL escritos. Não há transporte autenticado destas quatro operações, incremental completo, espelho fiscal ou homologação de retorno. A declaração de relacionamento de cliente não deriva do endpoint e contas a receber/parcelas não viram pagamentos. CI #4013 no HEAD anterior passou Ruff/Mypy; nova CI obrigatória. Master 31/51, ERP 9/18, ERP-11 bloqueada; sem merge/deploy/chamadas reais. CI #4017 FAILURE: sete testes PostgreSQL colidiram binding/host sintéticos; fixture corrigida sem alterar autoridade ou testes. CI #4019 Ruff PASS/Mypy FAILURE por tipo opcional em parser de alteração; corrigido. Candidata: janelas autenticadas de clientes/vendas, filtro inclusão/alteração documentado, cursor ERP-06 com limite/total/último ID, detalhe revalidado, testes de duas páginas/replay/drift SQLite/PostgreSQL; plano offline de retorno NF-e autorizado via ERP-06/arquivo/grant, listagem de reconciliação sem provar digest externo, fábrica TLS pinada comum, testes de contrato/negação e TLS sintético. Não afirmar cobertura incremental integral, efeitos externos, retorno escrito, identidade real ou quota distribuída; ERP-14 governa quota e observabilidade. Nova CI integral obrigatória. Master 31/51, ERP 9/18, ERP-11 bloqueada; sem merge/deploy/chamadas reais. CI #4022 SUCCESS no HEAD e573800d61b83f8f0fbe7d804247006c29f2defc, Ruff/Mypy 544 fontes/Pytest 8.687 PASS e 1 skip preexistente, gov #3426/completude #1888/#1889 PASS. Nova candidata: reconciliação de duas varreduras completas de uma mesma janela por captura imutável e checkpoint ERP-06, comparação identidade/versão/digest sem apagar fatos nem avançar watermark; retorna ausentes, novos e alterados. Retorno offline: ObterNfe via porta interna de leitura, compara XML UTF-8 recuperado com SHA-256 do arquivo e revalida aprovação; sem escrita, sem afirmar contrato de publicação atômica ou transporte real autenticado. Testes SQLite/PostgreSQL escritos. Fonte https://app.omie.com.br/api/v1/produtos/dfedocs/. Nova CI obrigatória; ERP-10 IN_PROGRESS, ERP-11 bloqueada, Master 31/51 e ERP 9/18. Sem merge/deploy.
+
+## CURRENT → TARGET, escopo e autoridade
+
+Base ERP-09 certificada. O inventário do tree da main não encontrou implementação Omie.
+A construção desta etapa foi autorizada pelo proprietário junto ao merge #682.
+Reutilizar ERP-02 (contrato), ERP-03 (registry/binding), ERP-04 (vault/S2S/egress),
+ERP-05 (transformação), ERP-06 (inbox/outbox/cursor) e ERP-07 (SDK).
+Não duplicar motor fiscal, identidade, persistência de negócio ou autenticação.
+A primeira fatia contém somente catálogo de produtos in-process. Sem rede ou segredo real.
+
+## Fontes oficiais consultadas em 13/12/2026
+
+- https://developer.omie.com.br/service-list/
+- https://app.omie.com.br/api/v1/geral/produtos/ — ConsultarProduto e ListarProdutos.
+- https://ajuda.omie.com.br/pt-BR/articles/5412721-caracteristicas-e-recomendacoes-das-apis-do-omie
+- https://ajuda.omie.com.br/pt-BR/articles/8112984-limites-de-consumo-da-api-do-omie
+
+Extrato revisado local (não WSDL oficial bruto): `omie-v1-reviewed-subset.json`,
+SHA-256 `31e037c615ad002c7f802d5f713278b89d50334bf39b72159bdf8e0efdc472d4`. Manifesto sandbox SHA-256 `ec50567ea01716e1d2a3749565f3b79a3aba3497db6e35ea00048f847dd1b1c1`.
+POST JSON com app_key/app_secret no corpo, sem GET, sem URL arbitrária.
+A chave estável de produto é codigo_produto, não SKU mutável.
+ListarProdutos, página 1-based e até 100 registros; paginação coerente e IDs distintos.
+Limites documentados: IP, app key + IP + método, simultaneidade e repetição de consulta;
+Trial/FIT têm limites adicionais. Não afirmar plano real, quota distribuída ou retry de escrita.
+NCM de 8 dígitos com proveniência do payload como hint; NCM de outro formato,
+serviço e produto inativo exigem revisão nesta fatia. Nenhum CFOP inferido.
+Fixtures são sintéticas e não respostas capturadas.
+
+## Mapa de impacto e gates
+
+| Área | Entrega interna / limite |
+|---|---|
+| Wire | Codec fechado para ConsultarProduto e ListarProdutos; POST body, sem dispatch. |
+| Contrato | Extrato e manifesto pinados, projeção produto ERP-02; sem alteração de schema. |
+| Segurança | Registry e autoridade de instalação existentes, assinatura interna NFCore, ingresso ERP-06, escopo e revisão conferidos; sem credencial produtiva. |
+| Persistência | Inbox/outbox canônicos, replay de entrega e semântica; sem novo banco ou migration. |
+| Testes | Contrato, dados inválidos, redaction, escopos, pausa, replay SQLite/PostgreSQL escritos; CI nova necessária. |
+
+## Pendências obrigatórias para fechamento ERP-10
+
+- Compor autoridade persistida de instalação/consentimento, provar app/empresa/filial;
+  adequar gateway ERP-04 para dupla de credenciais no corpo sem expor segredo,
+  reusar autorização de egress e vault; não tratar API_KEY genérica em header como suficiente.
+- Transporte POST governado, redaction de erros HTTP/corpo, limites por IP/app/método,
+  quota/duplicação/cooldown (inclusive 425/429/406/204), sem retry cego.
+- Compor captura durável, paginação e cursor ERP-06, recuperação e prova de rescan;
+  não duplicar mecanismo de replay ou inventar incremental.
+- Revisar contratos específicos de clientes, vendas, pagamentos, documentos e retorno,
+  implementar os fatos comprováveis e delimitar lacunas por capacidade.
+- E2E interno e regressão integral, governança, T2, autorização específica de merge,
+  CI pós-merge e Master. Auditoria independente global no fim da construção V1.
+- EXTERNAL_BLOCKED: WSDL/versão exatos, identidade e plano reais, credenciais autorizadas,
+  homologação e efeitos externos não demonstrados. Sem transmissão, deploy ou ativação.
+- ERP-11 permanece bloqueada; 31/51 e 9/18 até certificação posterior.
+
+## Segunda fatia — credencial Omie no gateway ERP-04 — 13/12/2026
+
+CI #4010 SUCCESS na primeira fatia `4f5b6d57734d0d8e4e1b718a0af7bad2f1ea4971`, árvore `bd123c353bf7e5a7a4619a3560a1629d58dcadd5` idêntica ao checkout `e30ac528a91f948f61061ed5a5672298b1a5d1a0`; gov #3414 e Draft #1873 SUCCESS; 8.575 Python PASS/1 skip preexistente, 128 Playwright, 32 frontend, 3 SDK TS = 8.738 PASS, Mypy 538 fontes. Segunda fatia candidata: método OMIE_APP_PAIR no gateway ERP-04, par JSON fechado no vault existente, pin de provider/produto/versão/operação/URL/escopo interno products.read, corpo redigido com duração explícita e sem header genérico, revalidação das autoridades e egress existentes. Testes novos escritos para segregação, material inválido, revogação, DNS, rotação e fechamento de buffers. Não afirmar prova de identidade real, transporte ou consentimento persistido Omie; ainda pendentes, juntamente com limites, cursor/captura, demais fatos e retorno. Nova CI integral obrigatória. Sem chamada real, alteração de main/production ou deploy. Master 31/51, ERP 9/18 e ERP-11 bloqueada.
+
+CURRENT → TARGET: estender o enum de credencial e o prepared credential já existentes, sem criar store ou autorização paralela. O material cifrado fica no mesmo vault e reference_id particionado por método e identidade. A seleção Omie v1 read-product exige método próprio, URL fixa do catálogo e scope interno products.read, não claim de escopo do fornecedor. Reusar CAS, S2S, consentimento, versão, política de egress e DNS aprovados. Os builders somente produzem ConsultarProduto/ListarProdutos dentro de contexto SecretMaterial e nunca header Bearer/X-API-Key; zeroização best-effort dos buffers, não garantia de apagar cópias Python. Futura composição deve consumir o corpo dentro de ambos os contextos, sem persistir/logar e sem aceitar URL do chamador. Nenhum transporte de rede ou prova de identidade do fornecedor nesta fatia. Preservar quatro métodos existentes e testar o quinto, sem relaxar gates.
+
+## Terceira fatia A — instalação e reutilização de captura
+
+CI #4011 SUCCESS no HEAD b6cfcbe8f2141cb7c5900962f1d5c33376f892a1: 8.754 PASS/1 skip preexistente, Mypy 538, gov #3415 e Draft #1875. Nova candidata: extração de autoridade persistida e captura comuns sem alterar chaves/schema/producer Olist; consentimento Omie e grant pinado na mesma receipt, CAS/MFA/CSRF; revalidação explícita de credencial após preparação. Testes de persistência, pausa e revogação escritos; nova CI necessária. Transporte, orçamento, composição do pull Omie, demais fatos e retorno ainda em construção. Sem merge/deploy, Master 31/51 e ERP 9/18, ERP-11 bloqueada.
+
+A autoridade de instalação passa a compartilhar implementação de CAS, escopo, MFA/CSRF e audit com Olist, preservando namespace e schema de Olist. Omie guarda metadados do consentimento e da versão do segredo na mesma receipt; não confundir declaração com prova independente de identidade do fornecedor. A extração da captura preserva o mecanismo único de inbox, carimbo de primeira versão e checkpoint ERP-06. Revalidação explícita de grant/egress/credencial para uso posterior do material preparado. Nenhuma ativação live.
+
+## Terceira fatia B — fonte autenticada, limites e sincronização de catálogo
+
+Continuação terceira fatia B: composição autenticada do catálogo com prova independente injetada vinculada a revisão/versionamento de credencial, POST fixo e redigido, revalidação de grant/egress antes e após dispatch e replay, orçamento conservador por App Key e método no processo, cooldown/denial, paginação 1-based e captura durável ERP-06, regressões de replay/rescan/pausa/prova ausente/425 SQLite/PostgreSQL e limites escritas. Sem fábrica de conexão default ou ligação live; identidade real, TLS produtivo, quota distribuída e outros fatos/retorno ainda não certificados. Nova CI obrigatória; não declarar DONE. Master 31/51, ERP 9/18 e ERP-11 bloqueada.
+
+O gateway ERP-04 prepara credencial e destino em cada operação. A prova independente é uma porta explícita (fixture sintética nos testes), não uma inferência do cadastro. A fábrica de conexão injetada recebe endereço e hostname aprovados; não há fallback para DNS ou registro de worker de rede. Limite global 960/min e um dispatch simultâneo no processo, teto por app/método até 60/min e diário até 500 (default 100), consultas repetidas bloqueadas por 60s, 425 por 30min, 204/406 bloqueiam até reinicialização governada. Fonte oficial: https://ajuda.omie.com.br/pt-BR/articles/8112984-limites-de-consumo-da-api-do-omie. Não comprova limites do plano ou quotas distribuídas. Cursor e recibo consumido continuam somente no ERP-06; captura canônica e carimbo comum preservam replay e rescan, sem segundo store. Contratos de empresa/clientes/vendas/contas a receber revisados; mapeamentos complementares e retorno ainda em construção.
+
+## Quarta fatia — mapeamentos complementares e ingresso canônico
+
+Quarta fatia: mapeamentos de empresa, parceiro, pedido faturado/autorizado e recebimento conciliado implementados via ERP-02/06 em-processo, com provas de relação, moeda, vínculo e timestamp quando necessários. Manifesto revisão 1.1.0 e extrato revisado pinados (011e7c674941f26e1190873ea4105c3939e55471e82e443a0c49debf7f0abf87; 81edda15d7670109f2a6b4101138182c5826c3d4b71951bedac5c2c58fe27514); testes de contrato, negação e ingresso SQLite/PostgreSQL escritos. Não há transporte autenticado destas quatro operações, incremental completo, espelho fiscal ou homologação de retorno. A declaração de relacionamento de cliente não deriva do endpoint e contas a receber/parcelas não viram pagamentos. CI #4013 no HEAD anterior passou Ruff/Mypy; nova CI obrigatória. Master 31/51, ERP 9/18, ERP-11 bloqueada; sem merge/deploy/chamadas reais.
+
+Fontes: https://app.omie.com.br/api/v1/geral/empresas/; https://app.omie.com.br/api/v1/geral/clientes/; https://app.omie.com.br/api/v1/produtos/pedido/; https://app.omie.com.br/api/v1/financas/contareceber/. Empresa: somente CNPJ canônico/nome/fantasia, sem armazenar campos de certificado/segredo. Parceiros: tipo documental e relação comprovada, endereço brasileiro explícito. Venda: somente recorte faturado/autorizado BRL, sem cancelamento/devolução, totais e IDs conferidos; nenhuma classificação/tributação/forma de pagamento inferida. Recebimento: baixa conciliada, vínculo independente com pedido/título, método e data-hora comprovados; nunca converter contas a receber ou parcelas em quitação integral. A prova in-process deve ser ligada ao digest do payload e identidade da instalação. Sem rota pública; autorização de operação pela seleção persistida; gateway e transporte autenticado continuam restritos ao catálogo até compor os contratos específicos. Retorno fiscal e evidência externa permanecem bloqueados, sem simular emissão. Os pins anteriores são históricos.
+
+
+## Quinta fatia — consultas autenticadas complementares
+
+Candidata não certificada: ConsultarEmpresa, ConsultarCliente e ConsultarPedido com grant,
+escopo, endpoint e método específicos, vault/egress existentes, revalidação de identidade,
+orçamento comum e captura ERP-06 via stream detail-ID-scan. Testes de grant, pin e negação
+publicados. Recebimentos permanecem mapeados em-processo, sem transporte por cursor;
+ListarRecebimentosRealizados requer janela, cursor e prova independente por baixa.
+Sem chamadas reais, retorno fiscal, TLS produtivo, incremental integral ou certificação.
+
+
+## Sexta fatia — recebimentos autenticados e cursor
+
+Candidata não certificada. Grant de payments.read exclusivo para ListarRecebimentosRealizados
+em endpoint documentado; janela inclusiva até 31 dias, até 100 por página internamente.
+ERP-06 preserva cursor devolvido pelo provedor, valida quantidade, valores em Decimal,
+datas, identidade e ciclo; projeção recebe bytes exatos de cada linha, não reserialização
+numérica, e exige prova independente do pedido/título, método e timestamp da baixa.
+Nenhum pagamento inferido de parcela, transferência ou conta a receber. Sem homologação
+real ou retorno fiscal. Fonte oficial: https://app.omie.com.br/api/v1/financas/contareceber/.
+Gates restantes: regressão integral, jornadas completas por operação, T2 e merge autorizado.
+
+
+### ERP-10 — atualização de candidata (13/12/2026)
+
+ERP-10 (#683) candidata interna em construção: autoridade persistida de instalação/consentimento, credencial ERP-04, transporte autenticado sandbox por operação (catálogo, empresa, parceiro, venda e recebimento), captura/cursor/replay ERP-06, projeções canônicas e testes de contratos/negação/jornadas sintéticas SQLite/PostgreSQL publicados. Nova CI integral obrigatória no HEAD final; nenhum PASS antecipado. Sem prova de identidade externa, TLS produtivo, quota distribuída, incremental completo e retorno fiscal; sem merge, deploy ou chamada real. Master 31/51, ERP 9/18, ERP-11 bloqueada. Auditoria independente global só após construção V1.
+
+
+## Sétima fatia — correção PostgreSQL e janelas de alteração
+
+CI #4017: Ruff/Mypy SUCCESS, Pytest FAILURE em sete cenários PostgreSQL por colisão de
+identificador de binding sintético e host compartilhado. Corrigida a fixture, sem
+relaxar constraints, testes ou autoridade. CI #4018 da correção iniciou.
+Candidata seguinte adiciona ListarClientes e ListarPedidos com janela inclusiva
+fechada de até 31 dias, inclusão OU alteração, sem filtro só de importados pela API.
+Cursor ERP-06 fixa página, limite, total e último ID; valida ordem, duplicidade,
+continuidade, quantidade e datas documentadas (info/infoCadastro dInc/dAlt);
+detalhe consultado e conferido antes da projeção; reusa assinatura, captura e
+checkpoint. Não comprova snapshot estável do provedor, exclusões, alterações
+concorrentes de igual cardinalidade ou cobertura automática entre janelas. Exige
+reconciliação/rescan, e bloqueia fatos sem semântica/evidência. Não avança watermark
+global nem afirma sincronização integral da conta. Fontes:
+https://app.omie.com.br/api/v1/geral/clientes/ e
+https://app.omie.com.br/api/v1/produtos/pedido/.
+
+
+## Oitava fatia — planejamento de retorno NF-e e TLS reaproveitado
+
+Contrato oficial https://app.omie.com.br/api/v1/produtos/nfe/: ImportarNFe, ListarNFe.
+Manifesto 1.3.0 declara somente mirror-nfe-sandbox in_process, sem transporte de escrita.
+O planner usa ErpMirrorService.approved_projection e o mesmo grant/arquivo imutável
+do ERP-06, restringe NF-e modelo 55 autorizada de saída em homologação, confere chave,
+emitente, protocolo, ambiente, digest de arquivo e revalida grant; não reemite nem
+assina XML, não substitui autoridade fiscal Core. Parametros sem credenciais, escapes
+documentados, MD5 apenas checksum wire e quatro flags de supressão de efeitos.
+Listagem por chave valida estado 4, identidade, app, origem e IDs, mas nao confirma
+digest dos bytes do destino nem atomicidade; nao ligar ao handler como publish_once.
+Sem retry de escrita, NF-e real, NFS-e/NFC-e/cancelamento ou homologação de efeitos.
+A conexão TLS pinada comum já existente é exposta como fábrica explicitamente
+injetável (endereço numérico, SNI e verificação do certificado pelo SSLContext).
+Sem conexão real, sem mudança de política egress ou deploy. ERP-14 conserva
+observabilidade/quotas distribuídas; identidade, plano e efeitos reais externos.
+
+
+### Revisão de engenharia — vinculação e prova
+
+Manifesto 1.4.0, extrato pinado inclui `ObterNfe` e reconciliação de janelas. O plano fiscal vincula digest da aprovação à instalação, manifesto, revisão de configuração, operações, arquivo e grant. Testes negam troca de revisão mesmo com XML idêntico. Captura não consumida e adulteração de pacote não podem valer como checkpoint ERP-06. Sem transporte fiscal de escrita, publicação atômica ou comprovação de conta real; testes sintéticos e nova CI obrigatória. Não apagar ausências nem usar duas varreduras como garantia de completude externa.
