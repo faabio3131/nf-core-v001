@@ -275,7 +275,7 @@ def test_read_only_return_reconciliation_uses_exact_xml_and_current_grant(db, sc
             self.read_count += 1
             xml = archive.content.decode()
             if scenario == "changed":
-                xml += "\n"
+                xml = xml.replace("><NFe>", "> <NFe>", 1)
             if scenario == "revoked":
                 authority.grant = None
             if scenario == "new-revision":
@@ -292,6 +292,9 @@ def test_read_only_return_reconciliation_uses_exact_xml_and_current_grant(db, sc
         assert result is not None and result.archive_sha256 == archive.content_sha256
     elif scenario == "absent":
         assert planner.reconcile(scope, installation, doc, reader) is None
+    elif scenario == "changed":
+        with pytest.raises(OmieReviewRequired, match="XML differs from canonical archive"):
+            planner.reconcile(scope, installation, doc, reader)
     else:
         with pytest.raises((OmieReviewRequired, ErpMirrorError)):
             planner.reconcile(scope, installation, doc, reader)
