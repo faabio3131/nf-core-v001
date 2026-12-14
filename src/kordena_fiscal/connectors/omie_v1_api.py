@@ -13,6 +13,27 @@ from kordena_fiscal.integrations.erp_contract import (
 
 OMIE_PRODUCT_URL = "https://app.omie.com.br/api/v1/geral/produtos/"
 _MAX_BODY = 1_048_576
+_READ_CONTRACTS = {
+    "read-product": (OMIE_PRODUCT_URL, "products.read", "ConsultarProduto", "codigo_produto"),
+    "read-company": (
+        "https://app.omie.com.br/api/v1/geral/empresas/",
+        "companies.read", "ConsultarEmpresa", "codigo_empresa",
+    ),
+    "read-partner": (
+        "https://app.omie.com.br/api/v1/geral/clientes/",
+        "partners.read", "ConsultarCliente", "codigo_cliente_omie",
+    ),
+    "read-sale": (
+        "https://app.omie.com.br/api/v1/produtos/pedido/",
+        "sales.read", "ConsultarPedido", "codigo_pedido",
+    ),
+}
+OMIE_READ_CALLS = frozenset(item[2] for item in _READ_CONTRACTS.values()) | {"ListarProdutos"}
+
+
+def read_contract(operation: str) -> tuple[str, str, str, str] | None:
+    return _READ_CONTRACTS.get(operation)
+
 
 
 class OmieReadError(RuntimeError):
@@ -92,6 +113,18 @@ def detail_request(identifier: int, *, app_key: str, app_secret: str) -> bytes:
     """Build only ConsultarProduto for a trusted, later composed credential port."""
     return _body(
         "ConsultarProduto", {"codigo_produto": product_id(identifier)},
+        app_key=app_key, app_secret=app_secret,
+    )
+
+
+def record_request(
+    operation: str, identifier: int, *, app_key: str, app_secret: str,
+) -> bytes:
+    contract = read_contract(operation)
+    if contract is None:
+        raise OmieReadError("Omie detail operation requires review")
+    return _body(
+        contract[2], {contract[3]: product_id(identifier)},
         app_key=app_key, app_secret=app_secret,
     )
 

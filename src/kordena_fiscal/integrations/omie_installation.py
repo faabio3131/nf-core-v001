@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 
-from kordena_fiscal.connectors.omie_v1_api import OMIE_PRODUCT_URL
+from kordena_fiscal.connectors.omie_v1_api import read_contract
 from kordena_fiscal.domain import ExecutionScope
 from kordena_fiscal.integrations.erp_contract import ErpInstallationBinding
 from kordena_fiscal.integrations.erp_credentials import ErpCredentialGrant, ErpCredentialMethod
@@ -44,8 +44,11 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
         )
 
     def _grant(
-        self, row: Mapping[str, object], selection: ErpInstallationSelection,
+        self, row: Mapping[str, object], selection: ErpInstallationSelection, operation: str,
     ) -> ErpCredentialGrant:
+        contract = read_contract(operation)
+        if contract is None or operation not in selection.enabled_operations:
+            raise OmieReviewRequired("Omie installation operation unavailable")
         metadata = row.get("grant")
         if not isinstance(metadata, dict) or set(metadata) != {
             "workload_id", "caller_id", "valid_from", "expires_at",
@@ -58,19 +61,19 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
             )) or type(metadata["secret_revision"]) is not int:
                 raise ValueError
             return ErpCredentialGrant(
-                selection=selection, operation_id="read-product",
+                selection=selection, operation_id=operation,
                 method=ErpCredentialMethod.OMIE_APP_PAIR,
                 workload_id=metadata["workload_id"], caller_id=metadata["caller_id"],
                 consent_reference=selection.configuration_reference,
                 consent_revision=selection.configuration_revision,
-                required_scopes=frozenset({"products.read"}),
-                consented_scopes=frozenset({"products.read"}),
+                required_scopes=frozenset({contract[1]}),
+                consented_scopes=frozenset({contract[1]}),
                 consent_active=selection.active,
                 valid_from=datetime.fromisoformat(metadata["valid_from"]),
                 expires_at=datetime.fromisoformat(metadata["expires_at"]),
                 secret_revision=metadata["secret_revision"],
                 canonical_version=metadata["canonical_version"],
-                destination_url=OMIE_PRODUCT_URL,
+                destination_url=contract[0],
             )
         except Exception:
             raise OmieReviewRequired("Omie installation grant invalid") from None
@@ -78,7 +81,11 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
     def _validate_metadata(
         self, row: Mapping[str, object], selection: ErpInstallationSelection,
     ) -> None:
-        self._grant(row, selection)
+        supported = [op for op in selection.enabled_operations if read_contract(op) is not None]
+        if not supported:
+            raise OmieReviewRequired("Omie installation requires a supported read operation")
+        for operation in supported:
+            self._grant(row, selection, operation)
 
     def resolve_active_in_transaction(
         self, scope: ExecutionScope, uow: FiscalUnitOfWork,
@@ -89,13 +96,15 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
         row = uow.commercial.configuration_receipt(scope, self._receipt_key(scope))
         if row is None:
             return None
-        self._grant(row, selected).assert_consent(self._now(scope))
+        for operation in selected.enabled_operations:
+            if read_contract(operation) is not None:
+                self._grant(row, selected, operation).assert_consent(self._now(scope))
         return selected
 
     def current(
         self, selection: ErpInstallationSelection, operation_id: str,
     ) -> ErpCredentialGrant | None:
-        if operation_id != "read-product" or operation_id not in selection.enabled_operations:
+        if read_contract(operation_id) is None or operation_id not in selection.enabled_operations:
             return None
         scope = selection.binding.scope
         try:
@@ -103,6 +112,6 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
                 if self.resolve_active_in_transaction(scope, uow) != selection:
                     return None
                 row = uow.commercial.configuration_receipt(scope, self._receipt_key(scope))
-                return None if row is None else self._grant(row, selection)
+                return None if row is None else self._grant(row, selection, operation_id)
         except Exception:
             return None

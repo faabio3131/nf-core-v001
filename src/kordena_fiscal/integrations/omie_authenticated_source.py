@@ -14,13 +14,15 @@ from math import isfinite
 from threading import Lock
 from time import monotonic
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from kordena_fiscal.connectors.omie_v1_api import (
-    OMIE_PRODUCT_URL,
+    OMIE_READ_CALLS,
     OmieReadError,
     decode_omie_object,
     parse_product_page,
     product_id,
+    read_contract,
 )
 from kordena_fiscal.control_plane.webhook_policy import ApprovedWebhookConnection
 from kordena_fiscal.domain import FiscalEnvironment, HostScope
@@ -100,7 +102,7 @@ class OmieSandboxReadBudget:
         app, call, param = value.get("app_key"), value.get("call"), value.get("param")
         if (
             not isinstance(app, str) or not isinstance(call, str)
-            or call not in {"ConsultarProduto", "ListarProdutos"}
+            or call not in OMIE_READ_CALLS
             or not isinstance(param, list)
         ):
             raise OmieDispatchError(None)
@@ -199,9 +201,9 @@ class OmieAuthenticatedCatalogue:
             not self._enabled or resolved.descriptor.key != OMIE_KEY
             or resolved.descriptor.manifest_sha256 != OMIE_SANDBOX_SHA256
             or binding.scope.environment is not FiscalEnvironment.HOMOLOGATION
-            or resolved.operation.operation_id != "read-product"
+            or read_contract(resolved.operation.operation_id) is None
             or self._runtime.resolve_facts(
-                binding.scope, binding.installation_id, "read-product",
+                binding.scope, binding.installation_id, resolved.operation.operation_id,
             ) != resolved
         ):
             raise OmieReviewRequired("Omie source authorization changed")
@@ -236,15 +238,16 @@ class OmieAuthenticatedCatalogue:
         with self._gateway.prepare(
             caller=self._caller, host_scope=self._host,
             correlation_id=binding.scope.correlation_id,
-            installation_id=binding.installation_id, operation_id="read-product",
+            installation_id=binding.installation_id, operation_id=resolved.operation.operation_id,
         ) as prepared:
             self._assert_prepared(resolved, proof, prepared)
 
-    def _post(self, target: ApprovedWebhookConnection, body: bytes) -> bytes:
+    def _post(self, operation: str, target: ApprovedWebhookConnection, body: bytes) -> bytes:
+        contract = read_contract(operation)
         if (
-            target.canonical_url != OMIE_PRODUCT_URL
+            contract is None or target.canonical_url != contract[0]
             or target.hostname != "app.omie.com.br"
-            or target.path != "/api/v1/geral/produtos/"
+            or target.path != urlsplit(contract[0]).path
         ):
             raise OmieDispatchError(None)
         connection = None
@@ -278,25 +281,33 @@ class OmieAuthenticatedCatalogue:
         with self._gateway.prepare(
             caller=self._caller, host_scope=self._host,
             correlation_id=binding.scope.correlation_id,
-            installation_id=binding.installation_id, operation_id="read-product",
+            installation_id=binding.installation_id, operation_id=resolved.operation.operation_id,
         ) as prepared:
             self._assert_prepared(resolved, proof, prepared)
+            operation = resolved.operation.operation_id
+            if identifier is None and operation != "read-product":
+                raise OmieReviewRequired("Omie page operation differs")
             context = (
                 prepared.omie_product_page_body(page, limit) if identifier is None
-                else prepared.omie_product_detail_body(identifier)
+                else prepared.omie_record_body(operation, identifier)
             )
             with context as body:
                 def send() -> bytes:
                     self._assert_prepared(resolved, proof, prepared)
-                    return self._post(prepared.connection, body.reveal())
+                    return self._post(operation, prepared.connection, body.reveal())
 
                 raw = self._budget.run(body.reveal(), send)
             self._assert_prepared(resolved, proof, prepared)
         return raw
 
+    def read_detail(self, resolved: ResolvedErpConnector, identifier: int) -> bytes:
+        return self._read(resolved, page=1, limit=1, identifier=identifier)
+
     def collect(
         self, resolved: ResolvedErpConnector, *, page: int, limit: int,
     ) -> tuple[bytes, tuple[OmieCollectedProduct, ...]]:
+        if resolved.operation.operation_id != "read-product":
+            raise OmieReviewRequired("Omie catalogue operation differs")
         proof = self._check(resolved)
         raw = self._read(resolved, page=page, limit=limit)
         parsed = parse_product_page(raw, page=page, limit=limit)

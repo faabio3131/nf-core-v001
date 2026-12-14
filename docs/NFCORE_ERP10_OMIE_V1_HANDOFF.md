@@ -79,3 +79,13 @@ O gateway ERP-04 prepara credencial e destino em cada operação. A prova indepe
 Quarta fatia: mapeamentos de empresa, parceiro, pedido faturado/autorizado e recebimento conciliado implementados via ERP-02/06 em-processo, com provas de relação, moeda, vínculo e timestamp quando necessários. Manifesto revisão 1.1.0 e extrato revisado pinados (011e7c674941f26e1190873ea4105c3939e55471e82e443a0c49debf7f0abf87; 81edda15d7670109f2a6b4101138182c5826c3d4b71951bedac5c2c58fe27514); testes de contrato, negação e ingresso SQLite/PostgreSQL escritos. Não há transporte autenticado destas quatro operações, incremental completo, espelho fiscal ou homologação de retorno. A declaração de relacionamento de cliente não deriva do endpoint e contas a receber/parcelas não viram pagamentos. CI #4013 no HEAD anterior passou Ruff/Mypy; nova CI obrigatória. Master 31/51, ERP 9/18, ERP-11 bloqueada; sem merge/deploy/chamadas reais.
 
 Fontes: https://app.omie.com.br/api/v1/geral/empresas/; https://app.omie.com.br/api/v1/geral/clientes/; https://app.omie.com.br/api/v1/produtos/pedido/; https://app.omie.com.br/api/v1/financas/contareceber/. Empresa: somente CNPJ canônico/nome/fantasia, sem armazenar campos de certificado/segredo. Parceiros: tipo documental e relação comprovada, endereço brasileiro explícito. Venda: somente recorte faturado/autorizado BRL, sem cancelamento/devolução, totais e IDs conferidos; nenhuma classificação/tributação/forma de pagamento inferida. Recebimento: baixa conciliada, vínculo independente com pedido/título, método e data-hora comprovados; nunca converter contas a receber ou parcelas em quitação integral. A prova in-process deve ser ligada ao digest do payload e identidade da instalação. Sem rota pública; autorização de operação pela seleção persistida; gateway e transporte autenticado continuam restritos ao catálogo até compor os contratos específicos. Retorno fiscal e evidência externa permanecem bloqueados, sem simular emissão. Os pins anteriores são históricos.
+
+
+## Quinta fatia — consultas autenticadas complementares
+
+Candidata não certificada: ConsultarEmpresa, ConsultarCliente e ConsultarPedido com grant,
+escopo, endpoint e método específicos, vault/egress existentes, revalidação de identidade,
+orçamento comum e captura ERP-06 via stream detail-ID-scan. Testes de grant, pin e negação
+publicados. Recebimentos permanecem mapeados em-processo, sem transporte por cursor;
+ListarRecebimentosRealizados requer janela, cursor e prova independente por baixa.
+Sem chamadas reais, retorno fiscal, TLS produtivo, incremental integral ou certificação.

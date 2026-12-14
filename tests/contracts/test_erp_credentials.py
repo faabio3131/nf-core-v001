@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
-from kordena_fiscal.connectors.omie_v1_api import OMIE_PRODUCT_URL, detail_request
+from kordena_fiscal.connectors.omie_v1_api import OMIE_PRODUCT_URL, detail_request, read_contract
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
 from kordena_fiscal.control_plane.commercial import WebhookDestinationConfig
 from kordena_fiscal.control_plane.webhook_policy import DurableWebhookEgressPolicy
@@ -911,7 +911,7 @@ def test_omie_body_preparation_does_not_accept_other_credential_methods(db):
             pytest.fail("foreign credential escaped")
 
 
-def _persist_omie_installation(world):
+def _persist_omie_installation(world, operations=frozenset({"read-product"})):
     account = HumanAccount(
         account_id="omie-admin", email="omie-admin@example.test",
         password_hash="synthetic-unused-hash", tenant_id=world.scope.tenant_id,
@@ -936,7 +936,7 @@ def _persist_omie_installation(world):
         workload_id=world.grant.workload_id, caller_id=world.grant.caller_id,
         valid_from=world.now - timedelta(minutes=1),
         expires_at=world.now + timedelta(hours=1),
-        secret_revision=1, canonical_version="v1",
+        secret_revision=1, canonical_version="v1", operations=operations,
     )
     selected = authority.configure(**args)
     world.runtime = ErpConnectorRuntime(omie_sandbox_registry(), authority, sandbox_enabled=True)
@@ -1144,3 +1144,38 @@ def test_omie_budget_shared_app_and_duplicate_reads():
     with pytest.raises(OmieDispatchError):
         budget.run(body(72), send)
     assert send.call_count == 4
+
+
+@pytest.mark.parametrize("operation", ["read-company", "read-partner", "read-sale"])
+def test_omie_complementary_grant_fixed_destination_and_body(db, operation):
+    world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
+    authority, selected, _ = _persist_omie_installation(world, frozenset({operation}))
+    contract = read_contract(operation)
+    assert contract is not None
+    url, scope, call, field = contract
+    grant = authority.current(selected, operation)
+    assert grant is not None and grant.destination_url == url
+    assert grant.required_scopes == frozenset({scope})
+    assert authority.current(selected, "read-product") is None
+    destination = credential_destination_id(world.binding, world.method, operation)
+    with db() as uow:
+        uow.commercial.put_webhook_destination(WebhookDestinationConfig(
+            destination, world.scope.tenant_id, world.scope.unit_id, world.scope.environment, url,
+        ))
+        version = uow.commercial.advance_configuration_version(
+            world.scope, "webhooks", destination, 0,
+        )
+        uow.commercial.record_webhook_approval(
+            world.scope, destination, status="approved", version=version,
+            expires_at=(world.now + timedelta(hours=1)).isoformat(),
+            url_sha256=hashlib.sha256(url.encode()).hexdigest(),
+            requested_by="synthetic-requester", approved_by="synthetic-reviewer",
+        )
+        uow.commit()
+    with world.prepare(operation_id=operation) as prepared:
+        with pytest.raises(ErpCredentialError), prepared.omie_product_detail_body(71):
+            pytest.fail("foreign product read escaped")
+        with prepared.omie_record_body(operation, 71) as body:
+            wire = json.loads(body.reveal())
+            assert wire["call"] == call and wire["param"] == [{field: 71}]
+        prepared.assert_current()

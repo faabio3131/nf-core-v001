@@ -20,10 +20,10 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID
 
 from kordena_fiscal.connectors.omie_v1_api import (
-    OMIE_PRODUCT_URL,
     decode_omie_app_pair,
-    detail_request,
     list_request,
+    read_contract,
+    record_request,
 )
 from kordena_fiscal.control_plane import SecretReference, SecretReferenceKind
 from kordena_fiscal.control_plane.webhook_policy import (
@@ -284,26 +284,33 @@ class ErpPreparedCredential:
             return "X-API-Key", value
         return "Authorization", b"Bearer " + value
 
-    def _omie_pair(self) -> tuple[str, str]:
+    def _omie_pair(self, operation: str) -> tuple[str, str]:
+        contract = read_contract(operation)
         if (
             self.method is not ErpCredentialMethod.OMIE_APP_PAIR
-            or self.connection.canonical_url != OMIE_PRODUCT_URL
+            or self._grant is None or self._grant.operation_id != operation
+            or contract is None or self.connection.canonical_url != contract[0]
         ):
-            raise ErpCredentialError("ERP credential is not for Omie product reads")
+            raise ErpCredentialError("ERP credential is not for this Omie read")
         return decode_omie_app_pair(self._material.reveal())
 
     @contextmanager
     def omie_product_detail_body(self, identifier: int) -> Iterator[SecretMaterial]:
         """Prepare a fixed read body; use only within the active gateway context."""
-        app_key, app_secret = self._omie_pair()
+        with self.omie_record_body("read-product", identifier) as body:
+            yield body
+
+    @contextmanager
+    def omie_record_body(self, operation: str, identifier: int) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair(operation)
         with SecretMaterial(
-            detail_request(identifier, app_key=app_key, app_secret=app_secret),
+            record_request(operation, identifier, app_key=app_key, app_secret=app_secret),
         ) as body:
             yield body
 
     @contextmanager
     def omie_product_page_body(self, page: int, limit: int) -> Iterator[SecretMaterial]:
-        app_key, app_secret = self._omie_pair()
+        app_key, app_secret = self._omie_pair("read-product")
         with SecretMaterial(
             list_request(page, limit, app_key=app_key, app_secret=app_secret),
         ) as body:
@@ -347,12 +354,13 @@ def _current_grant(
         or grant.method is ErpCredentialMethod.OMIE_APP_PAIR
     ):
         key = resolved.descriptor.key
+        contract = read_contract(operation_id)
         if (
             (key.provider, key.product, key.product_version) != ("omie", "Omie ERP", "v1")
             or grant.method is not ErpCredentialMethod.OMIE_APP_PAIR
-            or operation_id != "read-product"
-            or grant.destination_url != OMIE_PRODUCT_URL
-            or grant.required_scopes != frozenset({"products.read"})
+            or contract is None
+            or grant.destination_url != contract[0]
+            or grant.required_scopes != frozenset({contract[1]})
         ):
             raise ErpCredentialError("ERP Omie credential contract differs")
     return grant
