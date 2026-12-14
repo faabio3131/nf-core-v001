@@ -1,0 +1,26 @@
+{
+  "manifest_version": "nfcore.erp-connector/v1",
+  "revision": "1.0.0",
+  "configuration_schema": "nfcore.erp-installation-selection/v1",
+  "provider": "protheus",
+  "product": "TOTVS Protheus",
+  "product_version": "12.1.2510",
+  "engine": "canonical_facts_sandbox",
+  "source_contract": {
+    "reference": "protheus-reviewed-subset",
+    "sha256": "6b3937af447bc2046645122c6bdb1000b26bc10f13b2041b13d75ad5a4a9ac8e"
+  },
+  "configuration_profile": "protheus.internal-sandbox",
+  "operations": [
+    {
+      "operation_id": "read-partner",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "partner"
+      ]
+    }
+  ]
+}
