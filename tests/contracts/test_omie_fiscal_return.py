@@ -246,7 +246,9 @@ def test_pinned_https_factory_uses_numeric_address_and_verified_hostname(monkeyp
     connection.close()
 
 
-@pytest.mark.parametrize("scenario", ["same", "changed", "absent", "revoked", "wrong-key"])
+@pytest.mark.parametrize("scenario", [
+    "same", "changed", "absent", "revoked", "wrong-key", "new-revision",
+])
 def test_read_only_return_reconciliation_uses_exact_xml_and_current_grant(db, scenario):
     planner, authority, binding, doc, archive = _world(db)
     scope, installation = binding.scope, binding.installation_id
@@ -276,6 +278,9 @@ def test_read_only_return_reconciliation_uses_exact_xml_and_current_grant(db, sc
                 xml += "\n"
             if scenario == "revoked":
                 authority.grant = None
+            if scenario == "new-revision":
+                authority.selection = replace(authority.selection, configuration_revision=2)
+                authority.grant = replace(authority.grant, selection=authority.selection)
             return canonical_erp_json({
                 "cCodStatus": "0", "nChaveNfe": "1" * 44 if scenario == "wrong-key" else KEY,
                 "dDataEmisNfe": plan.emission_date, "cXmlNfe": xml,

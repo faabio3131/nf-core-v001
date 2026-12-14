@@ -39,6 +39,7 @@ class OmieFiscalReturnPlan:
     application_id: str
     archive_sha256: str
     projection_sha256: str
+    approval_sha256: str
     emission_date: str
     import_parameters: bytes
 
@@ -167,9 +168,19 @@ class OmieFiscalReturnPlanner:
             scope, installation_id, OMIE_MIRROR_OPERATION, document_id,
         ) != (resolved, grant):
             raise OmieReviewRequired("Omie return approval changed during planning")
+        approval_sha256 = hashlib.sha256(canonical_erp_json([
+            *binding.identity_material, resolved.descriptor.manifest_sha256,
+            resolved.selection.configuration_reference,
+            resolved.selection.configuration_revision,
+            sorted(resolved.selection.enabled_operations),
+            grant.operation_id, grant.document_id, grant.result_reference,
+            grant.projection_entry_id, grant.result_archive_entry_id,
+            sorted(grant.allowed_tax_fields), grant.allow_review_reference,
+            grant.review_proof_sha256,
+        ])).hexdigest()
         return OmieFiscalReturnPlan(
             key.value, application_id, archive.content_sha256,
-            hashlib.sha256(projection.canonical_bytes).hexdigest(),
+            hashlib.sha256(projection.canonical_bytes).hexdigest(), approval_sha256,
             issued.strftime("%d/%m/%Y"), params,
         )
 

@@ -142,3 +142,8 @@ A conexão TLS pinada comum já existente é exposta como fábrica explicitament
 injetável (endereço numérico, SNI e verificação do certificado pelo SSLContext).
 Sem conexão real, sem mudança de política egress ou deploy. ERP-14 conserva
 observabilidade/quotas distribuídas; identidade, plano e efeitos reais externos.
+
+
+### Revisão de engenharia — vinculação e prova
+
+Manifesto 1.4.0, extrato pinado inclui `ObterNfe` e reconciliação de janelas. O plano fiscal vincula digest da aprovação à instalação, manifesto, revisão de configuração, operações, arquivo e grant. Testes negam troca de revisão mesmo com XML idêntico. Captura não consumida e adulteração de pacote não podem valer como checkpoint ERP-06. Sem transporte fiscal de escrita, publicação atômica ou comprovação de conta real; testes sintéticos e nova CI obrigatória. Não apagar ausências nem usar duas varreduras como garantia de completude externa.

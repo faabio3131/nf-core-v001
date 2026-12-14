@@ -1075,7 +1075,12 @@ def test_authenticated_omie_catalogue_durable_journey(db, backend, scenario):
         assert request is not None
         transport = pull().transport(resolved)
         assert transport is not None
-        transport.fetch(request)
+        captured, _ = transport.fetch(request)
+        with pytest.raises(ErpIngressError, match="no matching committed checkpoint"):
+            ingress.assert_committed_packet(
+                world.scope, world.binding.installation_id, "read-product", request,
+                captured, expected_resolution=resolved,
+            )
         assert connection.request.call_count == 2
         for call in connection.request.call_args_list:
             assert call.args == ("POST", "/api/v1/geral/produtos/")
@@ -1087,6 +1092,17 @@ def test_authenticated_omie_catalogue_durable_journey(db, backend, scenario):
         world.now += timedelta(seconds=1)
         receipt = pull().pull_next(*job, 0, now=world.now)
         assert receipt is not None and receipt.next_cursor is None
+        assert ingress.assert_committed_packet(
+            world.scope, world.binding.installation_id, "read-product", request,
+            captured, expected_resolution=resolved,
+        ) is None
+        changed = json.loads(captured)
+        changed["records"] = []
+        with pytest.raises(ErpIngressError, match="no matching committed checkpoint"):
+            ingress.assert_committed_packet(
+                world.scope, world.binding.installation_id, "read-product", request,
+                canonical_erp_json(changed), expected_resolution=resolved,
+            )
         replay = pull().pull_next(*job, 0, now=world.now)
         assert replay is not None and replay.replay
         assert replay.checkpoint_id == receipt.checkpoint_id
