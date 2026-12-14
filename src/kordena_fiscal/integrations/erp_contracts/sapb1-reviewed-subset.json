@@ -1,0 +1,19 @@
+{
+  "product": "SAP Business One",
+  "version": "10.0",
+  "protocol": "OData 4.0",
+  "path": "/b1s/v2/BusinessPartners",
+  "fields": {
+    "BusinessPartners": {
+      "CardCode": "Edm.String",
+      "CardName": "Edm.String",
+      "FederalTaxID": "Edm.String",
+      "CardForeignName": "Edm.String"
+    }
+  },
+  "patch": "CardForeignName",
+  "proof": "service-layer-session",
+  "sources": [
+    "https://help.sap.com/doc/056f69366b5345a386bb8149f1700c19/10.0/en-US/Service%20Layer%20API%20Reference.html"
+  ]
+}
