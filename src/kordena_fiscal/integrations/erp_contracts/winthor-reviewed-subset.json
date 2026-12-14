@@ -1,0 +1,14 @@
+{
+  "product": "TOTVS WinThor",
+  "release": "31",
+  "module": "25",
+  "protocol": "REST",
+  "auth": "sandbox OAuth2 only; require installation proof",
+  "service": "winthor-pedido-venda",
+  "read": "/api/wholesale/v1/customer/",
+  "simulation": "POST tradeName",
+  "sources": [
+    "https://tdn-homolog.totvs.com/pages/releaseview.action?pageId=632097966",
+    "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56864713004179"
+  ]
+}

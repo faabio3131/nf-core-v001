@@ -1,0 +1,26 @@
+{
+  "manifest_version": "nfcore.erp-connector/v1",
+  "revision": "1.0.0",
+  "configuration_schema": "nfcore.erp-installation-selection/v1",
+  "provider": "winthor",
+  "product": "TOTVS WinThor",
+  "product_version": "31",
+  "engine": "canonical_facts_sandbox",
+  "source_contract": {
+    "reference": "winthor-reviewed-subset",
+    "sha256": "b0a6439268c307a0e407bb2dbd9925f3cdb36f28a91f3e983863411d6b07fa95"
+  },
+  "configuration_profile": "winthor.internal-sandbox",
+  "operations": [
+    {
+      "operation_id": "read-partner",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "partner"
+      ]
+    }
+  ]
+}
