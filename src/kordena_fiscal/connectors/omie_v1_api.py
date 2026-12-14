@@ -405,8 +405,9 @@ def assert_change_detail(
     _receipt_bounds(start, end, 0, 1)
     value = decode_omie_object(raw)
     if operation == "read-sale":
-        value = value.get("pedido_venda_produto")
-        if not isinstance(value, dict):
+        order = value.get("pedido_venda_produto")
+        if not isinstance(order, dict):
             raise OmieReadError("Omie sale detail missing")
+        value = order
     if _change_identity(value, operation, start, end) != product_id(identifier):
         raise OmieReadError("Omie change detail identity differs")

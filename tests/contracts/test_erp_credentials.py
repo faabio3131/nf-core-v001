@@ -50,7 +50,7 @@ from kordena_fiscal.integrations.erp_credentials import (
     credential_provider_id,
     credential_reference,
 )
-from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress
+from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress, ErpIngressError
 from kordena_fiscal.integrations.erp_mapping import ErpMappingEngine, MappedErpFacts
 from kordena_fiscal.integrations.erp_registry import (
     ErpConnectorRegistry,
@@ -1192,10 +1192,12 @@ def test_omie_complementary_grant_fixed_destination_and_body(db, operation):
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
-@pytest.mark.parametrize(("kind", "identifier"), [
-    ("company", 8), ("partner", 41), ("sale", 91), ("payment", 101),
+@pytest.mark.parametrize(("kind", "identifier", "scan"), [
+    ("company", 8, "detail"), ("partner", 41, "detail"), ("sale", 91, "detail"),
+    ("payment", 101, "detail"), ("partner", 41, "changes"), ("sale", 91, "changes"),
+    ("partner", 41, "drift"), ("sale", 91, "drift"),
 ])
-def test_omie_complementary_authenticated_durable_journey(db, backend, kind, identifier):
+def test_omie_complementary_authenticated_durable_journey(db, backend, kind, identifier, scan):
     database = db
     if backend == "postgres":
         dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
@@ -1275,6 +1277,34 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
                     "quantidade": 1, "valor_total": 20, "proximo_codigo_baixa": 0,
                 },
             ]
+        elif scan != "detail":
+            day = world.now - timedelta(days=1)
+            stream = f"changes-{day:%Y%m%d}-{day:%Y%m%d}-scan"
+            stamp = day.strftime("%d/%m/%Y")
+            if kind == "sale":
+                row = value["pedido_venda_produto"]
+                row["infoCadastro"].update({"dInc": stamp, "dAlt": stamp, "dFat": stamp})
+            else:
+                row = value
+                row["info"] = {"dInc": stamp, "dAlt": stamp}
+            second_value = json.loads(json.dumps(value))
+            second_row = (
+                second_value["pedido_venda_produto"] if kind == "sale" else second_value
+            )
+            if scan == "changes":
+                if kind == "sale":
+                    second_row["cabecalho"]["codigo_pedido"] = identifier + 1
+                else:
+                    second_row["codigo_cliente_omie"] = identifier + 1
+            list_field = "pedido_venda_produto" if kind == "sale" else "clientes_cadastro"
+            payloads = [
+                {"pagina": 1, "registros": 1, "total_de_paginas": 2,
+                 "total_de_registros": 2, list_field: [row]},
+                value,
+                {"pagina": 2, "registros": 1, "total_de_paginas": 2,
+                 "total_de_registros": 2, list_field: [second_row]},
+                second_value,
+            ]
         else:
             payloads = [value]
         connection = Mock()
@@ -1309,7 +1339,7 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
         assert first is not None and len(first.records) == 1
         replay = pull(Evidence()).pull_next(*job, 0, now=world.now, operation_id=operation)
         assert replay is not None and replay.replay and replay.checkpoint_id == first.checkpoint_id
-        assert connection.request.call_count == 1
+        assert connection.request.call_count == (1 if scan == "detail" else 2)
         wire = json.loads(connection.request.call_args.kwargs["body"])
         assert wire["call"] == call_name and "Authorization" not in (
             connection.request.call_args.kwargs["headers"]
@@ -1327,6 +1357,28 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
             assert json.loads(connection.request.call_args.kwargs["body"])["param"][0][
                 "ultimo_codigo_baixa"
             ] == identifier
+        elif scan != "detail":
+            assert wire["param"] == [{field: identifier}]
+            assert first.next_cursor == f"omie-changes-v1:1:2:2:{identifier}"
+            listing = json.loads(connection.request.call_args_list[0].kwargs["body"])
+            assert listing["call"] == ("ListarPedidos" if kind == "sale" else "ListarClientes")
+            assert listing["param"][0]["filtrar_por_data_de"] == stamp
+            assert listing["param"][0]["filtrar_por_data_ate"] == stamp
+            if scan == "drift":
+                with pytest.raises(OmieReviewRequired, match="scan drift"):
+                    pull(Evidence()).pull_next(*job, 1, now=world.now, operation_id=operation)
+                with pytest.raises(ErpIngressError):
+                    ingress.next_page_request(
+                        world.scope, world.binding.installation_id, operation, stream, 2,
+                    )
+                assert connection.request.call_count == 3
+            else:
+                second = pull(Evidence()).pull_next(
+                    *job, 1, now=world.now, operation_id=operation,
+                )
+                assert second is not None and second.next_cursor is None
+                assert second.records[0].outbox_entry_id != first.records[0].outbox_entry_id
+                assert connection.request.call_count == 4
         else:
             assert wire["param"] == [{field: identifier}]
             assert first.next_cursor is None
