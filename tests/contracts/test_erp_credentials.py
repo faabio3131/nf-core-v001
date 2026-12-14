@@ -10,6 +10,7 @@ import os
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 from uuid import uuid4
 
 import google_crc32c
@@ -21,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
-from kordena_fiscal.connectors.omie_v1_api import OMIE_PRODUCT_URL
+from kordena_fiscal.connectors.omie_v1_api import OMIE_PRODUCT_URL, detail_request
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
 from kordena_fiscal.control_plane.commercial import WebhookDestinationConfig
 from kordena_fiscal.control_plane.webhook_policy import DurableWebhookEgressPolicy
@@ -49,18 +50,27 @@ from kordena_fiscal.integrations.erp_credentials import (
     credential_provider_id,
     credential_reference,
 )
+from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress
 from kordena_fiscal.integrations.erp_mapping import ErpMappingEngine, MappedErpFacts
 from kordena_fiscal.integrations.erp_registry import (
     ErpConnectorRegistry,
     ErpConnectorRuntime,
     ErpInstallationSelection,
+    ErpRegistryError,
 )
 from kordena_fiscal.integrations.erp_sdk import (
     build_mapping_candidate,
     build_sandbox_candidate,
     compare_connector_versions,
 )
+from kordena_fiscal.integrations.omie_authenticated_source import (
+    OmieAuthenticatedCatalogue,
+    OmieDispatchError,
+    OmieIdentityProof,
+    OmieSandboxReadBudget,
+)
 from kordena_fiscal.integrations.omie_installation import OmieSandboxInstallationAuthority
+from kordena_fiscal.integrations.omie_pull import OmieSandboxPull
 from kordena_fiscal.integrations.omie_v1 import (
     OMIE_SANDBOX_SHA256,
     OmieReviewRequired,
@@ -80,9 +90,12 @@ from kordena_fiscal.security.human_mfa import HumanMfaService, InMemoryHumanMfaS
 from kordena_fiscal.security.s2s import (
     CallerIdentity,
     FiscalCapability,
+    FixedWindowRateLimiter,
     HostScopeGrant,
     InMemorySecurityAuditSink,
+    InMemoryWebhookKeyRing,
     S2SAuthorizer,
+    WebhookSecurity,
     WorkloadAuthenticator,
     WorkloadCredentialRecord,
 )
@@ -961,3 +974,173 @@ def test_omie_prepared_context_rejects_revocation_before_dispatch(db):
         authority.configure(**{**args, "expected_revision": 1, "active": False})
         with pytest.raises(ErpCredentialError):
             prepared.assert_current()
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+@pytest.mark.parametrize("scenario", ["replay", "missing-proof", "pause", "425"])
+def test_authenticated_omie_catalogue_durable_journey(db, backend, scenario):
+    database = db
+    if backend == "postgres":
+        dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+        if not dsn:
+            pytest.skip("real PostgreSQL CI DSN is required")
+        database = PostgresFiscalDatabase(dsn)
+        database.initialize()
+    try:
+        world = _World(
+            database, ErpCredentialMethod.OMIE_APP_PAIR, tenant_id=f"omie-{uuid4().hex}",
+        )
+        authority, selected, args = _persist_omie_installation(world)
+        proof = OmieIdentityProof(
+            world.binding.external_account_id, world.binding.external_company_id,
+            world.binding.external_branch_id, selected.configuration_revision, 1, "v1",
+        )
+
+        class Proof:
+            def current(self, selection, now):
+                if scenario == "missing-proof" or selection != selected:
+                    return None
+                return proof
+
+        security = WebhookSecurity(
+            key_resolver=InMemoryWebhookKeyRing(
+                active_key_id="test-key", keys={"test-key": b"o" * 32},
+            ), signing_key_id="test-key",
+        )
+
+        class Security:
+            def verification_security(self, resolved):
+                return security if resolved.selection == selected else None
+
+        page = {"pagina": 1, "total_de_paginas": 1, "registros": 1,
+                "total_de_registros": 1, "produto_servico_cadastro": [
+                    {"codigo_produto": 71},
+                ]}
+        product = {"codigo_produto": 71, "codigo": "SKU-71", "descricao": "Synthetic",
+                   "unidade": "UN", "inativo": "N"}
+        payloads = iter([page, product])
+        connection = Mock()
+        response = connection.getresponse.return_value
+        response.status = 425 if scenario == "425" else 200
+
+        def read(_maximum):
+            result = next(payloads)
+            if scenario == "pause":
+                authority.configure(**{**args, "expected_revision": 1, "active": False})
+            return canonical_erp_json(result)
+
+        response.read.side_effect = read
+        factory = Mock(return_value=connection)
+        tick = [100.0]
+        budget = OmieSandboxReadBudget(clock=lambda: tick[0])
+        ingress = ErpDurableIngress(
+            world.runtime, database, Security(),
+            limiter=FixedWindowRateLimiter(max_requests=100, window_seconds=60),
+        )
+
+        def pull():
+            return OmieSandboxPull(
+                world.runtime, ingress, OmieAuthenticatedCatalogue(
+                    world.runtime, world.gateway(), Proof(), budget, world.caller,
+                    world.host, lambda: world.now, connection_factory=factory,
+                    runtime_environment="test", enabled=True,
+                ), database, security, lambda: world.now,
+                limit=1, enabled=True, runtime_environment="test",
+            )
+
+        job = (world.scope, world.binding.installation_id, "catalogue")
+        if scenario != "replay":
+            with pytest.raises((
+                OmieReviewRequired, ErpRegistryError, ErpCredentialError, OmieDispatchError,
+            )):
+                pull().pull_next(*job, 0, now=world.now)
+            assert connection.request.call_count == (0 if scenario == "missing-proof" else 1)
+            if scenario == "425":
+                with pytest.raises(OmieDispatchError):
+                    pull().pull_next(*job, 0, now=world.now)
+                assert connection.request.call_count == 1
+            return
+
+        resolved = world.runtime.resolve_facts(
+            world.scope, world.binding.installation_id, "read-product",
+        )
+        request = ingress.next_page_request(
+            world.scope, world.binding.installation_id, "read-product", "catalogue", 0,
+        )
+        assert request is not None
+        transport = pull().transport(resolved)
+        assert transport is not None
+        transport.fetch(request)
+        assert connection.request.call_count == 2
+        for call in connection.request.call_args_list:
+            assert call.args == ("POST", "/api/v1/geral/produtos/")
+            assert "Authorization" not in call.kwargs["headers"]
+            assert json.loads(call.kwargs["body"])["app_key"] == "synthetic-omie-key"
+        for call in factory.call_args_list:
+            assert call.args[0].address == "93.184.216.34"
+            assert call.args[0].hostname == "app.omie.com.br"
+        world.now += timedelta(seconds=1)
+        receipt = pull().pull_next(*job, 0, now=world.now)
+        assert receipt is not None and receipt.next_cursor is None
+        replay = pull().pull_next(*job, 0, now=world.now)
+        assert replay is not None and replay.replay
+        assert replay.checkpoint_id == receipt.checkpoint_id
+        assert connection.request.call_count == 2
+        world.now += timedelta(seconds=61)
+        tick[0] += 61
+        payloads = iter([page, product])
+        repeated = pull().pull_next(
+            world.scope, world.binding.installation_id, "catalogue-rescan", 0,
+            now=world.now,
+        )
+        assert repeated is not None and repeated.records[0].semantic_replay
+        assert repeated.records[0].outbox_entry_id == receipt.records[0].outbox_entry_id
+        assert connection.request.call_count == 4
+    finally:
+        if backend == "postgres":
+            database.close()
+
+
+@pytest.mark.parametrize("status,delay", [(425, 1800), (429, 60), (204, None), (406, None)])
+def test_omie_budget_respects_provider_cooldown_and_addon_denial(status, delay):
+    tick = [100.0]
+    budget = OmieSandboxReadBudget(clock=lambda: tick[0])
+    body = detail_request(71, app_key="synthetic-app", app_secret="synthetic-material")
+    other = detail_request(72, app_key="synthetic-app", app_secret="synthetic-material")
+    fail = Mock(side_effect=OmieDispatchError(status))
+    with pytest.raises(OmieDispatchError):
+        budget.run(body, fail)
+    send = Mock(return_value=b"{}")
+    with pytest.raises(OmieDispatchError):
+        budget.run(other, send)
+    assert send.call_count == 0
+    tick[0] += delay if delay is not None else 90_000
+    if delay is None:
+        with pytest.raises(OmieDispatchError):
+            budget.run(other, send)
+        assert send.call_count == 0
+    else:
+        assert budget.run(other, send) == b"{}"
+        assert send.call_count == 1
+
+
+def test_omie_budget_shared_app_and_duplicate_reads():
+    tick = [100.0]
+    budget = OmieSandboxReadBudget(max_per_minute=2, max_per_day=3, clock=lambda: tick[0])
+    send = Mock(return_value=b"{}")
+
+    def body(identifier, key="synthetic-app"):
+        return detail_request(identifier, app_key=key, app_secret="synthetic-material")
+
+    budget.run(body(71), send)
+    with pytest.raises(OmieDispatchError):
+        budget.run(body(71), send)
+    budget.run(body(72), send)
+    with pytest.raises(OmieDispatchError):
+        budget.run(body(73), send)
+    budget.run(body(71, "other-app"), send)
+    tick[0] += 60
+    budget.run(body(71), send)
+    with pytest.raises(OmieDispatchError):
+        budget.run(body(72), send)
+    assert send.call_count == 4
