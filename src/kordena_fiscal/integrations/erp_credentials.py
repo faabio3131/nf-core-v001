@@ -243,14 +243,36 @@ class ErpJwtVerifier(Protocol):
 class ErpPreparedCredential:
     """Redacted short-lived material; NOT authorization to dispatch network I/O."""
 
-    __slots__ = ("method", "connection", "_material")
+    __slots__ = ("method", "connection", "_material", "_grant", "_revalidate")
 
     def __init__(
         self, method: ErpCredentialMethod, connection: ApprovedWebhookConnection, material: bytes,
+        *, grant: ErpCredentialGrant | None = None,
+        revalidate: Callable[[], None] | None = None,
     ) -> None:
         self.method = method
         self.connection = connection
         self._material = SecretMaterial(material)
+        self._grant = grant
+        self._revalidate = revalidate
+
+    @property
+    def secret_revision(self) -> int | None:
+        return None if self._grant is None else self._grant.secret_revision
+
+    @property
+    def canonical_version(self) -> str | None:
+        return None if self._grant is None else self._grant.canonical_version
+
+    @property
+    def selection(self) -> ErpInstallationSelection | None:
+        return None if self._grant is None else self._grant.selection
+
+    def assert_current(self) -> None:
+        self._material.reveal()
+        if self._revalidate is None:
+            raise ErpCredentialError("ERP dispatch revalidation unavailable")
+        self._revalidate()
 
     def header(self) -> tuple[str, bytes] | None:
         value = self._material.reveal()
@@ -575,7 +597,40 @@ class ErpCredentialGateway:
             # Token expiry may be shorter than the grant: revalidate at final time.
             if material_expiry is not None and final_time >= material_expiry:
                 raise ErpCredentialError("ERP credential expired during preparation")
-            prepared = ErpPreparedCredential(grant.method, connection, material.credential_bytes)
+            def assert_current() -> None:
+                try:
+                    current_time = self._clock()
+                    self._authenticator.revalidate(caller, now=current_time)
+                    grant.assert_consent(current_time)
+                    if self._destination(grant, current_time) != connection:
+                        raise ErpCredentialError("ERP egress changed before dispatch")
+                    current_time = self._clock()
+                    self._authenticator.revalidate(caller, now=current_time)
+                    grant.assert_consent(current_time)
+                    current_scope = self._authorizer.authorize(
+                        caller=caller, host_scope=host_scope,
+                        environment=FiscalEnvironment.HOMOLOGATION,
+                        capability=FiscalCapability.CAPABILITIES_READ,
+                        correlation_id=correlation_id, now=current_time,
+                    ).scope
+                    if (
+                        current_scope != scope
+                        or _current_grant(
+                            self._runtime, self._grants, scope, installation_id, operation_id,
+                        ) != grant
+                        or self._binding(grant, current_time) != initial
+                        or (material_expiry is not None and current_time >= material_expiry)
+                    ):
+                        raise ErpCredentialError("ERP authorization changed before dispatch")
+                except ErpCredentialError:
+                    raise
+                except Exception:
+                    raise ErpCredentialError("ERP dispatch authorization denied") from None
+
+            prepared = ErpPreparedCredential(
+                grant.method, connection, material.credential_bytes,
+                grant=grant, revalidate=assert_current,
+            )
         except ErpCredentialError:
             raise
         except Exception:

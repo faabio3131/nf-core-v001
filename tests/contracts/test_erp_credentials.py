@@ -60,8 +60,10 @@ from kordena_fiscal.integrations.erp_sdk import (
     build_sandbox_candidate,
     compare_connector_versions,
 )
+from kordena_fiscal.integrations.omie_installation import OmieSandboxInstallationAuthority
 from kordena_fiscal.integrations.omie_v1 import (
     OMIE_SANDBOX_SHA256,
+    OmieReviewRequired,
     omie_sandbox_registry,
 )
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
@@ -256,6 +258,7 @@ class _World:
         if method is ErpCredentialMethod.OMIE_APP_PAIR:
             self.binding = replace(
                 self.binding, provider="omie", product="Omie ERP", product_version="v1",
+                external_company_id="11222333000181",
             )
             registry = omie_sandbox_registry()
             digest = OMIE_SANDBOX_SHA256
@@ -300,6 +303,8 @@ class _World:
             uow.control_plane.add_unit(
                 FiscalUnitRegistration(self.scope.tenant_id, self.scope.unit_id, "Synthetic unit"),
             )
+            if method is ErpCredentialMethod.OMIE_APP_PAIR:
+                uow.bindings.add(account_binding)
             uow.control_plane.add_secret_reference(self.reference)
             uow.secret_bindings.put(self.secret, expected_revision=0)
             uow.commercial.put_webhook_destination(WebhookDestinationConfig(
@@ -891,3 +896,68 @@ def test_omie_body_preparation_does_not_accept_other_credential_methods(db):
     with world.prepare() as prepared:
         with pytest.raises(ErpCredentialError), prepared.omie_product_detail_body(71):
             pytest.fail("foreign credential escaped")
+
+
+def _persist_omie_installation(world):
+    account = HumanAccount(
+        account_id="omie-admin", email="omie-admin@example.test",
+        password_hash="synthetic-unused-hash", tenant_id=world.scope.tenant_id,
+        role=PortalRole.OWNER, unit_ids=frozenset({world.scope.unit_id}), platform_admin=True,
+    )
+    identity = HumanIdentityService(
+        accounts=InMemoryHumanAccountRepository((account,)),
+        sessions=InMemoryWebSessionRepository(), password_hasher=ScryptPasswordHasher(),
+    )
+    session = identity.issue_session(account, now=world.now)
+    actor = identity.authenticate_session(session_token=session.session_token, now=world.now)
+    store = InMemoryHumanMfaStore()
+    store.record_step_up(actor.session_id, account.account_id, world.now)
+    authority = OmieSandboxInstallationAuthority(
+        world.db, world.host, identity, HumanMfaService(
+            store=store, encryption_key=bytes(range(32)),
+        ), runtime_environment="test", enabled=True, clock=lambda: world.now,
+    )
+    args = dict(
+        binding=world.binding, active=True, expected_revision=0,
+        session_token=session.session_token, csrf_token=session.csrf_token,
+        workload_id=world.grant.workload_id, caller_id=world.grant.caller_id,
+        valid_from=world.now - timedelta(minutes=1),
+        expires_at=world.now + timedelta(hours=1),
+        secret_revision=1, canonical_version="v1",
+    )
+    selected = authority.configure(**args)
+    world.runtime = ErpConnectorRuntime(omie_sandbox_registry(), authority, sandbox_enabled=True)
+    world.authority = authority
+    return authority, selected, args
+
+
+def test_omie_persisted_installation_is_same_authority_for_grant_and_selection(db):
+    world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
+    authority, selected, args = _persist_omie_installation(world)
+    assert authority.resolve_active(world.scope) == selected
+    grant = authority.current(selected, "read-product")
+    assert grant is not None and grant.secret_revision == 1
+    with world.prepare() as prepared:
+        assert prepared.selection == selected
+        assert prepared.secret_revision == 1
+        prepared.assert_current()
+    with pytest.raises(OmieReviewRequired):
+        authority.configure(**args)
+    with pytest.raises(OmieReviewRequired):
+        authority.configure(**{**args, "expected_revision": 1, "csrf_token": "invalid"})
+    paused = authority.configure(**{**args, "expected_revision": 1, "active": False})
+    assert paused.configuration_revision == 2
+    assert authority.current(selected, "read-product") is None
+    assert authority.resolve_active(world.scope) is None
+    with pytest.raises(ErpCredentialError), world.prepare():
+        pytest.fail("paused installation credential escaped")
+
+
+def test_omie_prepared_context_rejects_revocation_before_dispatch(db):
+    world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
+    authority, selected, args = _persist_omie_installation(world)
+    with world.prepare() as prepared:
+        assert prepared.selection == selected
+        authority.configure(**{**args, "expected_revision": 1, "active": False})
+        with pytest.raises(ErpCredentialError):
+            prepared.assert_current()
