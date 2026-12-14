@@ -40,6 +40,7 @@ class BlingInstallationView:
     credential_status: str
     updated_at: datetime
     revision: int
+    status_mapping: tuple[int, int] | None = None
 
     def __post_init__(self) -> None:
         if (

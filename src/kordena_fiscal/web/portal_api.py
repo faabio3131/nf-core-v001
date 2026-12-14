@@ -530,6 +530,22 @@ def create_portal_router(
             },
         )
 
+    @router.get("/integrations/catalog")
+    def integration_catalog(
+        request: Request, unit_id: str, response: Response,
+    ) -> dict[str, object]:
+        auth = authority(request)
+        if not unit_id.strip() or len(unit_id) > 128:
+            raise HTTPException(422, detail={"code": "INVALID_UNIT"})
+        _authorized(auth, PortalPermission.INTEGRATION_MANAGE, unit_id=unit_id)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            from kordena_fiscal.web.erp_center import contracts
+
+            return {"rows": contracts()}
+        except (ImportError, OSError, ValueError, KeyError, RuntimeError):
+            raise HTTPException(503, detail={"code": "ERP_CATALOG_UNAVAILABLE"}) from None
+
     @router.get("/bootstrap")
     async def bootstrap(request: Request) -> dict[str, Any]:
         auth = authority(request)

@@ -112,6 +112,12 @@ def build_bling_operations_router(
             correlation_id="bling-available", host_namespace="bling",
         )
         views, next_cursor = installations.list_for_scope(scope, limit=limit)
+
+        def mapping(pair: tuple[int, int] | None) -> dict[str, int] | None:
+            if pair is None:
+                return None
+            return {"authorized": pair[0], "rejected": pair[1]}
+
         return response({
             "rows": [{
                 "installation_id": view.installation_id,
@@ -119,6 +125,7 @@ def build_bling_operations_router(
                 "state": view.state.value,
                 "health_code": view.health_code,
                 "credential_status": view.credential_status,
+                "mapping": mapping(view.status_mapping),
                 "revision": view.revision,
                 "environment": view.environment.value,
             } for view in views],

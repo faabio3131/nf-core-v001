@@ -1,6 +1,8 @@
 # ERP-16 — Exportação de lançamentos para revisão
 
-14/12/2026 · feat/nfcore-erp16-accounting-export · base 72ebecfa90e287e721b0277730ef5d7cbb16c6b4 · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 14/12/2026 — ERP-16 DONE_CERTIFIED_INTERNAL • ERP-13 IN_PROGRESS.** #690 9a54e5ef1907e58a9d613191b73c6be928e7b406 → 2283efa8deaa3c422684f41bc5df1c3cc4349324, mesma árvore 7d1f8c7dd09ac623d29e235d90f7cb79d82afab5. CI #4044, governança #3445 e T2 #1919 PASS. [Pós #4045](https://github.com/faabio3131/nf-core-v001/actions/runs/49376059730) e governança #3446 PASS. Python 9.077, Portal 32, SDK 3 e Playwright 128 (9.240 PASS, 1 skip preexistente em test_p02_t02_fiscal_surfaces.py:397). Modelos comerciais e importação externa pendentes. Master 37/51 (72,55%), ERP 15/18. Seguir feat/nfcore-erp13-integration-center. ERP-14 bloqueada. Sem deploy.
+
+Histórico pré-merge de 14/12/2026 · feat/nfcore-erp16-accounting-export · base 72ebecfa90e287e721b0277730ef5d7cbb16c6b4 · IMPLEMENTED_NOT_CERTIFIED
 
 ## Escopo interno
 
