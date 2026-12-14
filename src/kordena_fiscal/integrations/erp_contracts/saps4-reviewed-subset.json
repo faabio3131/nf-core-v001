@@ -1,0 +1,32 @@
+{
+  "product": "SAP S4HANA",
+  "version": "2025.FPS01",
+  "protocol": "OData 4.0",
+  "path": "/sap/opu/odata4/sap/api_salesorder/srvd_a2x/sap/salesorder/0001/SalesOrder",
+  "fields": {
+    "SalesOrder": {
+      "SalesOrder": "Edm.String",
+      "SalesOrderType": "Edm.String",
+      "SalesOrganization": "Edm.String",
+      "SoldToParty": "Edm.String",
+      "TransactionCurrency": "Edm.String",
+      "PurchaseOrderByCustomer": "Edm.String",
+      "SalesOrderDate": "Edm.Date",
+      "TotalNetAmount": "Edm.Decimal"
+    },
+    "SalesOrderItem": {
+      "SalesOrder": "Edm.String",
+      "SalesOrderItem": "Edm.String",
+      "Material": "Edm.String",
+      "RequestedQuantityISOUnit": "Edm.String",
+      "TransactionCurrency": "Edm.String",
+      "RequestedQuantity": "Edm.Decimal",
+      "NetAmount": "Edm.Decimal"
+    }
+  },
+  "patch": "PurchaseOrderByCustomer",
+  "proof": "a2x-communication",
+  "sources": [
+    "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/19d48293097f4a2589433856b034dfa5/10ec8998a151440795e797cb098321bb.html"
+  ]
+}
