@@ -1967,6 +1967,7 @@ async function api(path, options = {}) {
     const messages = {
       BLING_PREPARATION_NOT_CONFIGURED: "A política fiscal da integração ainda não foi configurada.",
       BLING_PREPARATION_BLOCKED: "Preparação bloqueada. Confira destinatário, perfis fiscais, regras, pagamentos e certificado; nenhum envio foi iniciado por esta tentativa.",
+      ERP_CATALOG_UNAVAILABLE: "Não foi possível validar o catálogo de integrações.",
       BLING_NOT_CONFIGURED: "Integração Bling ainda não configurada para revisão.",
       BLING_REVIEW_CONFLICT: "O pedido mudou ou o documento não está preparado neste escopo. Consulte novamente antes de aprovar.",
       BLING_ORDER_NOT_FOUND: "Pedido ainda não recebido nesta instalação Bling.",
