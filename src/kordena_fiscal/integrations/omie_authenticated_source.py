@@ -8,7 +8,7 @@ from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from http.client import HTTPSConnection
 from math import isfinite
 from threading import Lock
@@ -275,6 +275,7 @@ class OmieAuthenticatedCatalogue:
     def _read(
         self, resolved: ResolvedErpConnector, *, page: int, limit: int,
         identifier: int | None = None,
+        receipts: tuple[date, date, int] | None = None,
     ) -> bytes:
         proof = self._check(resolved)
         binding = resolved.selection.binding
@@ -285,12 +286,16 @@ class OmieAuthenticatedCatalogue:
         ) as prepared:
             self._assert_prepared(resolved, proof, prepared)
             operation = resolved.operation.operation_id
-            if identifier is None and operation != "read-product":
+            if receipts is not None:
+                if operation != "read-payment" or identifier is not None:
+                    raise OmieReviewRequired("Omie receipt operation differs")
+                context = prepared.omie_receipt_page_body(*receipts, limit)
+            elif identifier is not None:
+                context = prepared.omie_record_body(operation, identifier)
+            elif operation == "read-product":
+                context = prepared.omie_product_page_body(page, limit)
+            else:
                 raise OmieReviewRequired("Omie page operation differs")
-            context = (
-                prepared.omie_product_page_body(page, limit) if identifier is None
-                else prepared.omie_record_body(operation, identifier)
-            )
             with context as body:
                 def send() -> bytes:
                     self._assert_prepared(resolved, proof, prepared)
@@ -302,6 +307,11 @@ class OmieAuthenticatedCatalogue:
 
     def read_detail(self, resolved: ResolvedErpConnector, identifier: int) -> bytes:
         return self._read(resolved, page=1, limit=1, identifier=identifier)
+
+    def read_receipts(
+        self, resolved: ResolvedErpConnector, *, start: date, end: date, cursor: int, limit: int,
+    ) -> bytes:
+        return self._read(resolved, page=1, limit=limit, receipts=(start, end, cursor))
 
     def collect(
         self, resolved: ResolvedErpConnector, *, page: int, limit: int,

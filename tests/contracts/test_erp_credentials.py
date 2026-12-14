@@ -1146,7 +1146,7 @@ def test_omie_budget_shared_app_and_duplicate_reads():
     assert send.call_count == 4
 
 
-@pytest.mark.parametrize("operation", ["read-company", "read-partner", "read-sale"])
+@pytest.mark.parametrize("operation", ["read-company", "read-partner", "read-sale", "read-payment"])
 def test_omie_complementary_grant_fixed_destination_and_body(db, operation):
     world = _World(db, ErpCredentialMethod.OMIE_APP_PAIR)
     authority, selected, _ = _persist_omie_installation(world, frozenset({operation}))
@@ -1175,7 +1175,12 @@ def test_omie_complementary_grant_fixed_destination_and_body(db, operation):
     with world.prepare(operation_id=operation) as prepared:
         with pytest.raises(ErpCredentialError), prepared.omie_product_detail_body(71):
             pytest.fail("foreign product read escaped")
-        with prepared.omie_record_body(operation, 71) as body:
-            wire = json.loads(body.reveal())
-            assert wire["call"] == call and wire["param"] == [{field: 71}]
+        if operation == "read-payment":
+            with prepared.omie_receipt_page_body(world.now.date(), world.now.date(), 0, 10) as body:
+                wire = json.loads(body.reveal())
+                assert wire["call"] == call and wire["param"][0]["ultimo_codigo_baixa"] == 0
+        else:
+            with prepared.omie_record_body(operation, 71) as body:
+                wire = json.loads(body.reveal())
+                assert wire["call"] == call and wire["param"] == [{field: 71}]
         prepared.assert_current()

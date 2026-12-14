@@ -89,3 +89,15 @@ orçamento comum e captura ERP-06 via stream detail-ID-scan. Testes de grant, pi
 publicados. Recebimentos permanecem mapeados em-processo, sem transporte por cursor;
 ListarRecebimentosRealizados requer janela, cursor e prova independente por baixa.
 Sem chamadas reais, retorno fiscal, TLS produtivo, incremental integral ou certificação.
+
+
+## Sexta fatia — recebimentos autenticados e cursor
+
+Candidata não certificada. Grant de payments.read exclusivo para ListarRecebimentosRealizados
+em endpoint documentado; janela inclusiva até 31 dias, até 100 por página internamente.
+ERP-06 preserva cursor devolvido pelo provedor, valida quantidade, valores em Decimal,
+datas, identidade e ciclo; projeção recebe bytes exatos de cada linha, não reserialização
+numérica, e exige prova independente do pedido/título, método e timestamp da baixa.
+Nenhum pagamento inferido de parcela, transferência ou conta a receber. Sem homologação
+real ou retorno fiscal. Fonte oficial: https://app.omie.com.br/api/v1/financas/contareceber/.
+Gates restantes: regressão integral, jornadas completas por operação, T2 e merge autorizado.

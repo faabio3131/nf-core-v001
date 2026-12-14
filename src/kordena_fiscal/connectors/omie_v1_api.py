@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from decimal import Decimal
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, NoReturn
 
 from kordena_fiscal.integrations.erp_contract import (
@@ -26,6 +27,10 @@ _READ_CONTRACTS = {
     "read-sale": (
         "https://app.omie.com.br/api/v1/produtos/pedido/",
         "sales.read", "ConsultarPedido", "codigo_pedido",
+    ),
+    "read-payment": (
+        "https://app.omie.com.br/api/v1/financas/contareceber/",
+        "payments.read", "ListarRecebimentosRealizados", "",
     ),
 }
 OMIE_READ_CALLS = frozenset(item[2] for item in _READ_CONTRACTS.values()) | {"ListarProdutos"}
@@ -121,12 +126,129 @@ def record_request(
     operation: str, identifier: int, *, app_key: str, app_secret: str,
 ) -> bytes:
     contract = read_contract(operation)
-    if contract is None:
+    if contract is None or not contract[3]:
         raise OmieReadError("Omie detail operation requires review")
     return _body(
         contract[2], {contract[3]: product_id(identifier)},
         app_key=app_key, app_secret=app_secret,
     )
+
+
+def _receipt_bounds(start: date, end: date, cursor: int, limit: int) -> None:
+    if (
+        type(start) is not date or type(end) is not date
+        or not 0 <= (end - start).days <= 30
+        or type(cursor) is not int or not 0 <= cursor <= MAX_SAFE_JSON_INTEGER
+        or type(limit) is not int or not 1 <= limit <= 100
+    ):
+        raise OmieReadError("Omie receipt window or cursor invalid")
+
+
+def receipt_request(
+    start: date, end: date, cursor: int, limit: int, *, app_key: str, app_secret: str,
+) -> bytes:
+    _receipt_bounds(start, end, cursor, limit)
+    return _body("ListarRecebimentosRealizados", {
+        "data_de": start.strftime("%d/%m/%Y"), "data_ate": end.strftime("%d/%m/%Y"),
+        "ultimo_codigo_baixa": cursor, "registros_por_pagina": limit,
+    }, app_key=app_key, app_secret=app_secret)
+
+
+def _receipt_amount(value: object) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, (int, Decimal)):
+        raise OmieReadError("Omie receipt amount invalid")
+    amount = Decimal(value)
+    if not amount.is_finite() or not 0 <= amount <= Decimal("9999999999.99"):
+        raise OmieReadError("Omie receipt amount invalid")
+    with localcontext() as context:
+        context.prec = 60
+        scaled = amount * 100
+        if scaled != scaled.to_integral_value():
+            raise OmieReadError("Omie receipt precision invalid")
+    return amount
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class OmieReceiptPage:
+    rows: tuple[tuple[int, bytes], ...]
+    next_cursor: int | None
+
+
+def _raw_receipt_rows(raw: bytes) -> tuple[bytes, ...]:
+    """Extract exact JSON row bytes only after strict full-page decoding."""
+    source = raw.decode("utf-8")
+    decoder = json.JSONDecoder(parse_float=Decimal)
+
+    def skip(index: int) -> int:
+        while index < len(source) and source[index] in " \t\r\n":
+            index += 1
+        return index
+
+    index = skip(0) + 1
+    while index < len(source):
+        key, index = decoder.raw_decode(source, skip(index))
+        index = skip(skip(index) + 1)
+        if key == "dados":
+            index = skip(index + 1)
+            rows: list[bytes] = []
+            while source[index] != "]":
+                start = index
+                _, index = decoder.raw_decode(source, index)
+                rows.append(source[start:index].encode("utf-8"))
+                index = skip(index)
+                if source[index] == ",":
+                    index = skip(index + 1)
+                else:
+                    break
+            return tuple(rows)
+        _, index = decoder.raw_decode(source, index)
+        index = skip(index)
+        if source[index] != ",":
+            break
+        index = skip(index + 1)
+    raise OmieReadError("Omie receipt rows unavailable")
+
+
+def parse_receipt_page(
+    raw: bytes, *, start: date, end: date, cursor: int, limit: int,
+) -> OmieReceiptPage:
+    _receipt_bounds(start, end, cursor, limit)
+    value = decode_omie_object(raw)
+    rows, quantity, next_cursor = (
+        value.get("dados"), value.get("quantidade"), value.get("proximo_codigo_baixa"),
+    )
+    if (
+        value.get("success") is not True or not isinstance(rows, list)
+        or type(quantity) is not int or quantity != len(rows) or quantity > limit
+        or type(next_cursor) is not int or not 0 <= next_cursor <= MAX_SAFE_JSON_INTEGER
+        or (next_cursor != 0 and (not rows or next_cursor == cursor))
+    ):
+        raise OmieReadError("Omie receipt page metadata invalid")
+    ids: list[int] = []
+    amounts: list[Decimal] = []
+    try:
+        for row in rows:
+            if not isinstance(row, dict):
+                raise OmieReadError("Omie receipt row invalid")
+            identifier = product_id(row.get("codigo_baixa"))
+            instant = row.get("data_baixa")
+            if not isinstance(instant, str):
+                raise OmieReadError("Omie receipt date invalid")
+            day = datetime.strptime(instant, "%d/%m/%Y").date()
+            if not start <= day <= end or day.strftime("%d/%m/%Y") != instant:
+                raise OmieReadError("Omie receipt outside requested period")
+            ids.append(identifier)
+            amounts.append(_receipt_amount(row.get("valor")))
+        with localcontext() as context:
+            context.prec = 60
+            if sum(amounts, Decimal(0)) != _receipt_amount(value.get("valor_total")):
+                raise OmieReadError("Omie receipt page amount differs")
+        slices = _raw_receipt_rows(raw)
+        if len(set(ids)) != len(ids) or len(slices) != len(ids):
+            raise OmieReadError("Omie receipt identities ambiguous")
+        return OmieReceiptPage(tuple(zip(ids, slices, strict=True)), next_cursor or None)
+    except (ValueError, TypeError, IndexError, InvalidOperation, RecursionError):
+        raise OmieReadError("Omie receipt page requires review") from None
 
 
 def _page_bounds(page: int, limit: int) -> None:

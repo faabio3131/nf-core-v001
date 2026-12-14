@@ -333,7 +333,7 @@ def _receipt(
     received = proof.received_at
     if (
         product_id(value.get("codigo_baixa")) != identifier
-        or product_id(value.get("codigo_lancamento")) != proof.receivable_id
+        or product_id(value.get("codigo_lancamento")) != product_id(proof.receivable_id)
         or value.get("conciliada") != "S" or proof.brl_confirmed is not True
         or received is None or received.tzinfo is None or received.utcoffset() is None
         or received.strftime("%d/%m/%Y") != value.get("data_baixa")

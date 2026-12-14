@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Protocol
 
@@ -23,6 +23,7 @@ from kordena_fiscal.connectors.omie_v1_api import (
     decode_omie_app_pair,
     list_request,
     read_contract,
+    receipt_request,
     record_request,
 )
 from kordena_fiscal.control_plane import SecretReference, SecretReferenceKind
@@ -305,6 +306,16 @@ class ErpPreparedCredential:
         app_key, app_secret = self._omie_pair(operation)
         with SecretMaterial(
             record_request(operation, identifier, app_key=app_key, app_secret=app_secret),
+        ) as body:
+            yield body
+
+    @contextmanager
+    def omie_receipt_page_body(
+        self, start: date, end: date, cursor: int, limit: int,
+    ) -> Iterator[SecretMaterial]:
+        app_key, app_secret = self._omie_pair("read-payment")
+        with SecretMaterial(
+            receipt_request(start, end, cursor, limit, app_key=app_key, app_secret=app_secret),
         ) as body:
             yield body
 

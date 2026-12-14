@@ -10,6 +10,7 @@ from typing import Protocol
 from kordena_fiscal.connectors.omie_v1_api import (
     decode_omie_object,
     parse_product_page,
+    parse_receipt_page,
     product_id,
     read_contract,
 )
@@ -117,58 +118,95 @@ class OmieFactEvidenceAuthority(Protocol):
 _DETAIL_STREAM = re.compile(r"detail-([1-9][0-9]{0,15})-[A-Za-z0-9._-]{1,96}")
 
 
+_RECEIPT_STREAM = re.compile(r"receipts-([0-9]{8})-([0-9]{8})-[A-Za-z0-9._-]{1,88}")
+_RECEIPT_CURSOR = re.compile(r"omie-receipts-v1:([1-9][0-9]{0,15})")
+
+
 class OmieDetailPageTransport:
     def __init__(
         self, resolved: ResolvedErpConnector, source: OmieAuthenticatedCatalogue,
         evidence: OmieFactEvidenceAuthority | None, security: WebhookSecurity,
-        clock: Callable[[], datetime],
+        clock: Callable[[], datetime], *, limit: int,
     ) -> None:
         self._resolved = resolved
         self._source = source
         self._evidence = evidence
         self._security = security
         self._clock = clock
+        self._limit = limit
+
+    def _rows(
+        self, request: ErpPageRequest,
+    ) -> tuple[tuple[tuple[int, bytes], ...], str | None]:
+        if self._resolved.operation.operation_id != "read-payment":
+            match = _DETAIL_STREAM.fullmatch(request.stream)
+            if request.sequence != 0 or request.cursor is not None or match is None:
+                raise OmieReviewRequired("Omie detail stream requires explicit identity")
+            identifier = product_id(int(match.group(1)))
+            return ((identifier, self._source.read_detail(self._resolved, identifier)),), None
+        match = _RECEIPT_STREAM.fullmatch(request.stream)
+        if match is None:
+            raise OmieReviewRequired("Omie receipt stream requires a bounded period")
+        try:
+            start, end = (datetime.strptime(value, "%Y%m%d").date() for value in match.groups())
+        except ValueError:
+            raise OmieReviewRequired("Omie receipt period invalid") from None
+        if request.sequence == 0 and request.cursor is None:
+            cursor = 0
+        else:
+            marker = _RECEIPT_CURSOR.fullmatch(request.cursor or "")
+            if request.sequence < 1 or marker is None:
+                raise OmieReviewRequired("Omie receipt cursor invalid")
+            cursor = product_id(int(marker.group(1)))
+        raw = self._source.read_receipts(
+            self._resolved, start=start, end=end, cursor=cursor, limit=self._limit,
+        )
+        page = parse_receipt_page(raw, start=start, end=end, cursor=cursor, limit=self._limit)
+        next_cursor = None if page.next_cursor is None else f"omie-receipts-v1:{page.next_cursor}"
+        return page.rows, next_cursor
 
     def fetch(self, request: ErpPageRequest) -> tuple[bytes, WebhookSignature]:
-        match = _DETAIL_STREAM.fullmatch(request.stream)
-        if request.sequence != 0 or request.cursor is not None or match is None:
-            raise OmieReviewRequired("Omie detail stream requires explicit identity")
-        identifier = product_id(int(match.group(1)))
         operation = self._resolved.operation.operation_id
         kind = operation.removeprefix("read-")
-        raw = self._source.read_detail(self._resolved, identifier)
+        rows, cursor = self._rows(request)
         now = self._clock()
         if now.tzinfo is None or now.utcoffset() is None:
             raise OmieReviewRequired("Omie observation clock invalid")
         selected = self._resolved.selection
         binding = selected.binding
-        proof = (
-            None if self._evidence is None
-            else self._evidence.current(self._resolved, kind, raw, now)
-        )
-        competence = now.strftime("%Y-%m")
-        if kind == "sale":
-            try:
-                value = decode_omie_object(raw)["pedido_venda_produto"]["infoCadastro"]["dFat"]
-                competence = datetime.strptime(value, "%d/%m/%Y").strftime("%Y-%m")
-            except (KeyError, ValueError, TypeError):
-                raise OmieReviewRequired("Omie billing date requires review") from None
-        delivery_id = hashlib.sha256(canonical_erp_json([
-            "omie-page-delivery/v1", *binding.identity_material,
-            selected.configuration_reference, selected.configuration_revision,
-            operation, request.stream, request.sequence, identifier,
-        ])).hexdigest()
-        record = project_omie_fact(
-            binding, kind, raw, expected_id=identifier,
-            captured_at=now, observed_at=now, competence=competence,
-            request_id=delivery_id, proof=proof,
-        ).payload()
+        records = []
+        for identifier, raw in rows:
+            proof = (
+                None if self._evidence is None
+                else self._evidence.current(self._resolved, kind, raw, now)
+            )
+            competence = now.strftime("%Y-%m")
+            if kind == "sale":
+                try:
+                    value = decode_omie_object(raw)["pedido_venda_produto"]["infoCadastro"]["dFat"]
+                    competence = datetime.strptime(value, "%d/%m/%Y").strftime("%Y-%m")
+                except (KeyError, ValueError, TypeError):
+                    raise OmieReviewRequired("Omie billing date requires review") from None
+            if kind == "payment":
+                if proof is None or proof.received_at is None:
+                    raise OmieReviewRequired("Omie receipt date evidence unavailable")
+                competence = proof.received_at.strftime("%Y-%m")
+            delivery_id = hashlib.sha256(canonical_erp_json([
+                "omie-page-delivery/v1", *binding.identity_material,
+                selected.configuration_reference, selected.configuration_revision,
+                operation, request.stream, request.sequence, identifier,
+            ])).hexdigest()
+            records.append(project_omie_fact(
+                binding, kind, raw, expected_id=identifier,
+                captured_at=now, observed_at=now, competence=competence,
+                request_id=delivery_id, proof=proof,
+            ).payload())
         self._source.authorize(self._resolved)
         packet = canonical_erp_json({
             "scope": binding.scope_claims(), "source_identity": binding.source_claims(),
             "operation_id": operation, "stream": request.stream,
-            "sequence": request.sequence, "cursor": None,
-            "next_cursor": None, "records": [record],
+            "sequence": request.sequence, "cursor": request.cursor,
+            "next_cursor": cursor, "records": records,
         })
         return packet, self._security.sign(packet, now=now)
 
@@ -203,7 +241,7 @@ class OmieSandboxPull:
             or read_contract(resolved.operation.operation_id) is None
         ):
             return None
-        if resolved.operation.operation_id in {"read-partner", "read-sale"}:
+        if resolved.operation.operation_id in {"read-partner", "read-sale", "read-payment"}:
             if self._evidence is None:
                 raise OmieReviewRequired("Omie independent fact evidence authority unavailable")
         self._source.authorize(resolved)
@@ -215,6 +253,7 @@ class OmieSandboxPull:
         else:
             transport = OmieDetailPageTransport(
                 resolved, self._source, self._evidence, self._security, self._clock,
+                limit=self._limit,
             )
         return ErpCapturedPageTransport(
             resolved, self._runtime, self._factory, transport,

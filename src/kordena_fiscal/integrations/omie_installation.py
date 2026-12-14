@@ -81,10 +81,7 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
     def _validate_metadata(
         self, row: Mapping[str, object], selection: ErpInstallationSelection,
     ) -> None:
-        supported = [op for op in selection.enabled_operations if read_contract(op) is not None]
-        if not supported:
-            raise OmieReviewRequired("Omie installation requires a supported read operation")
-        for operation in supported:
+        for operation in selection.enabled_operations:
             self._grant(row, selection, operation)
 
     def resolve_active_in_transaction(
@@ -97,8 +94,7 @@ class OmieSandboxInstallationAuthority(ErpSandboxInstallationAuthority):
         if row is None:
             return None
         for operation in selected.enabled_operations:
-            if read_contract(operation) is not None:
-                self._grant(row, selected, operation).assert_consent(self._now(scope))
+            self._grant(row, selected, operation).assert_consent(self._now(scope))
         return selected
 
     def current(
