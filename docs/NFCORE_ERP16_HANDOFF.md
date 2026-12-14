@@ -1,0 +1,29 @@
+# ERP-16 — Exportação de lançamentos para revisão
+
+14/12/2026 · feat/nfcore-erp16-accounting-export · base 72ebecfa90e287e721b0277730ef5d7cbb16c6b4 · IMPLEMENTED_NOT_CERTIFIED
+
+## Escopo interno
+
+O serviço AccountingExport.review usa o escopo transacional T20, contador designado, MFA recente, CSRF, perfil ativo e ambiente de homologação. A autoridade de instalação fornece ErpInstallationBinding vigente e o servidor fornece modelos revisados. O cliente informa o identificador da instalação e as partidas propostas. A aprovação do contador se refere aos bytes e à composição exata do lote. Nenhuma estimativa de economia ou crédito potencial é convertida automaticamente em lançamento.
+
+1. Selecionar evidência do exercício T12 e exigir aprovação T13 atual do comparativo recalculado. Para recuperação, selecionar em vez disso um dossiê T20 emitido pelo contador, exigir o arquivo vigente com hash exato e reverificar fontes, razão e casos. Não atribuir uma decisão T13 ao dossiê.
+2. Conferir perfil, ordem das colunas, exercício, competência, contas, histórico, identificador de grupo e somas em centavos. A prévia devolve manifesto sem arquivo. Cada grupo tem uma data e saldo zero. Linhas iguais exigem segregação ou consolidação prévia.
+3. Reenviar o lote com approve_digest da prévia após revisão humana. O serviço recompõe as evidências e registra aprovação imutável e idempotente no EconomyStore antes de liberar o resultado. Metadados e lotes são restritos ao contador. Não registrar o manifesto em logs.
+4. Para reconciliação, informar também returned_file e conferir o recibo anterior. A confirmação prova igualdade exata do arquivo e releitura dos campos, sem afirmar importação no destino. Em divergência, suspender o uso do arquivo, revisar o vínculo e gerar nova prévia. Não sobrescrever lotes nem reenviar automaticamente.
+
+## Contratos e limites
+
+Uma implementação parametrizada atende aos quatro perfis de texto simples com seis campos por partida (grupo, data, conta, D/C, valor BRL e histórico). Contrato nfcore.accounting-export/v1. Layout com versão, código da empresa, hash do exemplar, colunas, codificação e data. Aceita colunas delimitadas e largura fixa em bytes para TXT. A amostra deve corresponder byte a byte às partidas de referência. Configurações vêm do servidor com vínculo ativo, empresa externa igual ao CNPJ e conta externa igual ao código da empresa no produto. Sem perfil compatível, bloquear. A composição do Portal fica na ERP-13.
+
+| Perfil | Contrato condicional | Evidência ainda necessária |
+|---|---|---|
+| Domínio Pro | TXT parametrizado | Modelo de lote da versão usada, sem presumir leiaute 19 |
+| Alterdata Prosoft | TXT modo 1 ou 2, CTBLCTOS seguido de quatro dígitos e extensão TXT | Modelo impresso no aplicativo para o modo escolhido |
+| Questor | CSV ou TXT e hash do NLI revisado, sem executar NLI | Modelo e NLI da instalação |
+| Fortes | CSV agrupado, débitos e créditos múltiplos | Parametrização de colunas e amostra de retorno |
+
+Referências em [inventário ERP-01](NFCORE_ERP01_CURRENT_INVENTORY_AND_THREAT_MODEL.md). Os testes usam arquivos sintéticos. Não há modelos comerciais instalados. Cabeçalhos de lote, registros adicionais e transformações proprietárias fora deste contrato exigem extensão testada em PR específica antes de declarar compatibilidade. Importação externa NÃO COMPROVADA.
+
+## Verificação e próxima etapa
+
+Executar python -m pytest tests/test_erp16_export.py tests/test_t20_accounting_dossier.py com PostgreSQL de teste. Conferir os quatro perfis, escopo, valores exatos, falhas de modelo, troca de evidência, aprovação e reconciliação. O teste anual isola as dependências T12/T13. O teste de dossiê usa a persistência real da suíte. Rodar Ruff, Mypy, governança e CI integral. Reversão operacional por retirada do perfil autorizado, mantendo recibos. Sem migrations, transmissão, contabilização automática ou deploy. ERP-13 depende da integração autorizada e certificação interna desta etapa.

@@ -1,6 +1,8 @@
 # ERP-12C — SAP Business One
 
-14/12/2026 · feat/nfcore-erp12c-business-one · base 7bee172e5901679bb08d46e2250cab92d7471f03 · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 14/12/2026 — ERP-12C DONE_CERTIFIED_INTERNAL • ERP-16 IN_PROGRESS.** SAP Business One #688 03725c9be00afb0ca4db7be29506ee06130f3295 → a90af88b005195734cbcfd6d27dfd0e1148cc3c9. CI #4038, governança #3441, T2 #1914, [pós #4040](https://github.com/faabio3131/nf-core-v001/actions/runs/49355288246) e governança #3443 PASS (9.145 testes). S/4HANA #689 4a687afe29738bfc69bab8c655bdb2d309e9b76d → 72ebecfa90e287e721b0277730ef5d7cbb16c6b4. CI #4039, governança #3442, T2 #1916, [revalidação #4042](https://github.com/faabio3131/nf-core-v001/actions/runs/49355492796) e [pós #4043](https://github.com/faabio3131/nf-core-v001/actions/runs/49363578412) com árvore fbf718dd6899fad159a100a9549531a1a86c6dfb e governança #3444 PASS (9.197 testes). Em ambos, um skip preexistente em test_p02_t02_fiscal_surfaces.py:397. Sandbox SAP de parceiros e pedidos com retorno simulado. Homologação externa pendente. Master 36/51 (70,59%), ERP 14/18. Seguir feat/nfcore-erp16-accounting-export antes da ERP-13, conforme v4.1 e decisão do proprietário. Sem deploy.
+
+Histórico pré-merge de 14/12/2026 · feat/nfcore-erp12c-business-one · base 7bee172e5901679bb08d46e2250cab92d7471f03 · IMPLEMENTED_NOT_CERTIFIED
 
 10.0 FP2405 PL, HANA ou SQLServer. Service Layer /b1s/v2, CompanyDB e filial atestadas. BusinessPartners por CardCode, cliente com CPF/CNPJ válido. Retorno restrito ao CardForeignName.
 
