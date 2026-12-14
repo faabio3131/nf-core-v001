@@ -8,7 +8,7 @@
   "engine": "canonical_facts_sandbox",
   "source_contract": {
     "reference": "contaazul-v1-reviewed-subset",
-    "sha256": "09adf4b19cd8cab468031c3e77c28430b243e577fc016505a8b5da7206f2a3f0"
+    "sha256": "31a00e1ccf59f1de0b74850c3a7f789c2f6903e83708a0cd436a82c6cddce804"
   },
   "configuration_profile": "contaazul.v1-internal-sandbox",
   "operations": [
@@ -20,6 +20,36 @@
       "schema_ref": "nfcore.erp-facts/v1#ingress",
       "record_kinds": [
         "product"
+      ]
+    },
+    {
+      "operation_id": "read-partner",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "partner"
+      ]
+    },
+    {
+      "operation_id": "read-sale",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "sale"
+      ]
+    },
+    {
+      "operation_id": "read-payment",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "payment"
       ]
     }
   ]

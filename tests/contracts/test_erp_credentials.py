@@ -1517,7 +1517,7 @@ def test_contaazul_governed_inventory(ca_storage, mode):
     body = canonical_erp_json({"nome": "Depois"})
     approval = (before, hashlib.sha256(body).hexdigest())
     authority, selected, args = _persist_inventory_installation(world, ca={
-        "product_id": pid, "issuer": "synthetic-issuer", "audience": "synthetic-audience",
+        "resource_id": pid, "issuer": "synthetic-issuer", "audience": "synthetic-audience",
         "rename": None if mode == "denied" else approval,
     })
     capture = Capture(selected, pid, world.now, world.now, world.now.strftime("%Y-%m"), "ca-1")
@@ -1596,7 +1596,7 @@ def test_ca_oauth_single_use_and_refresh(ca_storage, mode):
     pid = str(uuid4())
     world = _World(db, ErpCredentialMethod.OAUTH2, ca_product=pid, tenant_id=f"ca-{uuid4().hex}")
     authority, selected, args = _persist_inventory_installation(world, ca={
-        "product_id": pid, "issuer": "synthetic-issuer", "audience": "synthetic-audience",
+        "resource_id": pid, "issuer": "synthetic-issuer", "audience": "synthetic-audience",
     })
     stored = []
     attempts = []

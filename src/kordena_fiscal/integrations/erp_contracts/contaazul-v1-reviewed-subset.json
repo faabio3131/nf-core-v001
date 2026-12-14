@@ -7,7 +7,13 @@
     "https://developers.contaazul.com/open-api-docs/open-api-inventory/v1/retornarprodutoporid",
     "https://developers.contaazul.com/open-api-docs/open-api-inventory/v1/atualizarprodutoparcialmente",
     "https://developers.contaazul.com/open-api-docs/open-api-inventory/v1/retornarlistagemdeprodutos",
-    "https://developers.contaazul.com/requestingcode"
+    "https://developers.contaazul.com/requestingcode",
+    "https://developers.contaazul.com/open-api-docs/open-api-person/v1/retornapessoaporid.md",
+    "https://developers.contaazul.com/docs/sales-apis-openapi/v1/getvendabyid.md",
+    "https://developers.contaazul.com/docs/sales-apis-openapi/v1/getvendaitens.md",
+    "https://developers.contaazul.com/docs/financial-apis-openapi/v1/getinstallmentbyid.md",
+    "https://developers.contaazul.com/changecode",
+    "https://developers.contaazul.com/renewingaccesstoken"
   ],
   "scopes": [
     "openid",
@@ -16,6 +22,13 @@
   ],
   "read": "GET /v1/produtos/{id}",
   "write": "PATCH /v1/produtos/{id} nome only, 204 then GET",
-  "list": "GET /v1/produtos items totalItems",
-  "ncm": "fiscal.ncm.codigo only, never PATCH integer ID"
+  "list": "GET /v1/produtos items totalItems (not activated)",
+  "ncm": "fiscal.ncm.codigo only, never PATCH integer ID",
+  "api": "Conta Azul Pro API v2, resource paths /v1",
+  "additional_reads": [
+    "/v1/pessoas/{id}",
+    "/v1/venda/{id}",
+    "/v1/venda/{id_venda}/itens",
+    "/v1/financeiro/eventos-financeiros/parcelas/{id}"
+  ]
 }
