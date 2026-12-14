@@ -1099,3 +1099,12 @@ html[data-theme="light"] .rtc-status { color: #153453; }
   .economy-tabs button { flex-basis: 100%; }
   .economy-actions button { width: 100%; }
 }
+
+.erp-center { margin-block: 1rem; min-width: 0; }
+.erp-filters { display: flex; flex-wrap: wrap; gap: .6rem; }
+.erp-filters button[aria-pressed="true"] { background: #1645ac; color: white; border-color: #399fed; }
+.erp-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: .8rem; margin-block: 1rem; }
+.erp-cards section { padding: 1rem; border-radius: .85rem; border: 1px solid #325688; background: #0b203d; overflow-wrap: anywhere; }
+.erp-cards section h4 { margin: 0; color: #eff8ff; }
+.erp-cards section p { margin: .6rem 0; color: #cee4ff; }
+.erp-cards section small { color: #72e4fa; }

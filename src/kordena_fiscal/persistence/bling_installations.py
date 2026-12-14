@@ -29,7 +29,8 @@ Database = PostgresFiscalDatabase | SqliteFiscalDatabase
 
 _FIELDS = (
     "installation_id, company_id, external_tenant_id, external_unit_id, "
-    "tenant_id, unit_id, environment, state, revision, created_at, updated_at"
+    "tenant_id, unit_id, environment, state, revision, created_at, updated_at, "
+    "authorized_status_id, rejected_status_id"
 )
 
 
@@ -57,6 +58,10 @@ class BlingInstallationRepository:
             credential_status="configured" if row[7] == "connected" else "unavailable",
             updated_at=datetime.fromisoformat(str(row[10])),
             revision=int(str(row[8])),
+            status_mapping=(
+                BlingInstallationRepository._mapping(row[11], row[12])
+                if row[7] == "connected" else None
+            ),
         )
 
     @staticmethod
@@ -254,10 +259,14 @@ class BlingInstallationRepository:
                 "AND state = 'connected'",
                 (installation_id, scope.tenant_id, scope.unit_id, scope.environment.value),
             ).fetchone()
-        if row is None or row[0] is None or row[1] is None:
+        return None if row is None else self._mapping(row[0], row[1])
+
+    @staticmethod
+    def _mapping(first: object, second: object) -> tuple[int, int] | None:
+        if first is None or second is None:
             return None
         try:
-            authorized, rejected = int(str(row[0])), int(str(row[1]))
+            authorized, rejected = int(str(first)), int(str(second))
         except ValueError:
             raise PersistenceStateError("invalid Bling status mapping") from None
         if authorized <= 0 or rejected <= 0 or authorized == rejected:

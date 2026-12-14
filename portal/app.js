@@ -1967,6 +1967,7 @@ async function api(path, options = {}) {
     const messages = {
       BLING_PREPARATION_NOT_CONFIGURED: "A política fiscal da integração ainda não foi configurada.",
       BLING_PREPARATION_BLOCKED: "Preparação bloqueada. Confira destinatário, perfis fiscais, regras, pagamentos e certificado; nenhum envio foi iniciado por esta tentativa.",
+      ERP_CATALOG_UNAVAILABLE: "Não foi possível validar o catálogo de integrações.",
       BLING_NOT_CONFIGURED: "Integração Bling ainda não configurada para revisão.",
       BLING_REVIEW_CONFLICT: "O pedido mudou ou o documento não está preparado neste escopo. Consulte novamente antes de aprovar.",
       BLING_ORDER_NOT_FOUND: "Pedido ainda não recebido nesta instalação Bling.",
@@ -4168,7 +4169,7 @@ async function renderSurface(viewId) {
         + (viewId === "webhooks" ? " Webhooks exigem aprovação vigente da plataforma." : "");
       appendCustomerConfiguration(article, viewId, rows);
       if (viewId === "certificates") appendA1UploadForm(article);
-      if (viewId === "integrations") appendBlingReview(article);
+      if (viewId === "integrations") appendErpCenter(article);
       article.append(notice);
     }
     if (viewId === "onboarding" || viewId === "units") appendOnboardingControls(article);
@@ -4233,6 +4234,61 @@ async function renderSurface(viewId) {
   }
 }
 
+/** @param {HTMLElement} article */
+function appendErpCenter(article) {
+  const area = document.createElement("section");
+  area.className = "erp-center";
+  const title = document.createElement("h3"); title.textContent = "Central de integrações";
+  const guide = document.createElement("p");
+  guide.textContent = "Vincule a unidade fiscal, conecte a empresa e revise os status antes de sincronizar. A autorização acontece no provedor. Não cole senhas ou chaves no Portal.";
+  const status = document.createElement("p"); status.setAttribute("role", "status");
+  const filters = document.createElement("div"); filters.className = "erp-filters";
+  const cards = document.createElement("div"); cards.className = "erp-cards";
+  area.append(title, guide, status, filters, cards); article.append(area);
+  const unit = selectedFiscalUnit || authorizedFiscalUnits()[0]?.unit_id;
+  if (!unit || selectedFiscalEnvironment !== "homologation") {
+    status.textContent = "Selecione uma unidade em homologação para acessar os conectores.";
+    if (!unit && selectedFiscalEnvironment === "homologation") appendBlingReview(article);
+    return;
+  }
+  status.textContent = "Conferindo contratos de integração…";
+  void (async () => {
+    try {
+      const result = await api("/v1/portal/integrations/catalog?" + new URLSearchParams({unit_id: unit}));
+      if (!Array.isArray(result.rows) || !result.rows.length) throw new Error();
+      /** @type {Array<{name:string,version:string,kind:string,capabilities:string[]}>} */
+      const rows = result.rows;
+      /** @param {string} kind */
+      function show(kind) {
+        cards.replaceChildren();
+        for (const control of filters.querySelectorAll("button")) {
+          control.setAttribute("aria-pressed", String(control.dataset.kind === kind));
+        }
+        for (const row of rows.filter(item => item.kind === kind)) {
+          const card = document.createElement("section");
+          const heading = document.createElement("h4");
+          heading.textContent = row.name + " · " + row.version;
+          const detail = document.createElement("p"); detail.textContent = row.capabilities.join(" · ");
+          const state = document.createElement("small");
+          state.textContent = kind === "file" ? "Exige modelo aprovado e revisão contábil" : "Simulação interna · sem acesso externo";
+          card.append(heading, detail, state); cards.append(card);
+        }
+        status.textContent = "Contratos disponíveis para consulta. A lista não indica conexão ativa.";
+      }
+      for (const [key, label] of [["sandbox","Conectores em teste"],["file","Arquivos contábeis"]]) {
+        const control = document.createElement("button"); control.type = "button";
+        control.dataset.kind = key; control.textContent = label;
+        control.addEventListener("click", () => show(key)); filters.append(control);
+      }
+      show("sandbox");
+    } catch {
+      filters.replaceChildren(); cards.replaceChildren();
+      status.textContent = "Não foi possível validar o catálogo. Nenhuma conexão foi presumida.";
+    }
+  })();
+  appendBlingReview(article);
+}
+
 /**
  * Operational Bling dashboard using the authenticated portal authority.
  * @param {HTMLElement} article
@@ -4279,6 +4335,7 @@ function appendBlingOperationsPanel(article, onReview) {
   const rejectedStatus = document.createElement("input");
   rejectedStatus.type = "number"; rejectedStatus.min = "1"; rejectedStatus.step = "1";
   rejectedLabel.append(rejectedStatus);
+  const policy = document.createElement("p"); policy.setAttribute("role","status");
   const mappingSave = document.createElement("button");
   mappingSave.type = "button"; mappingSave.textContent = "Salvar mapeamento de status";
   const setupMessage = document.createElement("p"); setupMessage.setAttribute("role", "status");
@@ -4289,7 +4346,7 @@ function appendBlingOperationsPanel(article, onReview) {
     window.history.replaceState({}, "", `${location.pathname}${location.search}${location.hash}`);
   }
   setup.append(setupTitle, bindingLabel, createBinding, companyLabel, addInstallation, oauthConnect,
-    webhookLabel, mappingLabel, rejectedLabel, mappingSave, setupMessage);
+    webhookLabel, mappingLabel, rejectedLabel, policy, mappingSave, setupMessage);
   const controls = document.createElement("div"); controls.className = "bling-operations-controls";
   const installationLabel = document.createElement("label");
   installationLabel.textContent = "Instalação Bling vinculada à unidade";
@@ -4311,13 +4368,15 @@ function appendBlingOperationsPanel(article, onReview) {
   let next = null;
   /** @type {string | null} */
   let providerCursor = null;
+  let selectionEpoch = 0;
   let generation = 0;
   let connected = false;
   const canMutate = bootstrapState?.permissions?.includes("document.issue") === true;
 
   // Invalidate outstanding queue reads and remove stale or empty operational panels.
   function clearOperationalProjection() {
-    generation++; active = ""; connected = false; cursor = null; next = null; providerCursor = null;
+    authorizedStatus.value = ""; rejectedStatus.value = ""; policy.textContent = "";
+    selectionEpoch++; generation++; active = ""; connected = false; cursor = null; next = null; providerCursor = null;
     installation.replaceChildren(); webhookUrl.value = ""; metrics.textContent = "";
     list.replaceChildren(); jobs.replaceChildren(); provider.replaceChildren();
     controls.hidden = true; oauthConnect.disabled = true; mappingSave.disabled = true;
@@ -4349,7 +4408,7 @@ function appendBlingOperationsPanel(article, onReview) {
     return element;
   };
 
-  async function loadQueue(current = cursor) {
+  async function loadQueue(current = cursor, jobOffset = 0) {
     if (!active) return;
     const currentGeneration = ++generation;
     const prefix = `/v1/portal/integrations/bling/installations/${encodeURIComponent(active)}`;
@@ -4359,7 +4418,7 @@ function appendBlingOperationsPanel(article, onReview) {
       const [page, health, jobPage] = await Promise.all([
         api(`${prefix}/orders?limit=25${current ? `&cursor=${encodeURIComponent(current)}` : ""}`),
         api(`${prefix}/metrics`),
-        api(`${prefix}/jobs?limit=25`),
+        api(`${prefix}/jobs?limit=25&offset=${jobOffset}`),
       ]);
       if (generation !== currentGeneration) return;
       cursor = current; next = page.next_cursor || null;
@@ -4405,7 +4464,13 @@ function appendBlingOperationsPanel(article, onReview) {
       for (const job of jobRows) {
         const line = document.createElement("p");
         line.textContent = `${job.operation} · ${job.status} · tentativas ${job.attempt_count}`;
+        const available = Date.parse(job.available_at);
+        if (Number.isFinite(available)) line.append(" · Disponível em " + new Date(available).toLocaleString("pt-BR"));
         jobs.append(line);
+      }
+      if (jobOffset) jobs.append(button("Início do histórico", () => loadQueue(current, 0)));
+      if (Number.isSafeInteger(jobPage.next_offset) && jobPage.next_offset > jobOffset && jobPage.next_offset <= 10000) {
+        jobs.append(button("Mais registros do histórico", () => loadQueue(current, jobPage.next_offset)));
       }
       if (health.has_dead_letter) {
         const alert = document.createElement("p"); alert.className = "form-error";
@@ -4421,9 +4486,11 @@ function appendBlingOperationsPanel(article, onReview) {
   async function discoverProvider(currentCursor = providerCursor) {
     if (!active || !connected) return;
     const prefix = `/v1/portal/integrations/bling/installations/${encodeURIComponent(active)}`;
+    const epoch = selectionEpoch;
     notice(provider, "Consultando página no Bling...");
     try {
       const page = await api(`${prefix}/provider-orders?limit=5${currentCursor ? `&cursor=${encodeURIComponent(currentCursor)}` : ""}`);
+      if (epoch !== selectionEpoch) return;
       providerCursor = currentCursor;
       provider.replaceChildren();
       const h = document.createElement("h4"); h.textContent = "Pedidos ausentes — recuperação controlada"; provider.append(h);
@@ -4436,8 +4503,9 @@ function appendBlingOperationsPanel(article, onReview) {
           element.disabled = true;
           try {
             await callMutation(`${prefix}/orders/${row.order_id}/recover`, {request_id: requestId()});
+            if (epoch !== selectionEpoch) return;
             await loadQueue(null);
-            onReview(active, row.order_id);
+            if (epoch === selectionEpoch) onReview(active, row.order_id);
           } catch (error) {
             detail.textContent = error instanceof Error ? error.message : "Recuperação bloqueada";
             element.disabled = false;
@@ -4447,21 +4515,28 @@ function appendBlingOperationsPanel(article, onReview) {
       }
       provider.append(button("Próxima página no Bling", () => discoverProvider(page.next_cursor), !page.next_cursor));
     } catch (error) {
+      if (epoch !== selectionEpoch) return;
       notice(provider, error instanceof Error ? error.message : "Consulta ao Bling indisponível");
     }
   }
 
   /** @param {string} [preferred] */
   async function loadInstallations(preferred = "") {
+    const epoch = selectionEpoch;
     const data = await api(`/v1/portal/integrations/bling/installations/available?unit_id=${encodeURIComponent(unitId)}`);
-    /** @type {Array<{installation_id: string, state: string, revision: number, company_id: string}>} */
+    /** @type {Array<{installation_id: string, state: string, revision: number, company_id: string, mapping?: {authorized:number,rejected:number}}> } */
     const records = Array.isArray(data.rows) ? data.rows : [];
+    if (selectionEpoch !== epoch) return;
     installation.replaceChildren();
     for (const item of records) {
       const option = document.createElement("option");
       option.value = item.installation_id;
       option.dataset.state = item.state;
       option.dataset.revision = String(item.revision);
+      if (item.mapping && Number.isSafeInteger(item.mapping.authorized) && Number.isSafeInteger(item.mapping.rejected)) {
+        option.dataset.authorized = String(item.mapping.authorized);
+        option.dataset.rejected = String(item.mapping.rejected);
+      }
       option.textContent = `Empresa ${item.company_id} · ${item.state}`;
       installation.append(option);
     }
@@ -4520,6 +4595,7 @@ function appendBlingOperationsPanel(article, onReview) {
   })(); });
   oauthConnect.addEventListener("click", () => { void (async () => {
     if (!active) return;
+    const epoch = selectionEpoch;
     oauthConnect.disabled = true;
     setupMessage.textContent = "Preparando autorização segura no Bling...";
     try {
@@ -4532,7 +4608,7 @@ function appendBlingOperationsPanel(article, onReview) {
         throw new Error("Destino OAuth não autorizado");
       }
       setupMessage.textContent = "Após autorizar no Bling, retorne às Integrações e atualize a lista.";
-      window.location.assign(target.href);
+      if (selectionEpoch === epoch && article.isConnected) window.location.assign(target.href);
     } catch (error) {
       setupMessage.textContent = error instanceof Error ? error.message : "Autorização indisponível";
       oauthConnect.disabled = false;
@@ -4549,13 +4625,17 @@ function appendBlingOperationsPanel(article, onReview) {
       setupMessage.textContent = "Informe dois IDs de status válidos e diferentes.";
       return;
     }
+    const epoch = selectionEpoch;
+    const target = active;
     mappingSave.disabled = true;
     try {
       await callMutation(
         `/v1/portal/integrations/bling/installations/${encodeURIComponent(active)}/status-mapping`,
         {authorized_status_id: authorized, rejected_status_id: rejected, expected_revision: revision},
       );
-      await loadInstallations(active);
+      if (epoch !== selectionEpoch) return;
+      await loadInstallations(target);
+      if (active !== target) return;
       setupMessage.textContent = "Mapeamento salvo na instalação autorizada.";
     } catch (error) {
       setupMessage.textContent = error instanceof Error ? error.message : "Mapeamento bloqueado";
@@ -4565,12 +4645,22 @@ function appendBlingOperationsPanel(article, onReview) {
   })(); });
 
   installation.addEventListener("change", () => {
-    active = installation.value;
+    selectionEpoch++; active = installation.value;
+    onReview(active, 0);
     webhookUrl.value = active
       ? `${window.location.origin}/webhooks/bling/installations/${encodeURIComponent(active)}`
       : "";
     const selected = installation.selectedOptions[0];
     connected = selected?.dataset.state === "connected";
+    authorizedStatus.value = selected?.dataset.authorized || "";
+    rejectedStatus.value = selected?.dataset.rejected || "";
+    setupMessage.textContent = "";
+    metrics.textContent = ""; jobs.replaceChildren(); list.replaceChildren();
+    policy.textContent = !connected ? "Conecte a empresa antes de revisar os status."
+      : authorizedStatus.value && rejectedStatus.value
+        ? `Revisão ${selected.dataset.revision} · Autorizada ${authorizedStatus.value} · Rejeitada ${rejectedStatus.value}`
+        : "Sem mapeamento confirmado. O retorno de status depende da configuração.";
+    providerAction.disabled = !connected || !canMutate;
     oauthConnect.disabled = !active; mappingSave.disabled = !connected;
     cursor = null; next = null; providerCursor = null;
     provider.replaceChildren();
@@ -4636,12 +4726,13 @@ function appendBlingReview(article) {
   const lookup = document.createElement("button"); lookup.type = "submit"; lookup.textContent = "Consultar pedido";
   const output = document.createElement("div"); output.setAttribute("aria-live", "polite");
   form.append(heading, label, lookup, output); article.append(form);
+  let generation = 0;
   appendBlingOperationsPanel(article, (installationId, orderId) => {
     selectedInstallationId = installationId;
+    if (!orderId) { generation++; output.replaceChildren(); order.value = ""; lookup.disabled = false; return; }
     order.value = String(orderId);
     form.requestSubmit();
   });
-  let generation = 0;
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); const current = ++generation;
     const path = selectedInstallationId
