@@ -1,6 +1,8 @@
 # ERP-12B — TOTVS WinThor
 
-14/12/2026 · feat/nfcore-erp12b-winthor · base ce8dd011ca0fa39465a9cfd674c454d5fe5035ac · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 14/12/2026 — ERP-12B DONE_CERTIFIED_INTERNAL • ERP-12C IN_PROGRESS.** Protheus #686 e4186f0ee507f198c2bb4f433361981af99e7b75 → e001566215ca075dc66be5cae6008d9a148ad30a. CI #4033, governança #3437, T2 #1910, [pós #4035](https://github.com/faabio3131/nf-core-v001/actions/runs/49332597601) e governança #3439 PASS (9.035 testes). WinThor #687 a7d74d41ceb324f4deee8c2c513a481c9b46cfee → 7bee172e5901679bb08d46e2250cab92d7471f03. CI #4034, governança #3438, T2 #1909, revalidação #4036 sobre e0015662 e [pós #4037](https://github.com/faabio3131/nf-core-v001/actions/runs/49338273371) com árvore idêntica b01cb71100609ac0cb8494634f23bb3d1c362354 e governança #3440 PASS (9.095 testes). Um skip preexistente por execução. Recorte TOTVS de clientes e retorno de alias simulado. Sem pedidos reais ou deploy. Master 35/51 (68,63%), ERP 13/18. Validar separadamente feat/nfcore-erp12c-business-one e feat/nfcore-erp12c-s4hana antes de fechar SAP.
+
+Histórico pré-merge de 14/12/2026 · feat/nfcore-erp12b-winthor · base ce8dd011ca0fa39465a9cfd674c454d5fe5035ac · IMPLEMENTED_NOT_CERTIFIED
 
 ## Escopo conhecido
 

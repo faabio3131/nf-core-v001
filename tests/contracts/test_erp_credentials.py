@@ -262,7 +262,7 @@ def _client_certificate(now, *, client_auth=True, expired=False):
 class _World:
     def __init__(self, database, method=ErpCredentialMethod.API_KEY, *,
                  tenant_id="erp04-tenant", ca_product=None, od_profile=None, od_kind="product",
-                 totvs=None):
+                 totvs=None, sap=None):
         self.db = database
         self.now = datetime.now(UTC)
         # A shared PostgreSQL database retains each test's canonical binding.
@@ -381,7 +381,8 @@ class _World:
             uow.control_plane.add_unit(
                 FiscalUnitRegistration(self.scope.tenant_id, self.scope.unit_id, "Synthetic unit"),
             )
-            if method is ErpCredentialMethod.OMIE_APP_PAIR or ca_product or od_profile or totvs:
+            if (method is ErpCredentialMethod.OMIE_APP_PAIR or ca_product
+                    or od_profile or totvs or sap):
                 uow.bindings.add(account_binding)
             uow.control_plane.add_secret_reference(self.reference)
             uow.secret_bindings.put(self.secret, expected_revision=0)
@@ -977,7 +978,7 @@ def test_omie_body_preparation_does_not_accept_other_credential_methods(db):
 
 
 def _persist_inventory_installation(
-    world, operations=frozenset({"read-product"}), *, ca=None, odoo=None, totvs=None
+    world, operations=frozenset({"read-product"}), *, ca=None, odoo=None, totvs=None, sap=None
 ):
     account = HumanAccount(
         account_id="omie-admin", email="omie-admin@example.test",
@@ -997,6 +998,8 @@ def _persist_inventory_installation(
         factory = od.Installation
     if totvs:
         factory = totvs[0]
+    if sap:
+        factory = sap[0]
     authority = factory(
         world.db, world.host, identity, HumanMfaService(
             store=store, encryption_key=bytes(range(32)),
@@ -1018,11 +1021,16 @@ def _persist_inventory_installation(
     if totvs:
         args.pop("operations")
         args.update(totvs[1])
+    if sap:
+        args = {k: args[k] for k in (
+            "binding", "active", "expected_revision", "session_token", "csrf_token"
+        )}
+        args.update(sap[1])
     selected = authority.configure(**args)
     registry = sandbox_registry() if ca else omie_sandbox_registry()
     if odoo:
         registry = od.sandbox_registry()
-    if totvs:
+    if totvs or sap:
         registry = factory.registry()
     world.runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
     world.authority = authority
