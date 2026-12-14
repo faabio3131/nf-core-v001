@@ -37,6 +37,7 @@ from kordena_fiscal.integrations.omie_fiscal_return import (
     OMIE_MIRROR_OPERATION,
     OmieFiscalReturnPlanner,
     observe_omie_import,
+    obtain_omie_xml_parameters,
 )
 from kordena_fiscal.integrations.omie_v1 import (
     OMIE_SANDBOX_SHA256,
@@ -243,3 +244,50 @@ def test_pinned_https_factory_uses_numeric_address_and_verified_hostname(monkeyp
     assert connection._context.check_hostname
     assert connection._context.verify_mode == ssl.CERT_REQUIRED
     connection.close()
+
+
+@pytest.mark.parametrize("scenario", ["same", "changed", "absent", "revoked", "wrong-key"])
+def test_read_only_return_reconciliation_uses_exact_xml_and_current_grant(db, scenario):
+    planner, authority, binding, doc, archive = _world(db)
+    scope, installation = binding.scope, binding.installation_id
+
+    class Reader:
+        def __init__(self):
+            self.read_count = 0
+
+        def list_import(self, supplied_scope, supplied_installation, plan):
+            assert (supplied_scope, supplied_installation) == (scope, installation)
+            if scenario == "absent":
+                return canonical_erp_json({
+                    "nPagina": 1, "nRegistros": 0, "nTotPaginas": 0,
+                    "nTotRegistros": 0, "listagemNfe": [],
+                })
+            return _listing(plan)
+
+        def obtain_xml(self, supplied_scope, supplied_installation, plan, invoice_id):
+            assert (supplied_scope, supplied_installation) == (scope, installation)
+            assert invoice_id == 8
+            observation = observe_omie_import(plan, _listing(plan))
+            assert observation is not None
+            assert json.loads(obtain_omie_xml_parameters(observation)) == {"nIdNfe": 8}
+            self.read_count += 1
+            xml = archive.content.decode()
+            if scenario == "changed":
+                xml += "\n"
+            if scenario == "revoked":
+                authority.grant = None
+            return canonical_erp_json({
+                "cCodStatus": "0", "nChaveNfe": "1" * 44 if scenario == "wrong-key" else KEY,
+                "dDataEmisNfe": plan.emission_date, "cXmlNfe": xml,
+            })
+
+    reader = Reader()
+    if scenario == "same":
+        result = planner.reconcile(scope, installation, doc, reader)
+        assert result is not None and result.archive_sha256 == archive.content_sha256
+    elif scenario == "absent":
+        assert planner.reconcile(scope, installation, doc, reader) is None
+    else:
+        with pytest.raises((OmieReviewRequired, ErpMirrorError)):
+            planner.reconcile(scope, installation, doc, reader)
+    assert reader.read_count == (0 if scenario == "absent" else 1)

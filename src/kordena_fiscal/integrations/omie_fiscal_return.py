@@ -10,6 +10,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 
 from lxml import etree
 
@@ -22,6 +23,7 @@ from kordena_fiscal.integrations.omie_v1 import OMIE_KEY, OMIE_SANDBOX_SHA256, O
 from kordena_fiscal.xml.access_key import NfeAccessKey
 
 OMIE_NFE_URL = "https://app.omie.com.br/api/v1/produtos/nfe/"
+OMIE_DFE_URL = "https://app.omie.com.br/api/v1/produtos/dfedocs/"
 OMIE_MIRROR_OPERATION = "mirror-nfe-sandbox"
 _NS = "{http://www.portalfiscal.inf.br/nfe}"
 _DS = "{http://www.w3.org/2000/09/xmldsig#}"
@@ -52,6 +54,32 @@ class OmieImportObservation:
 
     import_id: int
     invoice_id: int
+
+
+class OmieReturnReadAuthority(Protocol):
+    """Trusted read-only composition, bound to scope, installation and plan.
+
+    Production credentials, transport, and provider access are separate gates.
+    No method for writing/importing is exposed.
+    """
+
+    def list_import(
+        self, scope: ExecutionScope, installation_id: str, plan: OmieFiscalReturnPlan,
+    ) -> bytes: ...
+
+    def obtain_xml(
+        self, scope: ExecutionScope, installation_id: str, plan: OmieFiscalReturnPlan,
+        invoice_id: int,
+    ) -> bytes: ...
+
+
+@dataclass(frozen=True, slots=True)
+class OmieXmlEquivalence:
+    """Exact retrieved XML bytes matched; not atomic import or live approval."""
+
+    import_id: int
+    invoice_id: int
+    archive_sha256: str
 
 
 class OmieFiscalReturnPlanner:
@@ -146,6 +174,26 @@ class OmieFiscalReturnPlanner:
         )
 
 
+    def reconcile(
+        self, scope: ExecutionScope, installation_id: str, document_id: str,
+        reader: OmieReturnReadAuthority,
+    ) -> OmieXmlEquivalence | None:
+        """Read listing and retrieve XML; never retry or dispatch ImportarNFe."""
+        plan = self.prepare(scope, installation_id, document_id)
+        observation = observe_omie_import(
+            plan, reader.list_import(scope, installation_id, plan),
+        )
+        if self.prepare(scope, installation_id, document_id) != plan:
+            raise OmieReviewRequired("Omie return approval changed during reconciliation")
+        if observation is None:
+            return None
+        response = reader.obtain_xml(scope, installation_id, plan, observation.invoice_id)
+        evidence = verify_omie_return_xml(plan, observation, response)
+        if self.prepare(scope, installation_id, document_id) != plan:
+            raise OmieReviewRequired("Omie return approval changed after XML retrieval")
+        return evidence
+
+
 def observe_omie_import(
     plan: OmieFiscalReturnPlan, raw: bytes,
 ) -> OmieImportObservation | None:
@@ -179,4 +227,36 @@ def observe_omie_import(
         raise OmieReviewRequired("Omie import requires reconciliation")
     return OmieImportObservation(
         product_id(row.get("nIdImportacao")), product_id(row.get("nIdNFe")),
+    )
+
+
+
+def obtain_omie_xml_parameters(observation: OmieImportObservation) -> bytes:
+    """Documented ObterNfe request; no caller-selected endpoint or portal link."""
+    return canonical_erp_json({"nIdNfe": product_id(observation.invoice_id)})
+
+
+def verify_omie_return_xml(
+    plan: OmieFiscalReturnPlan, observation: OmieImportObservation, raw: bytes,
+) -> OmieXmlEquivalence:
+    """Strict SHA-256 equivalence; formatting, entities or reserialization are not inferred."""
+    value = decode_omie_object(raw)
+    xml = value.get("cXmlNfe")
+    if (
+        value.get("cCodStatus") != "0" or value.get("nChaveNfe") != plan.access_key
+        or value.get("dDataEmisNfe") != plan.emission_date
+        or not isinstance(xml, str) or not xml
+    ):
+        raise OmieReviewRequired("Omie retrieved fiscal document identity differs")
+    try:
+        payload = xml.encode("utf-8")
+    except UnicodeError:
+        raise OmieReviewRequired("Omie retrieved XML encoding requires review") from None
+    if (
+        len(payload) > _XML_LIMIT
+        or hashlib.sha256(payload).hexdigest() != plan.archive_sha256
+    ):
+        raise OmieReviewRequired("Omie retrieved XML differs from canonical archive")
+    return OmieXmlEquivalence(
+        product_id(observation.import_id), product_id(observation.invoice_id), plan.archive_sha256,
     )

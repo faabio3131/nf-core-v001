@@ -190,15 +190,29 @@ class ErpCapturedPageTransport:
             raise self._error("ERP stable capture exceeds ingress limit")
         return stable
 
-    def fetch(self, request: ErpPageRequest) -> tuple[bytes, WebhookSignature]:
+    def _capture_key(self, request: ErpPageRequest) -> str:
         selected = self._resolved.selection
-        scope = selected.binding.scope
-        key = hashlib.sha256(canonical_erp_json([
+        return hashlib.sha256(canonical_erp_json([
             self._capture_producer, *selected.binding.identity_material,
             selected.manifest_sha256, selected.configuration_reference,
             selected.configuration_revision, self._resolved.operation.operation_id,
             request.stream, request.sequence, request.cursor, self._limit,
         ])).hexdigest()
+
+    def captured_packet(self, request: ErpPageRequest) -> bytes:
+        """Read only; never initiate collection or treat capture as consumed."""
+        scope = self._resolved.selection.binding.scope
+        with self._factory() as uow:
+            self._assert_current(uow)
+            existing = self._existing(uow, scope, self._capture_key(request))
+        if existing is None:
+            raise self._error("ERP immutable capture unavailable")
+        return existing
+
+    def fetch(self, request: ErpPageRequest) -> tuple[bytes, WebhookSignature]:
+        selected = self._resolved.selection
+        scope = selected.binding.scope
+        key = self._capture_key(request)
         with self._factory() as uow:
             self._assert_current(uow)
             existing = self._existing(uow, scope, key)

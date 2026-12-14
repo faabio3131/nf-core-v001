@@ -567,6 +567,51 @@ class ErpDurableIngress:
             sequence, next_cursor, checkpoint.replay, receipts, checkpoint.entry.entry_id,
         )
 
+    def assert_committed_packet(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        request: ErpPageRequest, raw: bytes, *, expected_resolution: ResolvedErpConnector,
+    ) -> str | None:
+        """Verify an immutable captured packet against its consumed ERP-06 checkpoint."""
+        resolved = self._resolve(scope, installation_id, operation_id)
+        if (
+            resolved != expected_resolution
+            or not _STREAM.fullmatch(request.stream)
+            or type(request.sequence) is not int or not 0 <= request.sequence <= 2_147_483_647
+            or not _cursor(request.cursor)
+            or not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_ENVELOPE_BYTES
+        ):
+            raise ErpIngressError("ERP committed packet request differs")
+        packet = _packet(raw, frozenset({
+            "scope", "source_identity", "operation_id", "stream", "sequence",
+            "cursor", "next_cursor", "records",
+        }))
+        if (
+            packet["scope"] != resolved.selection.binding.scope_claims()
+            or packet["source_identity"] != resolved.selection.binding.source_claims()
+            or packet["operation_id"] != operation_id or packet["stream"] != request.stream
+            or packet["sequence"] != request.sequence or packet["cursor"] != request.cursor
+            or not _cursor(packet["next_cursor"]) or not isinstance(packet["records"], list)
+            or len(packet["records"]) > MAX_PAGE_RECORDS
+        ):
+            raise ErpIngressError("ERP committed packet identity differs")
+        key = _page_key(_stream_key(resolved, request.stream), request.sequence)
+        with self._uow_factory() as uow:
+            entry = uow.inbox.get(build_inbox_entry_id(
+                scope=scope, producer=PAGE_PRODUCER, event_id=key,
+            ))
+            if (
+                entry is None or entry.scope.identity_partition_key != scope.identity_partition_key
+                or entry.scope.correlation_id != key or entry.event_type != "erp.page.v1"
+                or entry.payload != canonical_erp_json({
+                    "packet_sha256": hashlib.sha256(raw).hexdigest(),
+                    "next_cursor": packet["next_cursor"], "record_count": len(packet["records"]),
+                })
+            ):
+                raise ErpIngressError("ERP packet has no matching committed checkpoint")
+            self._assert_current(resolved, scope, installation_id, operation_id, uow=uow)
+        cursor = packet["next_cursor"]
+        return cursor if isinstance(cursor, str) else None
+
     def next_page_request(
         self, scope: ExecutionScope, installation_id: str, operation_id: str,
         stream: str, sequence: int,

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
@@ -18,7 +19,7 @@ from kordena_fiscal.connectors.omie_v1_api import (
 )
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.integrations.erp_captured_page import ErpCapturedPageTransport
-from kordena_fiscal.integrations.erp_contract import canonical_erp_json
+from kordena_fiscal.integrations.erp_contract import canonical_erp_json, validate_erp_ingress
 from kordena_fiscal.integrations.erp_ingress import (
     MAX_PAGE_RECORDS,
     ErpDurableIngress,
@@ -269,6 +270,20 @@ class OmieDetailPageTransport:
         return packet, self._security.sign(packet, now=now)
 
 
+@dataclass(frozen=True, slots=True)
+class OmieWindowReconciliation:
+    """Comparison of two complete committed scans, not proof of provider completeness."""
+
+    unchanged_count: int
+    appeared: tuple[str, ...]
+    absent: tuple[str, ...]
+    changed: tuple[str, ...]
+
+    @property
+    def matching(self) -> bool:
+        return not (self.appeared or self.absent or self.changed)
+
+
 class OmieSandboxPull:
     def __init__(
         self, runtime: ErpConnectorRuntime, ingress: ErpDurableIngress,
@@ -283,6 +298,7 @@ class OmieSandboxPull:
         ):
             raise OmieReviewRequired("Omie pull disabled or invalid")
         self._runtime = runtime
+        self._ingress = ingress
         self._factory = factory
         self._source = source
         self._security = security
@@ -317,6 +333,62 @@ class OmieSandboxPull:
             resolved, self._runtime, self._factory, transport,
             self._security, self._clock, limit=self._limit,
             decode_object=decode_omie_object, error_type=OmieReviewRequired,
+        )
+
+    def _committed_scan(
+        self, resolved: ResolvedErpConnector, stream: str, max_pages: int,
+    ) -> dict[str, tuple[str, str]]:
+        binding = resolved.selection.binding
+        scope, installation = binding.scope, binding.installation_id
+        operation = resolved.operation.operation_id
+        transport = self.transport(resolved)
+        if not isinstance(transport, ErpCapturedPageTransport):
+            raise OmieReviewRequired("Omie capture authority unavailable")
+        entries: dict[str, tuple[str, str]] = {}
+        for sequence in range(max_pages):
+            request = self._ingress.next_page_request(
+                scope, installation, operation, stream, sequence,
+            )
+            if request is None:
+                raise OmieReviewRequired("Omie scan terminal checkpoint inconsistent")
+            raw = transport.captured_packet(request)
+            cursor = self._ingress.assert_committed_packet(
+                scope, installation, operation, request, raw, expected_resolution=resolved,
+            )
+            for record in decode_omie_object(raw)["records"]:
+                validated = validate_erp_ingress(canonical_erp_json(record), binding)
+                source = validated.payload()["source"]
+                identifier = source["external_id"]
+                if identifier in entries:
+                    raise OmieReviewRequired("Omie committed scan contains duplicate identity")
+                entries[identifier] = (source["source_version"], validated.facts_sha256)
+            if cursor is None:
+                return entries
+        raise OmieReviewRequired("Omie committed scan exceeds reconciliation page bound")
+
+    def reconcile_change_window(
+        self, scope: ExecutionScope, installation_id: str, operation_id: str,
+        first_stream: str, second_stream: str, *, max_pages: int = 100,
+    ) -> OmieWindowReconciliation:
+        """Compare two terminal ERP-06 scans; never infer deletion or advance a watermark."""
+        first = _CHANGE_STREAM.fullmatch(first_stream)
+        second = _CHANGE_STREAM.fullmatch(second_stream)
+        if (
+            operation_id not in {"read-partner", "read-sale"}
+            or first is None or second is None or first.groups() != second.groups()
+            or first_stream == second_stream
+            or type(max_pages) is not int or not 1 <= max_pages <= 1000
+        ):
+            raise OmieReviewRequired("Omie reconciliation requires distinct scans of one window")
+        resolved = self._runtime.resolve_facts(scope, installation_id, operation_id)
+        before = self._committed_scan(resolved, first_stream, max_pages)
+        after = self._committed_scan(resolved, second_stream, max_pages)
+        self._source.authorize(resolved)
+        common = before.keys() & after.keys()
+        changed = tuple(sorted(key for key in common if before[key] != after[key]))
+        return OmieWindowReconciliation(
+            len(common) - len(changed), tuple(sorted(after.keys() - before.keys())),
+            tuple(sorted(before.keys() - after.keys())), changed,
         )
 
     def pull_next(

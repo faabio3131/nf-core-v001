@@ -1196,6 +1196,7 @@ def test_omie_complementary_grant_fixed_destination_and_body(db, operation):
     ("company", 8, "detail"), ("partner", 41, "detail"), ("sale", 91, "detail"),
     ("payment", 101, "detail"), ("partner", 41, "changes"), ("sale", 91, "changes"),
     ("partner", 41, "drift"), ("sale", 91, "drift"),
+    ("partner", 41, "reconcile"), ("sale", 91, "reconcile"),
 ])
 def test_omie_complementary_authenticated_durable_journey(db, backend, kind, identifier, scan):
     database = db
@@ -1291,7 +1292,7 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
             second_row = (
                 second_value["pedido_venda_produto"] if kind == "sale" else second_value
             )
-            if scan == "changes":
+            if scan in {"changes", "reconcile"}:
                 if kind == "sale":
                     second_row["cabecalho"]["codigo_pedido"] = identifier + 1
                 else:
@@ -1314,7 +1315,8 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
             json.dumps(item, separators=(",", ":")).encode() for item in payloads
         ]
         factory = Mock(return_value=connection)
-        budget = OmieSandboxReadBudget(clock=lambda: 100.0)
+        tick = [100.0]
+        budget = OmieSandboxReadBudget(clock=lambda: tick[0])
         ingress = ErpDurableIngress(
             world.runtime, database, Security(),
             limiter=FixedWindowRateLimiter(max_requests=100, window_seconds=60),
@@ -1379,6 +1381,50 @@ def test_omie_complementary_authenticated_durable_journey(db, backend, kind, ide
                 assert second is not None and second.next_cursor is None
                 assert second.records[0].outbox_entry_id != first.records[0].outbox_entry_id
                 assert connection.request.call_count == 4
+                if scan == "reconcile":
+                    rescan = stream + "-again"
+                    with pytest.raises(OmieReviewRequired):
+                        pull(Evidence()).reconcile_change_window(
+                            world.scope, world.binding.installation_id, operation, stream, rescan,
+                        )
+                    world.now += timedelta(seconds=61)
+                    tick[0] += 61
+                    response.read.side_effect = [
+                        json.dumps(item, separators=(",", ":")).encode() for item in payloads
+                    ]
+                    for seq in (0, 1):
+                        assert pull(Evidence()).pull_next(
+                            world.scope, world.binding.installation_id, rescan, seq,
+                            now=world.now, operation_id=operation,
+                        ) is not None
+                    compared = pull(Evidence()).reconcile_change_window(
+                        world.scope, world.binding.installation_id, operation, stream, rescan,
+                    )
+                    assert compared.matching and compared.unchanged_count == 2
+                    assert connection.request.call_count == 8
+                    third = stream + "-different"
+                    world.now += timedelta(seconds=61)
+                    tick[0] += 61
+                    if kind == "sale":
+                        second_row["cabecalho"]["codigo_pedido"] = identifier + 2
+                    else:
+                        second_row["codigo_cliente_omie"] = identifier + 2
+                    response.read.side_effect = [
+                        json.dumps(item, separators=(",", ":")).encode() for item in payloads
+                    ]
+                    for seq in (0, 1):
+                        assert pull(Evidence()).pull_next(
+                            world.scope, world.binding.installation_id, third, seq,
+                            now=world.now, operation_id=operation,
+                        ) is not None
+                    compared = pull(Evidence()).reconcile_change_window(
+                        world.scope, world.binding.installation_id, operation, stream, third,
+                    )
+                    assert not compared.matching and compared.unchanged_count == 1
+                    assert compared.absent == (str(identifier + 1),)
+                    assert compared.appeared == (str(identifier + 2),)
+                    assert not compared.changed
+                    assert connection.request.call_count == 12
         else:
             assert wire["param"] == [{field: identifier}]
             assert first.next_cursor is None
