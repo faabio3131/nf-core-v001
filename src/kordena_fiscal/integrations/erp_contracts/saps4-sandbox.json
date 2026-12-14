@@ -1,0 +1,26 @@
+{
+  "manifest_version": "nfcore.erp-connector/v1",
+  "revision": "1.0.0",
+  "configuration_schema": "nfcore.erp-installation-selection/v1",
+  "provider": "saps4",
+  "product": "SAP S4HANA",
+  "product_version": "2025.FPS01",
+  "engine": "canonical_facts_sandbox",
+  "source_contract": {
+    "reference": "saps4-reviewed-subset",
+    "sha256": "6cd4991d7ca4e6dba175f1a432510bf2495071bf199667ba5f547bd9951fc5fb"
+  },
+  "configuration_profile": "saps4.internal-sandbox",
+  "operations": [
+    {
+      "operation_id": "read-sale",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "sale"
+      ]
+    }
+  ]
+}
