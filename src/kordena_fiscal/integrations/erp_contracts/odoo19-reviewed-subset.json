@@ -1,0 +1,66 @@
+{
+  "version": "19.0",
+  "plan": "Custom",
+  "modules": [
+    "l10n_br",
+    "sale",
+    "product",
+    "account"
+  ],
+  "api": "JSON-2",
+  "models": {
+    "company": "res.company",
+    "partner": "res.partner",
+    "product": "product.product",
+    "sale": "sale.order"
+  },
+  "fields": {
+    "company": [
+      "name",
+      "vat",
+      "country_id"
+    ],
+    "partner": [
+      "company_id",
+      "name",
+      "vat",
+      "customer_rank",
+      "supplier_rank"
+    ],
+    "product": [
+      "company_id",
+      "name",
+      "default_code",
+      "uom_id",
+      "active"
+    ],
+    "sale": [
+      "company_id",
+      "partner_id",
+      "currency_id",
+      "date_order",
+      "state",
+      "order_line",
+      "amount_untaxed",
+      "amount_tax",
+      "amount_total"
+    ],
+    "sale.order.line": [
+      "id",
+      "order_id",
+      "company_id",
+      "product_id",
+      "product_uom_id",
+      "product_uom_qty",
+      "price_unit",
+      "discount",
+      "price_subtotal"
+    ]
+  },
+  "return_operation": "product.product/write default_code only",
+  "sources": [
+    "https://www.odoo.com/documentation/19.0/developer/reference/external_api.html",
+    "https://www.odoo.com/documentation/19.0/applications/finance/fiscal_localizations/brazil.html"
+  ],
+  "discovery": "/doc"
+}

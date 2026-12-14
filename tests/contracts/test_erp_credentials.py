@@ -36,6 +36,7 @@ from kordena_fiscal.domain import (
     HostNamespace,
     HostScope,
 )
+from kordena_fiscal.integrations import odoo19 as od
 from kordena_fiscal.integrations.contaazul_oauth import TOKEN_URL, SandboxOAuth
 from kordena_fiscal.integrations.contaazul_sync import (
     ORIGIN,
@@ -257,7 +258,7 @@ def _client_certificate(now, *, client_auth=True, expired=False):
 
 class _World:
     def __init__(self, database, method=ErpCredentialMethod.API_KEY, *,
-                 tenant_id="erp04-tenant", ca_product=None):
+                 tenant_id="erp04-tenant", ca_product=None, od_profile=None, od_kind="product"):
         self.db = database
         self.now = datetime.now(UTC)
         # A shared PostgreSQL database retains each test's canonical binding.
@@ -303,6 +304,18 @@ class _World:
             self.url = OMIE_PRODUCT_URL
             self.read_scope = "products.read"
             self.hostname = "app.omie.com.br"
+        if od_profile:
+            self.binding = replace(
+                self.binding, provider="odoo", product="Odoo Custom", product_version="19.0",
+                external_company_id="11222333000181", external_account_id=od_profile.database,
+                external_branch_id=str(od_profile.company),
+            )
+            registry = od.sandbox_registry()
+            digest = od.MANIFEST
+            profile = "odoo.19-internal-sandbox"
+            self.operation = "read-" + od_kind
+            self.url = od_profile.url(od_kind)
+            self.hostname = od_profile.host
         if ca_product:
             self.binding = replace(
                 self.binding, provider="contaazul", product="Conta Azul", product_version="v1",
@@ -350,7 +363,7 @@ class _World:
             uow.control_plane.add_unit(
                 FiscalUnitRegistration(self.scope.tenant_id, self.scope.unit_id, "Synthetic unit"),
             )
-            if method is ErpCredentialMethod.OMIE_APP_PAIR or ca_product:
+            if method is ErpCredentialMethod.OMIE_APP_PAIR or ca_product or od_profile:
                 uow.bindings.add(account_binding)
             uow.control_plane.add_secret_reference(self.reference)
             uow.secret_bindings.put(self.secret, expected_revision=0)
@@ -945,7 +958,9 @@ def test_omie_body_preparation_does_not_accept_other_credential_methods(db):
             pytest.fail("foreign credential escaped")
 
 
-def _persist_inventory_installation(world, operations=frozenset({"read-product"}), *, ca=None):
+def _persist_inventory_installation(
+    world, operations=frozenset({"read-product"}), *, ca=None, odoo=None
+):
     account = HumanAccount(
         account_id="omie-admin", email="omie-admin@example.test",
         password_hash="synthetic-unused-hash", tenant_id=world.scope.tenant_id,
@@ -960,6 +975,8 @@ def _persist_inventory_installation(world, operations=frozenset({"read-product"}
     store = InMemoryHumanMfaStore()
     store.record_step_up(actor.session_id, account.account_id, world.now)
     factory = ContaAzulInstallation if ca else OmieSandboxInstallationAuthority
+    if odoo:
+        factory = od.Installation
     authority = factory(
         world.db, world.host, identity, HumanMfaService(
             store=store, encryption_key=bytes(range(32)),
@@ -976,8 +993,12 @@ def _persist_inventory_installation(world, operations=frozenset({"read-product"}
     if ca:
         args.pop("operations")
         args.update(ca)
+    if odoo:
+        args.update(odoo)
     selected = authority.configure(**args)
     registry = sandbox_registry() if ca else omie_sandbox_registry()
+    if odoo:
+        registry = od.sandbox_registry()
     world.runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
     world.authority = authority
     return authority, selected, args
@@ -1648,3 +1669,230 @@ def test_ca_oauth_single_use_and_refresh(ca_storage, mode):
     with pytest.raises(ReviewRequired):
         flow.refresh(selected, **refresh)
     assert attempts == ["authorization_code", "refresh_token"]
+
+
+OD_PROFILE = od.Profile("example.odoo.com", "db-erp", 7, "a" * 64)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"version": "18.0"},
+        {"edition": "Standard"},
+        {"modules": ("sale",)},
+        {"host": "localhost"},
+        {"company": True},
+        {"database": "db/other"},
+        {"doc_sha256": "unknown"},
+    ],
+)
+def test_odoo_discovery(change):
+    with pytest.raises(od.ReviewRequired):
+        replace(OD_PROFILE, **change).validate()
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "product",
+        "company",
+        "sale",
+        "partner",
+        "timeout",
+        "revoked",
+        "wrong-company",
+        "wrong-db",
+        "foreign-record",
+        "ambiguous",
+        "denied",
+        "doc-change",
+        "http",
+        "total",
+        "duplicate",
+        "forbidden",
+        "scope",
+        "inactive",
+        "stale",
+        "approval",
+    ],
+)
+def test_odoo_internal(ca_storage, mode):
+    kind = (
+        mode
+        if mode in {"company", "partner"}
+        else ("sale" if mode in {"sale", "total"} else "product")
+    )
+    profile = OD_PROFILE
+    world = _World(ca_storage, tenant_id=f"od-{uuid4().hex}", od_profile=profile, od_kind=kind)
+    record = 7 if kind == "company" else 9
+    c = [7, "Empresa"]
+    row = {
+        "company": dict(id=7, name="Empresa", country_id=[3, "Brasil"], vat="11222333000181"),
+        "product": dict(
+            id=9, name="Produto", active=True, company_id=c, default_code="ABC", uom_id=[1, "UN"]
+        ),
+        "partner": dict(
+            id=9,
+            name="Cliente",
+            company_id=c,
+            customer_rank=1,
+            supplier_rank=0,
+            vat="11222333000181",
+        ),
+        "sale": dict(
+            id=9,
+            company_id=c,
+            partner_id=[8, "C"],
+            currency_id=[1, "BRL"],
+            state="sale",
+            date_order="2026-12-14 12:00:00",
+            order_line=[10],
+            amount_tax=0,
+            amount_untaxed=20,
+            amount_total=21 if mode == "total" else 20,
+        ),
+    }[kind]
+    line = dict(
+        id=10,
+        company_id=c,
+        order_id=[9, "V"],
+        product_id=[5, "Item"],
+        product_uom_id=[1, "UN"],
+        product_uom_qty=2,
+        price_unit=10,
+        price_subtotal=20,
+        discount=0,
+    )
+    approval = None
+    if kind == "product" and mode != "denied":
+        approval = (
+            hashlib.sha256(canonical_erp_json([row])).hexdigest(),
+            hashlib.sha256(od.payload(profile, kind, record, "XYZ")).hexdigest(),
+        )
+    authority, selected, args = _persist_inventory_installation(
+        world, frozenset({world.operation}), odoo=dict(profile=profile, approval=approval)
+    )
+    if mode == "inactive":
+        row["active"] = False
+    if mode == "foreign-record":
+        row["id"] = 11
+    if mode == "wrong-company":
+        row["company_id"] = [5, "Outra"]
+    if mode == "stale":
+        row["name"] = "Changed"
+
+    class Service:
+        writes = 0
+
+        def identity(self):
+            return (
+                replace(profile, database="other") if mode == "wrong-db" else profile,
+                world.binding.external_company_id,
+            )
+
+        def post(self, url, database, body):
+            assert database == profile.database
+            data = json.loads(body)
+            assert data["context"] == {"allowed_company_ids": [7]} and data["ids"] == [record]
+            if url == world.url:
+                if mode == "http":
+                    return 403, b""
+                if mode == "duplicate":
+                    return 200, b'[{"id":9,"id":9}]'
+                return 200, canonical_erp_json([row])
+            assert url == profile.url("product", "write") and data["vals"] == {
+                "default_code": "XYZ"
+            }
+            self.writes += 1
+            if mode != "ambiguous":
+                row.update(data["vals"])
+            if mode in {"timeout", "ambiguous"}:
+                raise TimeoutError
+            return 200, b"true"
+
+    service = Service()
+    capture = od.Capture(selected, profile, kind, record)
+    security = WebhookSecurity(
+        key_resolver=InMemoryWebhookKeyRing(active_key_id="test-key", keys={"test-key": b"s" * 32}),
+        signing_key_id="test-key",
+    )
+
+    class Signature:
+        def verification_security(self, resolved):
+            return security if resolved.selection == selected else None
+
+    ingress = ErpDurableIngress(
+        world.runtime,
+        ca_storage,
+        Signature(),
+        limiter=FixedWindowRateLimiter(max_requests=20, window_seconds=60),
+    )
+    with world.prepare() as key:
+        assert key.header() == ("Authorization", b"Bearer " + API_KEY)
+        if mode == "revoked":
+            authority.configure(**{**args, "active": False, "expected_revision": 1})
+            with pytest.raises(ErpCredentialError):
+                capture.read(key, service)
+            return
+        if mode == "doc-change":
+            service.identity = lambda: (
+                replace(profile, doc_sha256="b" * 64),
+                world.binding.external_company_id,
+            )
+            capture = replace(capture, profile=service.identity()[0])
+            with pytest.raises(ErpCredentialError):
+                capture.read(key, service)
+            return
+        if mode == "scope":
+            capture = replace(capture, selection=replace(selected, configuration_revision=2))
+            with pytest.raises(ErpCredentialError):
+                capture.read(key, service)
+            return
+        if mode == "forbidden":
+            with pytest.raises(od.ReviewRequired):
+                profile.url("sale", "unlink")
+            return
+        if mode in {"denied", "ambiguous", "approval", "stale"}:
+            for _ in range(2):
+                with pytest.raises(od.ReviewRequired):
+                    capture.return_sku(
+                        key, service, authority, "BAD" if mode == "approval" else "XYZ"
+                    )
+            assert service.writes == int(mode == "ambiguous")
+            return
+        if mode in {"product", "timeout"}:
+            for _ in range(2):
+                capture.return_sku(key, service, authority, "XYZ")
+            assert service.writes == 1
+
+        def collect_record():
+            return capture.collect(
+                key,
+                service,
+                world.runtime,
+                ingress,
+                security,
+                captured_at=world.now,
+                observed_at=world.now,
+                competence="2026-12",
+                request_id="od-1",
+                evidence=od.LineEvidence(selected, profile, record, (canonical_erp_json([line]),))
+                if kind == "sale"
+                else None,
+            )
+
+        if mode in {
+            "wrong-company",
+            "foreign-record",
+            "wrong-db",
+            "inactive",
+            "http",
+            "duplicate",
+            "total",
+        }:
+            with pytest.raises(od.ErpContractError):
+                collect_record()
+            return
+        first = collect_record()
+        second = collect_record()
+        assert first.outbox_entry_id == second.outbox_entry_id and second.delivery_replay

@@ -291,6 +291,22 @@ class ErpPreparedCredential:
             raise ErpCredentialError("OAuth operation differs from approved grant")
         self.assert_current()
 
+    def assert_odoo_read(
+        self, selection: ErpInstallationSelection, operation: str, url: str, fingerprint: str,
+    ) -> None:
+        g = self._grant
+        if (
+            g is None or g.selection != selection or selection.binding.provider != "odoo"
+            or self.method is not ErpCredentialMethod.API_KEY or g.method is not self.method
+            or g.operation_id != operation or g.destination_url != url
+            or self.connection.canonical_url != url
+            or g.required_scopes != frozenset({operation, "deployment." + fingerprint})
+            or g.consented_scopes != g.required_scopes
+            or not _BEARER.fullmatch(self._material.reveal())
+        ):
+            raise ErpCredentialError("Odoo deployment or key mismatch")
+        self.assert_current()
+
     def header(self) -> tuple[str, bytes] | None:
         value = self._material.reveal()
         if self.method is ErpCredentialMethod.MTLS:
@@ -298,6 +314,11 @@ class ErpPreparedCredential:
         if self.method is ErpCredentialMethod.OMIE_APP_PAIR:
             raise ErpCredentialError("ERP body credential cannot be used as a header")
         if self.method is ErpCredentialMethod.API_KEY:
+            if self._grant and self._grant.selection.binding.provider == "odoo":
+                self.assert_current()
+                if not _BEARER.fullmatch(value):
+                    raise ErpCredentialError("Odoo API key invalid")
+                return "Authorization", b"Bearer " + value
             return "X-API-Key", value
         return "Authorization", b"Bearer " + value
 
