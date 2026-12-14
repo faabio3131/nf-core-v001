@@ -25,7 +25,6 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from kordena_fiscal.connectors.omie_v1_api import OMIE_PRODUCT_URL, detail_request, read_contract
 from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
-from kordena_fiscal.control_plane.commercial import WebhookDestinationConfig
 from kordena_fiscal.control_plane.webhook_policy import DurableWebhookEgressPolicy
 from kordena_fiscal.domain import (
     FiscalAccountBinding,
@@ -127,6 +126,10 @@ from kordena_fiscal.vault.google_secret_manager import (
     GsmPayload,
     encode_gsm_envelope,
 )
+
+# isort: split
+# Load the commercial DTO after persistence has finished importing its stores.
+from kordena_fiscal.control_plane.commercial import WebhookDestinationConfig
 
 CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "erp" / "v1"
 API_KEY = b"synthetic-api-key-only"
@@ -258,7 +261,8 @@ def _client_certificate(now, *, client_auth=True, expired=False):
 
 class _World:
     def __init__(self, database, method=ErpCredentialMethod.API_KEY, *,
-                 tenant_id="erp04-tenant", ca_product=None, od_profile=None, od_kind="product"):
+                 tenant_id="erp04-tenant", ca_product=None, od_profile=None, od_kind="product",
+                 totvs=None):
         self.db = database
         self.now = datetime.now(UTC)
         # A shared PostgreSQL database retains each test's canonical binding.
@@ -304,6 +308,20 @@ class _World:
             self.url = OMIE_PRODUCT_URL
             self.read_scope = "products.read"
             self.hostname = "app.omie.com.br"
+        if totvs:
+            adapter, profile_tv, customer = totvs
+            key = profile_tv.key
+            self.binding = replace(
+                self.binding, provider=key.provider, product=key.product,
+                product_version=key.product_version, external_company_id="11222333000181",
+                external_account_id=profile_tv.account, external_branch_id=profile_tv.branch,
+            )
+            registry = adapter.registry()
+            digest = adapter.manifest
+            profile = adapter.resource + ".internal-sandbox"
+            self.operation = "read-partner"
+            self.url = adapter.route(profile_tv, customer)[0]
+            self.hostname = profile_tv.hostname
         if od_profile:
             self.binding = replace(
                 self.binding, provider="odoo", product="Odoo Custom", product_version="19.0",
@@ -363,7 +381,7 @@ class _World:
             uow.control_plane.add_unit(
                 FiscalUnitRegistration(self.scope.tenant_id, self.scope.unit_id, "Synthetic unit"),
             )
-            if method is ErpCredentialMethod.OMIE_APP_PAIR or ca_product or od_profile:
+            if method is ErpCredentialMethod.OMIE_APP_PAIR or ca_product or od_profile or totvs:
                 uow.bindings.add(account_binding)
             uow.control_plane.add_secret_reference(self.reference)
             uow.secret_bindings.put(self.secret, expected_revision=0)
@@ -959,7 +977,7 @@ def test_omie_body_preparation_does_not_accept_other_credential_methods(db):
 
 
 def _persist_inventory_installation(
-    world, operations=frozenset({"read-product"}), *, ca=None, odoo=None
+    world, operations=frozenset({"read-product"}), *, ca=None, odoo=None, totvs=None
 ):
     account = HumanAccount(
         account_id="omie-admin", email="omie-admin@example.test",
@@ -977,6 +995,8 @@ def _persist_inventory_installation(
     factory = ContaAzulInstallation if ca else OmieSandboxInstallationAuthority
     if odoo:
         factory = od.Installation
+    if totvs:
+        factory = totvs[0]
     authority = factory(
         world.db, world.host, identity, HumanMfaService(
             store=store, encryption_key=bytes(range(32)),
@@ -995,10 +1015,15 @@ def _persist_inventory_installation(
         args.update(ca)
     if odoo:
         args.update(odoo)
+    if totvs:
+        args.pop("operations")
+        args.update(totvs[1])
     selected = authority.configure(**args)
     registry = sandbox_registry() if ca else omie_sandbox_registry()
     if odoo:
         registry = od.sandbox_registry()
+    if totvs:
+        registry = factory.registry()
     world.runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
     world.authority = authority
     return authority, selected, args

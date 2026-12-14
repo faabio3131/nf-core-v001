@@ -1,6 +1,8 @@
 # ERP-12A — Odoo 19.0 Custom
 
-14/12/2026 · IMPLEMENTED_NOT_CERTIFIED · branch feat/nfcore-erp12a-odoo19 · main 41f65c463e23cb72dfe1d1db81a6da1c34e17161
+> **CURRENT — 14/12/2026 — ERP-12A DONE_CERTIFIED_INTERNAL • ERP-12B IN_PROGRESS.** [#685](https://github.com/faabio3131/nf-core-v001/pull/685) integrada em `ce8dd011ca0fa39465a9cfd674c454d5fe5035ac`, candidata `af44269072270a48336d80f4b976aeaf6bf61bb0`, mesma árvore `2daa8789c4d2ffb5dbc2277f71d1ee13723b6ba5`. CI #4031, governança #3435 e T2 #1904 PASS. [CI pós #4032](https://github.com/faabio3131/nf-core-v001/actions/runs/49319927081) e governança #3436 PASS. Python 8.818 PASS, 1 skip preexistente fora do Odoo, frontend 32, SDK 3, Playwright 128 (8.981 PASS). Imagens, segurança, restore e readiness PASS. Master 34/51 (66,67%), ERP 12/18. Odoo limitado ao sandbox. ERP-12B em duas PRs independentes, branches `feat/nfcore-erp12b-protheus` e `feat/nfcore-erp12b-winthor`. Acompanhar os dois HEADs. ERP-12C bloqueada. Sem deploy.
+
+Histórico pré-merge de 14/12/2026 · IMPLEMENTED_NOT_CERTIFIED · branch feat/nfcore-erp12a-odoo19 · main 41f65c463e23cb72dfe1d1db81a6da1c34e17161
 
 ## Contrato e limites
 
