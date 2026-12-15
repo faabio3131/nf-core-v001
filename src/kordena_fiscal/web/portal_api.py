@@ -593,6 +593,57 @@ def create_portal_router(
         except Exception:
             raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
 
+    @router.get("/payroll/monthly")
+    def monthly_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        from kordena_fiscal.application.monthly_payroll import feed, history
+
+        response.headers["Cache-Control"] = "no-store"
+        context = payroll_context(request, unit_id, write=False)
+        try:
+            with context as store:
+                store.ensure_monthly()
+                rows = history(store)
+                return {key: {**row, "feed": feed(rows, key)} for key, row in rows.items()}
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/monthly/{operation}")
+    def monthly_action(
+        request: Request, unit_id: str, response: Response, operation: str, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        from kordena_fiscal.application.monthly_payroll import (
+            Close,
+            Factor,
+            Real,
+            close,
+            factor,
+            history,
+            real,
+            snapshot,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+
+        response.headers["Cache-Control"] = "no-store"
+        context = payroll_context(request, unit_id, write=True)
+        try:
+            with context as store:
+                store.ensure_monthly()
+                if operation == "preview":
+                    return snapshot(store, Close.model_validate(body))
+                if operation == "close":
+                    return close(store, Close.model_validate(body))
+                if operation == "factor-r":
+                    return factor(history(store), Factor.model_validate(body))
+                if operation == "lucro-real":
+                    return real(history(store), Real.model_validate(body))
+                raise ValueError("Unknown operation")
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_PAYROLL_RECORD"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
     @router.get("/integrations/catalog")
     def integration_catalog(
         request: Request, unit_id: str, response: Response,

@@ -1,6 +1,8 @@
 # T23 — Fundação da folha e múltiplos vínculos
 
-15/12/2026 · feat/nfcore-t23-payroll-foundation · base c4819ff5c8282e66de0eeffabc01b25f0461fa29 · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 15/12/2026 — T23 DONE_CERTIFIED_INTERNAL • T24 IMPLEMENTED_NOT_CERTIFIED.** #694 3d738e5259ba0fc3b60425806803fde89077698d → 2bbc8bdb329686136a0eecda4371f1d873e8ec44 sem diferença de arquivos. CI #4054, governança #3455, T2 #1934 PASS. [Pós #4055](https://github.com/faabio3131/nf-core-v001/actions/runs/49571329540) e governança #3456 PASS. 9.295 aprovados e 1 skip SQLite em test_p02_t02_fiscal_surfaces.py:397. Master 41/51 (80,39%), ERP 18/18. Seguir docs/NFCORE_T24_MONTHLY_PAYROLL.md em feat/nfcore-t24-monthly-payroll. T25 e H01 bloqueadas. Sem deploy.
+
+Histórico pré-merge de 15/12/2026 · feat/nfcore-t23-payroll-foundation · base c4819ff5c8282e66de0eeffabc01b25f0461fa29 · IMPLEMENTED_NOT_CERTIFIED
 
 A [ERP-15](NFCORE_ERP15_HANDOFF.md) fechou a trilha interna. As 18 entregas não equivalem à homologação dos fornecedores. Permanecem os limites de sandbox, layouts sintéticos e quotas por processo. A auditoria independente global fica para o final da V1.
 
@@ -12,7 +14,7 @@ Modelo interno proposto para CLT, sócio com pró-labore, RPA, intermitente, apr
 
 Executar PYTHONPATH=src python -m pytest tests/test_t23_payroll.py. Conferir vínculos simultâneos, datas, referências repetidas, partição por host, tenant, unidade e ambiente. A verificação de domínio não substitui autorização ou RLS.
 
-## Entrega interna de 15/12/2026
+## Histórico de entrega interna de 15/12/2026
 
 [PR #694](https://github.com/faabio3131/nf-core-v001/pull/694), incremento sobre a93c6224529bf17f60abcc79d2c414ca0b1981e7. Para o SHA final, resultados e links de CI consultar a PR. A CI #4053 cobre apenas o primeiro incremento. Sem merge, deploy ou migration produtiva. T23 segue em execução na Master até a integração autorizada e o pós-merge. T24 e H01 permanecem bloqueadas.
 
