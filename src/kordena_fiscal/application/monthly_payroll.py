@@ -255,10 +255,29 @@ def real(rows: dict[str, Any], request: Real) -> dict[str, Any]:
     cost = sum(
         i["real_payroll_expense_excluding_employer"] + i["employer_contributions"] for i in inputs
     )
+    statements = [
+        rows[period.replace(month=period.month + i).isoformat()].get("provisions") for i in range(3)
+    ]
+    detail: dict[str, Any] = {}
+    if any(statements):
+        if not all(statements):
+            raise Conflict("PROVISION_RECONCILE")
+        dre: dict[str, int] = {}
+        for statement in statements:
+            if statement is None:
+                raise Conflict("PROVISION_RECONCILE")
+            cost += statement["adjustment"]
+            for center, values in statement["dre"].items():
+                dre[center] = dre.get(center, 0) + values["expense"]
+            inputs.append({"provision_digest": statement["digest"]})
+        if sum(dre.values()) != cost:
+            raise Conflict("PROVISION_RECONCILE")
+        detail["dre_by_cost_center"] = dre
     after = Quarter.model_validate(
         {**q.model_dump(), "real_accounting_result": q.real_accounting_result - cost}
     )
     return dict(
+        **detail,
         payroll_expense=cost,
         real_accounting_result=after.real_accounting_result,
         evidence=digest(inputs),
