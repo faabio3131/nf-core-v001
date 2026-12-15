@@ -2053,6 +2053,9 @@ async function api(path, options = {}) {
       WORKER_REQUIRED: "Selecione um trabalhador cadastrado. A titularidade do vínculo é fixa.",
       NATURE_OUTSIDE_VALIDITY: "A natureza não cobre toda a vigência informada.",
       INVALID_PAYROLL_RECORD: "Revise os campos, as datas e os componentes da remuneração.",
+      INVALID_PAYROLL_EVENT: "Revise os dados do evento, as datas e as bases de cálculo.",
+      PAYROLL_EVENT_UNAVAILABLE: "O processamento de eventos da folha está indisponível. Tente novamente mais tarde.",
+      UNKNOWN_EVENT_OPERATION: "Escolha a prévia ou a emissão do evento da folha.",
       STEP_UP_REQUIRED: "Esta ação precisa do código atual do app autenticador.",
       INVALID_MFA_PAYLOAD: "Digite o código de 6 dígitos do app.",
     };

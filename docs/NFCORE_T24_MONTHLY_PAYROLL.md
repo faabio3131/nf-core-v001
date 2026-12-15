@@ -1,6 +1,8 @@
 # T24 — Motor mensal e integração fiscal
 
-15/12/2026 · feat/nfcore-t24-monthly-payroll · base 2bbc8bdb329686136a0eecda4371f1d873e8ec44 · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 15/12/2026 — T24 DONE_CERTIFIED_INTERNAL • T25 IMPLEMENTED_NOT_CERTIFIED.** #695 114600afc1e875fb97dda4f156d330561770ea71 → 8b58d452f7cec253b519d51f3c3c8d232bdb9856 sem diferença de arquivos. CI #4056, governança #3457, T2 #1937 PASS. [Pós #4057](https://github.com/faabio3131/nf-core-v001/actions/runs/49584498398) e governança #3458 PASS. 9.351 aprovados e 1 skip SQLite em test_p02_t02_fiscal_surfaces.py:397. Master 42/51 (82,35%). P2 de quitação de dezembro em janeiro corrigido na candidata T25, ainda fora da main. Seguir docs/NFCORE_T25_PAYROLL_EVENTS.md em feat/nfcore-t25-payroll-events. T26 e H01 bloqueadas. Sem deploy.
+
+Histórico pré-merge de 15/12/2026 · feat/nfcore-t24-monthly-payroll · base 2bbc8bdb329686136a0eecda4371f1d873e8ec44 · IMPLEMENTED_NOT_CERTIFIED
 
 A [T23](NFCORE_T23_PAYROLL_HANDOFF.md) está certificada internamente. Para a candidata T24 consultar o HEAD e os checks na PR da branch acima. A Master conserva 41/51 até o merge autorizado e o pós-merge. T25, H01, implantação, transmissão e pagamento permanecem fora da autorização.
 
