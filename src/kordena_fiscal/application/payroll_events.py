@@ -123,6 +123,21 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     return s.finish()
 
 
+def adjusted_bonus(store: Payroll, receipt: dict[str, Any]) -> dict[str, Any]:
+    """Use closed complementary payments without changing the original receipt."""
+    if receipt["facts"]["event"]["kind"] not in ("first", "second"):
+        return receipt
+    amounts = store.conn.execute(
+        """SELECT item->'delta'->>'gross' FROM fm_dp_collective,
+        jsonb_array_elements(payload->'events') AS item WHERE item->>'source'=%s""",
+        (receipt["digest"],),
+    ).fetchall()
+    if not amounts:
+        return receipt
+    old = receipt["result"]
+    return {**receipt, "result": {**old, "gross": old["gross"] + sum(int(r[0]) for r in amounts)}}
+
+
 def process(
     store: Payroll, batch: Batch, *, employer: tuple[str, str, str], commit: bool
 ) -> list[dict[str, Any]]:
@@ -171,7 +186,7 @@ def process(
         ensure(item.identity.birth < c.start)
         name = Worker.model_validate(worker).name
         prior = [
-            r[0]
+            adjusted_bonus(store, r[0])
             for r in store.conn.execute(
                 "SELECT payload FROM fm_dp_events WHERE contract=%s ORDER BY sequence_no",
                 (f.contract,),

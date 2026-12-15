@@ -644,6 +644,30 @@ def create_portal_router(
         except Exception:
             raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
 
+    @router.post("/payroll/collective/{operation}")
+    def collective_payroll(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.collective_payroll import Submission, process
+        from kordena_fiscal.application.payroll import Conflict
+
+        _, context = payroll_context(request, unit_id, write=True)
+        if operation not in ("preview", "close"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_COLLECTIVE_OPERATION"})
+        try:
+            data = Submission.model_validate(body)
+            with context as store:
+                result = process(store, data, commit=operation == "close")
+                return JSONResponse(result, headers={"Cache-Control": "no-store"})
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_COLLECTIVE_PAYROLL"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "COLLECTIVE_UNAVAILABLE"}) from None
+
     @router.post("/payroll/events/{operation}")
     def payroll_event(
         request: Request, unit_id: str, operation: str, body: dict[str, Any]

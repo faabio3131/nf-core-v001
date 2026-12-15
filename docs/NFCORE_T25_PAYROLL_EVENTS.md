@@ -1,6 +1,8 @@
 # T25 — Férias, gratificação natalina, afastamentos e rescisão
 
-15/12/2026 · feat/nfcore-t25-payroll-events · base 8b58d452f7cec253b519d51f3c3c8d232bdb9856 · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 15/12/2026 — T25 DONE_CERTIFIED_INTERNAL • T26 IMPLEMENTED_NOT_CERTIFIED.** #696 5a018b72cf0309fa3f7863da3a21afe4eb66092c → 79cf27dd7eab0ccdcbc465ec262a11219bd8581c sem diferença de arquivos. CI #4060, governança #3461, T2 #1943 PASS. [Pós #4061](https://github.com/faabio3131/nf-core-v001/actions/runs/49619802672) e governança #3462 PASS. 9.407 aprovados, 1 skip SQLite em test_p02_t02_fiscal_surfaces.py:397. Master 43/51 (84,31%). T26 em feat/nfcore-t26-cct-retro, ver docs/NFCORE_T26_COLLECTIVE_PAYROLL.md. T27 e H01 bloqueadas. Sem deploy.
+
+Histórico de implementação · 15/12/2026 · feat/nfcore-t25-payroll-events · base 8b58d452f7cec253b519d51f3c3c8d232bdb9856 · IMPLEMENTED_NOT_CERTIFIED
 
 A [T24](NFCORE_T24_MONTHLY_PAYROLL.md) foi integrada na #695. O apontamento P2 da revisão foi reproduzido com resposta 422 e corrigido na candidata T25. Paid.month aceita quitações de dezembro em janeiro sem alterar competência, reabrir a tabela de cálculo em 2027 ou antecipar a parcela para o caixa de dezembro. O teste test_year_boundary_cash_not_competence cobre revisão e datas inválidas. A apuração fiscal de 2027 permanece separada.
 
