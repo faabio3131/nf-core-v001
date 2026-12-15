@@ -20,6 +20,10 @@ ITEM = dict(category="rubric", code="R", name="Base", nature="1000", start="2026
 
 
 class Units:
+    def payroll_employer(self, scope):
+        assert scope.unit_id == "unit"
+        return "12345678000195", "Empresa de teste", "1234567"
+
     def snapshot(self, *, authority):
         return {"authorized_units": [{"unit_id": "unit", "environments": ["homologation"]}]}
 

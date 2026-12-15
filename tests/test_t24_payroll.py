@@ -329,3 +329,19 @@ def test_day_and_worker_revisions(session):
         ).status_code
         == 409
     )
+
+
+def test_year_boundary_cash_not_competence(session):
+    dec = "2026-12-01"
+    jan = "2027-01-01"
+    body = command(dec)
+    assert action(session, body).status_code == 200
+    proof = dict(month=jan, evidence="bank-jan")
+    change = dict(body, revision=1, wages_paid=proof, fgts_paid=proof, cpp_paid=proof)
+    assert action(session, change).status_code == 200
+    row = session.get(URL + "?unit_id=unit").json()[dec]
+    assert row["feed"]["payroll"] == 0
+    assert row["request"]["cpp_paid"] == proof
+    assert action(session, command(jan)).status_code == 422
+    for bad in ("2027-13-01", "2027-01-02", "2027-1-01", "2026-02-29"):
+        assert action(session, dict(change, wages_paid=dict(proof, month=bad))).status_code == 422

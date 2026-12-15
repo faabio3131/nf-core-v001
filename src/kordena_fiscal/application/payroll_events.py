@@ -1,0 +1,205 @@
+"""Transactional preview and issue of unsigned HR documents for the internal Portal."""
+
+from datetime import date
+from typing import Annotated, Any
+
+from psycopg.types.json import Jsonb
+from pydantic import Field
+
+from kordena_fiscal.application.monthly_payroll import digest
+from kordena_fiscal.application.payroll import Command, Conflict, Contract, Label, Ref, Worker
+from kordena_fiscal.cognitive.economy_contract import ContractModel
+from kordena_fiscal.domain.identifiers import Cnpj, Cpf
+from kordena_fiscal.domain.payroll import EngagementKind
+from kordena_fiscal.persistence.payroll import Payroll
+from kordena_fiscal.tax.payroll_events import (
+    ONE,
+    Christmas,
+    Day,
+    Event,
+    Leave,
+    Termination,
+    Vacation,
+    christmas,
+    ensure,
+    leave,
+    shifted,
+    termination,
+    vacation,
+)
+from kordena_fiscal.tax.quarterly_simulation import percentage
+
+
+class Identification(ContractModel):
+    employer: Label
+    cnpj: Annotated[str, Field(pattern=r"^[0-9A-Z]{14}$")]
+    address: Label
+    employee_address: Label
+    cpf: Annotated[str, Field(pattern=r"^[0-9]{11}$")]
+    ctps: Label
+    birth: Day
+    mother: Label
+    pis: Ref
+    cnae: Ref
+    location: Label
+
+
+class Issue(ContractModel):
+    key: Ref
+    identity: Identification
+    facts: Event
+
+
+class Batch(ContractModel):
+    events: list[Issue] = Field(min_length=1, max_length=100)
+
+
+def interval(e: Leave | Vacation) -> date:
+    return e.start + (e.days - 1) * ONE
+
+
+def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, Any]:
+    e = f.event
+    ensure(c.kind == EngagementKind.CLT and c.worker == f.person.worker and f.contract == c.code)
+    ensure(e.start.year == 2026 and e.start >= c.start and (not c.end or e.start <= c.end))
+    if isinstance(e, (Leave, Vacation)):
+        ensure(not c.end or interval(e) <= c.end)
+    if isinstance(e, Termination):
+        ensure(not c.end or c.end == e.start)
+    base = f.salary + f.variable_average
+    holidays = []
+    previous = 0
+    cursor = e.start
+    advance = 0
+    settled = None
+    for row in reversed(prior):
+        old = Event.model_validate(row["facts"]).event
+        if isinstance(old, Termination) or old.start > e.start:
+            raise Conflict("EVENT_ORDER")
+        if isinstance(old, (Vacation, Leave)) and isinstance(e, (Vacation, Leave, Termination)):
+            if interval(old) >= e.start:
+                raise Conflict("EVENT_OVERLAP")
+        if isinstance(old, Vacation) and isinstance(e, Vacation):
+            if old.acquisition == e.acquisition:
+                holidays.append(old)
+            elif old.acquisition < e.acquisition:
+                short = old.kind == "collective" and old.start < shifted(old.acquisition, 12)
+                ensure(e.acquisition >= (old.start if short else shifted(old.acquisition, 12)))
+            else:
+                ensure(shifted(e.acquisition, 12) <= old.acquisition)
+        if isinstance(e, Leave) and isinstance(old, Leave) and old.episode == e.episode:
+            ensure(e.kind == old.kind)
+            if (cursor - interval(old)).days <= 60:
+                previous += old.days
+                cursor = old.start
+        if isinstance(old, Christmas) and isinstance(e, (Christmas, Termination)):
+            if old.kind == "second" and isinstance(e, Termination):
+                settled = row["result"]["gross"]
+                continue
+            if old.kind == "second" or isinstance(e, Christmas) and e.kind == "first":
+                raise Conflict("BONUS_ALREADY_SETTLED")
+            advance = row["result"]["gross"]
+    if isinstance(e, (Christmas, Termination)):
+        if e.external_advance:
+            ensure(not advance and bool(e.advance_evidence))
+            advance = e.external_advance
+        else:
+            ensure(not e.advance_evidence)
+    if isinstance(e, Vacation):
+        s = vacation(e, base, c, f.person, holidays)
+    elif isinstance(e, Leave):
+        s = leave(e, base, previous)
+    elif isinstance(e, Christmas):
+        s = christmas(e, base, c, f.person, advance)
+    else:
+        s = termination(e, base, c, f.person, advance if settled is None else 0)
+        if settled is not None:
+            ensure(not e.external_advance and s.credits.get("13º salário") == settled)
+            s.fund -= percentage(settled, 800)
+            del s.credits["13º salário"]
+            for key in ("Adiantamento 13º", "INSS 13º", "IRRF 13º"):
+                del s.debits[key]
+            s.info["13º anual"] = "Liquidado em evento anterior"
+    return s.finish()
+
+
+def process(store: Payroll, batch: Batch, *, commit: bool) -> list[dict[str, Any]]:
+    if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
+        raise RuntimeError("Events not configured")
+    store.lock()
+    roster = store.latest()
+    events = batch.events
+    first = events[0].facts.event
+    ensure(len({item.identity.cnpj for item in events}) == 1)
+    if len(events) > 1:
+        ensure(isinstance(first, Vacation) and first.kind == "collective")
+        for item in events:
+            v = item.facts.event
+            ensure(
+                isinstance(v, Vacation)
+                and isinstance(first, Vacation)
+                and (v.start, v.days, v.kind, v.group)
+                == (first.start, first.days, first.kind, first.group)
+            )
+    ensure(len({x.key for x in events}) == len(events) == len({x.facts.contract for x in events}))
+    result = []
+    for item in events:
+        f = item.facts
+        Cnpj(item.identity.cnpj)
+        Cpf(item.identity.cpf)
+        identity_digest = digest(item.identity.model_dump(mode="json"))
+        facts = f.model_dump(mode="json")
+        old = store.conn.execute(
+            "SELECT payload FROM fm_dp_events WHERE event_key=%s", (item.key,)
+        ).fetchone()
+        if old:
+            if old[0]["facts"] != facts or old[0]["identity_digest"] != identity_digest:
+                raise Conflict("EVENT_KEY_REUSED")
+            result.append(old[0])
+            continue
+        cv, record = roster.get(("contract", f.contract), (0, None))
+        wv, worker = roster.get(("worker", f.person.worker), (0, None))
+        if not record or not worker or cv != f.contract_revision or wv != f.person.revision:
+            raise Conflict("STALE_PAYROLL_REFERENCE")
+        c = Contract.model_validate(record)
+        ensure(item.identity.birth < c.start)
+        name = Worker.model_validate(worker).name
+        prior = [
+            r[0]
+            for r in store.conn.execute(
+                "SELECT payload FROM fm_dp_events WHERE contract=%s ORDER BY sequence_no",
+                (f.contract,),
+            )
+        ]
+        if prior and prior[-1]["person_digest"] != digest([item.identity.cnpj, item.identity.cpf]):
+            raise Conflict("PERSON_CHANGED")
+        outcome = evaluate(f, c, prior)
+        receipt = dict(
+            key=item.key,
+            identity_digest=identity_digest,
+            person_digest=digest([item.identity.cnpj, item.identity.cpf]),
+            name=name,
+            admission=c.start.isoformat(),
+            facts=facts,
+            result=outcome,
+        )
+        receipt["digest"] = digest(["nfcore.dp.events/1", store.scope.identity_material, receipt])
+        if commit:
+            if isinstance(f.event, Termination) and c.end is None:
+                ended = Contract.model_validate({**c.model_dump(), "end": f.event.start})
+                store.write("contract", c.code, cv, Command(record=ended, revision=cv))
+            store.conn.execute(
+                """INSERT INTO fm_dp_events
+            (host,tenant,unit,environment,event_key,contract,payload,actor,correlation)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (
+                    *store.scope.identity_material,
+                    item.key,
+                    c.code,
+                    Jsonb(receipt),
+                    store.actor,
+                    store.scope.correlation_id,
+                ),
+            )
+        result.append(receipt)
+    return result

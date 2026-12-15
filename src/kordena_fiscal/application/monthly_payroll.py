@@ -25,7 +25,7 @@ Month = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])-01$")]
 
 
 class Paid(ContractModel):
-    month: Month
+    month: Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])-01$")]
     evidence: Ref
 
 

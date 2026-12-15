@@ -551,12 +551,12 @@ def create_portal_router(
         scope = ExecutionScope(
             auth.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, uuid4().hex, "fm-nfcore"
         )
-        return payroll_database.payroll(scope, auth.account.account_id)
+        return scope, payroll_database.payroll(scope, auth.account.account_id)
 
     @router.get("/payroll")
     def payroll_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
         response.headers["Cache-Control"] = "no-store"
-        context = payroll_context(request, unit_id, write=False)
+        _, context = payroll_context(request, unit_id, write=False)
         try:
             with context as store:
                 data: dict[str, Any] = store.read()
@@ -573,7 +573,7 @@ def create_portal_router(
         from kordena_fiscal.application.payroll import Archive, Command, Conflict
 
         response.headers["Cache-Control"] = "no-store"
-        context = payroll_context(request, unit_id, write=True)
+        _, context = payroll_context(request, unit_id, write=True)
         try:
             if "record" in body:
                 command = Command.model_validate(body)
@@ -598,7 +598,7 @@ def create_portal_router(
         from kordena_fiscal.application.monthly_payroll import feed, history
 
         response.headers["Cache-Control"] = "no-store"
-        context = payroll_context(request, unit_id, write=False)
+        _, context = payroll_context(request, unit_id, write=False)
         try:
             with context as store:
                 store.ensure_monthly()
@@ -624,7 +624,7 @@ def create_portal_router(
         from kordena_fiscal.application.payroll import Conflict
 
         response.headers["Cache-Control"] = "no-store"
-        context = payroll_context(request, unit_id, write=True)
+        _, context = payroll_context(request, unit_id, write=True)
         try:
             with context as store:
                 store.ensure_monthly()
@@ -643,6 +643,43 @@ def create_portal_router(
             raise HTTPException(422, detail={"code": "INVALID_PAYROLL_RECORD"}) from None
         except Exception:
             raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/events/{operation}")
+    def payroll_event(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.application.payroll_events import Batch, process
+        from kordena_fiscal.web.payroll_documents import documents
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        if operation not in ("preview", "issue"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_EVENT_OPERATION"})
+        try:
+            batch = Batch.model_validate(body)
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer or any(
+                (i.identity.cnpj, i.identity.employer, i.identity.cnae) != employer
+                for i in batch.events
+            ):
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            with context as store:
+                rows = process(store, batch, commit=operation == "issue")
+                if operation == "preview":
+                    return JSONResponse({"rows": rows}, headers=headers)
+                content, media, filename = documents(batch, rows)
+                headers["Content-Disposition"] = "attachment; filename=" + filename
+                return Response(content, media_type=media, headers=headers)
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_PAYROLL_EVENT"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_EVENT_UNAVAILABLE"}) from None
 
     @router.get("/integrations/catalog")
     def integration_catalog(
