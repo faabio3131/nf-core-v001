@@ -1,6 +1,8 @@
 # ERP-15 — Certificação integrada do ERP Universal
 
-14/12/2026 · feat/nfcore-erp15-integrated-certification · base d010d0d0ae9e96c1d9926348684b00c7de89892c · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 15/12/2026 — ERP-15 DONE_CERTIFIED_INTERNAL • T23 IN_PROGRESS.** #693 ac32d852ac5548cc5acc87a7c87512bdbc172778 → c4819ff5c8282e66de0eeffabc01b25f0461fa29, sem diferença de arquivos. CI #4051, governança #3452 e T2 #1929 PASS. [Pós #4052](https://github.com/faabio3131/nf-core-v001/actions/runs/49453683593) e governança #3453 PASS. 9.263 aprovados, 1 skip prévio em test_p02_t02_fiscal_surfaces.py:397. ERP 18/18, Master 40/51 (78,43%). T22 #672 e ERP-15 liberam T23. Seguir docs/NFCORE_T23_PAYROLL_HANDOFF.md em feat/nfcore-t23-payroll-foundation. T24 e H01 bloqueadas. Sem deploy.
+
+Histórico pré-merge de 14/12/2026 · feat/nfcore-erp15-integrated-certification · base d010d0d0ae9e96c1d9926348684b00c7de89892c · IMPLEMENTED_NOT_CERTIFIED
 
 ## Escopo e decisão
 
@@ -24,6 +26,6 @@ A [matriz](audit/erp15_capabilities.json) registra operações do manifesto nati
 3. Revisar as provas complementares de ingresso por API, evento e lote, histórico T15, segregação por instalação, preparação fiscal T14, recuperação T21 e replay ERP-14. As jornadas usam fixtures distintas. A composição de carga da ERP-14 não comprova quotas distribuídas.
 4. No teste PostgreSQL de economia, seguir o snapshot anual T12 e a decisão T13 do espelho até o manifesto Fortes. Exigir prévia sem arquivo, aprovação por digest, débito igual ao crédito, recusa de retorno divergente, recibo imutável, isolamento entre tenants e bloqueio após revogação. Os lançamentos são sintéticos. Não há escrituração nem transmissão.
 
-## Fechamento
+## Critérios históricos de fechamento
 
 Exigir CI integral, governança e T2 da candidata, revisão de engenharia e autorização do proprietário no SHA. Após merge, comparar árvores e verificar CI e governança de push antes de marcar 18/18 e liberar T23. Registrar qualquer skip separadamente. Sem deploy, H01 ou liberação comercial. Reservar a auditoria independente pelo Claude Code para o final da construção integral V1.
