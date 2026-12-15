@@ -1,0 +1,266 @@
+"""Scoped T24 monthly closes and projections into the canonical T04/T11/T12 models."""
+
+import json
+from calendar import monthrange
+from datetime import date
+from hashlib import sha256
+from typing import Annotated, Any, Literal
+
+from pydantic import Field
+
+from kordena_fiscal.application.payroll import Conflict, Contract, Ref, Rubric
+from kordena_fiscal.cognitive.economy_contract import ContractModel
+from kordena_fiscal.persistence.payroll import Payroll
+from kordena_fiscal.tax.annual_regime_comparison import HistoryMonth
+from kordena_fiscal.tax.monthly_payroll import Amount, Pay, Person, Terms, calculate
+from kordena_fiscal.tax.quarterly_simulation import Quarter, simulate
+from kordena_fiscal.tax.simples_nacional import (
+    Activity,
+    MonthFacts,
+    SimplesFacts,
+    calculate_simples,
+)
+
+Month = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])-01$")]
+
+
+class Paid(ContractModel):
+    month: Month
+    evidence: Ref
+
+
+class Close(ContractModel):
+    competence: Month
+    revision: Annotated[int, Field(ge=0, le=2147483646)]
+    terms: Terms
+    pay: list[Pay] = Field(max_length=2000)
+    people: list[Person] = Field(max_length=2000)
+    no_activity_review: Ref | None = None
+    wages_paid: Paid | None = None
+    fgts_paid: Paid | None = None
+    cpp_paid: Paid | None = None
+
+
+class Prior(ContractModel):
+    competence: Annotated[str, Field(pattern=r"^2025-(0[1-9]|1[012])-01$")]
+    revenue: Amount
+    payroll: Amount
+    evidence: Ref
+
+
+class Revenue(ContractModel):
+    competence: Month
+    trade: Amount
+    services: Amount
+    evidence: Ref
+
+
+class Factor(ContractModel):
+    scope: Literal["reviewed_single_establishment"]
+    review: Ref
+    opened_month: str
+    uf: str
+    prior: list[Prior] = Field(max_length=12)
+    months: list[Revenue] = Field(min_length=1, max_length=12)
+
+
+class Real(ContractModel):
+    scope: Literal["reviewed_single_establishment_before_payroll"]
+    quarter: Quarter
+
+
+def digest(value: object) -> str:
+    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
+    for proof in (request.cpp_paid, request.fgts_paid, request.wages_paid):
+        if proof and proof.month < request.competence:
+            raise Conflict("INVALID_SETTLEMENT_PERIOD")
+    start = date.fromisoformat(request.competence)
+    days = monthrange(start.year, start.month)[1]
+    end = start.replace(day=days)
+    roster = store.latest()
+    active = {}
+    for (category, code), (_, data) in roster.items():
+        if category == "contract" and data:
+            c = Contract.model_validate(data)
+            if c.start <= end and (not c.end or c.end >= start):
+                active[code] = c
+    if bool(request.no_activity_review) != (not active):
+        raise Conflict("INVALID_NO_ACTIVITY")
+    if not active and any((request.wages_paid, request.cpp_paid, request.fgts_paid)):
+        raise Conflict("INVALID_SETTLEMENT_PERIOD")
+    for w in request.people:
+        if (
+            not roster.get(("worker", w.worker))
+            or roster["worker", w.worker][0] != w.revision
+            or not roster["worker", w.worker][1]
+        ):
+            raise Conflict("STALE_WORKER")
+    for line in request.pay:
+        if line.contract not in active or roster["contract", line.contract][0] != line.revision:
+            raise Conflict("STALE_CONTRACT")
+        revision, raw = roster.get(("rubric", line.rubric), (0, None))
+        if not raw or line.rubric_revision != revision:
+            raise Conflict("STALE_RUBRIC")
+        rubric = Rubric.model_validate(raw)
+        c = active[line.contract]
+        first = max(start, c.start)
+        last = min(end, c.end or end)
+        if (
+            rubric.start > first
+            or (rubric.end and rubric.end < last)
+            or line.working_days + line.rest_days > (last - first).days + 1
+        ):
+            raise Conflict("INVALID_INTERVAL")
+    used = (
+        {("worker", w.worker) for w in request.people}
+        | {("contract", c) for c in active}
+        | {("rubric", p.rubric) for p in request.pay}
+    )
+    sources = sorted(
+        (category, code, version, digest(data))
+        for (category, code), (version, data) in roster.items()
+        if data and (category, code) in used
+    )
+    result = calculate(request.terms, request.pay, request.people, active)
+    facts = request.model_dump(mode="json")
+    return dict(
+        version="nfcore.payroll/2026.1",
+        request=facts,
+        result=result,
+        source_digest=digest(sources),
+        digest=digest([store.scope.identity_material, "2026.1", facts, sources, result]),
+    )
+
+
+def history(store: Payroll) -> dict[str, Any]:
+    return {
+        month: {"revision": rev, **payload}
+        for month, rev, payload in store.conn.execute(
+            """SELECT DISTINCT ON(competence) competence,revision,payload FROM fm_dp_monthly
+        ORDER BY competence,revision DESC"""
+        )
+    }
+
+
+def close(store: Payroll, request: Close) -> dict[str, Any]:
+    from psycopg.types.json import Jsonb
+
+    store.lock()
+    old = history(store).get(request.competence)
+    if old and old["request"] == request.model_dump(mode="json"):
+        return dict(old)
+    if request.revision != (old["revision"] if old else 0):
+        raise Conflict("STALE_REVISION")
+    payload = snapshot(store, request)
+    number = request.revision + 1
+    store.conn.execute(
+        """INSERT INTO fm_dp_monthly
+        (host,tenant,unit,environment,competence,revision,payload,actor,correlation)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+        (
+            *store.scope.identity_material,
+            request.competence,
+            number,
+            Jsonb(payload),
+            store.actor,
+            store.scope.correlation_id,
+        ),
+    )
+    return {"revision": number, **payload}
+
+
+def feed(rows: dict[str, Any], month: str) -> dict[str, Any]:
+    if month not in rows:
+        raise Conflict("PAYROLL_MONTH_MISSING")
+    totals = rows[month]["result"]["totals"]
+    evidence = {rows[month]["digest"]}
+    cash = 0
+    for row in rows.values():
+        for key, item in (
+            ("wages_paid", "qualifying_wages"),
+            ("fgts_paid", "fgts"),
+            ("cpp_paid", "cpp"),
+        ):
+            proof = row["request"][key]
+            if proof and proof["month"] == month:
+                evidence.add(row["digest"])
+                cash += row["result"]["totals"][item]
+    return dict(
+        payroll=cash,
+        real_payroll_expense_excluding_employer=totals["gross"] + totals["fgts"],
+        employer_contributions=totals["employer"],
+        evidence=digest(sorted(evidence)),
+    )
+
+
+def factor(rows: dict[str, Any], request: Factor) -> dict[str, Any]:
+    months = [
+        MonthFacts(date.fromisoformat(m.competence), m.revenue, 0, m.payroll, m.evidence)
+        for m in request.prior
+    ]
+    annual = []
+    for m in request.months:
+        values = feed(rows, m.competence)
+        evidence = digest([request.review, values["evidence"], m.evidence])
+        annual.append(
+            HistoryMonth(
+                competence=m.competence,
+                trade_revenue=m.trade,
+                service_revenue=m.services,
+                payroll=values["payroll"],
+                evidence=evidence,
+                real_payroll_expense_excluding_employer=values[
+                    "real_payroll_expense_excluding_employer"
+                ],
+            )
+        )
+        months.append(
+            MonthFacts(
+                date.fromisoformat(m.competence),
+                m.trade + m.services,
+                0,
+                values["payroll"],
+                evidence,
+            )
+        )
+    facts = SimplesFacts(
+        months[-1].competence,
+        date.fromisoformat(request.opened_month),
+        request.uf,
+        Activity.SERVICE_FACTOR_R,
+        tuple(months),
+        request.review,
+        request.review,
+        request.review,
+    )
+    result = calculate_simples(facts, ordinary_domestic_base_cents=request.months[-1].services)
+    return dict(
+        annex=result.annex.value,
+        factor_r=str(result.factor_r) if result.factor_r is not None else None,
+        factor_payroll_cents=result.factor_payroll_cents,
+        factor_revenue_cents=result.factor_revenue_cents,
+        history=[item.model_dump() for item in annual],
+    )
+
+
+def real(rows: dict[str, Any], request: Real) -> dict[str, Any]:
+    q = request.quarter
+    period = date.fromisoformat(q.period_start)
+    if period.month not in (1, 4, 7, 10):
+        raise ValueError("Invalid quarter")
+    inputs = [feed(rows, period.replace(month=period.month + i).isoformat()) for i in range(3)]
+    cost = sum(
+        i["real_payroll_expense_excluding_employer"] + i["employer_contributions"] for i in inputs
+    )
+    after = Quarter.model_validate(
+        {**q.model_dump(), "real_accounting_result": q.real_accounting_result - cost}
+    )
+    return dict(
+        payroll_expense=cost,
+        real_accounting_result=after.real_accounting_result,
+        evidence=digest(inputs),
+        simulation=simulate(period, after),
+    )

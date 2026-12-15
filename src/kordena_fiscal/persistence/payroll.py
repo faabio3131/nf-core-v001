@@ -50,6 +50,7 @@ def migrate(conn: Connection[Any], role: str) -> None:
         if version:
             if version != [(1, PIN)]:
                 raise RuntimeError("Unsupported payroll schema")
+            migrate_monthly(conn, role)
             return
         conn.execute(
             """CREATE TABLE fm_dp_nature(code text NOT NULL,name text NOT NULL,
@@ -93,6 +94,30 @@ def migrate(conn: Connection[Any], role: str) -> None:
         conn.execute(sql.SQL("GRANT INSERT ON fm_dp_history TO {}").format(who))
         conn.execute("INSERT INTO fm_dp_version VALUES (1,%s)", (PIN,))
 
+        migrate_monthly(conn, role)
+
+
+def migrate_monthly(conn: Connection[Any], role: str) -> None:
+    conn.execute("""CREATE TABLE IF NOT EXISTS fm_dp_monthly(
+        host text NOT NULL,tenant text NOT NULL,unit text NOT NULL,environment text NOT NULL,
+        competence text NOT NULL, revision int NOT NULL CHECK(revision>0),
+        payload jsonb NOT NULL, actor text NOT NULL, correlation text NOT NULL,
+        recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        PRIMARY KEY(host,tenant,unit,environment,competence,revision))""")
+    conn.execute("ALTER TABLE fm_dp_monthly ENABLE ROW LEVEL SECURITY")
+    conn.execute("ALTER TABLE fm_dp_monthly FORCE ROW LEVEL SECURITY")
+    conn.execute("DROP POLICY IF EXISTS monthly_scope ON fm_dp_monthly")
+    conn.execute(
+        sql.SQL(
+            "CREATE POLICY monthly_scope ON fm_dp_monthly USING ("
+            + PREDICATE
+            + ") WITH CHECK ("
+            + PREDICATE
+            + " AND actor=current_setting('nfcore.dp_actor',true))"
+        )
+    )
+    conn.execute(sql.SQL("GRANT SELECT,INSERT ON fm_dp_monthly TO {}").format(sql.Identifier(role)))
+
 
 class Payroll:
     def __init__(self, conn: Connection[Any], role: str, scope: ExecutionScope, actor: str):
@@ -133,11 +158,18 @@ class Payroll:
             ],
         }
 
-    def write(self, category: Kind, code: str, revision: int, command: Command | None) -> int:
+    def ensure_monthly(self) -> None:
+        if not self.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_monthly')").fetchone():
+            raise RuntimeError("Missing payroll partition")
+
+    def lock(self) -> None:
         self.conn.execute(
             "SELECT pg_advisory_xact_lock(hashtextextended(%s,23))",
             (json.dumps(self.scope.identity_material),),
         )
+
+    def write(self, category: Kind, code: str, revision: int, command: Command | None) -> int:
+        self.lock()
         state = self.latest()
         current, old = state.get((category, code), (0, None))
         if current != revision or (old is None and (revision or command is None)):
