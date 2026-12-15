@@ -357,24 +357,38 @@ class FixedWindowRateLimiter:
         self._counts: dict[tuple[str, int], int] = {}
         self._lock = Lock()
 
+        self._latest: int | None = None
+        self._accepted = self._denied = 0
+
     def allow(self, caller_id: str, now: datetime) -> bool:
-        normalized = _required(caller_id, "caller_id", 128)
+        return self.allow_all((caller_id,), now)
+
+    def allow_all(self, identities: tuple[str, ...], now: datetime) -> bool:
+        """Reserve all dimensions atomically. Never debit another key on rejection."""
+        if not 1 <= len(identities) <= 4:
+            raise FiscalValidationError("invalid quota dimensions")
         _aware(now, "now")
         bucket = int(now.timestamp()) // self._window_seconds
-        key = (normalized, bucket)
+        keys = {(_required(value, "caller_id", 128), bucket) for value in identities}
         with self._lock:
-            current = self._counts.get(key, 0)
-            if current >= self._max_requests:
+            if self._latest is None or bucket > self._latest:
+                self._latest = bucket
+                self._counts = {k: v for k, v in self._counts.items() if k[1] >= bucket - 1}
+            if bucket < self._latest - 1 or any(
+                self._counts.get(key, 0) >= self._max_requests for key in keys
+            ):
+                self._denied += 1
                 return False
-            self._counts[key] = current + 1
-            stale = [
-                stored_key
-                for stored_key in self._counts
-                if stored_key[0] == normalized and stored_key[1] < bucket - 1
-            ]
-            for stored_key in stale:
-                del self._counts[stored_key]
-        return True
+            for key in keys:
+                self._counts[key] = self._counts.get(key, 0) + 1
+            self._accepted += 1
+            return True
+
+    def counters(self) -> dict[str, int]:
+        """Aggregate process counters only, no caller identifiers."""
+        with self._lock:
+            return {"accepted": self._accepted, "denied": self._denied,
+                    "active_buckets": len(self._counts)}
 
 
 @dataclass(frozen=True, slots=True)

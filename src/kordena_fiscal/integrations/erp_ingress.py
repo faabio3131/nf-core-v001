@@ -158,6 +158,16 @@ def _partition(resolved: ResolvedErpConnector) -> str:
     )).hexdigest()
 
 
+def _quota_keys(resolved: ResolvedErpConnector) -> tuple[str, str]:
+    binding = resolved.selection.binding
+    scope = binding.scope
+    account = _digest([
+        "erp-account-v1", scope.host_namespace, scope.tenant_id, scope.environment.value,
+        binding.provider, binding.external_account_id,
+    ])
+    return _partition(resolved), account
+
+
 def _stream_key(resolved: ResolvedErpConnector, stream: str) -> str:
     return _digest([
         _partition(resolved), resolved.descriptor.manifest_sha256,
@@ -258,7 +268,7 @@ class ErpDurableIngress:
             raise ErpIngressError("ERP ingress signature authority unavailable")
         security.assert_dispatch_scope(scope)
         security.verify(raw, signature, now=now)
-        if not self._limiter.allow(_partition(resolved), now):
+        if not self._limiter.allow_all(_quota_keys(resolved), now):
             raise ErpIngressError("ERP installation ingress rate exceeded")
         return resolved
 
@@ -665,7 +675,7 @@ class ErpDurableIngress:
             raise ErpIngressError("ERP ingress signature authority unavailable")
         security.assert_dispatch_scope(scope)
         security.verify(raw, signature, now=now)
-        if not self._limiter.allow(_partition(resolved), now):
+        if not self._limiter.allow_all(_quota_keys(resolved), now):
             raise ErpIngressError("ERP installation ingress rate exceeded")
         validated = self._runtime.validate_facts(scope, installation_id, operation_id, raw)
         if self._resolve(scope, installation_id, operation_id) != resolved:
