@@ -160,6 +160,28 @@ def migrate_monthly(conn: Connection[Any], role: str) -> None:
     conn.execute(
         sql.SQL("GRANT SELECT,INSERT ON fm_dp_collective TO {}").format(sql.Identifier(role))
     )
+    conn.execute("""CREATE TABLE IF NOT EXISTS fm_dp_provisions(
+        host text NOT NULL,tenant text NOT NULL,unit text NOT NULL,environment text NOT NULL,
+        competence text NOT NULL, revision int NOT NULL CHECK(revision>0), payload jsonb NOT NULL,
+        actor text NOT NULL,correlation text NOT NULL,
+        sequence_no bigint GENERATED ALWAYS AS IDENTITY,
+        recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        PRIMARY KEY(host,tenant,unit,environment,competence,revision))""")
+    conn.execute("ALTER TABLE fm_dp_provisions ENABLE ROW LEVEL SECURITY")
+    conn.execute("ALTER TABLE fm_dp_provisions FORCE ROW LEVEL SECURITY")
+    conn.execute("DROP POLICY IF EXISTS provisions_scope ON fm_dp_provisions")
+    conn.execute(
+        sql.SQL(
+            "CREATE POLICY provisions_scope ON fm_dp_provisions USING ("
+            + PREDICATE
+            + ") WITH CHECK ("
+            + PREDICATE
+            + " AND actor=current_setting('nfcore.dp_actor',true))"
+        )
+    )
+    conn.execute(
+        sql.SQL("GRANT SELECT,INSERT ON fm_dp_provisions TO {}").format(sql.Identifier(role))
+    )
 
 
 class Payroll:

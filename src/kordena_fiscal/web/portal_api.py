@@ -635,7 +635,12 @@ def create_portal_router(
                 if operation == "factor-r":
                     return factor(history(store), Factor.model_validate(body))
                 if operation == "lucro-real":
-                    return real(history(store), Real.model_validate(body))
+                    from kordena_fiscal.application.payroll_provisions import integrate
+
+                    reviewed = Real.model_validate(body)
+                    store.lock()
+                    rows = integrate(store, history(store), reviewed.quarter.period_start)
+                    return real(rows, reviewed)
                 raise ValueError("Unknown operation")
         except Conflict as exc:
             raise HTTPException(409, detail={"code": str(exc)}) from None
@@ -643,6 +648,42 @@ def create_portal_router(
             raise HTTPException(422, detail={"code": "INVALID_PAYROLL_RECORD"}) from None
         except Exception:
             raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.get("/payroll/provisions")
+    def provisions_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        from kordena_fiscal.application.payroll_provisions import report
+
+        _, context = payroll_context(request, unit_id, write=False)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with context as store:
+                return report(store)
+        except Exception:
+            raise HTTPException(503, detail={"code": "PROVISIONS_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/provisions/{operation}")
+    def provisions_payroll(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.application.payroll_provisions import Statement, process
+
+        _, context = payroll_context(request, unit_id, write=True)
+        if operation not in ("preview", "close"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_PROVISIONS_OPERATION"})
+        try:
+            data = Statement.model_validate(body)
+            with context as store:
+                result = process(store, data, commit=operation == "close")
+                return JSONResponse(result, headers={"Cache-Control": "no-store"})
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_PROVISIONS_PAYROLL"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PROVISIONS_UNAVAILABLE"}) from None
 
     @router.post("/payroll/collective/{operation}")
     def collective_payroll(
