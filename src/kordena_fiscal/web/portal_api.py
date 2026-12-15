@@ -331,6 +331,7 @@ def create_portal_router(
     executor: HumanPortalExecutor | None,
     *,
     platform_surfaces: tuple[str, ...] = (),
+    payroll_database: Any = None,
     accounting_dossier_available: bool = False,
     economy_center_available: bool = False,
     economy_recovery_available: bool = False,
@@ -529,6 +530,68 @@ def create_portal_router(
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    def payroll_context(request: Request, unit_id: str, *, write: bool) -> Any:
+        auth = authority(request)
+        if not unit_id or unit_id != unit_id.strip() or len(unit_id) > 128:
+            raise HTTPException(422, detail={"code": "INVALID_UNIT"})
+        _authorized(auth, PortalPermission.PAYROLL_MANAGE, unit_id=unit_id)
+        if write:
+            _csrf(request, identity, auth)
+        step_up(auth)
+        units = require_executor().snapshot(authority=auth).get("authorized_units", ())
+        if not any(
+            item.get("unit_id") == unit_id and "homologation" in item.get("environments", [])
+            for item in units
+            if isinstance(item, dict)
+        ):
+            raise HTTPException(403, detail={"code": "PORTAL_FORBIDDEN"})
+        if payroll_database is None:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"})
+        scope = ExecutionScope(
+            auth.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, uuid4().hex, "fm-nfcore"
+        )
+        return payroll_database.payroll(scope, auth.account.account_id)
+
+    @router.get("/payroll")
+    def payroll_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        context = payroll_context(request, unit_id, write=False)
+        try:
+            with context as store:
+                data: dict[str, Any] = store.read()
+            return data
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll")
+    def payroll_write(
+        request: Request, unit_id: str, response: Response, body: dict[str, Any]
+    ) -> dict[str, int]:
+        from pydantic import ValidationError
+
+        from kordena_fiscal.application.payroll import Archive, Command, Conflict
+
+        response.headers["Cache-Control"] = "no-store"
+        context = payroll_context(request, unit_id, write=True)
+        try:
+            if "record" in body:
+                command = Command.model_validate(body)
+                with context as store:
+                    revision = store.write(
+                        command.record.category, command.record.code, command.revision, command
+                    )
+            else:
+                removal = Archive.model_validate(body)
+                with context as store:
+                    revision = store.write(removal.category, removal.code, removal.revision, None)
+            return {"revision": revision}
+        except (ValidationError, FiscalValidationError):
+            raise HTTPException(422, detail={"code": "INVALID_PAYROLL_RECORD"}) from None
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
 
     @router.get("/integrations/catalog")
     def integration_catalog(

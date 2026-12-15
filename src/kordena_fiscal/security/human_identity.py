@@ -50,6 +50,7 @@ class CsrfValidationError(HumanIdentityError):
 
 class PortalPermission(StrEnum):
     PORTAL_READ = "portal.read"
+    PAYROLL_MANAGE = "payroll.manage"
     DOCUMENT_QUERY = "document.query"
     DOCUMENT_ISSUE = "document.issue"
     DOCUMENT_CANCEL = "document.cancel"
