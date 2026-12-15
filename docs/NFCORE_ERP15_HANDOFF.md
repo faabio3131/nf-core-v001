@@ -1,0 +1,29 @@
+# ERP-15 — Certificação integrada do ERP Universal
+
+14/12/2026 · feat/nfcore-erp15-integrated-certification · base d010d0d0ae9e96c1d9926348684b00c7de89892c · IMPLEMENTED_NOT_CERTIFIED
+
+## Escopo e decisão
+
+O [cronograma](NFCORE_V1_UNIVERSAL_ERP_INTEGRATION_EXECUTION_SCHEDULE.md) concentra os gates por etapa. A [ERP-14](NFCORE_ERP14_HANDOFF.md) passou no pós-merge da #692. A ERP-15 acrescenta testes e coleta de evidências sem mudar a aplicação, as migrations, a autoridade fiscal ou a configuração operacional. O teste integrado reutiliza sessão, escopo, banco de economia, contrato de instalação e aprovação da jornada existente.
+
+## Capacidades verificáveis
+
+A [matriz](audit/erp15_capabilities.json) registra operações do manifesto nativo, projeção do Portal e SHA-256 dos contratos empacotados. O teste compara essas três fontes com o código atual e recusa divergência.
+
+| Produto | Evidência interna | Pendente externo |
+|---|---|---|
+| Bling v3 | Adaptador nativo, pedido, assinatura e schema oficial, worker por escopo | Conta e fluxo reais |
+| Olist/Tiny, Omie, Conta Azul, Odoo | Contratos individuais de sandbox e projeção consultiva | Credenciais e validação por versão |
+| TOTVS Protheus e WinThor, SAP Business One e S/4HANA | Contratos separados de sandbox e retornos simulados | Instalação, customizações e homologação por produto |
+| Domínio Pro, Alterdata Prosoft, Questor e Fortes | Exportação parametrizada com modelos sintéticos | Layout aprovado e retorno do escritório para cada perfil |
+
+## Evidências e reprodução
+
+1. Executar em checkout limpo, com dependências de teste e NFCORE_TEST_POSTGRES_DSN apontando exclusivamente para PostgreSQL descartável. Rodar na raiz `ERP15_ISOLATED=yes PYTHONPATH=src python scripts/certify_erp15.py`. O operador é responsável por isolar o banco. A variável de confirmação não verifica o destino.
+2. Conferir o JSON final com árvore do índice Git, contagem de casos, jornadas obrigatórias e SHA-256 dos identificadores coletados. O executor rejeita falha, ausência de jornada, seleção parcial informada pelo pytest, skip ou xfail. Comparar a árvore com a candidata no GitHub. Preservar o resultado na PR.
+3. Revisar as provas complementares de ingresso por API, evento e lote, histórico T15, segregação por instalação, preparação fiscal T14, recuperação T21 e replay ERP-14. As jornadas usam fixtures distintas. A composição de carga da ERP-14 não comprova quotas distribuídas.
+4. No teste PostgreSQL de economia, seguir o snapshot anual T12 e a decisão T13 do espelho até o manifesto Fortes. Exigir prévia sem arquivo, aprovação por digest, débito igual ao crédito, recusa de retorno divergente, recibo imutável, isolamento entre tenants e bloqueio após revogação. Os lançamentos são sintéticos. Não há escrituração nem transmissão.
+
+## Fechamento
+
+Exigir CI integral, governança e T2 da candidata, revisão de engenharia e autorização do proprietário no SHA. Após merge, comparar árvores e verificar CI e governança de push antes de marcar 18/18 e liberar T23. Registrar qualquer skip separadamente. Sem deploy, H01 ou liberação comercial. Reservar a auditoria independente pelo Claude Code para o final da construção integral V1.

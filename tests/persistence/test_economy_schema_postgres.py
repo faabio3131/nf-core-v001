@@ -1489,6 +1489,7 @@ def _t12_real_web(database, scope, *, role="owner", configured=True, step_up=Non
     )
     assert web.post("/v1/auth/login", json={"email": account.email, "password": password}
                     ).status_code == 200
+    web.app.state.erp15_identity = identity
     return web
 
 
@@ -1597,6 +1598,7 @@ def _t13_review_journey(database, scope):
     assert not event["issuance_authorized"] and event["realized_cents"] is None
     assert not event["professional_registration_verified"]
     assert _t13_http(accountant, body | {"command": command}).json() == event
+    verify_revoked = _erp15_export(database, scope, accountant, event, step_up)
     erp06 = _erp06_t13_mirror_journey(database, scope, event)
     assert _t13_http(accountant, body | {"command": command | {
         "request_id": "conflicting-review",
@@ -1605,6 +1607,7 @@ def _t13_review_journey(database, scope):
     revoked = _t13_http(accountant, body | {"command": revoke}).json()
     assert revoked["status"] == "revoked" and revoked["current_version"] == 2
     assert revoked["latest"]["previous_digest"] == event["latest"]["event_digest"]
+    verify_revoked()
     erp06()  # Previously queued mirror must not leave after real T13 revocation.
     reject = command | {"decision": "rejected", "request_id": "review-t13-3", "expected_version": 2}
     rejected = _t13_http(accountant, body | {"command": reject}).json()
@@ -1873,3 +1876,68 @@ def _erp06_t13_mirror_journey(database, scope, event):
         assert transport.publish_count == 1
 
     return after_revocation
+
+def _erp15_export(database, scope, web, event, step_up):
+    """Use the very same T12/T13 approval and session as the mirror journey."""
+    import json
+
+    from kordena_fiscal.application.accounting_dossier import AccountingDossierService
+    from kordena_fiscal.application.accounting_export import (
+        AccountingExport,
+        Batch,
+        MappingAuthority,
+        Model,
+    )
+    from kordena_fiscal.integrations.accounting_export import Entry, ExportError, Layout, digest
+    from kordena_fiscal.integrations.erp_contract import ErpInstallationBinding
+    from kordena_fiscal.web.human_auth import CSRF_COOKIE, SESSION_COOKIE
+
+    period = date(2026, 1, 1)
+    entries = (
+        Entry("01", "2026-01-02", "001", "D", 103, "Exemplo"),
+        Entry("01", "2026-01-02", "002", "C", 103, "Exemplo"),
+    )
+    expected = (b"01;02/01/2026;001;D;1,03;Exemplo\r\n"
+                b"01;02/01/2026;002;C;1,03;Exemplo\r\n")
+    layout = Layout("fortes", "test-v1", "csv", "0001", digest(expected))
+    model = Model(layout, layout.fingerprint(), period, entries, expected)
+    binding = ErpInstallationBinding(
+        scope, "accounting", "fortes", "test-v1", "instance", "0001", "12345678000195", "1",
+    )
+    authority = MappingAuthority(lambda s, i: binding, ((binding, model),))
+    dossiers = AccountingDossierService(database, web.app.state.erp15_identity, step_up)
+    export = AccountingExport(dossiers, authority)
+    batch = Batch("instance", period, entries)
+    args = web.cookies.get(SESSION_COOKIE), web.cookies.get(CSRF_COOKIE), scope.unit_id, batch
+    preview = export.review(*args)
+    assert preview.content is None
+    manifest = json.loads(preview.manifest)
+    assert manifest["evidence"]["t13"] == event["latest"]["event_digest"]
+    assert manifest["evidence"]["t12"] == event["subject"]["snapshot"]
+    assert manifest["evidence"]["result"] == event["subject"]["result_digest"]
+    assert manifest["posted"] is False and manifest["transmitted"] is False
+    assert manifest["debit_cents"] == manifest["credit_cents"] == 103
+    with pytest.raises(ExportError):
+        export.review(*args, approve_digest="0" * 64)
+    approved = export.review(*args, approve_digest=preview.approval_digest)
+    assert approved.content == expected
+    with pytest.raises(ExportError):
+        export.review(*args, approve_digest=preview.approval_digest, returned_file=expected[:-1])
+    assert export.review(
+        *args, approve_digest=preview.approval_digest, returned_file=expected,
+    ) == approved
+    receipt = "erp16-" + preview.approval_digest
+    with database.economy(scope, read_only=True) as store:
+        assert store.snapshot(receipt, 1) is not None
+        assert store.snapshot(receipt + "-verified", 1) is not None
+        assert store.snapshot(receipt, 2) is None
+    with database.economy(_scope(tenant="other", unit=scope.unit_id), read_only=True) as other:
+        assert other.snapshot(receipt, 1) is None
+
+    def verify_revoked():
+        with pytest.raises(ExportError, match="T13"):
+            export.review(*args, approve_digest=preview.approval_digest)
+        with database.economy(scope, read_only=True) as store:
+            assert store.snapshot(receipt, 1) is not None
+            assert store.snapshot(receipt, 2) is None
+    return verify_revoked
