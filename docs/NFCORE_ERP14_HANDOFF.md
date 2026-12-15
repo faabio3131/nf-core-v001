@@ -1,6 +1,8 @@
 # ERP-14 — Resiliência e escala do ingresso ERP
 
-14/12/2026 · feat/nfcore-erp14-resilience · base 0181b2a22a785b715eff164cacff47284ebf5f0b · IMPLEMENTED_NOT_CERTIFIED
+> **CURRENT — 14/12/2026 — ERP-14 DONE_CERTIFIED_INTERNAL • ERP-15 IN_PROGRESS.** #692 7d40bb61abc74f49a96b21fd047e87a823685a5a → d010d0d0ae9e96c1d9926348684b00c7de89892c, árvore 649a08c88d16b3e4d2e3bce8bc4fc64aaa40bd0e. CI #4049, governança #3450, T2 #1926 PASS. [Pós #4050](https://github.com/faabio3131/nf-core-v001/actions/runs/49446778564) e governança #3451 PASS. 9.257 testes aprovados e um skip prévio em test_p02_t02_fiscal_surfaces.py:397. Quotas por processo. Master 39/51 (76,47%), ERP 17/18. Seguir docs/NFCORE_ERP15_HANDOFF.md na branch feat/nfcore-erp15-integrated-certification. Sem liberação de T23, homologação ou deploy.
+
+Histórico pré-merge de 14/12/2026 · feat/nfcore-erp14-resilience · base 0181b2a22a785b715eff164cacff47284ebf5f0b · IMPLEMENTED_NOT_CERTIFIED
 
 ## Aceite interno
 

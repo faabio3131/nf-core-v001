@@ -1,0 +1,150 @@
+{
+  "bling": {
+    "manifest_sha256": "69d74168f5a59149d76c0b39f456fcc3fec5b53dfb5f61131a5f699f4b2198de",
+    "operations": [
+      "fetch_order",
+      "receive_order_event",
+      "set_status",
+      "verify_oauth_company"
+    ],
+    "version": "v3"
+  },
+  "commercial_release": false,
+  "pins": {
+    "bling-native-v3.json": "69d74168f5a59149d76c0b39f456fcc3fec5b53dfb5f61131a5f699f4b2198de",
+    "connector-manifest.schema.json": "7ecfe295d138e15179fced12f595f642b2b6e170c1b4767959d3622f77ae255f",
+    "contaazul-v1-reviewed-subset.json": "31a00e1ccf59f1de0b74850c3a7f789c2f6903e83708a0cd436a82c6cddce804",
+    "contaazul-v1-sandbox.json": "9bea1021cf0262d5224ea61eb8599704668098387cb815af00bbcf77c46d3de0",
+    "erp-facts.schema.json": "202fea77013302364d64e80763bdf5ddc094e3598329e5da90f8aeeaaa910f95",
+    "installation-selection.schema.json": "2c185e7157e6676573251088edec5ed1a4f80591ce1f1ed657fd7fba7458bf50",
+    "odoo19-reviewed-subset.json": "5e617955aeb9dcc350cb612ac44d49f5e05efe212bc81c86a2a816bb4890752c",
+    "odoo19-sandbox.json": "e7d0c49bf14c53d134899f9e4d43eb3d1d6247b91b44ae04bf08810726a68444",
+    "olist-v3-reviewed-subset.json": "32fa036371930948310358ea52a17fca6c15fb430d096142db929e7f361cf8d3",
+    "olist-v3-sandbox.json": "d34180aec2846883c296042e4339ad2f168b3638baebeedc2f8d66a8796df1bf",
+    "omie-v1-reviewed-subset.json": "5e8b3780ff10735baadfa0d1a330c2940998a04037669b25e5331c4413ed9214",
+    "omie-v1-sandbox.json": "a12f1fa07898062635be3e0a4c5ae4bdd2644d95eba8c6d213ef02e3fd233cda",
+    "protheus-reviewed-subset.json": "6b3937af447bc2046645122c6bdb1000b26bc10f13b2041b13d75ad5a4a9ac8e",
+    "protheus-sandbox.json": "7877de77720df7c365fabd3946a2314d9cc88bfae4937fbd862aeb5fcedadd3e",
+    "sapb1-reviewed-subset.json": "854d028797cf387600625952a4ae67aca031fb1dbf61260cd66d19f6a3259393",
+    "sapb1-sandbox.json": "7569503ffb6c5e027bc42590f2665c266bbc768723a8f85b4abaf2aaeaacc868",
+    "saps4-reviewed-subset.json": "6cd4991d7ca4e6dba175f1a432510bf2495071bf199667ba5f547bd9951fc5fb",
+    "saps4-sandbox.json": "a1790933a3f7928015fe985b1fa9a3c456387547689e92852b1423125c82ba64",
+    "winthor-reviewed-subset.json": "b0a6439268c307a0e407bb2dbd9925f3cdb36f28a91f3e983863411d6b07fa95",
+    "winthor-sandbox.json": "0a5d2e813c563fbda10e52c5a5c437d2da008ee14bda14cfbd9297b41924ff33"
+  },
+  "portal": [
+    {
+      "capabilities": [
+        "Empresas",
+        "Parceiros",
+        "Pedidos",
+        "Produtos"
+      ],
+      "kind": "sandbox",
+      "name": "Olist / Tiny",
+      "version": "v3"
+    },
+    {
+      "capabilities": [
+        "Empresas",
+        "Espelho NF-e simulado",
+        "Pagamentos",
+        "Parceiros",
+        "Pedidos",
+        "Produtos"
+      ],
+      "kind": "sandbox",
+      "name": "Omie",
+      "version": "v1"
+    },
+    {
+      "capabilities": [
+        "Pagamentos",
+        "Parceiros",
+        "Pedidos",
+        "Produtos"
+      ],
+      "kind": "sandbox",
+      "name": "Conta Azul",
+      "version": "v1"
+    },
+    {
+      "capabilities": [
+        "Empresas",
+        "Parceiros",
+        "Pedidos",
+        "Produtos"
+      ],
+      "kind": "sandbox",
+      "name": "Odoo",
+      "version": "19.0"
+    },
+    {
+      "capabilities": [
+        "Parceiros"
+      ],
+      "kind": "sandbox",
+      "name": "TOTVS Protheus",
+      "version": "12.1.2510"
+    },
+    {
+      "capabilities": [
+        "Parceiros"
+      ],
+      "kind": "sandbox",
+      "name": "TOTVS WinThor",
+      "version": "31"
+    },
+    {
+      "capabilities": [
+        "Parceiros"
+      ],
+      "kind": "sandbox",
+      "name": "SAP Business One",
+      "version": "10.0"
+    },
+    {
+      "capabilities": [
+        "Pedidos"
+      ],
+      "kind": "sandbox",
+      "name": "SAP S/4HANA",
+      "version": "2025.FPS01"
+    },
+    {
+      "capabilities": [
+        "TXT"
+      ],
+      "kind": "file",
+      "name": "Domínio Pro",
+      "version": "v1"
+    },
+    {
+      "capabilities": [
+        "TXT-1",
+        "TXT-2"
+      ],
+      "kind": "file",
+      "name": "Alterdata Prosoft",
+      "version": "v1"
+    },
+    {
+      "capabilities": [
+        "NLI-CSV",
+        "NLI-TXT"
+      ],
+      "kind": "file",
+      "name": "Questor",
+      "version": "v1"
+    },
+    {
+      "capabilities": [
+        "CSV"
+      ],
+      "kind": "file",
+      "name": "Fortes",
+      "version": "v1"
+    }
+  ],
+  "schema": "nfcore.erp15/capabilities-v1"
+}
