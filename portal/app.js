@@ -2047,6 +2047,12 @@ async function api(path, options = {}) {
       MFA_RATE_LIMITED: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
       MFA_ALREADY_ENROLLED: "O app autenticador já está ativo nesta conta.",
       MFA_ENROLLMENT_REQUIRED: "Sua conta exige o app autenticador. Ative-o para continuar.",
+      PAYROLL_UNAVAILABLE: "Cadastro de folha indisponível. Confira a configuração do módulo.",
+      STALE_REVISION: "Código já utilizado ou versão desatualizada. Recarregue os cadastros.",
+      WORKER_IN_USE: "Arquive os vínculos do trabalhador antes de arquivar o cadastro.",
+      WORKER_REQUIRED: "Selecione um trabalhador cadastrado. A titularidade do vínculo é fixa.",
+      NATURE_OUTSIDE_VALIDITY: "A natureza não cobre toda a vigência informada.",
+      INVALID_PAYROLL_RECORD: "Revise os campos, as datas e os componentes da remuneração.",
       STEP_UP_REQUIRED: "Esta ação precisa do código atual do app autenticador.",
       INVALID_MFA_PAYLOAD: "Digite o código de 6 dígitos do app.",
     };
@@ -4173,6 +4179,7 @@ async function renderSurface(viewId) {
       article.append(notice);
     }
     if (viewId === "onboarding" || viewId === "units") appendOnboardingControls(article);
+    if (viewId === "units" && bootstrapState?.permissions.includes("payroll.manage")) appendPayroll(article);
     if (viewId === "documents") appendArchiveLookup(article);
     if (viewId === "users") appendUserAdministration(article, rows);
     if (viewId === "errors" || viewId === "reconciliation") appendCognitiveAdvisor(article, viewId);
@@ -6642,4 +6649,146 @@ function appendDossierLibrary(parent, scope) {
     } finally { if (request === generation) refresh.disabled = false; }
   }
   refresh.addEventListener("click", () => void load(0));
+}
+
+/** @param {HTMLElement} article */
+function appendPayroll(article) {
+  const generation = surfaceGeneration;
+  const panel = document.createElement("section");
+  panel.className = "erp-center dp-panel";
+  const heading = document.createElement("h3");
+  heading.textContent = "Folha de pagamento · Cadastros";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const unit = document.createElement("select");
+  unit.setAttribute("aria-label", "Unidade da folha");
+  for (const item of authorizedFiscalUnits().filter(u => u.environments.includes("homologation"))) {
+    unit.add(new Option(item.display_name + " · " + item.unit_id, item.unit_id));
+  }
+  const load = document.createElement("button");
+  load.type = "button"; load.textContent = "Consultar folha";
+  const content = document.createElement("div");
+  panel.append(heading, "Homologação · Sem cálculo ou transmissão ao eSocial", unit, load, status, content);
+  article.append(panel);
+  if (!unit.value) {
+    status.textContent = "Nenhuma unidade habilitada para homologação.";
+    load.disabled = true;
+    return;
+  }
+  let epoch = 0;
+  unit.onchange = () => { epoch++; content.replaceChildren(); status.textContent = ""; };
+  /** @param {Record<string,unknown>|null} change */
+  async function refresh(change = null) {
+    const id = ++epoch, selected = unit.value;
+    const current = () => generation === surfaceGeneration && id === epoch && panel.isConnected && unit.value === selected;
+    const url = "/v1/portal/payroll?" + new URLSearchParams({unit_id:selected});
+    status.textContent = change ? "Gravando…" : "Consultando…";
+    load.disabled = unit.disabled = true;
+    const controls = content.querySelectorAll("fieldset");
+    controls.forEach(f => { f.disabled = true; });
+    let saved = false;
+    try {
+      if (change) {
+        await api(url,{method:"POST", headers:{"X-CSRF-Token":csrfToken()}, body:JSON.stringify(change), isCurrent:current});
+        saved = true;
+        if (!current()) return;
+        content.replaceChildren();
+      }
+      const data = await api(url,{isCurrent:current});
+      if (!current()) return;
+      content.replaceChildren();
+      status.textContent = (saved ? "Alteração registrada. " : "") + data.records.length + " cadastros ativos.";
+      render(data);
+    } catch (error) {
+      if (current()) status.textContent = saved ? "Gravação confirmada. Consulte novamente para atualizar." :
+        error instanceof Error ? error.message : "Falha na consulta.";
+    } finally {
+      if (current()) {
+        unit.disabled = load.disabled = false;
+        controls.forEach(f => { f.disabled = false; });
+      }
+    }
+  }
+  load.onclick = () => void refresh();
+  /** @param {{records: Array<{record:Record<string,any>,revision:number}>, natures:Array<{code:string,name:string,start:string,end:string|null}>}} data */
+  function render(data) {
+    const tools = document.createElement("fieldset");
+    const cards = document.createElement("div");
+    cards.className = "erp-cards";
+    const form = document.createElement("form");
+    const fields = document.createElement("fieldset");
+    form.append(fields); content.append(tools,form);
+    const kinds = {clt:"CLT",pro_labore:"Sócio / pró-labore",rpa:"RPA",intermittent:"Intermitente",apprentice:"Aprendiz",intern:"Estágio"};
+    const pay = {fixed:"Fixo",hourly:"Horista",commission:"Comissionado"};
+    const categories = {worker:"Trabalhador",contract:"Vínculo",rubric:"Rubrica"};
+    /** @param {HTMLElement} parent @param {string} text @param {()=>void} run */
+    function action(parent,text,run) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = text; b.onclick = run; parent.append(b);
+    }
+    /** @param {string} category @param {Record<string,any>} item */
+    function edit(category,item={},revision=0) {
+      fields.replaceChildren();
+      const legend = document.createElement("legend");
+      legend.textContent = (revision ? "Editar " : "Novo cadastro · ") + Reflect.get(categories,category);
+      fields.append(legend);
+      /** @param {string} key @param {string} text @param {string} type */
+      function input(key,text,type="text") {
+        const label = document.createElement("label"), control = document.createElement("input");
+        label.textContent = text; control.type = type; control.required = key !== "end";
+        control.value = item[key] || ""; control.maxLength = key === "code" ? 64 : 120;
+        label.append(control); fields.append(label); return control;
+      }
+      /** @param {string} key @param {string} text @param {string[][]} choices */
+      function select(key,text,choices) {
+        const label = document.createElement("label"), control = document.createElement("select");
+        label.textContent = text; control.required = true; control.add(new Option("Selecione",""));
+        for (const [value,caption] of choices) control.add(new Option(caption,value));
+        control.value = item[key] || ""; label.append(control); fields.append(label); return control;
+      }
+      const code = input("code","Código interno"), name = input("name","Nome");
+      code.pattern = "[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}"; code.readOnly = revision > 0;
+      const start = category !== "worker" && input("start","Início","date");
+      const end = category !== "worker" && input("end","Término (opcional)","date");
+      const worker = category === "contract" && select("worker","Trabalhador vinculado",data.records
+        .filter(r=>r.record.category==="worker").map(r=>[r.record.code,r.record.name+" · "+r.record.code]));
+      if (worker) worker.disabled = revision > 0;
+      const kind = category === "contract" && select("kind","Tipo do vínculo",Object.entries(kinds));
+      const nature = category === "rubric" && select("nature","Natureza eSocial · Tabela 03",
+        data.natures.map(n=>[n.code,n.code+" · "+n.name+" · "+n.start+" a "+(n.end||"vigente")]));
+      if (kind) for (const [value,text] of Object.entries(pay)) {
+        const box = input(value,text,"checkbox"); box.value = value; box.required = false;
+        box.checked = item.bases?.includes(value) || false;
+      }
+      const save = document.createElement("button"); save.type = "submit"; save.textContent = "Salvar cadastro";
+      fields.append(save); action(fields,"Cancelar",()=>fields.replaceChildren());
+      if (revision) action(fields,"Arquivar",()=>{
+        if (window.confirm("Arquivar "+code.value+"? O histórico será preservado e o código não poderá ser reutilizado.")) {
+          void refresh({category,code:code.value,revision});
+        }
+      });
+      form.onsubmit = event=>{
+        event.preventDefault();
+        const record = {category,code:code.value,name:name.value};
+        if (start && end) Object.assign(record,{start:start.value,end:end.value||null});
+        if (nature) Object.assign(record,{nature:nature.value});
+        if (worker && kind) {
+          const bases = Array.from(fields.querySelectorAll('input:checked'), el=>/** @type {HTMLInputElement} */(el).value);
+          if (!bases.length) { status.textContent = "Selecione um componente da remuneração."; return; }
+          Object.assign(record,{worker:worker.value,kind:kind.value,bases});
+        }
+        void refresh({record,revision});
+      };
+      name.focus();
+    }
+    for (const [category,label] of Object.entries(categories)) action(tools,"Cadastrar · "+label,()=>edit(category));
+    tools.append(cards);
+    for (const {record:r,revision} of data.records) {
+      const card = document.createElement("section"), title = document.createElement("h4"), details = document.createElement("p");
+      title.textContent = r.code+" · "+r.name;
+      details.textContent = [Reflect.get(categories,r.category),r.worker,r.kind && Reflect.get(kinds,r.kind),
+        r.nature,r.start,r.end,"Revisão "+revision].filter(Boolean).join(" · ");
+      card.append(title,details); action(card,"Editar "+r.code,()=>edit(r.category,r,revision)); cards.append(card);
+    }
+  }
 }

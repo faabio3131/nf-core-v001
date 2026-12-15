@@ -1237,6 +1237,7 @@ def create_runtime_app(
             password_reset_delivery=password_reset_delivery,
             password_reset_completed=commercial_activation_completed,
             portal_executor=portal_executor,
+            payroll_database=runtime.database,
             fiscal_registry_router=registry_router,
             fiscal_registry_unit_enabled=registry_unit_enabled,
             accounting_dossier_available=dossier_service is not None,

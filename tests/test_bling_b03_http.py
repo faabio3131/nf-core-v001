@@ -19,7 +19,7 @@ from kordena_fiscal.web import create_app
 
 
 def login_client(tmp_path: Path, *, tenant: str = "tenant", unit: str = "unit",
-                 role: str = "owner"):
+                 role: str = "owner", **app_options):
     _db, store, record, scope, service, seen, fetched, _pauses = setup(tmp_path)
     password = "synthetic-bling-operations-password"
     hasher = ScryptPasswordHasher()
@@ -33,7 +33,7 @@ def login_client(tmp_path: Path, *, tenant: str = "tenant", unit: str = "unit",
         )),
         sessions=InMemoryWebSessionRepository(), password_hasher=hasher,
     )
-    app = create_app(human_identity=identity)
+    app = create_app(human_identity=identity, **app_options)
     app.include_router(build_bling_operations_router(identity, store, service))
     client = TestClient(app, base_url="https://nfcore.test")
     assert client.post("/v1/auth/login", json={

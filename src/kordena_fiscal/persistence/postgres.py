@@ -800,6 +800,21 @@ class PostgresFiscalDatabase:
     def dsn_redacted(self) -> str:
         return "postgresql://<redacted>"
 
+    def initialize_payroll(self, role: str) -> None:
+        """Separate opt-in module migration. Never run during API startup."""
+        from .payroll import migrate
+        with self._pool.connection() as raw:
+            migrate(raw, role)
+
+    @contextmanager
+    def payroll(self, scope: ExecutionScope, actor: str) -> Iterator[Any]:
+        from .payroll import Payroll
+        role = os.environ.get("NFCORE_PAYROLL_RUNTIME_ROLE", "").strip()
+        if not role or scope.environment.value != "homologation":
+            raise RuntimeError("Payroll unavailable")
+        with self._pool.connection() as raw, raw.transaction():
+            yield Payroll(raw, role, scope, actor)
+
     def close(self) -> None:
         self._pool.close()
 

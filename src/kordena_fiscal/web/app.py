@@ -274,6 +274,7 @@ def create_app(
     password_reset_delivery: PasswordResetDelivery | None = None,
     password_reset_completed: Callable[[str, datetime], None] | None = None,
     portal_executor: HumanPortalExecutor | None = None,
+    payroll_database: Any = None,
     accounting_dossier_available: bool = False,
     economy_center_available: bool = False,
     economy_recovery_available: bool = False,
@@ -430,6 +431,7 @@ def create_app(
             create_portal_router(
                 human_identity,
                 portal_executor,
+                payroll_database=payroll_database,
                 platform_surfaces=platform_surfaces,
                 accounting_dossier_available=accounting_dossier_available,
                 economy_center_available=economy_center_available,
