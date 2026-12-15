@@ -30,11 +30,13 @@ def brl(cents: int) -> str:
 
 def render(row: dict[str, Any], person: Identification) -> bytes:
     pdf = FPDF()
+    pdf.core_fonts_encoding = "cp1252"
     pdf.set_margins(14, 13, 14)
     pdf.set_auto_page_break(True, margin=16)
     pdf.add_page()
 
     def line(text: str, bold: bool = False) -> None:
+        text.encode("cp1252")  # Reject unrepresentable data before FPDF wraps the error.
         pdf.set_font("Helvetica", "B" if bold else "", 9)
         pdf.set_text_color(18, 50, 90)
         pdf.multi_cell(0, 4.6, text, new_x=XPos.LMARGIN, new_y=YPos.NEXT)

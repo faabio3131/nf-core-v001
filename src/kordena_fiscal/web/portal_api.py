@@ -662,16 +662,13 @@ def create_portal_router(
             batch = Batch.model_validate(body)
             resolver = getattr(executor, "payroll_employer", None)
             employer = resolver(scope) if callable(resolver) else None
-            if not employer or any(
-                (i.identity.cnpj, i.identity.employer, i.identity.cnae) != employer
-                for i in batch.events
-            ):
+            if not employer:
                 raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
             with context as store:
-                rows = process(store, batch, commit=operation == "issue")
+                rows = process(store, batch, employer=employer, commit=operation == "issue")
+                content, media, filename = documents(batch, rows)
                 if operation == "preview":
                     return JSONResponse({"rows": rows}, headers=headers)
-                content, media, filename = documents(batch, rows)
                 headers["Content-Disposition"] = "attachment; filename=" + filename
                 return Response(content, media_type=media, headers=headers)
         except Conflict as exc:

@@ -364,3 +364,30 @@ def test_overlapping_acquisitions_cannot_restore_used_days():
     row = dict(facts=issue(V)["facts"])
     with pytest.raises(ValueError):
         result(dict(V, acquisition="2025-02-01", start="2026-08-03"), prior=[row])
+
+
+def test_historical_profile_reprint(client, monkeypatch):
+    from test_t23_department import Units
+
+    original = issue(FIRST)
+    assert call(client, original).status_code == 200
+    monkeypatch.setattr(
+        Units, "payroll_employer", lambda self, scope: (IDENTITY["cnpj"], "Nova", "7654321")
+    )
+    assert call(client, original).status_code == 200
+    assert call(client, issue(SECOND, key="dec")).status_code == 409
+    changed = dict(original, identity=dict(IDENTITY, employer="Nova", cnae="7654321"))
+    assert call(client, changed).status_code == 409
+    monkeypatch.setattr(
+        Units, "payroll_employer", lambda self, scope: ("11222333000181", "Nova", "7654321")
+    )
+    assert call(client, original).status_code == 409
+
+
+def test_document_charset(client):
+    bad = dict(issue(V), identity=dict(IDENTITY, address="Rua 東京"))
+    for op in ("preview", "issue"):
+        assert call(client, bad, op=op).status_code == 422
+    good = dict(issue(V), identity=dict(IDENTITY, address="Rua O’Connor – 1"))
+    assert call(client, good, op="preview").status_code == 200
+    assert "O’Connor – 1" in pdf(call(client, good).content)

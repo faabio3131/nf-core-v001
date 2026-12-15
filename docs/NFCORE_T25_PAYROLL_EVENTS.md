@@ -39,3 +39,7 @@ Referências públicas e memória de cálculo sintética, sem parecer de contado
 - [Gratificação natalina](https://www.planalto.gov.br/ccivil_03/leis/l4090.htm) e [adiantamento](https://www.planalto.gov.br/ccivil_03/leis/l4749.htm).
 - [eSocial, manual MEI e exemplo de férias](https://www.gov.br/esocial/pt-br/documentacao-tecnica/manuais/manual-do-usuario-esocial-web-mei-versao-de-06-02-2026.pdf/@@display-file/file#page=55) e [SC Cosit 209/2021](https://normas.receita.fazenda.gov.br/sijut2consulta/normas.receita.nsulta/anexoOutros.action?idArquivoBinario=64080).
 - [Benefícios previdenciários](https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm) e [exemplo de multa FGTS Digital](https://www.gov.br/trabalho-e-emprego/pt-br/servicos/empregador/fgtsdigital/comunicados/em-producao-recolhimentos-de-fgts-em-processos-trabalhistas-devem-ser-efetuados-via-fgts-digital/).
+
+## Revisão da #696
+
+A reimpressão exige a mesma unidade, CNPJ vigente, chave, fatos e identificação original. Alterações posteriores de razão social ou CNAE não invalidam o recibo. Novos eventos exigem o perfil atual. A prévia valida também a geração do PDF em WinAnsi, inclusive apóstrofos tipográficos e travessões. Caracteres fora desse repertório retornam 422 nas duas operações sem gravar o evento ou substituir letras silenciosamente. Regressões test_historical_profile_reprint e test_document_charset passaram em PostgreSQL.

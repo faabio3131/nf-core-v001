@@ -123,7 +123,9 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     return s.finish()
 
 
-def process(store: Payroll, batch: Batch, *, commit: bool) -> list[dict[str, Any]]:
+def process(
+    store: Payroll, batch: Batch, *, employer: tuple[str, str, str], commit: bool
+) -> list[dict[str, Any]]:
     if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
         raise RuntimeError("Events not configured")
     store.lock()
@@ -145,6 +147,8 @@ def process(store: Payroll, batch: Batch, *, commit: bool) -> list[dict[str, Any
     result = []
     for item in events:
         f = item.facts
+        if item.identity.cnpj != employer[0]:
+            raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
         Cnpj(item.identity.cnpj)
         Cpf(item.identity.cpf)
         identity_digest = digest(item.identity.model_dump(mode="json"))
@@ -157,6 +161,8 @@ def process(store: Payroll, batch: Batch, *, commit: bool) -> list[dict[str, Any
                 raise Conflict("EVENT_KEY_REUSED")
             result.append(old[0])
             continue
+        if (item.identity.employer, item.identity.cnae) != employer[1:]:
+            raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
         cv, record = roster.get(("contract", f.contract), (0, None))
         wv, worker = roster.get(("worker", f.person.worker), (0, None))
         if not record or not worker or cv != f.contract_revision or wv != f.person.revision:
