@@ -10,10 +10,10 @@ from lxml import etree
 from pydantic import Field, TypeAdapter
 
 from kordena_fiscal.application.collective_payroll import historical
+from kordena_fiscal.application.esocial_payroll import PayrollReview, Review, payroll_xml
 from kordena_fiscal.application.esocial_projection import preview_envelope, preview_node
 from kordena_fiscal.application.monthly_payroll import digest
 from kordena_fiscal.application.payroll import Conflict, Ref
-from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
@@ -28,12 +28,6 @@ Period = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])$")]
 Classification = Literal["01", "02", "03", "99"]
 Employer = tuple[str, str, str]
 ZONE = ZoneInfo("America/Sao_Paulo")
-
-
-class Review(ContractModel):
-    profile_sha256: Hash
-    review: Ref
-    approved: Literal[True]
 
 
 class EmployerReview(Review):
@@ -68,7 +62,7 @@ class LeaveReview(Review):
 
 
 ReviewedEvent = Annotated[
-    EmployerReview | LotationReview | LeaveReview, Field(discriminator="event")
+    EmployerReview | LotationReview | LeaveReview | PayrollReview, Field(discriminator="event")
 ]
 REVIEW_ADAPTER: TypeAdapter[ReviewedEvent] = TypeAdapter(ReviewedEvent)
 
@@ -214,6 +208,8 @@ def reviewed_xml(
     profile = profile_reference(store, employer)
     if request.profile_sha256 != profile:
         raise Conflict("STALE_PAYROLL_REFERENCE")
+    if not isinstance(request, (EmployerReview, LotationReview, LeaveReview)):
+        return payroll_xml(store, request, issuer, now, profile)
     facts = None
     same = None
     evidence = profile

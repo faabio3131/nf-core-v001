@@ -6825,8 +6825,186 @@ function appendPayroll(article) {
         esocialStatus.textContent = "XSD oficial: " + (data.official_schemas === "available" ?
           "disponível" : "bloqueado") + " · A1: " + (data.certificate === "available" ?
           "disponível" : "não confirmado") + " · " + data.months.length + " competências fechadas.";
-        esocial.querySelector("form")?.remove();
+        esocial.querySelectorAll("[data-esocial]").forEach(el=>el.remove());
+        if (Array.isArray(data.history)) {
+          const history = document.createElement("details");
+          history.dataset.esocial="history";
+          const summary=document.createElement("summary");
+          summary.textContent="Histórico da fila simulada · "+data.history.length+" registros";
+          history.append(summary);
+          for (const row of data.history) {
+            const line=document.createElement("p");
+            line.textContent=row.event+" · revisão "+row.revision+" · "+row.recorded_at+" · "+
+              (row.status==="simulated"?"Recibo simulado "+row.receipt:"XML cifrado · simulação pendente");
+            history.append(line);
+          }
+          esocial.append(history);
+        }
         if (data.official_schemas !== "available" || data.certificate !== "available") return;
+        const panel=document.createElement("form");
+        panel.dataset.esocial="events";
+        panel.autocomplete="off";
+        const choice=document.createElement("select");
+        choice.setAttribute("aria-label","Evento eSocial a revisar");
+        choice.add(new Option("Selecione outro evento para revisar",""));
+        for (const label of ["S-1000 Empregador","S-1020 Lotação","S-2200 Admissão",
+          "S-2206 Alteração contratual","S-2230 Afastamento","S-2299 Desligamento",
+          "S-1200 Remuneração","S-1210 Pagamento","S-1299 Fechamento"]) {
+          choice.add(new Option(label,label.split(" ")[0]));
+        }
+        const inputs=document.createElement("fieldset");
+        inputs.hidden=true;
+        panel.append(choice,inputs); esocial.append(panel);
+        /** @param {string} route @param {Record<string,any>} body @param {boolean} simulate */
+        async function downloadEvent(route,body,simulate) {
+          const payload=JSON.stringify(body);
+          /** @param {string} path @param {string} source */
+          async function post(path,source) {
+            const params=new URLSearchParams({unit_id:selected});
+            if(source) params.set("expected_source",source);
+            const send=()=>fetch("/v1/portal/payroll/esocial/"+path+"?"+params,{
+              method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",
+                "X-CSRF-Token":csrfToken()},body:payload});
+            let response=await send();
+            if (response.status===403) {
+              const error=await response.json().catch(()=>({}));
+              if(error.detail?.code==="STEP_UP_REQUIRED" && current() && await requestStepUp() && current())
+                response=await send();
+            }
+            if(!response.ok) throw new Error(response.status===409 ?
+              "Revise a fonte, as versões e os eventos anteriores. Consulte a prontidão novamente." :
+              "Operação bloqueada. Confira os dados, a autorização, o certificado e os esquemas.");
+            return response;
+          }
+          const response=await post(route,"");
+          if(!current() || response.headers.get("X-NFCore-Mode")!=="simulation-preview-no-dispatch") return;
+          const source=response.headers.get("X-NFCore-Source-SHA256");
+          if(simulate && source) {
+            const result=await (await post("simulate",source)).json();
+            if(current() && result.simulated===true)
+              esocialStatus.textContent="Recibo simulado · "+result.receipt+" · Sem envio. Atualize a prontidão para ver o histórico.";
+            return;
+          }
+          const blob=await response.blob();
+          if(!current()) return;
+          const url=URL.createObjectURL(blob), link=document.createElement("a");
+          link.href=url; link.download=(body.event||"S-1010")+"-sandbox-preview.xml"; esocial.append(link);
+          link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+          esocialStatus.textContent="Prévia assinada e validada. Nenhum envio realizado.";
+        }
+        /** @param {HTMLFieldSetElement} group */
+        function simulationButton(group) {
+          if(data.simulation_available!==true) return;
+          const mock=document.createElement("button");
+          mock.type="submit"; mock.value="simulate";
+          mock.textContent="Arquivar e simular na fila · somente dados sintéticos"; group.append(mock);
+        }
+        choice.onchange=()=>{
+          inputs.replaceChildren();
+          const code=choice.value;
+          inputs.hidden=!code;
+          if(!code) return;
+          const title=document.createElement("legend");
+          title.textContent=choice.selectedOptions[0].text+" · Homologação interna";
+          inputs.append(title);
+          /** @type {Array<() => void>} */
+          const collect=[];
+          /** @type {Record<string,any>} */
+          let body={};
+          /** @param {string} key @param {string} label @param {string} [type] */
+          function add(key,label,type="text") {
+            const wrap=document.createElement("label"),field=document.createElement("input");
+            field.type=type==="optional"?"text":type;
+            field.required=type!=="optional";
+            field.name=key; wrap.append(label,field); inputs.append(wrap);
+            collect.push(()=>{
+              if(type==="optional" && !field.value) return;
+              body[key]=type==="checkbox"?field.checked:type==="number"?field.valueAsNumber:field.value;
+            });
+          }
+          /** @param {string} title @param {any[]} rows @param {(row:any)=>string} display @param {(row:any)=>void} apply */
+          function pick(title,rows,display,apply) {
+            const select=document.createElement("select");
+            select.required=true; select.setAttribute("aria-label",title);
+            select.add(new Option(rows.length?title:"Sem fonte disponível · "+title,""));
+            rows.forEach((r,i)=>select.add(new Option(display(r),String(i))));
+            inputs.append(select); collect.push(()=>apply(rows[Number(select.value)]));
+          }
+          if(["S-1000","S-1020"].includes(code)) {
+            add("valid_from","Início da vigência","month"); add("classification","Classificação tributária (01, 02, 03 ou 99)");
+            if(code==="S-1000") {
+              add("construction","Construção (0 ou 1)","number"); add("payroll_relief","Desoneração (0 ou 1)","number");
+              add("electronic_registry","Registro eletrônico (0 ou 1, somente janeiro/2026)","optional");
+              add("small_business","Porte reduzido (S ou N)");
+              add("non_cooperative_private_company","Empresa privada não cooperativa","checkbox");
+            } else {
+              add("lotation","Código da lotação"); add("fpas","FPAS"); add("third_parties","Código de terceiros");
+              add("ordinary_establishment_without_suspension","Estabelecimento comum sem suspensão","checkbox");
+            }
+          }
+          if(code==="S-2230") {
+            pick("Selecione o afastamento",data.leave_sources,r=>r.contract+" · "+r.start+" · "+r.key,
+              r=>Object.assign(body,{event_key:r.key,receipt_sha256:r.digest}));
+            add("cpf","CPF sintético"); add("reason","Motivo (01, 03 ou 15)");
+            add("last_day","Último dia confirmado (AAAA-MM-DD, opcional)","optional");
+            add("return_evidence","Referência do retorno (se confirmado)","optional");
+          }
+          if(["S-2200","S-2206","S-2299","S-1200","S-1210"].includes(code)) {
+            pick("Trabalhador, vínculo e comprovante",data.personnel_sources,
+              r=>r.worker+" · "+r.contract+" · "+r.event_key,r=>Object.assign(body,{
+                event_key:r.event_key,receipt_sha256:r.receipt_sha256,worker_revision:r.worker_revision,
+                contract_revision:r.contract_revision}));
+            add("cpf","CPF sintético do trabalhador");
+          }
+          if(code==="S-2200") {
+            add("birth","Nascimento","date"); add("sex","Sexo (M ou F)"); add("race","Raça/cor (1 a 5)","number");
+            add("education","Escolaridade (01 a 12)"); add("union_cnpj","CNPJ sindical");
+            add("born_in_brazil_and_brazilian","Nascido no Brasil e brasileiro","checkbox");
+            add("ordinary_urban_clt_101_rgps_first_admission","CLT urbano 101, RGPS, admissão inicial e jornada padrão","checkbox");
+          }
+          if(code==="S-2206") {
+            add("effective","Data da alteração","date"); add("position","Cargo conforme revisão do contrato");
+            add("cbo","CBO (6 dígitos)"); add("ordinary_clt_101_rgps","CLT 101, RGPS","checkbox");
+          }
+          if(code==="S-2299") add("reason","Código do desligamento (01, 02, 06, 07 ou 33)");
+          if(code.startsWith("S-12")) {
+            pick("Competência fechada",data.months,r=>r.competence+" · revisão "+r.revision,
+              r=>Object.assign(body,{competence:r.competence,payroll_digest:r.payroll_digest}));
+            if(code==="S-1299") add("no_other_periodic_events","Confirmo ausência de outros eventos periódicos","checkbox");
+            else {
+              add("statement","Identificador do demonstrativo");
+              add("ordinary_clt_101_single_contract","CLT 101 com vínculo único na competência","checkbox");
+            }
+          }
+          if(code==="S-1200") {
+            add("lotation","Lotação"); add("table","Tabela"); add("income_assessment","Apuração IR (0 ou 1)","number");
+            add("inss_rubric","Rubrica INSS (se devido)","optional"); add("irrf_rubric","Rubrica IRRF (se devido)","optional");
+          }
+          if(code==="S-1210") {
+            add("paid_on","Data comprovada de pagamento","date"); add("settlement_evidence","Referência da liquidação");
+          }
+          add("review","Referência da revisão");
+          add("approved","Revisei os dados sintéticos da prévia interna","checkbox");
+          const submit=document.createElement("button");
+          submit.type="submit"; submit.textContent="Baixar prévia XML assinada";
+          inputs.append(submit); simulationButton(inputs);
+          panel.onsubmit=async event=>{
+            event.preventDefault(); if(!current() || !code || choice.value!==code) return;
+            inputs.disabled=choice.disabled=true;
+            try {
+              body={event:code,profile_sha256:data.profile_sha256};
+              collect.forEach(fn=>fn());
+              if(code==="S-1000") {
+                if(!["S","N"].includes(body.small_business)) throw new Error("Indique o porte com S ou N.");
+                body.small_business=body.small_business==="S";
+                if(body.electronic_registry!==undefined) body.electronic_registry=Number(body.electronic_registry);
+              }
+              await downloadEvent("reviewed-preview",body,event.submitter?.getAttribute("value")==="simulate");
+            } catch(error) {
+              if(current()) esocialStatus.textContent=error instanceof Error?error.message:"Prévia indisponível.";
+            } finally { inputs.disabled=choice.disabled=false; }
+          };
+        };
         const reviewForm = document.createElement("form");
         const fields = document.createElement("fieldset");
         const caption = document.createElement("legend"); caption.textContent = "S-1010 · Rubrica";
@@ -6853,36 +7031,17 @@ function appendPayroll(article) {
         confirmation.append(approved,"Confirmo a revisão dos dados fiscais para prévia Sandbox.");
         const submit = document.createElement("button"); submit.type = "submit";
         submit.textContent = "Baixar prévia XML assinada";
-        fields.append(confirmation,submit); reviewForm.append(fields); esocial.append(reviewForm);
+        fields.append(confirmation,submit); simulationButton(fields);
+        reviewForm.dataset.esocial="rubric"; reviewForm.append(fields); esocial.append(reviewForm);
         reviewForm.onsubmit = async event => {
           event.preventDefault();
           const record = data.rubrics.find(/** @param {{code:string}} item */ item=>item.code===rubric.value);
           if (!record || !approved.checked || !current()) return;
           fields.disabled = true;
           try {
-            const send = () => fetch("/v1/portal/payroll/esocial/rubric-preview?" +
-              new URLSearchParams({unit_id:selected}), {
-                method:"POST", credentials:"same-origin",
-                headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},
-                body:JSON.stringify({code:record.code,revision:record.revision,table:table.value,
-                  kind:Number(kind.value),social_security:cp.value,income_tax:ir.value,
-                  fgts:fgts.value,review:review.value,approved:true}),
-              });
-            let response = await send();
-            if (response.status===403) {
-              const detail = await response.json().catch(()=>({}));
-              if (detail.detail?.code==="STEP_UP_REQUIRED" && current() &&
-                await requestStepUp() && current()) response = await send();
-            }
-            if (!response.ok || response.headers.get("X-NFCore-Mode")!=="simulation-preview-no-dispatch") {
-              throw new Error("Prévia bloqueada: revise a rubrica, incidências e autorização.");
-            }
-            const blob = await response.blob();
-            if (!current()) return;
-            const url = URL.createObjectURL(blob), link = document.createElement("a");
-            link.href=url; link.download="S-1010-sandbox-preview.xml"; esocial.append(link);
-            link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
-            esocialStatus.textContent="Prévia assinada e validada. Nenhum envio realizado.";
+            await downloadEvent("rubric-preview",{code:record.code,revision:record.revision,table:table.value,
+              kind:Number(kind.value),social_security:cp.value,income_tax:ir.value,
+              fgts:fgts.value,review:review.value,approved:true},event.submitter?.getAttribute("value")==="simulate");
           } catch (error) {
             if (current()) esocialStatus.textContent=error instanceof Error ? error.message : "Prévia indisponível.";
           } finally { if (current()) fields.disabled=false; }

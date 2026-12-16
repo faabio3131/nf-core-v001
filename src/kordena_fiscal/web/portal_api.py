@@ -332,6 +332,7 @@ def create_portal_router(
     *,
     platform_surfaces: tuple[str, ...] = (),
     payroll_database: Any = None,
+    esocial_synthetic_plan: Any = None,
     accounting_dossier_available: bool = False,
     economy_center_available: bool = False,
     economy_recovery_available: bool = False,
@@ -745,6 +746,7 @@ def create_portal_router(
 
     @router.get("/payroll/esocial")
     def esocial_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        from kordena_fiscal.application.esocial_payroll import personnel_sources
         from kordena_fiscal.application.esocial_projection import payroll_readiness
         from kordena_fiscal.application.esocial_reviewed import leave_sources, profile_reference
         from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
@@ -759,6 +761,10 @@ def create_portal_router(
                 result = payroll_readiness(store)
                 result["profile_sha256"] = profile_reference(store, employer) if employer else None
                 result["leave_sources"] = leave_sources(store)
+                result["personnel_sources"] = personnel_sources(store)
+                result["simulation_available"] = esocial_synthetic_plan is not None
+                if esocial_synthetic_plan is not None:
+                    result["history"] = esocial_synthetic_plan.history(store)
             try:
                 configured_esocial_schemas()
                 result["official_schemas"] = "available"
@@ -820,6 +826,78 @@ def create_portal_router(
         except (A1VaultUnavailable, SchemaIntegrityError, FiscalSigningError):
             raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
         except (ValueError, FiscalValidationError, XmlSchemaValidationError):
+            raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/simulate")
+    def esocial_simulate(
+        request: Request, unit_id: str, body: dict[str, Any], expected_source: str,
+    ) -> dict[str, Any]:
+        from kordena_fiscal.application.esocial_projection import RubricReview, sign_rubric_preview
+        from kordena_fiscal.application.esocial_reviewed import (
+            REVIEW_ADAPTER,
+            sign_reviewed_preview,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.domain.identifiers import Cnpj
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        _authorized(authority(request), PortalPermission.CERTIFICATE_MANAGE, unit_id=unit_id)
+        plan = esocial_synthetic_plan
+        if plan is None or certificate_vault is None:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            schemas = configured_esocial_schemas()
+            now = datetime.now(UTC)
+            code = body.get("event", "S-1010")
+            with context as store:
+                if code == "S-1010":
+                    signed, source = sign_rubric_preview(
+                        store, RubricReview.model_validate(body), issuer=Cnpj(employer[0]),
+                        now=now, vault=certificate_vault, schemas=schemas,
+                    )
+                else:
+                    signed, source = sign_reviewed_preview(
+                        store, REVIEW_ADAPTER.validate_python(body), employer=employer, now=now,
+                        vault=certificate_vault, schemas=schemas,
+                    )
+                if source != expected_source:
+                    raise Conflict("STALE_PAYROLL_REFERENCE")
+                signed = plan.archive(store, source, code, signed)
+            # Commit encrypted payload before touching the canonical queue.
+            # Replay always recovers the original signed Id after interruption.
+            _, next_context = payroll_context(request, unit_id, write=True)
+            with next_context as store:
+                if not callable(resolver) or resolver(scope) != employer:
+                    raise Conflict("STALE_PAYROLL_REFERENCE")
+                from kordena_fiscal.application.esocial_projection import rubric_xml
+                from kordena_fiscal.application.esocial_reviewed import reviewed_xml
+
+                if code == "S-1010":
+                    _, current = rubric_xml(
+                        store, RubricReview.model_validate(body), issuer=Cnpj(employer[0]), now=now,
+                    )
+                else:
+                    _, current = reviewed_xml(
+                        store, REVIEW_ADAPTER.validate_python(body), employer=employer, now=now,
+                    )
+                if current != source:
+                    raise Conflict("STALE_PAYROLL_REFERENCE")
+                restored = plan.archive(store, source, code, signed)
+                result: dict[str, Any] = plan.simulate(
+                    store, source=source, code=code, signed=restored, issuer=employer[0],
+                    vault=certificate_vault, schemas=schemas, now=datetime.now(UTC),
+                )
+                return result
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except ValueError:
             raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
         except Exception:
             raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None

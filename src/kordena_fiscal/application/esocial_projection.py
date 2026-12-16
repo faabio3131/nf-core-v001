@@ -50,7 +50,7 @@ def payroll_readiness(store: Payroll) -> dict[str, object]:
                 "code": code,
                 "projection": (
                     "rubric_preview" if code == "S-1010" else
-                    "reviewed_preview" if code in ("S-1000", "S-1020", "S-2230") else "pending"
+                    "reviewed_preview"
                 ),
             }
             for code in EVENTS
@@ -86,7 +86,7 @@ def preview_node(
 
 
 def preview_envelope(
-    code: str, issuer: Cnpj, source: str, now: datetime,
+    code: str, issuer: Cnpj, source: str, now: datetime, period: str | None = None,
 ) -> tuple[etree._Element, etree._Element]:
     """Preview identity, never a reserved transmission identifier."""
     name = EVENTS[code]
@@ -96,8 +96,14 @@ def preview_envelope(
     timestamp = now.astimezone(ZoneInfo("America/Sao_Paulo")).strftime("%Y%m%d%H%M%S")
     event.set("Id", f"ID1{issuer.value}{timestamp}{int(source[:12], 16) % 100000:05d}")
     ide = preview_node(event, "ideEvento")
-    if code == "S-2230":
+    if code.startswith("S-22") or code in ("S-1200", "S-1210"):
         preview_node(ide, "indRetif", "1")
+    if code in ("S-1200", "S-1299"):
+        preview_node(ide, "indApuracao", "1")
+    if code in ("S-1200", "S-1210", "S-1299"):
+        if not period:
+            raise Conflict("ESOCIAL_PERIOD_REQUIRED")
+        preview_node(ide, "perApur", period)
     for key, value in (("tpAmb", "2"), ("procEmi", "1"), ("verProc", "NFCore")):
         preview_node(ide, key, value)
     employer = preview_node(event, "ideEmpregador")
