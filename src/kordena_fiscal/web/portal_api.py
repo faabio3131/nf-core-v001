@@ -662,6 +662,53 @@ def create_portal_router(
         except Exception:
             raise HTTPException(503, detail={"code": "PROVISIONS_UNAVAILABLE"}) from None
 
+    @router.post("/payroll/obligations/{operation}")
+    def obligations(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.application.payroll_obligations import (
+            Annual,
+            Review,
+            income,
+            process,
+        )
+        from kordena_fiscal.web.obligation_documents import render
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        if operation not in ("preview", "close", "guides", "income"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_OBLIGATION"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            with context as store:
+                if operation == "income":
+                    result = income(store, Annual.model_validate(body), employer[0])
+                else:
+                    review = Review.model_validate(body)
+                    result = process(store, review, employer[0], commit=operation == "close")
+                    if operation == "guides" and not result["closed"]:
+                        raise Conflict("OBLIGATIONS_STALE")
+                if operation in ("preview", "close"):
+                    return JSONResponse(
+                        {k: v for k, v in result.items() if k not in ("income", "request")},
+                        headers=headers,
+                    )
+                content, media, filename = render(result, operation)
+                headers["Content-Disposition"] = "attachment; filename=" + filename
+                return Response(content, media_type=media, headers=headers)
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_OBLIGATIONS"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "OBLIGATIONS_UNAVAILABLE"}) from None
+
     @router.post("/payroll/provisions/{operation}")
     def provisions_payroll(
         request: Request, unit_id: str, operation: str, body: dict[str, Any]

@@ -6803,6 +6803,141 @@ function appendPayroll(article) {
       name.focus();
     }
     for (const [category,label] of Object.entries(categories)) action(tools,"Cadastrar · "+label,()=>edit(category));
+    const obligations=document.createElement("details");
+    const summary=document.createElement("summary");
+    summary.textContent="Obrigações · DCTFWeb, FGTS Digital e rendimentos";
+    const info=document.createElement("p");
+    info.textContent="Homologação interna · Sem envio ou pagamento. Use centavos inteiros e referências sintéticas. Confira o recorte de débitos da folha antes de fechar.";
+    const monthly=document.createElement("form"), group=document.createElement("fieldset");
+    const annual=document.createElement("form"), yearGroup=document.createElement("fieldset");
+    monthly.append(group); annual.append(yearGroup);
+    const feedback=document.createElement("p");
+    feedback.setAttribute("aria-live","polite");
+    const result=document.createElement("div");
+    result.className="erp-cards";
+    obligations.append(summary,info,monthly,result,feedback,annual); content.append(obligations);
+    const selectedUnit=unit.value, renderId=epoch;
+    const valid=()=>obligations.isConnected && selectedUnit===unit.value &&
+      renderId===epoch && surfaceGeneration===generation;
+    /** @param {HTMLFieldSetElement} parent @param {string} caption @param {string} [type] */
+    function control(parent,caption,type="text"){
+      const label=document.createElement("label"), box=document.createElement("input");
+      box.type=type; box.required=true;
+      if(type==="number"){box.min="0";box.step="1";box.max="1000000000000";}
+      if(type==="month"){box.min="2026-01";box.max="2026-12";}
+      label.append(caption,box);parent.append(label);return box;
+    }
+    const period=control(group,"Competência da apuração","month");
+    const review=control(group,"Referência da revisão");
+    const social=control(group,"Recibo eSocial de controle");
+    const previdencia=control(group,"Previdenciário da folha (centavos)","number");
+    const ir=control(group,"IRRF da folha (centavos)","number");
+    const fund=control(group,"FGTS e multa (centavos)","number");
+    const source=control(group,"Extrato EFD-Reinf normalizado (.json)","file");
+    source.accept=".json,application/json";
+    const proof=control(group,"Liquidações especiais (.json, se houver)","file");
+    proof.accept=source.accept; proof.required=false;
+    const workerCode=control(yearGroup,"Código do trabalhador · ano 2026");
+    /** @param {HTMLFieldSetElement} parent @param {string} caption */
+    function submitButton(parent,caption){
+      const button=document.createElement("button");button.type="submit";
+      button.textContent=caption;parent.append(button);return button;
+    }
+    submitButton(group,"Conferir obrigações");
+    const confirmClose=submitButton(group,"Fechar competência");
+    const guides=submitButton(group,"Baixar guias internas");
+    submitButton(yearGroup,"Gerar informe de rendimentos");
+    const example=document.createElement("p");
+    example.textContent="O extrato deve trazer CNPJ, competência, recibo, totais de INSS e IRRF e retenções discriminadas. Use o modelo sem movimento apenas após conferir os totais.";
+    obligations.insertBefore(example,monthly);
+    /** @param {Blob} blob @param {string} filename */
+    function saveFile(blob,filename){
+      const anchor=document.createElement("a"),href=URL.createObjectURL(blob);
+      anchor.href=href;anchor.download=filename;obligations.append(anchor);anchor.click();
+      anchor.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
+    }
+    action(example,"Modelo de extrato",()=>{
+      const model={cnpj:"00000000000000",competence:"2026-01-01",receipt:"SUBSTITUIR",
+        inss:100,irrf:0,entries:[{reference:"servico-1",kind:"inss",cents:100}]};
+      saveFile(new Blob([JSON.stringify(model,null,2)],{type:"application/json"}),"modelo-reinf.json");
+    });
+    let token="";
+    function invalidate(){
+      token=""; confirmClose.disabled=guides.disabled=true;result.replaceChildren();feedback.textContent="";
+    }
+    monthly.oninput=invalidate;invalidate();
+    /** @param {HTMLInputElement} input */
+    async function readFile(input){
+      const file=input.files?.[0];
+      if(!file || file.size>500000) throw new Error("Selecione um arquivo JSON de até 500 KB.");
+      return JSON.parse(await file.text());
+    }
+    /** @param {string} operation @param {Record<string,unknown>} payload */
+    async function obligationPost(operation,payload){
+      const send=()=>fetch("/v1/portal/payroll/obligations/"+operation+"?"+new URLSearchParams({unit_id:selectedUnit}),{
+        method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken(),"Content-Type":"application/json"},
+        body:JSON.stringify(payload)});
+      if(!valid())return;
+      let response=await send();
+      if(response.status===403 && (await response.clone().json()).detail?.code==="STEP_UP_REQUIRED" &&
+          valid() && await requestStepUp() && valid()) response=await send();
+      if(!valid())return;
+      if(!response.ok){
+        const reason=(await response.json().catch(()=>({}))).detail?.code;
+        const messages=/** @type {Record<string,string>} */({
+          REINF_SCOPE:"CNPJ ou competência divergente no extrato.",
+          REINF_OVERLAP:"Referência duplicada ou já presente na folha.",
+          REINF_TOTALS:"As retenções não conferem com os totais da EFD-Reinf.",
+          ESOCIAL_TOTALS:"Os valores do eSocial divergem da folha. Revise os controles.",
+          PROVISION_RECONCILE:"Feche ou reconcilie as provisões da competência.",
+          PAYROLL_MONTH_MISSING:"Feche a folha mensal antes de conferir as obrigações.",
+          PAYROLL_PAYMENT_MISSING:"Falta a comprovação de pagamento da folha.",
+          SPECIAL_PAYMENT_MISSING:"Informe as liquidações do mês em JSON, por exemplo { \"evt.chave\": \"comprovante\" } ou cct.instrumento.",
+          OBLIGATIONS_STALE:"As fontes mudaram. Confira os valores novamente.",
+          INCOME_YEAR_INCOMPLETE:"O informe exige os 12 fechamentos de 2026.",
+          INCOME_WORKER_MISSING:"Trabalhador sem rendimentos neste recorte.",
+          OBLIGATIONS_DUPLICATE_RECEIPT:"Recibo já utilizado em outra competência."
+        });
+        throw new Error(messages[reason]||"Operação bloqueada. Confira os dados e a permissão da unidade.");
+      }
+      if(operation==="income" || operation==="guides"){
+        const blob=await response.blob();
+        if(!valid()) return;
+        if(blob.type!==(operation==="income"?"application/pdf":"application/zip")) throw new Error("Documento indisponível.");
+        saveFile(blob,operation==="income"?"informe-2026.pdf":"guias-"+period.value+".zip");
+        feedback.textContent="Documento interno gerado. Sem envio ou pagamento.";return;
+      }
+      const row=await response.json();
+      if(!valid())return;
+      const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+      result.replaceChildren();
+      for(const [label,value] of Object.entries({"Previdenciário":row.darf.previdenciario,
+        "IRRF":row.darf.irrf,"DCTFWeb parcial":row.dctfweb,"FGTS Digital":row.fgts_digital.cents})){
+        const tile=document.createElement("p");tile.textContent=label+" · "+money.format(value/100);result.append(tile);
+      }
+      token=row.digest;confirmClose.disabled=row.closed;guides.disabled=!row.closed;
+      feedback.textContent=row.closed?"Fechamento interno registrado · revisão "+row.revision:"Valores conferidos. Revise a prévia antes de fechar.";
+    }
+    /** @param {string} op */
+    async function runObligation(op){
+      group.disabled=yearGroup.disabled=true;
+      feedback.textContent="Conferindo fontes…";
+      try{
+        if(op==="income") await obligationPost(op,{worker:workerCode.value,year:2026});
+        else await obligationPost(op,{competence:period.value+"-01",review:review.value,
+          esocial:{receipt:social.value,previdenciario:previdencia.valueAsNumber,irrf:ir.valueAsNumber,fgts:fund.valueAsNumber},
+          reinf:await readFile(source),paid:proof.files?.length?await readFile(proof):{},
+          ...(op==="close"?{preview_digest:token}:{})});
+      }catch(error){
+        if(valid()){
+          if(op!=="income")invalidate();
+          feedback.textContent=error instanceof SyntaxError?"Arquivo JSON inválido.":
+            error instanceof Error?error.message:"Falha ao consultar obrigações.";
+        }
+      }finally{if(valid())group.disabled=yearGroup.disabled=false;}
+    }
+    monthly.onsubmit=e=>{e.preventDefault();void runObligation(e.submitter===confirmClose?"close":e.submitter===guides?"guides":"preview");};
+    annual.onsubmit=e=>{e.preventDefault();void runObligation("income");};
     const esocial = document.createElement("section");
     const esocialTitle = document.createElement("h4");
     esocialTitle.textContent = "eSocial · Prévia interna";
