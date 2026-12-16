@@ -743,6 +743,84 @@ def create_portal_router(
         except Exception:
             raise HTTPException(503, detail={"code": "PAYROLL_EVENT_UNAVAILABLE"}) from None
 
+    @router.get("/payroll/esocial")
+    def esocial_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        from kordena_fiscal.application.esocial_projection import payroll_readiness
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
+
+        scope, context = payroll_context(request, unit_id, write=False)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with context as store:
+                result = payroll_readiness(store)
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            try:
+                configured_esocial_schemas()
+                result["official_schemas"] = "available"
+            except (SchemaIntegrityError, XmlSchemaValidationError):
+                result["official_schemas"] = "blocked"
+            result["certificate"] = "blocked"
+            if employer and certificate_vault is not None:
+                try:
+                    result["certificate"] = (
+                        "available" if certificate_vault.inspect(
+                            scope=scope, issuer_cnpj=employer[0],
+                        ) else "absent"
+                    )
+                except (A1VaultUnavailable, FiscalSigningError, FiscalValidationError):
+                    pass
+            return result
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/rubric-preview")
+    def esocial_rubric_preview(
+        request: Request, unit_id: str, body: dict[str, Any],
+    ) -> Response:
+        from kordena_fiscal.application.esocial_projection import RubricReview, sign_rubric_preview
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.domain.identifiers import Cnpj
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        auth = authority(request)
+        _authorized(auth, PortalPermission.CERTIFICATE_MANAGE, unit_id=unit_id)
+        if certificate_vault is None:
+            raise HTTPException(503, detail={"code": "A1_VAULT_UNAVAILABLE"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            review = RubricReview.model_validate(body)
+            schemas = configured_esocial_schemas()
+            with context as store:
+                signed, source = sign_rubric_preview(
+                    store, review, issuer=Cnpj(employer[0]), now=datetime.now(UTC),
+                    vault=certificate_vault, schemas=schemas,
+                )
+            return Response(
+                signed, media_type="application/xml",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Disposition": 'attachment; filename="S-1010-sandbox-preview.xml"',
+                    "X-NFCore-Source-SHA256": source,
+                    "X-NFCore-Mode": "simulation-preview-no-dispatch",
+                },
+            )
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (A1VaultUnavailable, SchemaIntegrityError, FiscalSigningError):
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+        except (ValueError, FiscalValidationError, XmlSchemaValidationError):
+            raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
     @router.get("/integrations/catalog")
     def integration_catalog(
         request: Request, unit_id: str, response: Response,

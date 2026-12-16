@@ -6798,6 +6798,93 @@ function appendPayroll(article) {
       name.focus();
     }
     for (const [category,label] of Object.entries(categories)) action(tools,"Cadastrar · "+label,()=>edit(category));
+    const esocial = document.createElement("section");
+    const esocialTitle = document.createElement("h4");
+    esocialTitle.textContent = "eSocial · Prévia interna";
+    const esocialStatus = document.createElement("p");
+    esocialStatus.setAttribute("role","status");
+    const inspect = document.createElement("button");
+    inspect.type = "button"; inspect.textContent = "Consultar prontidão eSocial";
+    esocial.append(esocialTitle, "Nenhum envio ao eSocial. A prévia não reserva protocolo.", inspect, esocialStatus);
+    content.append(esocial);
+    inspect.onclick = async () => {
+      const selected = unit.value, id = epoch;
+      const current = () => generation === surfaceGeneration && id === epoch &&
+        esocial.isConnected && unit.value === selected;
+      inspect.disabled = true;
+      try {
+        const data = await api("/v1/portal/payroll/esocial?" +
+          new URLSearchParams({unit_id:selected}), {isCurrent:current});
+        if (!current()) return;
+        esocialStatus.textContent = "XSD oficial: " + (data.official_schemas === "available" ?
+          "disponível" : "bloqueado") + " · A1: " + (data.certificate === "available" ?
+          "disponível" : "não confirmado") + " · " + data.months.length + " competências fechadas.";
+        esocial.querySelector("form")?.remove();
+        if (data.official_schemas !== "available" || data.certificate !== "available") return;
+        const reviewForm = document.createElement("form");
+        const fields = document.createElement("fieldset");
+        const caption = document.createElement("legend"); caption.textContent = "S-1010 · Rubrica";
+        const rubric = document.createElement("select");
+        rubric.setAttribute("aria-label","Rubrica a revisar");
+        rubric.required = true;
+        rubric.add(new Option("Selecione a rubrica",""));
+        for (const entry of data.rubrics) rubric.add(new Option(entry.code+" · "+entry.name,entry.code));
+        fields.append(caption,rubric);
+        /** @param {string} label @param {string} pattern */
+        function reviewedField(label,pattern) {
+          const wrap = document.createElement("label"), input = document.createElement("input");
+          wrap.textContent = label; input.required = true; input.pattern = pattern;
+          wrap.append(input); fields.append(wrap); return input;
+        }
+        const table = reviewedField("Tabela de rubricas","[A-Za-z0-9_.-]{1,8}");
+        const kind = reviewedField("Tipo da rubrica (1–4)","[1-4]");
+        const cp = reviewedField("Incidência CP","[0-9]{2}");
+        const ir = reviewedField("Incidência IRRF","[0-9]{2,4}");
+        const fgts = reviewedField("Incidência FGTS","[0-9]{2}");
+        const review = reviewedField("Referência da revisão contábil","[A-Za-z0-9][A-Za-z0-9_.-]{0,63}");
+        const confirmation = document.createElement("label"), approved = document.createElement("input");
+        approved.type = "checkbox"; approved.required = true;
+        confirmation.append(approved,"Confirmo a revisão dos dados fiscais para prévia Sandbox.");
+        const submit = document.createElement("button"); submit.type = "submit";
+        submit.textContent = "Baixar prévia XML assinada";
+        fields.append(confirmation,submit); reviewForm.append(fields); esocial.append(reviewForm);
+        reviewForm.onsubmit = async event => {
+          event.preventDefault();
+          const record = data.rubrics.find(/** @param {{code:string}} item */ item=>item.code===rubric.value);
+          if (!record || !approved.checked || !current()) return;
+          fields.disabled = true;
+          try {
+            const send = () => fetch("/v1/portal/payroll/esocial/rubric-preview?" +
+              new URLSearchParams({unit_id:selected}), {
+                method:"POST", credentials:"same-origin",
+                headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},
+                body:JSON.stringify({code:record.code,revision:record.revision,table:table.value,
+                  kind:Number(kind.value),social_security:cp.value,income_tax:ir.value,
+                  fgts:fgts.value,review:review.value,approved:true}),
+              });
+            let response = await send();
+            if (response.status===403) {
+              const detail = await response.json().catch(()=>({}));
+              if (detail.detail?.code==="STEP_UP_REQUIRED" && current() &&
+                await requestStepUp() && current()) response = await send();
+            }
+            if (!response.ok || response.headers.get("X-NFCore-Mode")!=="simulation-preview-no-dispatch") {
+              throw new Error("Prévia bloqueada: revise a rubrica, incidências e autorização.");
+            }
+            const blob = await response.blob();
+            if (!current()) return;
+            const url = URL.createObjectURL(blob), link = document.createElement("a");
+            link.href=url; link.download="S-1010-sandbox-preview.xml"; esocial.append(link);
+            link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+            esocialStatus.textContent="Prévia assinada e validada. Nenhum envio realizado.";
+          } catch (error) {
+            if (current()) esocialStatus.textContent=error instanceof Error ? error.message : "Prévia indisponível.";
+          } finally { if (current()) fields.disabled=false; }
+        };
+      } catch (error) {
+        if (current()) esocialStatus.textContent=error instanceof Error ? error.message : "Consulta indisponível.";
+      } finally { if (current()) inspect.disabled=false; }
+    };
     tools.append(cards);
     for (const {record:r,revision} of data.records) {
       const card = document.createElement("section"), title = document.createElement("h4"), details = document.createElement("p");

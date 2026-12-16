@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
 import posixpath
+from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 from types import MappingProxyType
 from typing import Protocol, cast
 from zipfile import BadZipFile, ZipFile
@@ -208,3 +211,21 @@ class EsocialSandboxSchemas:
         except XmlSchemaValidationError:
             # Validation diagnostics may contain personal or payroll information.
             raise XmlSchemaValidationError("eSocial XML does not satisfy the pinned XSD") from None
+
+
+@lru_cache(maxsize=2)
+def _load_pinned_archive(path: str) -> EsocialSandboxSchemas:
+    try:
+        with Path(path).open("rb") as stream:
+            archive = stream.read(_MAX_ARCHIVE + 1)
+    except OSError:
+        raise SchemaIntegrityError("Official eSocial archive unavailable") from None
+    return EsocialSandboxSchemas.from_official_archive(archive)
+
+
+def configured_esocial_schemas() -> EsocialSandboxSchemas:
+    """Explicit opt-in; no download, no alternate archive and no fallback at runtime."""
+    path = os.environ.get("NFCORE_ESOCIAL_SCHEMA_ARCHIVE")
+    if not path:
+        raise SchemaIntegrityError("Official eSocial archive not configured")
+    return _load_pinned_archive(path)
