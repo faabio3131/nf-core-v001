@@ -6836,12 +6836,12 @@ function appendPayroll(article) {
           wrap.textContent = label; input.required = true; input.pattern = pattern;
           wrap.append(input); fields.append(wrap); return input;
         }
-        const table = reviewedField("Tabela de rubricas","[A-Za-z0-9_.-]{1,8}");
+        const table = reviewedField("Tabela de rubricas","[A-Za-z0-9_.\\-]{1,8}");
         const kind = reviewedField("Tipo da rubrica (1–4)","[1-4]");
         const cp = reviewedField("Incidência CP","[0-9]{2}");
         const ir = reviewedField("Incidência IRRF","[0-9]{2,4}");
         const fgts = reviewedField("Incidência FGTS","[0-9]{2}");
-        const review = reviewedField("Referência da revisão contábil","[A-Za-z0-9][A-Za-z0-9_.-]{0,63}");
+        const review = reviewedField("Referência da revisão contábil","[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}");
         const confirmation = document.createElement("label"), approved = document.createElement("input");
         approved.type = "checkbox"; approved.required = true;
         confirmation.append(approved,"Confirmo a revisão dos dados fiscais para prévia Sandbox.");

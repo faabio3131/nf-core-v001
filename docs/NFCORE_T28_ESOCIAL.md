@@ -60,3 +60,8 @@ A consulta em Configuração → Unidades → Folha de pagamento → eSocial reu
 ## Correção de incompatibilidade do ZIP oficial
 
 O gate #3 falhou antes da assinatura, no parser: xmldsig-core-schema.xsd contém uma declaração histórica DOCTYPE desativada dentro de comentário XML. Reprodução local com o ZIP fixado confirmou DocInfo.doctype vazio. A correção distingue apenas a inspeção de XSD da entrada de eventos: mantém resolve_entities=False, load_dtd=False, no_network=True e rejeição por DocInfo de DTD efetiva em ambos; mantém a barreira de bytes para XML de eventos. Regressão escrita para comentário permitido e DTD real recusada. Nova CI obrigatória.
+
+
+## Testes da primeira jornada Portal/DP/A1
+
+Testes escritos para sessão/RBAC, CSRF, unidade, tenant, revisão obsoleta, fonte de rubrica canônica, A1 cifrado de teste e download sem transmissão. O workflow dedicado passa a executar a jornada contra PostgreSQL descartável, cofre real com identidade sintética e ZIP oficial, sem fallback de schema. A CI geral conserva os casos fail-closed sem pacote. Resultados do HEAD ainda precisam ser confirmados.
