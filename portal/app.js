@@ -6950,8 +6950,9 @@ function appendPayroll(article) {
             add("return_evidence","Referência do retorno (se confirmado)","optional");
           }
           if(["S-2200","S-2206","S-2299","S-1200","S-1210"].includes(code)) {
-            pick("Trabalhador, vínculo e comprovante",data.personnel_sources,
-              r=>r.worker+" · "+r.contract+" · "+r.event_key,r=>Object.assign(body,{
+            pick("Trabalhador, vínculo e comprovante",data.personnel_sources.filter(
+              /** @param {{kind:string}} row */ row=>code==="S-2200" || code.startsWith("S-12") || row.kind!=="admission"),
+              r=>r.worker+" · "+r.contract+" · "+(r.kind==="admission"?"Cadastro inicial":r.event_key),r=>Object.assign(body,{
                 event_key:r.event_key,receipt_sha256:r.receipt_sha256,worker_revision:r.worker_revision,
                 contract_revision:r.contract_revision}));
             add("cpf","CPF sintético do trabalhador");
@@ -6973,11 +6974,25 @@ function appendPayroll(article) {
             if(code==="S-1299") add("no_other_periodic_events","Confirmo ausência de outros eventos periódicos","checkbox");
             else {
               add("statement","Identificador do demonstrativo");
-              add("ordinary_clt_101_single_contract","CLT 101 com vínculo único na competência","checkbox");
+              add("additional_contracts","Outras matrículas CLT 101 na mesma lotação (separe por vírgula)","optional");
+              add("confirmed_clt","Confirmo todos os vínculos CLT 101 e descontos na matrícula principal","checkbox");
             }
           }
           if(code==="S-1200") {
+            pick("Tipo de demonstrativo",[
+              {basis:"monthly",label:"Folha mensal"},
+              {basis:"bonus",label:"13º · selecione o comprovante da parcela"},
+              {basis:"retroactive",label:"Retroativo · competência de liquidação"}
+            ],r=>r.label,r=>{ body.basis=r.basis; });
+            add("credit_rubric","Rubrica de crédito de 13º ou retroativo","optional");
+            add("advance_rubric","Rubrica de desconto do adiantamento do 13º","optional");
+            add("instrument","Instrumento do retroativo","optional");
+            add("agreement_date","Data do instrumento (AAAA-MM-DD)","optional");
             add("lotation","Lotação"); add("table","Tabela"); add("income_assessment","Apuração IR (0 ou 1)","number");
+            for(const [part,label] of Object.entries({hourly:"Horas normais",commission:"Comissões",
+              overtime:"Horas extras",night:"Adicional noturno",night_overtime_premium:"Horas extras noturnas",
+              risk:"Risco",additional:"Adicionais",dsr:"Descanso semanal"}))
+              add("part_"+part,"Rubrica · "+label+" (se devido)","optional");
             add("inss_rubric","Rubrica INSS (se devido)","optional"); add("irrf_rubric","Rubrica IRRF (se devido)","optional");
           }
           if(code==="S-1210") {
@@ -6994,6 +7009,18 @@ function appendPayroll(article) {
             try {
               body={event:code,profile_sha256:data.profile_sha256};
               collect.forEach(fn=>fn());
+              if(code==="S-1200" || code==="S-1210") {
+                if(!body.confirmed_clt) throw new Error("Confirme os vínculos.");
+                delete body.confirmed_clt;
+                body.additional_contracts=body.additional_contracts?.split(",").map(/** @param {string} v */ v=>v.trim())??[];
+                body.ordinary_clt_101_single_contract=body.additional_contracts.length===0;
+              }
+              if(code==="S-1200") {
+                body.component_rubrics={};
+                for(const key of Object.keys(body)) if(key.startsWith("part_")) {
+                  body.component_rubrics[key.slice(5)]=body[key]; delete body[key];
+                }
+              }
               if(code==="S-1000") {
                 if(!["S","N"].includes(body.small_business)) throw new Error("Indique o porte com S ou N.");
                 body.small_business=body.small_business==="S";

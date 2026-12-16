@@ -48,3 +48,30 @@ for (const width of [390,1280]) test("eSocial por unidade "+width,async({page})=
   await panel.getByLabel("Unidade da folha").selectOption("branch");
   await expect(form).toHaveCount(0);
 });
+
+if(process.env.NFCORE_ESOCIAL_SCHEMA_ARCHIVE && process.env.NFCORE_TEST_POSTGRES_DSN)
+  test("S-1000 · HTTPS, A1, XSD, PostgreSQL e recibo simulado",async({page})=>{
+    await page.goto("https://127.0.0.1:4174");
+    await page.locator("#login-email").fill("owner@example.com");
+    await page.locator("#login-password").fill("synthetic-p02-http-password-2026");
+    await page.locator("#login-form button[type=submit]").click();
+    const click=name=>page.getByRole("button",{name,exact:true}).click();
+    await click("Unidades");
+    await click("Consultar folha");
+    await click("Consultar prontidão eSocial");
+    const form=page.locator('[data-esocial="events"]');
+    await form.getByLabel("Evento eSocial a revisar").selectOption("S-1000");
+    for (const [key,value] of Object.entries({valid_from:"2026-02",classification:"99",construction:"0",
+      payroll_relief:"0",small_business:"N",review:"review-1"}))
+      await form.locator('[name="'+key+'"]').fill(value);
+    await form.getByLabel("Empresa privada não cooperativa").check();
+    await form.getByLabel("Revisei os dados").check();
+    const download=page.waitForEvent("download");
+    await form.getByRole("button",{name:"Baixar prévia XML assinada"}).click();
+    expect((await download).suggestedFilename()).toBe("S-1000-sandbox-preview.xml");
+    await form.getByRole("button",{name:/Arquivar e simular/}).click();
+    await expect(page.getByText(/Recibo simulado · simulated-esocial:/)).toBeVisible();
+    await click("Consultar prontidão eSocial");
+    await page.getByText(/Histórico da fila simulada · 2/).click();
+    await expect(page.getByText(/S-1000 · revisão 1 · .*Recibo simulado/)).toBeVisible();
+  });

@@ -99,7 +99,7 @@ def preview_envelope(
     if code.startswith("S-22") or code in ("S-1200", "S-1210"):
         preview_node(ide, "indRetif", "1")
     if code in ("S-1200", "S-1299"):
-        preview_node(ide, "indApuracao", "1")
+        preview_node(ide, "indApuracao", "2" if period and len(period)==4 else "1")
     if code in ("S-1200", "S-1210", "S-1299"):
         if not period:
             raise Conflict("ESOCIAL_PERIOD_REQUIRED")

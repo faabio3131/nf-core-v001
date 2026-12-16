@@ -1,3 +1,16 @@
+## 16/12/2026 — Candidata à revisão interna da T28
+
+Escopo da Master, linha 33. Os dez eventos abaixo usam o pacote de 14/12/2026 com SHA-256 5629b7086ba2f59f482fda1aa5a7c4400e09d4456725f7f3ff5a429729f8fd8d. A versão é fixada pelo código. Os registros anteriores deste documento são históricos.
+
+- S-1000, S-1010 e S-1020 usam o perfil do empregador, rubricas e lotação revisados.
+- S-2200, S-2206, S-2230 e S-2299 usam cadastro, revisões e comprovantes. A admissão inicial aceita T23 antes do primeiro comprovante T25.
+- S-1200 mensal cobre componentes variáveis e matrículas CLT 101 na mesma lotação com descontos consolidados na matrícula principal declarada. Cada matrícula exige admissão na fila. As prévias de 13º usam o recibo T25 selecionado, com primeira parcela mensal e segunda anual. Retroativos de salário usam instrumento T26 fechado e períodos anteriores discriminados após conciliação T27.
+- S-1210 usa liquidação salarial T24 comprovada. S-1299 usa competência, remuneração e liquidações. Nenhuma prévia cria pagamento. Não projetar reflexos mistos de CCT em eventos T25 nem valores de liquidação de 13º sem fonte específica. Demonstrativos especiais restringem-se a vínculo único. O sandbox não reproduz todas as regras do ambiente nacional.
+
+Prova local em Python 3.12 e PostgreSQL 16.2 isolado com PYTHONPATH=src. Executar python scripts/check_t28_esocial_official.py com o ZIP oficial (10/10), definir NFCORE_TEST_POSTGRES_DSN e NFCORE_ESOCIAL_SCHEMA_ARCHIVE e rodar python -m pytest tests/test_t2[3-8]* (231 PASS), depois tests/test_t28* sem ZIP (42 PASS, sobreposição). Ruff, Mypy 576 fontes, lint, typecheck, 32 testes frontend, build e 136 Playwright em Chromium local PASS. A jornada HTTPS S-1000 inclui cofre sintético, histórico e recibo. A cadeia HTTP dos dez eventos usa manifesto sintético do servidor e transporte simulado. Ver tests/test_t28_reviewed_events.py e tests/e2e/t28_esocial.spec.js.
+
+Aguardar os resultados remotos da candidata e a T2 efetiva na #699. Revalidar o HEAD antes de pedir merge. Sem alteração de produção, homologação fiscal, envio real ou certificação pós-merge.
+
 # T28 — Motor eSocial (XSD + Sandbox)
 
 15/12/2026 — IN_PROGRESS, primeira fatia de código. Base #698 integrada e CI pós-merge #4065 aprovada. Master 45/51, ERP 18/18.
@@ -86,3 +99,11 @@ Branch feat/nfcore-t28, PR #699, main 84e456249384228e4fc66d9c5f6a9d4c1d933fa8. 
 - Migração DP explícita no PostgreSQL isolado. Histórico de inserção com RLS, AES-GCM e escopo autenticado. Arquivar antes de enfileirar. Revalidar fontes, recuperar XML original em reexecução, usar FiscalOutboxService e DurableFiscalOutboxWorker limitados à operação simulada. Recibo simulated-esocial, sem protocolo oficial. Não conectar ao worker produtivo.
 - Testes locais deste incremento em Python 3.12 e PostgreSQL 16.2. SHA-256 do ZIP oficial conferido, scripts/check_t28_esocial_official.py 10/10. Com NFCORE_ESOCIAL_SCHEMA_ARCHIVE e NFCORE_TEST_POSTGRES_DSN, pytest tests/test_t2[3-8]* 227 PASS. Em separado, sem arquivo XSD, pytest tests/test_t28* 38 PASS. Não somar suítes. Jornada HTTP dos dez eventos com cofre sintético e 20 registros no histórico. Playwright t28_esocial.spec.js 2 PASS em Chromium local com HTTP simulado, 390 e 1280 px. Ruff, Mypy 576 fontes, lint, typecheck, 32 testes JS e build PASS.
 - T28-R1 — expandir fontes sem dependência de recibo T25 prévio para admissão, folha variável, múltiplos vínculos, 13º e diferenças T26. T28-R2 — reforçar a validação de precedência por competência e de recuperação após interrupções. T28-R3 — validar a jornada completa no navegador com backend, gates integrais no HEAD, T2 fora de Draft e reconciliação final. Sem homologação fiscal externa. Auditoria independente reservada ao fim da V1. Sem autorização de merge. T29 bloqueada.
+
+## 16/12/2026 — segunda revisão local, sem promoção
+
+A árvore publicada em fd2572085ba47b04a57c891c079ad0ce48d35c18 recebeu XSD #12 e governança #3478 PASS. A execução #1957 não aplicou T2 em Draft. A revisão a seguir exige CI própria.
+
+- T28-R1 parcial. T23 permite admissão antes do primeiro recibo, amarrada às revisões de trabalhador e vínculo. Quando há T25, exigir comprovante e vínculo de identidade. Componentes variáveis devem fechar exatamente com o bruto T24 e ter rubricas próprias. Reutilizar reconciliação T27 para eventos T25 e diferenças T26. Faltam a expansão para múltiplos vínculos e a discriminação completa de 13º e retroativos em demonstrativos específicos.
+- T28-R2. Falha reproduzida após enfileirar e antes de consumir, quando a próxima sessão HTTP gerava outra correlação para a mesma entrega. Recuperar a correlação original do registro cifrado, sem alterar a autoridade de deduplicação da fila. Reexecução, revisão obsoleta, dependências transitivas, matrícula, CPF, lotação, demonstrativo e competência verificados no recorte sintético.
+- T28-R3 parcial. Jornada HTTPS S-1000 via navegador, autoridade sintética de empresa em ambiente de teste, cofre descartável, XSD oficial, PostgreSQL, download e recibo. Rodar Playwright com NFCORE_ESOCIAL_SCHEMA_ARCHIVE e NFCORE_TEST_POSTGRES_DSN de teste. Sem o ZIP, a jornada HTTPS específica não é coletada. Provas locais desta revisão com PostgreSQL isolado e XSD oficial, 228 testes T23–T28 e 136 Playwright aprovados. Sem ZIP, 39 testes T28 aprovados separadamente. Mypy 576, Ruff, lint, typecheck, 32 testes JS e build aprovados. T2 efetiva, revalidação integral do mesmo SHA e autorização de merge pendentes.

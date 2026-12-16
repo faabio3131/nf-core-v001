@@ -139,8 +139,14 @@ def build_app(database, payroll_database=None):
             platform_admin=True,
         )
     )
+    vault = plan = None
+    if payroll_database and os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
+        from t28_http_fixture import sandbox
+
+        portal, vault, plan = sandbox(portal, payroll_database, fixture.scope(), directory)
     app = create_app(human_identity=identity, portal_executor=portal,
-                     payroll_database=payroll_database)
+                     payroll_database=payroll_database,certificate_vault=vault,
+                     esocial_synthetic_plan=plan)
     app.mount("/", StaticFiles(directory=ROOT / "portal", html=True), name="test-portal")
     return app
 

@@ -324,7 +324,7 @@ def test_personnel_and_monthly_projections(database, tmp_path):
         assert len(c.get(URL).json()["history"]) == 20
 
 
-def test_encrypted_replay_and_scoped_mock_receipt(database, tmp_path):
+def test_encrypted_replay_and_scoped_mock_receipt(database, tmp_path, monkeypatch):
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.serialization.pkcs12 import load_key_and_certificates
 
@@ -358,6 +358,18 @@ def test_encrypted_replay_and_scoped_mock_receipt(database, tmp_path):
     fixtures[parent] = ("company", ())
     fixtures[second] = ("site", (parent,))
     assert c.post(endpoint + second, json=child, headers=headers).status_code == 409
+    # Lose the response after the durable enqueue. Replay must pick up the
+    # stored XML, not mint another event identity or another receipt.
+    from kordena_fiscal.application import esocial_archive
+
+    def interrupted(*args, **kwargs):
+        raise RuntimeError("interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(esocial_archive, "isolated_esocial_simulation_worker", interrupted)
+        assert c.post(endpoint + parent, json=request, headers=headers).status_code == 503
+    (pending,) = c.get(URL).json()["history"]
+    assert pending["status"] == "stored" and pending["receipt"] is None
     for key, data in ((parent, request), (second, child)):
         result = c.post(endpoint + key, json=data, headers=headers)
         assert result.status_code == 200, result.text
@@ -366,8 +378,206 @@ def test_encrypted_replay_and_scoped_mock_receipt(database, tmp_path):
     history = c.get(URL).json()["history"]
     assert [r["status"] for r in history] == ["simulated", "stored"] * 2
     assert len({r["xml_sha256"] for r in history}) == 2
+    assert history[2]["xml_sha256"] == pending["xml_sha256"]
+    updated = request | {"review": "revision-2"}
+    third = source(updated)
+    fixtures[third] = ("company", ())
+    assert c.post(endpoint + third, json=updated, headers=headers).status_code == 200
+    assert c.get(URL).json()["history"][0]["revision"] == 2
+    assert c.post(endpoint + parent, json=request, headers=headers).status_code == 409
+    assert c.post(endpoint + second, json=child, headers=headers).status_code == 409
     with database.payroll(scope("foreign"), "operator") as store:
         assert plan.history(store) == []
     with database.payroll(scope(), "operator") as store:
         for (encrypted,) in store.conn.execute("SELECT sealed FROM fm_dp_esocial"):
             assert b"eSocial" not in encrypted and ISSUER.encode() not in encrypted
+
+
+def test_t23_admission_without_prior_receipt_and_variable_components(database, tmp_path):
+    from test_t23_department import ITEM
+    from test_t24_payroll import command
+
+    from kordena_fiscal.application.monthly_payroll import Close, close
+
+    vault = EncryptedA1Vault(directory=tmp_path / "vault", master_key=b"q" * 32)
+    pfx, password = synthetic_a1()
+    vault.provision(scope=scope(), issuer_cnpj=ISSUER, pkcs12_bytes=pfx, password=password)
+    c = client_for(tmp_path / "owner", database, vault)
+    for record in (
+        WORKER,
+        LINK,
+        ITEM,
+        dict(ITEM, code="D", nature="9201", name="INSS"),
+        dict(ITEM, code="A", name="Complemento"),
+    ):
+        assert send(c, record).status_code == 200
+    view = c.get(URL).json()
+    (src,) = view["personnel_sources"]
+    assert src["kind"] == "admission"
+
+    def bound(row):
+        return {k: v for k, v in row.items() if k not in ("contract", "worker", "kind")}
+
+    profile = view["profile_sha256"]
+    request = body(
+        profile,
+        "S-2200",
+        **bound(src),
+        cpf="52998224725",
+        birth="1990-02-02",
+        sex="M",
+        race=1,
+        education="07",
+        born_in_brazil_and_brazilian=True,
+        ordinary_urban_clt_101_rgps_first_admission=True,
+        union_cnpj="11222333000181",
+    )
+    headers = {"X-CSRF-Token": c.cookies.get("nfcore_csrf")}
+    with database.payroll(scope(), "operator") as store:
+        xml, _ = reviewed_xml(
+            store, REVIEW_ADAPTER.validate_python(request), employer=EMPLOYER, now=NOW
+        )
+        assert WORKER["name"].encode() in xml
+    if os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
+        assert c.post(PREVIEW, json=request, headers=headers).status_code == 200
+    assert call(c, issue(ILL, key="prior")).status_code == 200
+    (current,) = c.get(URL).json()["personnel_sources"]
+    facts = command()
+    facts["pay"][0]["additional"] = 12345
+    with database.payroll(scope(), "operator") as store:
+        with pytest.raises(Conflict):
+            reviewed_xml(store, REVIEW_ADAPTER.validate_python(request), employer=EMPLOYER, now=NOW)
+        row = close(store, Close.model_validate(facts))
+        earnings = body(
+            profile,
+            "S-1200",
+            **bound(current),
+            cpf="52998224725",
+            statement="M1",
+            ordinary_clt_101_single_contract=True,
+            competence=facts["competence"],
+            payroll_digest=row["digest"],
+            lotation="L1",
+            table="DP",
+            income_assessment=0,
+            inss_rubric="D",
+        )
+        for mapping in ({}, {"additional": "R"}, {"hourly": "A"}, {"additional": "missing"}):
+            with pytest.raises(Conflict):
+                reviewed_xml(
+                    store,
+                    REVIEW_ADAPTER.validate_python(earnings | {"component_rubrics": mapping}),
+                    employer=EMPLOYER,
+                    now=NOW,
+                )
+        earnings["component_rubrics"] = {"additional": "A"}
+        xml, _ = reviewed_xml(
+            store, REVIEW_ADAPTER.validate_python(earnings), employer=EMPLOYER, now=NOW
+        )
+        assert etree.fromstring(xml).xpath("//*[local-name()='vrRubr']/text()")[:2] == [
+            "2000.00",
+            "123.45",
+        ]
+    if os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
+        assert c.post(PREVIEW, json=earnings, headers=headers).status_code == 200
+
+
+@pytest.mark.parametrize("basis", ["multi", "bonus", "retroactive"])
+def test_scoped_statements(database, tmp_path, basis):
+    from test_t23_department import ITEM
+    from test_t24_payroll import FEB, JAN, MAR, action, command
+    from test_t25_events import FIRST, SECOND
+    from test_t26_collective import A, run
+    from test_t27_provisions import close
+
+    vault = EncryptedA1Vault(directory=tmp_path / "vault", master_key=b"q" * 32)
+    pfx, password = synthetic_a1()
+    vault.provision(scope=scope(), issuer_cnpj=ISSUER, pkcs12_bytes=pfx, password=password)
+    c = client_for(tmp_path / "owner", database, vault)
+    for rec in [
+        WORKER,
+        LINK,
+        ITEM,
+        dict(ITEM, code="D", nature="9201"),
+        dict(ITEM, code="B", nature="5001"),
+        dict(ITEM, code="A", nature="9214"),
+    ]:
+        assert send(c, rec).status_code == 200
+    if basis == "multi":
+        assert send(c, dict(LINK, code="Z")).status_code == 200
+    if basis == "bonus":
+        assert call(c, issue(FIRST)).status_code == 200
+        assert call(c, issue(SECOND, key="second")).status_code == 200
+    months = (
+        [JAN]
+        if basis == "multi"
+        else [JAN, FEB, MAR]
+        if basis == "retroactive"
+        else [f"2026-{i:02d}-01" for i in range(1, 13)]
+    )
+    for m in months:
+        req = command(m)
+        if basis == "multi":
+            req["pay"].append(dict(req["pay"][0], contract="Z"))
+        row = action(c, req)
+        assert row.status_code == 200, row.text
+    if basis == "retroactive":
+        assert run(c, A, run(c).json()["digest"]).status_code == 200
+    if basis != "multi":
+        for m in months:
+            close(c, m)
+    view = c.get(URL).json()
+    src = next(
+        r
+        for r in view["personnel_sources"]
+        if r["event_key"] == ("second" if basis == "bonus" else "C")
+    )
+    data = body(
+        view["profile_sha256"],
+        "S-1200",
+        **{k: v for k, v in src.items() if k not in ("contract", "worker", "kind")},
+        cpf="52998224725",
+        statement="M1",
+        ordinary_clt_101_single_contract=basis != "multi",
+        competence=months[-1],
+        payroll_digest=row.json()["digest"],
+        lotation="L1",
+        table="DP",
+        income_assessment=0,
+        inss_rubric="D",
+    )
+    if basis == "multi":
+        data.update(additional_contracts=["Z"])
+        invalid = [dict(additional_contracts=x) for x in [[], ["C"], ["Z", "Z"], ["Y"]]]
+    elif basis == "bonus":
+        data.update(basis=basis, credit_rubric="B", advance_rubric="A")
+        invalid = [dict(credit_rubric="D"), dict(advance_rubric=None)]
+    else:
+        data.update(
+            basis=basis, credit_rubric="B", instrument=A["instrument"], agreement_date="2026-02-20"
+        )
+        invalid = [dict(instrument="missing"), dict(agreement_date="2026-04-01")]
+    with database.payroll(scope(), "operator") as store:
+        for patch in invalid:
+            with pytest.raises(Conflict):
+                reviewed_xml(
+                    store, REVIEW_ADAPTER.validate_python(data | patch), employer=EMPLOYER, now=NOW
+                )
+        xml, _ = reviewed_xml(
+            store, REVIEW_ADAPTER.validate_python(data), employer=EMPLOYER, now=NOW
+        )
+    root = etree.fromstring(xml)
+    if basis == "multi":
+        assert root.xpath("//*[local-name()='matricula']/text()") == ["C", "Z"]
+        assert root.xpath("//*[local-name()='codRubr']/text()") == ["R", "D", "R"]
+    elif basis == "bonus":
+        assert root.findtext(".//{*}indApuracao") == "2"
+        assert root.findtext(".//{*}perApur") == "2026"
+        assert root.xpath("//*[local-name()='vrRubr']/text()")[:2] == ["3000.00", "1375.00"]
+    else:
+        assert root.findtext(".//{*}perRef") == "2026-01"
+        assert root.findtext(".//{*}vrRubr") == "200.00"
+        assert root.findtext(".//{*}tpAcConv") == "C"
+    if os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
+        result = c.post(PREVIEW, json=data, headers={"X-CSRF-Token": c.cookies.get("nfcore_csrf")})
+        assert result.status_code == 200, result.text[:180]
