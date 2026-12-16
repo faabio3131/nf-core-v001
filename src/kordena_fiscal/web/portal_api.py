@@ -629,14 +629,25 @@ def create_portal_router(
         try:
             with context as store:
                 store.ensure_monthly()
-                if operation in ("afd-preview", "afd-close"):
+                if operation in ("audit", "afd-audit"):
+                    from kordena_fiscal.application.payroll_audit import Review, audit
+
+                    review = Review.model_validate(body.get("review", {}))
+                    body = {k: v for k, v in body.items() if k != "review"}
+                    store.lock()
+                    if operation == "audit":
+                        return audit(store, snapshot(store, Close.model_validate(body)), review)
+                if operation in ("afd-preview", "afd-close", "afd-audit"):
                     from kordena_fiscal.application.payroll_afd import import_afd
 
                     resolver = getattr(executor, "payroll_employer", None)
                     employer = resolver(scope) if callable(resolver) else None
                     if not employer:
                         raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
-                    return import_afd(store, body, employer[0], operation == "afd-close")
+                    imported = import_afd(store, body, employer[0], operation == "afd-close")
+                    if operation == "afd-audit":
+                        return audit(store, imported, review)
+                    return imported
                 if operation == "preview":
                     return snapshot(store, Close.model_validate(body))
                 if operation == "close-reviewed":

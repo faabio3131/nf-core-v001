@@ -1,5 +1,9 @@
 # T30 · Ponto, benefícios, holerites e lotes bancários
 
+**T30 DONE_CERTIFIED_INTERNAL · 16/12/2026.** [#701](https://github.com/faabio3131/nf-core-v001/pull/701) ca49feacd252d8170150b77d0f0bd505e77e63c6 → 69fa95a989303b82e4b0b88f34fe7302e7e05e91, sem diferenças de arquivos. CI #4088, governança #3489, T2 #1973 e XSD #17 aprovados. [Pós #4089](https://github.com/faabio3131/nf-core-v001/actions/runs/49870080887) e [governança #3490](https://github.com/faabio3131/nf-core-v001/actions/runs/49870080756) PASS. Python 9.376 aprovados e 1 skip, Playwright 138 aprovados. Master 48/51 (94,12%), ERP 18/18. Lotes bancários simulados. Mantidos os limites de AFD, P7S e homologação bancária. O skip em tests/runtime/test_p02_t02_fiscal_surfaces.py:397 depende de PostgreSQL para a composição produtiva. Sem deploy.
+
+## Histórico
+
 Em execução em 16/12/2026, branch feat/nfcore-t30, base 48f3c1f5f1eea627a830e62f1fc860aa99f99ce5. Master linha 35. O primeiro incremento cobre a folha mensal ordinária em homologação. A etapa integral continua aberta.
 
 ## Conferência dos holerites

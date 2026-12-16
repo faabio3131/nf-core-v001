@@ -6830,7 +6830,7 @@ function appendPayroll(article) {
     const clock=document.createElement("details"), clockTitle=document.createElement("summary");
     clockTitle.textContent="Ponto e benefícios · folha mensal";
     const clockGroup=document.createElement("fieldset"), clockNote=document.createElement("p");
-    clockNote.textContent="Importe o fechamento mensal em JSON com marcações diurnas ou descontos revisados. O saldo vem da competência anterior do mesmo vínculo em 2026. Apenas homologação.";
+    clockNote.textContent="Importe o fechamento mensal em JSON com marcações diurnas ou descontos revisados. O saldo vem da competência anterior do mesmo vínculo em 2026. Apenas homologação. Para a auditoria prévia, inclua review.esocial e review.factor_r no JSON mensal. Use apenas dados sintéticos.";
     const clockFile=control(clockGroup,"Folha com ponto e benefícios (.json)","file");
     clockFile.accept=".json,application/json";
     const afdFile=control(clockGroup,"AFD 004 sintético · REP-A ou REP-P (opcional)","file");
@@ -6853,11 +6853,11 @@ function appendPayroll(article) {
       try{
         const data=await readFile(clockFile);
         if(!valid())return;
-        if(!Array.isArray(data?.pay)||!data.pay.some(/** @param {any} line */ line=>line?.attendance||line?.benefits))
-          throw new Error("Inclua marcações ou benefícios no arquivo mensal.");
+        const review=data.review===undefined?{}:data.review;
+        delete data.review;
         const afd=afdFile.files?.[0];
-        let operation=close?"close-reviewed":"preview";
-        let payload=close?{request:data,digest:previous}:data;
+        let operation=close?"close-reviewed":"audit";
+        let payload=close?{request:data,digest:previous}:{...data,review};
         if(afd){
           if(afd.size>2097152||!data.afd_bindings)throw new Error("Confira o tamanho do AFD e o mapa afd_bindings.");
           const bindings=data.afd_bindings;
@@ -6866,8 +6866,8 @@ function appendPayroll(article) {
           if(!valid())return;
           let binary="";
           for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-          operation=close?"afd-close":"afd-preview";
-          payload={request:data,bindings,afd:btoa(binary),...(close?{digest:previous}:{})};
+          operation=close?"afd-close":"afd-audit";
+          payload={request:data,bindings,afd:btoa(binary),...(close?{digest:previous}:{review})};
         }
         const send=()=>fetch("/v1/portal/payroll/monthly/"+operation+"?"+new URLSearchParams({unit_id:selectedUnit}),{
           method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken(),"Content-Type":"application/json"},
@@ -6898,7 +6898,32 @@ function appendPayroll(article) {
             " · Faltas "+line.absence_minutes+" · Saldo inicial "+(line.bank_opening||0)+" · Saldo final "+line.bank_balance;
           clockStatus.append(item);
         }
-        if(!close){clockDigest=row.digest;commitClock.disabled=false;}
+        if(!close){
+          const audit=row.audit;
+          if(!Array.isArray(audit?.sections))throw new Error("Auditoria indisponível. Refaça a prévia.");
+          const summary=document.createElement("strong");
+          summary.style.display="block";
+          summary.textContent="Auditoria pré-fechamento · "+audit.codes.length+" alerta(s)"+
+            (audit.status==="insufficient_basis"?" · Análise parcial":"")+" · Revisão humana necessária";
+          clockStatus.append(summary);
+          if(audit.factor_r){
+            const ratio=document.createElement("span");
+            ratio.style.display="block";
+            /** @param {string|null} value */
+            const percent=value=>value===null?"indisponível":
+              new Intl.NumberFormat("pt-BR",{style:"percent",maximumFractionDigits:6}).format(Number(value));
+            ratio.textContent="Fator R · competência "+percent(audit.factor_r.current)+
+              " · mês seguinte "+percent(audit.factor_r.following);
+            clockStatus.append(ratio);
+          }
+          for(const section of audit.sections){
+            const message=document.createElement("span");
+            message.style.display="block";message.style.overflowWrap="anywhere";
+            message.textContent=section.text;
+            clockStatus.append(message);
+          }
+          clockDigest=row.digest;commitClock.disabled=false;
+        }
         else invalidate();
       }catch(error){
         if(valid())clockStatus.textContent=error instanceof SyntaxError?"JSON inválido.":error instanceof Error?error.message:"Falha na folha.";

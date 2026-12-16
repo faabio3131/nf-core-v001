@@ -664,10 +664,28 @@ def _verify_mode(competence: date, mode: SimplesIbsCbsMode | None) -> None:
         raise FiscalValidationError("IBS/CBS election does not apply to 2026 assessment")
 
 
+def _prior_window(year: int, prior: tuple[MonthFacts, ...]) -> tuple[MonthFacts, ...]:
+    return (prior[:-1] if year == 2027 else prior)[-12:]
+
+
 def _rate_window(facts: SimplesFacts) -> tuple[MonthFacts, ...]:
-    if facts.competence.year == 2027:
-        return facts.months[:-2][-12:]
-    return facts.months[:-1][-12:] or facts.months[-1:]
+    prior = _prior_window(facts.competence.year, facts.months[:-1])
+    return prior if facts.competence.year == 2027 else prior or facts.months[-1:]
+
+
+def next_factor_r(facts: SimplesFacts) -> Decimal | None:
+    """Advisory ratio only, with no assumed revenue or DAS for the following period."""
+    if facts.competence.year != 2026:
+        raise FiscalValidationError("projection requires reviewed 2026 facts")
+    prior = _prior_window(2027 if facts.competence.month == 12 else 2026, facts.months)
+    if not prior:
+        return None
+    ratio = _factor(
+        sum(m.payroll_cents for m in prior),
+        sum(m.domestic_cents + m.export_cents for m in prior),
+        first=False,
+    )
+    return _decimal(ratio) if ratio is not None else None
 
 
 def _window_revenue(window: tuple[MonthFacts, ...], *, export: bool) -> Fraction:

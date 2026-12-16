@@ -1,0 +1,45 @@
+# T31 · Auditoria antes do fechamento
+
+16/12/2026 · feat/nfcore-t31 · base main 69fa95a989303b82e4b0b88f34fe7302e7e05e91. Master, linha 36. Candidata interna em homologação.
+
+## Operação
+
+No Portal, abra Ponto e benefícios, selecione o JSON da folha T24 com ou sem ponto e, opcionalmente, o AFD sintético da T30. Clique em Conferir ponto e benefícios. Confira a competência, os alertas e as lacunas antes de confirmar. Substituir arquivos invalida a confirmação. A análise ocorre na consulta, sem agenda nem mensagem externa.
+
+A propriedade opcional `review` do JSON mensal acompanha apenas a prévia. Exemplo sintético para uma empresa aberta em janeiro e com um estabelecimento, a complementar com o fechamento T24 de janeiro de 2026.
+
+```json
+{
+  "review": {
+    "esocial": {"competence":"2026-01-01","deadline":"2026-02-10","review":"controle1"},
+    "factor_r": {
+      "scope":"reviewed_single_establishment","review":"livro1","uf":"SP",
+      "opened_month":"2026-01-01","prior":[],
+      "months":[{"competence":"2026-01-01","trade":0,"services":1000000,"evidence":"livro1"}]
+    }
+  }
+}
+```
+
+O prazo do exemplo é fictício. Se houver recibo revisado, informe a referência em `review.esocial.receipt`. O servidor não consulta o governo. O campo `factor_r` segue o contrato T24 em centavos, com histórico completo até a competência. Ausência de blocos gera análise parcial. Escopo, competência ou dados inválidos impedem a prévia.
+
+## Critérios e limites
+
+- ZERO_PAY aponta bruto zero por vínculo remunerado na prévia, inclusive se outro vínculo tiver remuneração. Não infere irregularidade de um mês sem movimento.
+- UNUSUAL_OVERTIME avalia minutos de HE por vínculo e revisão. Usa até seis competências anteriores da unidade, mediana mais o maior entre 120 minutos e três desvios absolutos medianos. O limite máximo e a referência com menos de três amostras são 2.400 min. Estes parâmetros internos exigem calibração em homologação.
+- ESOCIAL_RISK sinaliza prazo informado vencido ou a até três dias corridos, pelo relógio do servidor em São Paulo, sem referência de recibo declarada. A janela interna não determina multa ou validade do recibo.
+- LOW_FACTOR_R sinaliza razão inferior ao limiar canônico de 28% na competência ou na janela seguinte. Reutiliza o caixa comprovado da T24, as receitas revisadas e a janela do Simples, inclusive a transição de 2027. Não simula DAS. A projeção sem histórico é indicada como indisponível.
+
+O Core Cognitivo gera fatos e ações locais com referência de evidência derivada do digest da folha, histórico, data e revisão. Análise estatística e regras determinísticas, sem LLM externo. A aprovação humana e as validações do domínio continuam independentes. A auditoria não aprova nem altera valores e não é uma trava obrigatória de outras APIs.
+
+## Integração e verificação
+
+POST em `/v1/portal/payroll/monthly/audit` ou `afd-audit`, com unit_id, revisão opcional no nível superior e corpo da respectiva prévia. Mesmas autoridades de sessão, payroll.manage, step-up, CSRF, homologação, RLS e trava da folha. Sem migration. A confirmação preserva close-reviewed ou afd-close com o digest canônico. Nenhum arquivo bancário, recibo ou pagamento é enviado.
+
+Testes de regressão em tests/test_t31_audit.py e tests/e2e/t29_obligations.spec.js. Conferir as quatro anomalias, igualdade em 28%, queda projetada de 30% para 25%, histórico, ausência de escrita, autorização, AFD e troca de arquivo. Reversão por revert da mudança conjunta de Portal e API, sem transformação de dados.
+
+## Sequência aprovada
+
+Manter T32 bloqueada até aprovação e certificação pós-merge da T31. Após T33, auditoria integral independente pelo Claude Code, correção dos achados e certificação interna. Tratar H01–H06 e cobertura nacional na sequência, preservando as pendências externas separadas. Nenhuma etapa autoriza deploy ou lançamento comercial.
+
+Validação local da candidata em 16/12/2026 com PostgreSQL isolado e dados sintéticos. Passaram 557 testes Python de folha e Simples, 32 de frontend, 6 E2E HTTPS, Ruff, Mypy, lint, typecheck e build. CI remota pendente.

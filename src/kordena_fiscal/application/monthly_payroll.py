@@ -19,6 +19,7 @@ from kordena_fiscal.tax.simples_nacional import (
     MonthFacts,
     SimplesFacts,
     calculate_simples,
+    next_factor_r,
 )
 
 Month = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])-01$")]
@@ -246,7 +247,7 @@ def feed(rows: dict[str, Any], month: str) -> dict[str, Any]:
     )
 
 
-def factor(rows: dict[str, Any], request: Factor) -> dict[str, Any]:
+def factor(rows: dict[str, Any], request: Factor, *, project: bool = False) -> dict[str, Any]:
     months = [
         MonthFacts(date.fromisoformat(m.competence), m.revenue, 0, m.payroll, m.evidence)
         for m in request.prior
@@ -287,6 +288,12 @@ def factor(rows: dict[str, Any], request: Factor) -> dict[str, Any]:
         request.review,
     )
     result = calculate_simples(facts, ordinary_domestic_base_cents=request.months[-1].services)
+    if project:
+        projected = next_factor_r(facts)
+        return dict(
+            current=str(result.factor_r) if result.factor_r is not None else None,
+            following=str(projected) if projected is not None else None,
+        )
     return dict(
         annex=result.annex.value,
         factor_r=str(result.factor_r) if result.factor_r is not None else None,
