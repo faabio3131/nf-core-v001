@@ -27,7 +27,7 @@ if(process.env.NFCORE_TEST_POSTGRES_DSN) test("T29 · conferir, fechar e baixar 
   await click("Fechar competência");
   await expect(panel.getByText(/Fechamento interno registrado/)).toBeVisible();
   await panel.getByLabel("Código do trabalhador · ano 2026").fill("W");
-  for(const [button,filename] of [["Baixar guias internas","guias-2026-12.zip"],["Gerar informe de rendimentos","informe-2026.pdf"]]){
+  for(const [button,filename] of [["Baixar holerites mensais","holerites-2026-12.zip"],["Baixar guias internas","guias-2026-12.zip"],["Gerar informe de rendimentos","informe-2026.pdf"]]){
     const download=page.waitForEvent("download");
     await click(button);
     expect((await download).suggestedFilename()).toBe(filename);

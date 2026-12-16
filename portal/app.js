@@ -6828,6 +6828,13 @@ function appendPayroll(article) {
       label.append(caption,box);parent.append(label);return box;
     }
     const period=control(group,"Competência da apuração","month");
+    action(group,"Baixar holerites mensais",async()=>{
+      if(!period.reportValidity() || !valid())return;
+      group.disabled=true;
+      try{await obligationPost("payslips",{competence:period.value+"-01"});}
+      catch(error){if(valid()) feedback.textContent=error instanceof Error?error.message:"Falha ao baixar holerites.";}
+      finally{group.disabled=false;}
+    });
     const review=control(group,"Referência da revisão");
     const social=control(group,"Recibo eSocial de controle");
     const previdencia=control(group,"Previdenciário da folha (centavos)","number");
@@ -6885,6 +6892,7 @@ function appendPayroll(article) {
       if(!response.ok){
         const reason=(await response.json().catch(()=>({}))).detail?.code;
         const messages=/** @type {Record<string,string>} */({
+          NO_PAYSLIPS:"Competência sem trabalhadores na folha mensal.",
           INVALID_OBLIGATIONS:"Revise a competência e os dados informados para as obrigações da folha.",
           UNKNOWN_OBLIGATION:"Escolha a prévia, o fechamento, as guias ou o informe de rendimentos.",
           OBLIGATIONS_UNAVAILABLE:"As obrigações da folha estão indisponíveis. Tente novamente mais tarde.",
@@ -6903,11 +6911,11 @@ function appendPayroll(article) {
         });
         throw new Error(messages[reason]||"Operação bloqueada. Confira os dados e a permissão da unidade.");
       }
-      if(operation==="income" || operation==="guides"){
+      if(operation==="income" || operation==="guides" || operation==="payslips"){
         const blob=await response.blob();
         if(!valid()) return;
         if(blob.type!==(operation==="income"?"application/pdf":"application/zip")) throw new Error("Documento indisponível.");
-        saveFile(blob,operation==="income"?"informe-2026.pdf":"guias-"+period.value+".zip");
+        saveFile(blob,operation==="income"?"informe-2026.pdf":(operation==="payslips"?"holerites-":"guias-")+period.value+".zip");
         feedback.textContent="Documento interno gerado. Sem envio ou pagamento.";return;
       }
       const row=await response.json();

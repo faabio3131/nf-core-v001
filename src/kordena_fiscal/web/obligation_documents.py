@@ -47,6 +47,24 @@ def _document(title: str, subject: str, reference: str, lines: dict[str, int]) -
 
 def render(row: dict[str, Any], operation: str) -> tuple[bytes, str, str]:
     subject = "CNPJ " + row["cnpj"]
+    if operation == "payslips":
+        period = row["competence"][:7]
+        archive = BytesIO()
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as batch:
+            for index, (worker, values) in enumerate(sorted(row["workers"].items()), 1):
+                pdf = _document(
+                    "Holerite mensal - folha ordinária",
+                    f"{subject}   /   {period} / Revisão {row['revision']} / Trabalhador {worker}",
+                    row["source"],
+                    {
+                        "Remuneração bruta": values["gross"],
+                        "INSS": values["inss"],
+                        "IRRF": values["irrf"],
+                        "Líquido da folha ordinária": values["net"],
+                    },
+                )
+                batch.writestr(f"holerite-{index:04d}.pdf", pdf)
+        return archive.getvalue(), "application/zip", f"holerites-{period}.zip"
     if operation == "income":
         return (
             _document(

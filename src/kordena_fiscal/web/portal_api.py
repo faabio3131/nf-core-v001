@@ -671,15 +671,17 @@ def create_portal_router(
         from kordena_fiscal.application.payroll import Conflict
         from kordena_fiscal.application.payroll_obligations import (
             Annual,
+            Payslips,
             Review,
             income,
+            payslips,
             process,
         )
         from kordena_fiscal.web.obligation_documents import render
 
         scope, context = payroll_context(request, unit_id, write=True)
         headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
-        if operation not in ("preview", "close", "guides", "income"):
+        if operation not in ("preview", "close", "guides", "income", "payslips"):
             raise HTTPException(404, detail={"code": "UNKNOWN_OBLIGATION"})
         try:
             resolver = getattr(executor, "payroll_employer", None)
@@ -687,7 +689,9 @@ def create_portal_router(
             if not employer:
                 raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
             with context as store:
-                if operation == "income":
+                if operation == "payslips":
+                    result = payslips(store, Payslips.model_validate(body), employer[0])
+                elif operation == "income":
                     result = income(store, Annual.model_validate(body), employer[0])
                 else:
                     review = Review.model_validate(body)

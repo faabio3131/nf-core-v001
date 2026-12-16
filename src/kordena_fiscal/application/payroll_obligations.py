@@ -353,3 +353,30 @@ def income(store: Payroll, query: Annual, cnpj: str) -> Row:
         bonus_irrf=totals["bonus_irrf"],
         source=digest([book[m]["digest"] for m in months]),
     )
+
+
+class Payslips(ContractModel):
+    competence: Month
+
+
+def payslips(store: Payroll, query: Payslips, cnpj: str) -> Row:
+    """T30: only the current, reproducible ordinary payroll, grouped per worker."""
+    _scope(store)
+    row = history(store).get(query.competence)
+    if not row:
+        raise Conflict("PAYROLL_MONTH_MISSING")
+    request = Close.model_validate(row["request"])
+    _require(
+        request.competence == query.competence and row["revision"] == request.revision + 1, STALE
+    )
+    current = snapshot(store, request)
+    _require(row == dict(current, revision=row["revision"]), STALE)
+    workers = current["result"]["workers"]
+    _require(bool(workers), "NO_PAYSLIPS")
+    return dict(
+        cnpj=cnpj,
+        competence=query.competence,
+        revision=row["revision"],
+        workers=workers,
+        source=current["digest"],
+    )

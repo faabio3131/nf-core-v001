@@ -1,6 +1,10 @@
 # T29 — Obrigações da folha em homologação
 
-## Estado em 16/12/2026
+> **CURRENT — 16/12/2026 — T29 DONE_CERTIFIED_INTERNAL • T30 IN_PROGRESS.** [#700](https://github.com/faabio3131/nf-core-v001/pull/700) e8818fb5dfa44779341307d0ffdef5136f8395bc → 48f3c1f5f1eea627a830e62f1fc860aa99f99ce5 sem diferenças. CI #4082, governança #3483, T2 #1963, [pós #4083](https://github.com/faabio3131/nf-core-v001/actions/runs/49824056895) e [governança #3484](https://github.com/faabio3131/nf-core-v001/actions/runs/49824056904) PASS. 9.338 Python aprovados, 1 skip e 136 Playwright aprovados. Master 47/51 (92,16%), ERP 18/18. T30 em feat/nfcore-t30, ver docs/NFCORE_T30_FOLHA.md. T31 e H01 bloqueadas. Sem merge da T30, deploy, transmissão ou pagamento. Não monitorar CI automaticamente.
+
+O informe segue o cálculo da T25 para a dobra e o terço de férias. O teste de regressão cobre a presença e a ausência da dobra. O skip de test_p02_t02_fiscal_surfaces.py:397 corresponde à composição de produção que exige PostgreSQL. O aviso de depreciação do Node 20 nas Actions permanece para manutenção. A certificação interna não abrange emissão oficial, transmissão ou pagamento.
+
+## Histórico anterior ao merge
 
 A base é a main 365358c1ca61135610a6f196b5817cbe7f4a2bec. A [PR #699](https://github.com/faabio3131/nf-core-v001/pull/699) integrou a T28 sem diferenças de arquivos em relação a f19c864ae658b4d0caca11853a3d9027d77aa32c. [CI #4079](https://github.com/faabio3131/nf-core-v001/actions/runs/49733040071) e [governança #3480](https://github.com/faabio3131/nf-core-v001/actions/runs/49733039983) aprovadas. O pós-merge teve 9.329 testes Python aprovados, um caso SQLite pulado e 135 testes de navegador aprovados.
 
