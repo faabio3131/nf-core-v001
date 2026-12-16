@@ -47,4 +47,26 @@ O S-1200 conserva o fixo integral e discrimina as faltas por matrícula, concili
 
 Teste reproduzível em tests/test_t30_esocial.py com PostgreSQL descartável e NFCORE_ESOCIAL_SCHEMA_ARCHIVE apontando para o pacote oficial de hash fixado no workflow. Inclui certificado sintético, revisão obsoleta, natureza incompatível, duplicação, ausência de rubrica e conferência de valores XML. O workflow XSD passa a aceitar a branch T30 do próprio repositório.
 
-Pendências: importação AFD nativa, CNAB 240 e Pix Folha validados contra layouts oficiais com dados sintéticos. Exigir CI integral, governança e T2 fora do Draft. Sem merge ou deploy.
+## Quinto incremento · arquivos de homologação interna
+
+Em 16/12/2026, PR #701, feat/nfcore-t30, base main 48f3c1f5. A quarta versão fef804ef teve CI #4087, governança #3488 e XSD #16 aprovados após reexecução por timeout no gov.br. T2 dispensada em Draft. Conferir os novos gates no SHA do incremento. A Master permanece em 47/51 até certificação pós-merge.
+
+### Importação AFD
+
+Em Unidades → Consultar folha → Ponto e benefícios, selecione o arquivo mensal JSON e o AFD original, sem conversão de caracteres. Use exclusivamente dados sintéticos. No JSON da T24, inclua no topo `"afd_bindings":{"52998224725":"C"}` com um CPF sintético por vínculo. Mantenha a escala completa de cada vínculo no campo attendance, com punches vazio em todos os dias. Confira os minutos, faltas, saldo e totais antes de confirmar. A importação rejeita conflito com recibos T25 já vinculados. Sem recibo, a associação depende da revisão do operador.
+
+A API mensal recebe request sem afd_bindings, bindings e afd em base64 na operação afd-preview. A operação afd-close requer também o digest conferido. O arquivo e os CPFs do mapa não são gravados no histórico da folha. A referência de revisão guarda um hash do arquivo, vínculo, associação e revisão. A persistência permanece na T24.
+
+O [leiaute do MTE](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/leiaute-do-arquivo-fonte-de-dados-afd.pdf) foi conferido pelo SHA-256 0e7d6c5a967c8e7b211b17e5930a25f26db4db3155a7ed36eac94561bf537cbd. Perfil AFD 004 de mês completo, CNPJ, ISO-8859-1, CRLF e até 2 MiB. REP-A com marcações tipo 3 e CRC-16/KERMIT ou REP-P tipo 7 com cadeia SHA-256 iniciando no arquivo. Verifica NSR, tamanhos, período, contagens e marcador de assinatura destacada. Registros auxiliares 2, 5 e 6 não alteram o cadastro. Rejeita ajustes de relógio tipo 4, REP-C, mistura de formatos, turnos cruzando meia-noite e vínculos mapeados sem marcação. O marcador P7S não comprova autoria. Assinatura destacada, arquivos parciais e cadeia iniciada fora do arquivo não são cobertos.
+
+### Lotes da folha ordinária
+
+Em CNAB 240 e Pix Folha, escolha competência e data simulada no próprio mês ou no seguinte. A operação POST /v1/portal/payroll/obligations/batches recebe somente competence e payment_date na unidade autorizada. Exemplos de campos em tests/test_t30_files.py. O servidor reconstrói a folha e confere revisão, fontes e total líquido. Um líquido não positivo bloqueia todo o lote.
+
+O ZIP reproduzível contém credito.txt e pix.txt como duas alternativas de simulação da mesma folha. Não somar nem transmitir. O arquivo conferencia.json contém hashes, origem, revisão, quantidade, valores em centavos e referências fictícias. Nenhuma conta de cliente é recebida, nenhum pagamento é registrado e a situação da folha não muda.
+
+Referência [FEBRABAN 240, capa 10.11 de 31/07/2023](https://cmsarquivos.febraban.org.br/Arquivos/documentos/PDF/Layout%20padrao%20CNAB240%20V%2010%2011%20-%2031_07_2023.pdf), SHA-256 87cd1fa35f5b2012dc5eb16847f066e512a7433a6456a1d6fb951994545f84a7. Conferir seções 2 e 3.1.2, campos G025, G029, G100, G101 e P001. Perfil de 240 bytes por registro, arquivo 103, lote 046, serviço 30, crédito em conta forma 01 com A, Pix transferência forma 45 com A e B, câmara 009 e iniciação 02 por e-mail reservado. O payload bancário Pix é o TXT, não o JSON de conferência. Identificadores zerados, banco 000 e domínio example.invalid tornam a simulação inadequada para remessa real. Data e sequência de geração são de teste. As verificações posicionais internas não certificam regras específicas de convênio, DICT, pagamentos efetivos ou aceite de banco.
+
+### Evidência e limites
+
+Executar pytest tests/test_t30_files.py com PostgreSQL descartável e Playwright tests/e2e/t29_obligations.spec.js no servidor HTTPS de teste. Casos incluem CRC, hash, datas, associação, escopo, reenvio, múltiplos trabalhadores, alteração de valores, chaves, trailers e download móvel. Manter homologação externa separada. Sem deploy ou transmissão. Revalidar governança, CI, XSD e T2 efetiva antes de solicitar autorização de merge.

@@ -404,5 +404,6 @@ def payslips(store: Payroll, query: Payslips, cnpj: str) -> Row:
         revision=row["revision"],
         workers=workers,
         components=components,
+        net_total=current["result"]["totals"]["net"],
         source=current["digest"],
     )

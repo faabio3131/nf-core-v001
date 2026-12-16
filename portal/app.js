@@ -6833,12 +6833,17 @@ function appendPayroll(article) {
     clockNote.textContent="Importe o fechamento mensal em JSON com marcações diurnas ou descontos revisados. O saldo vem da competência anterior do mesmo vínculo em 2026. Apenas homologação.";
     const clockFile=control(clockGroup,"Folha com ponto e benefícios (.json)","file");
     clockFile.accept=".json,application/json";
+    const afdFile=control(clockGroup,"AFD 004 sintético · REP-A ou REP-P (opcional)","file");
+    afdFile.required=false;afdFile.accept=".txt,.afd";
+    const afdInfo=document.createElement("p");
+    afdInfo.textContent="Para importar o AFD mensal, inclua afd_bindings no JSON (CPF sintético para código de vínculo) e deixe as marcações vazias. Limite de 2 MiB. A assinatura P7S não é validada.";
+    clockGroup.append(afdInfo);
     const clockStatus=document.createElement("p");
     clockStatus.setAttribute("aria-live","polite");
     const commitClock=document.createElement("button");
     commitClock.type="button";commitClock.textContent="Confirmar folha mensal";commitClock.disabled=true;
     let clockDigest="";
-    clockFile.onchange=()=>{clockDigest="";commitClock.disabled=true;clockStatus.textContent="";};
+    afdFile.onchange=clockFile.onchange=()=>{clockDigest="";commitClock.disabled=true;clockStatus.textContent="";};
     /** @param {boolean} close */
     async function clockRun(close){
       if(!clockFile.reportValidity() || !valid() || (close&&!clockDigest))return;
@@ -6850,14 +6855,30 @@ function appendPayroll(article) {
         if(!valid())return;
         if(!Array.isArray(data?.pay)||!data.pay.some(/** @param {any} line */ line=>line?.attendance||line?.benefits))
           throw new Error("Inclua marcações ou benefícios no arquivo mensal.");
-        const send=()=>fetch("/v1/portal/payroll/monthly/"+(close?"close-reviewed":"preview")+"?"+new URLSearchParams({unit_id:selectedUnit}),{
+        const afd=afdFile.files?.[0];
+        let operation=close?"close-reviewed":"preview";
+        let payload=close?{request:data,digest:previous}:data;
+        if(afd){
+          if(afd.size>2097152||!data.afd_bindings)throw new Error("Confira o tamanho do AFD e o mapa afd_bindings.");
+          const bindings=data.afd_bindings;
+          delete data.afd_bindings;
+          const bytes=new Uint8Array(await afd.arrayBuffer());
+          if(!valid())return;
+          let binary="";
+          for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+          operation=close?"afd-close":"afd-preview";
+          payload={request:data,bindings,afd:btoa(binary),...(close?{digest:previous}:{})};
+        }
+        const send=()=>fetch("/v1/portal/payroll/monthly/"+operation+"?"+new URLSearchParams({unit_id:selectedUnit}),{
           method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken(),"Content-Type":"application/json"},
-          body:JSON.stringify(close?{request:data,digest:previous}:data)});
+          body:JSON.stringify(payload)});
         let response=await send();
         if(response.status===403 && (await response.clone().json()).detail?.code==="STEP_UP_REQUIRED" &&
             valid() && await requestStepUp() && valid())response=await send();
         if(!response.ok){
           const code=(await response.json().catch(()=>({}))).detail?.code;
+          if(code==="AFD_IDENTITY_MISMATCH")throw new Error("O vínculo do AFD diverge do cadastro usado nos recibos.");
+          if(afd && response.status===422)throw new Error("Confira AFD 004, empresa, competência, integridade, pares de horários e vínculos.");
           if(code==="BANK_MONTH_GAP")throw new Error("Feche o mês intermediário para transportar o saldo de horas.");
           if(code==="BANK_CONTRACT_REVIEW")throw new Error("Confira o ponto e a revisão do vínculo com saldo anterior.");
           if(code==="BANK_DEPENDENT_MONTH")throw new Error("Uma folha posterior depende deste saldo. A alteração foi bloqueada.");
@@ -6894,6 +6915,22 @@ function appendPayroll(article) {
       catch(error){if(valid()) feedback.textContent=error instanceof Error?error.message:"Falha ao baixar holerites.";}
       finally{group.disabled=false;}
     });
+    const batch=document.createElement("details"), batchLabel=document.createElement("summary");
+    batchLabel.textContent="CNAB 240 e Pix Folha · simulação";
+    const batchFields=document.createElement("fieldset"),notice=document.createElement("p");
+    notice.textContent="Duas alternativas para o mesmo líquido. Dados bancários fictícios. Não envie estes arquivos ao banco.";
+    const batchPeriod=control(batchFields,"Competência do lote","month");
+    const paymentDay=control(batchFields,"Data simulada do crédito","date");
+    const batchStatus=document.createElement("p");
+    batchStatus.setAttribute("aria-live","polite");
+    action(batchFields,"Baixar lotes de teste",async()=>{
+      if(!valid()||!batchPeriod.reportValidity()||!paymentDay.reportValidity())return;
+      batchFields.disabled=true;batchStatus.textContent="Conferindo a folha mensal…";
+      try{await obligationPost("batches",{competence:batchPeriod.value+"-01",payment_date:paymentDay.value});}
+      catch(error){if(valid())batchStatus.textContent=error instanceof Error?error.message:"Falha ao gerar os lotes.";}
+      finally{batchFields.disabled=false;}
+    });
+    batch.append(batchLabel,notice,batchFields,batchStatus);content.append(batch);
     const review=control(group,"Referência da revisão");
     const social=control(group,"Recibo eSocial de controle");
     const previdencia=control(group,"Previdenciário da folha (centavos)","number");
@@ -6951,6 +6988,7 @@ function appendPayroll(article) {
       if(!response.ok){
         const reason=(await response.json().catch(()=>({}))).detail?.code;
         const messages=/** @type {Record<string,string>} */({
+          INVALID_BATCH_NET:"Confira os valores líquidos da folha. Todos precisam ser positivos.",
           NO_PAYSLIPS:"Competência sem trabalhadores na folha mensal.",
           INVALID_OBLIGATIONS:"Revise a competência e os dados informados para as obrigações da folha.",
           UNKNOWN_OBLIGATION:"Escolha a prévia, o fechamento, as guias ou o informe de rendimentos.",
@@ -6968,12 +7006,17 @@ function appendPayroll(article) {
           INCOME_WORKER_MISSING:"Trabalhador sem rendimentos neste recorte.",
           OBLIGATIONS_DUPLICATE_RECEIPT:"Recibo já utilizado em outra competência."
         });
+        if(operation==="batches"&&response.status===422)throw new Error("Use uma data na competência ou no mês seguinte.");
         throw new Error(messages[reason]||"Operação bloqueada. Confira os dados e a permissão da unidade.");
       }
-      if(operation==="income" || operation==="guides" || operation==="payslips"){
+      if(operation==="income" || operation==="guides" || operation==="payslips" || operation==="batches"){
         const blob=await response.blob();
         if(!valid()) return;
         if(blob.type!==(operation==="income"?"application/pdf":"application/zip")) throw new Error("Documento indisponível.");
+        if(operation==="batches"){
+          saveFile(blob,"simulacao-folha-"+batchPeriod.value+".zip");
+          batchStatus.textContent="Lotes reconciliados com a folha. Nenhum pagamento enviado.";return;
+        }
         saveFile(blob,operation==="income"?"informe-2026.pdf":(operation==="payslips"?"holerites-":"guias-")+period.value+".zip");
         feedback.textContent="Documento interno gerado. Sem envio ou pagamento.";return;
       }
