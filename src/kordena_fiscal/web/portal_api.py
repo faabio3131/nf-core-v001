@@ -746,16 +746,19 @@ def create_portal_router(
     @router.get("/payroll/esocial")
     def esocial_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
         from kordena_fiscal.application.esocial_projection import payroll_readiness
+        from kordena_fiscal.application.esocial_reviewed import leave_sources, profile_reference
         from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
         from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
 
         scope, context = payroll_context(request, unit_id, write=False)
         response.headers["Cache-Control"] = "no-store"
         try:
-            with context as store:
-                result = payroll_readiness(store)
             resolver = getattr(executor, "payroll_employer", None)
             employer = resolver(scope) if callable(resolver) else None
+            with context as store:
+                result = payroll_readiness(store)
+                result["profile_sha256"] = profile_reference(store, employer) if employer else None
+                result["leave_sources"] = leave_sources(store)
             try:
                 configured_esocial_schemas()
                 result["official_schemas"] = "available"
@@ -808,6 +811,56 @@ def create_portal_router(
                     "Cache-Control": "no-store",
                     "X-Content-Type-Options": "nosniff",
                     "Content-Disposition": 'attachment; filename="S-1010-sandbox-preview.xml"',
+                    "X-NFCore-Source-SHA256": source,
+                    "X-NFCore-Mode": "simulation-preview-no-dispatch",
+                },
+            )
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (A1VaultUnavailable, SchemaIntegrityError, FiscalSigningError):
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+        except (ValueError, FiscalValidationError, XmlSchemaValidationError):
+            raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/reviewed-preview")
+    def esocial_reviewed_preview(
+        request: Request, unit_id: str, body: dict[str, Any],
+    ) -> Response:
+        from kordena_fiscal.application.esocial_reviewed import (
+            REVIEW_ADAPTER,
+            sign_reviewed_preview,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        auth = authority(request)
+        _authorized(auth, PortalPermission.CERTIFICATE_MANAGE, unit_id=unit_id)
+        if certificate_vault is None:
+            raise HTTPException(503, detail={"code": "A1_VAULT_UNAVAILABLE"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            review = REVIEW_ADAPTER.validate_python(body)
+            schemas = configured_esocial_schemas()
+            with context as store:
+                signed, source = sign_reviewed_preview(
+                    store, review, employer=employer, now=datetime.now(UTC),
+                    vault=certificate_vault, schemas=schemas,
+                )
+            return Response(
+                signed, media_type="application/xml",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Disposition": (
+                        f'attachment; filename="{review.event}-sandbox-preview.xml"'
+                    ),
                     "X-NFCore-Source-SHA256": source,
                     "X-NFCore-Mode": "simulation-preview-no-dispatch",
                 },

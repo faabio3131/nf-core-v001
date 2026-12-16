@@ -46,7 +46,13 @@ def payroll_readiness(store: Payroll) -> dict[str, object]:
     provisions = report(store)
     return {
         "catalogue": [
-            {"code": code, "projection": "rubric_preview" if code == "S-1010" else "pending"}
+            {
+                "code": code,
+                "projection": (
+                    "rubric_preview" if code == "S-1010" else
+                    "reviewed_preview" if code in ("S-1000", "S-1020", "S-2230") else "pending"
+                ),
+            }
             for code in EVENTS
         ],
         "months": [
@@ -66,6 +72,38 @@ def payroll_readiness(store: Payroll) -> dict[str, object]:
         "simulation_only": True,
         "transmission_enabled": False,
     }
+
+
+def preview_node(
+    parent: etree._Element, tag: str, value: str | None = None,
+) -> etree._Element:
+    namespace = etree.QName(parent).namespace
+    if not namespace:
+        raise ValueError("Missing event namespace")
+    child = etree.SubElement(parent, f"{{{namespace}}}{tag}")
+    child.text = value
+    return child
+
+
+def preview_envelope(
+    code: str, issuer: Cnpj, source: str, now: datetime,
+) -> tuple[etree._Element, etree._Element]:
+    """Preview identity, never a reserved transmission identifier."""
+    name = EVENTS[code]
+    ns = f"http://www.esocial.gov.br/schema/evt/{name}/v_S_01_03_00"
+    root = etree.Element(f"{{{ns}}}eSocial", nsmap={"e": ns})
+    event = preview_node(root, name)
+    timestamp = now.astimezone(ZoneInfo("America/Sao_Paulo")).strftime("%Y%m%d%H%M%S")
+    event.set("Id", f"ID1{issuer.value}{timestamp}{int(source[:12], 16) % 100000:05d}")
+    ide = preview_node(event, "ideEvento")
+    if code == "S-2230":
+        preview_node(ide, "indRetif", "1")
+    for key, value in (("tpAmb", "2"), ("procEmi", "1"), ("verProc", "NFCore")):
+        preview_node(ide, key, value)
+    employer = preview_node(event, "ideEmpregador")
+    preview_node(employer, "tpInsc", "1")
+    preview_node(employer, "nrInsc", issuer.value[:8])
+    return root, event
 
 
 def rubric_xml(
@@ -95,30 +133,12 @@ def rubric_xml(
         or (rubric.end and rubric.end.day != monthrange(rubric.end.year, rubric.end.month)[1])
     ):
         raise Conflict("ESOCIAL_RUBRIC_REVIEW_REQUIRED")
-    # A preview identity is not a reserved government transmission ID.
     source = digest([
         store.scope.identity_material, issuer.value, revision, raw,
         request.model_dump(mode="json"),
     ])
-    timestamp = now.astimezone(ZoneInfo("America/Sao_Paulo")).strftime("%Y%m%d%H%M%S")
-    identifier = f"ID1{issuer.value}{timestamp}{int(source[:12], 16) % 100000:05d}"
-    name = EVENTS["S-1010"]
-    ns = f"http://www.esocial.gov.br/schema/evt/{name}/v_S_01_03_00"
-    root = etree.Element(f"{{{ns}}}eSocial", nsmap={"e": ns})
-
-    def node(parent: etree._Element, tag: str, value: str | None = None) -> etree._Element:
-        child = etree.SubElement(parent, f"{{{ns}}}{tag}")
-        child.text = value
-        return child
-
-    event = node(root, name)
-    event.set("Id", identifier)
-    ide = node(event, "ideEvento")
-    for key, value in (("tpAmb", "2"), ("procEmi", "1"), ("verProc", "NFCore")):
-        node(ide, key, value)
-    employer = node(event, "ideEmpregador")
-    node(employer, "tpInsc", "1")
-    node(employer, "nrInsc", issuer.value[:8])
+    root, event = preview_envelope("S-1010", issuer, source, now)
+    node = preview_node
     inclusion = node(node(event, "infoRubrica"), "inclusao")
     identity = node(inclusion, "ideRubrica")
     node(identity, "codRubr", rubric.code)
