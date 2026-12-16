@@ -55,3 +55,8 @@ O SHA-256 oficial efetivamente recuperado pelo workflow foi fixado em `OFFICIAL_
 ## Integração incremental com DP, cofre e Portal
 
 A consulta em Configuração → Unidades → Folha de pagamento → eSocial reutiliza payroll_context (sessão, escopo, RBAC e MFA), a projeção oficial do empregador, o histórico mensal e as provisões. A prévia S-1010 deriva código, descrição, natureza e vigência da revisão atual de T23 e exige revisão explícita das incidências ainda ausentes no cadastro. O mesmo cofre EncryptedA1Vault resolve o A1 do CNPJ e escopo autenticados; o XML assinado é validado no ZIP oficial fixado. Configuração opt-in: NFCORE_ESOCIAL_SCHEMA_ARCHIVE aponta para a cópia local do ZIP revisado; nenhuma instalação/configuração foi aplicada. Resposta no-store e download marcado como prévia sem transmissão. A prévia não é reserva de ID, evento persistido ou recibo. Não conecta a fila ao Worker live. Os outros nove eventos, a persistência/encadeamento e a jornada de fila/recibo com fontes reais ainda não estão concluídos. A CI nova e os gates de integração devem ser conferidos.
+
+
+## Correção de incompatibilidade do ZIP oficial
+
+O gate #3 falhou antes da assinatura, no parser: xmldsig-core-schema.xsd contém uma declaração histórica DOCTYPE desativada dentro de comentário XML. Reprodução local com o ZIP fixado confirmou DocInfo.doctype vazio. A correção distingue apenas a inspeção de XSD da entrada de eventos: mantém resolve_entities=False, load_dtd=False, no_network=True e rejeição por DocInfo de DTD efetiva em ambos; mantém a barreira de bytes para XML de eventos. Regressão escrita para comentário permitido e DTD real recusada. Nova CI obrigatória.

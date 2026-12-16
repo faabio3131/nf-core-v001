@@ -234,3 +234,19 @@ def test_canonical_outbox_simulation(
     assert result.status is FiscalOutboxStatus.SUCCEEDED
     assert result.completion_reference == "simulated-esocial:" + first.entry.entry_id
     assert worker.run_once(now=now) == ()
+
+
+def test_official_style_schema_comment_not_a_dtd() -> None:
+    commented = (
+        '<!-- <!DOCTYPE schema SYSTEM "historical.dtd"> -->'
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>'
+    )
+    raw = archive(extra=("historical.xsd", commented))
+    EsocialSandboxSchemas(raw, expected_sha256=sha256(raw).hexdigest())
+    real_dtd = (
+        '<!DOCTYPE schema SYSTEM "historical.dtd">'
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>'
+    )
+    raw = archive(extra=("forbidden.xsd", real_dtd))
+    with pytest.raises(XmlSchemaValidationError, match="DOCTYPE"):
+        EsocialSandboxSchemas(raw, expected_sha256=sha256(raw).hexdigest())

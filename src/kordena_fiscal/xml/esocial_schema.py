@@ -54,8 +54,11 @@ class _DocumentInfo(Protocol):
     def doctype(self) -> str: ...
 
 
-def _parse(content: bytes) -> etree._Element:
-    if b"<!DOCTYPE" in content.upper():
+def _parse(content: bytes, *, schema: bool = False) -> etree._Element:
+    # The official XMLDSig XSD contains a historical DOCTYPE inside a comment.
+    # Keep the byte-level rejection for event XML; for schemas, inspect the
+    # parsed document metadata with DTD, network and entity resolution disabled.
+    if not schema and b"<!DOCTYPE" in content.upper():
         raise XmlSchemaValidationError("DOCTYPE forbidden in eSocial XML")
     try:
         root = etree.fromstring(
@@ -104,7 +107,7 @@ def _resources(archive: bytes, expected_sha256: str) -> tuple[SchemaResource, ..
         raise SchemaIntegrityError("Invalid eSocial XSD archive") from None
     # Do not permit the shared resolver to fall back to local or remote resources.
     for resource in resources.values():
-        root = _parse(resource.content)
+        root = _parse(resource.content, schema=True)
         if root.tag != f"{{{_XS}}}schema":
             raise SchemaIntegrityError("Invalid eSocial schema resource")
         for tag in ("include", "import", "redefine", "override"):
@@ -175,7 +178,7 @@ class EsocialSandboxSchemas:
         resources = _resources(archive, expected_sha256)
         roots: dict[str, list[str]] = {}
         for resource in resources:
-            node = _parse(resource.content)
+            node = _parse(resource.content, schema=True)
             namespace = node.get("targetNamespace")
             if namespace and any(
                 child.get("name") == "eSocial" for child in node.findall(f"{{{_XS}}}element")
