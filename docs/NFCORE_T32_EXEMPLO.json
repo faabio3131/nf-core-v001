@@ -1,0 +1,22 @@
+{
+  "competence": "2026-01-01",
+  "valuation": "2026-03-15",
+  "policy": {
+    "effective_from": "2026-01-01",
+    "effective_to": "2026-12-31",
+    "rat_bps": 100,
+    "fap_10000": 10000,
+    "fap_review": "fap",
+    "legal_review": "parecer",
+    "cprb_review": "cprb",
+    "exclusions": []
+  },
+  "payment": {
+    "receipt": "darf1",
+    "cnpj": "12345678000195",
+    "competence": "2026-01-01",
+    "paid_on": "2026-02-10",
+    "employer_cents": 46000,
+    "proof_sha256": "26146db6acf884b9260e662c0f612892131185de69a9c4c36da76d44cc2e9d6a"
+  }
+}

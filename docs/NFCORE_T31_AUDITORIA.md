@@ -1,6 +1,8 @@
 # T31 · Auditoria antes do fechamento
 
-16/12/2026 · feat/nfcore-t31 · base main 69fa95a989303b82e4b0b88f34fe7302e7e05e91. Master, linha 36. Candidata interna em homologação.
+16/12/2026 · feat/nfcore-t31 · base main 69fa95a989303b82e4b0b88f34fe7302e7e05e91. Master, linha 36. Homologação interna.
+
+**CURRENT — 16/12/2026 — T31 DONE_CERTIFIED_INTERNAL • T32 IMPLEMENTED_NOT_CERTIFIED.** [PR #702](https://github.com/faabio3131/nf-core-v001/pull/702) feat/nfcore-t31 em 4e41d93ec89018429290d332f65fd0e7da73625a → main 241fb0c93eb2841b6be063f5fa2b681ad9e1a36b, sem diferenças de arquivos. CI #4090, governança #3491 e T2 efetiva #1974 aprovadas na candidata. Python 9.385 aprovados e 1 skip por dependência de PostgreSQL na composição produtiva, Playwright 138 aprovados. [CI pós-merge #4091](https://github.com/faabio3131/nf-core-v001/actions/runs/49885141074) e [governança #3492](https://github.com/faabio3131/nf-core-v001/actions/runs/49885141195) aprovadas na main. Mesmos totais de testes da candidata. Master 49/51 (96,08%), ERP 18/18. T32 em feat/nfcore-t32, base 241fb0c9. Auditoria da CPP e RAT/FAP da folha ordinária de 2026, atualização SELIC, ledger simulado e dossiê contábil. Ver docs/NFCORE_T32_AUDITORIA_INSS.md. Exigir CI, governança, T2 efetiva e autorização específica antes do merge. T33 bloqueada. Sem monitoramento automático, deploy, transmissão ou pagamento.
 
 ## Operação
 
@@ -40,6 +42,6 @@ Testes de regressão em tests/test_t31_audit.py e tests/e2e/t29_obligations.spec
 
 ## Sequência aprovada
 
-Manter T32 bloqueada até aprovação e certificação pós-merge da T31. Após T33, auditoria integral independente pelo Claude Code, correção dos achados e certificação interna. Tratar H01–H06 e cobertura nacional na sequência, preservando as pendências externas separadas. Nenhuma etapa autoriza deploy ou lançamento comercial.
+T31 certificada internamente e T32 liberada para construção em 16/12/2026. Após T33, auditoria integral independente pelo Claude Code, correção dos achados e certificação interna. Tratar H01–H06 e cobertura nacional na sequência, preservando as pendências externas separadas. Nenhuma etapa autoriza deploy ou lançamento comercial.
 
-Validação local da candidata em 16/12/2026 com PostgreSQL isolado e dados sintéticos. Passaram 557 testes Python de folha e Simples, 32 de frontend, 6 E2E HTTPS, Ruff, Mypy, lint, typecheck e build. CI remota pendente.
+Validação local da candidata em 16/12/2026 com PostgreSQL isolado e dados sintéticos. Passaram 557 testes Python de folha e Simples, 32 de frontend, 6 E2E HTTPS, Ruff, Mypy, lint, typecheck e build. CI da candidata aprovada.

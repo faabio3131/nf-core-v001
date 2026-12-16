@@ -1,0 +1,171 @@
+"""T32. Reviewed 2026 employer-only differences, exact cents and historical valuation."""
+
+import hashlib
+import json
+from calendar import monthrange
+from datetime import date
+from fractions import Fraction
+from typing import Annotated, Any, Literal
+
+from pydantic import Field, model_validator
+
+from kordena_fiscal.tax.historical_audit import Cents, Day, Digest, Id, Strict, closed_months
+from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, INDIVIDUAL
+from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
+from kordena_fiscal.tax.tax_recovery import DECEMBER_VERSION, federal_interest, selic_reference
+
+
+class Exclusion(Strict):
+    contract: Id
+    rubric: Id
+    amount: Annotated[int, Field(gt=0, le=10**12)]
+    evidence: Id
+
+
+class Payment(Strict):
+    receipt: Id
+    cnpj: str
+    competence: Day
+    paid_on: Day
+    employer_cents: Cents
+    proof_sha256: Digest
+
+    @model_validator(mode="after")
+    def verify(self) -> "Payment":
+        normalized = json.dumps(
+            self.model_dump(exclude={"proof_sha256"}), sort_keys=True, separators=(",", ":")
+        ).encode()
+        if hashlib.sha256(normalized).hexdigest() != self.proof_sha256:
+            raise ValueError("normalized receipt digest mismatch")
+        return self
+
+
+class Policy(Strict):
+    effective_from: Day
+    effective_to: Day
+    rat_bps: Literal[100, 200, 300]
+    fap_10000: Annotated[int, Field(ge=5000, le=20000)]
+    fap_review: Id
+    legal_review: Id
+    # Explicit attestation of the full substitution profile and separate CPRB settlement.
+    cprb_review: Id | None = None
+    exclusions: list[Exclusion] = Field(max_length=2000)
+
+
+class Audit(Strict):
+    competence: Day
+    valuation: Day
+    policy: Policy
+    payment: Payment | None = None
+
+
+def evaluate(
+    audit: Audit,
+    issuer: str,
+    month: dict[str, Any],
+    obligation: dict[str, Any],
+    kinds: dict[str, str],
+    today: date,
+) -> dict[str, Any]:
+    period = date.fromisoformat(audit.competence)
+    end = date.fromisoformat(audit.valuation)
+    closed_months(period, end)
+    if audit.competence != period.isoformat() or audit.valuation != end.isoformat():
+        raise ValueError("canonical dates required")
+    rule = audit.policy
+    last_day = period.replace(day=monthrange(period.year, period.month)[1])
+    if (
+        period.year != 2026
+        or end > today
+        or date.fromisoformat(rule.effective_from) > period
+        or date.fromisoformat(rule.effective_to) < last_day
+        or obligation["cnpj"] != issuer
+        or obligation["competence"] != audit.competence
+        or month["request"]["competence"] != audit.competence
+    ):
+        raise ValueError("review scope or dates")
+    terms = month["request"]["terms"]
+    target = 1000 if rule.cprb_review else terms["cpp_bps"]
+    if rule.cprb_review and terms["cpp_bps"] not in (1000, 2000):
+        raise ValueError("unsupported partial substitution")
+    exclusions = {item.contract: item for item in rule.exclusions}
+    if len(exclusions) != len(rule.exclusions):
+        raise ValueError("duplicate exclusion")
+    cpp = rat = excluded = 0
+    for pay in month["request"]["pay"]:
+        code = pay["contract"]
+        line = month["result"]["lines"][code]
+        employee = kinds[code] in EMPLOYEE
+        insured = employee or kinds[code] in INDIVIDUAL
+        item = exclusions.pop(code, None)
+        removal = 0
+        if item:
+            if not insured or item.rubric != pay["rubric"] or item.amount > line["additional"]:
+                raise ValueError("unmatched indemnity")
+            removal = item.amount
+        excluded += removal
+        base = line["gross"] - removal
+        if insured:
+            cpp += percentage(base, target)
+        if employee:
+            rat += rounded(Fraction(base * rule.rat_bps * rule.fap_10000, 10**8))
+    if exclusions:
+        raise ValueError("unknown contract")
+    original = month["result"]["totals"]
+    booked = obligation["payroll"]
+    original_due = booked["cpp"] + booked["rat"]
+    # Keep extraordinary events at their reconciled values. No unreviewed tax base.
+    extra = original_due - original["cpp"] - original["rat"]
+    if extra < 0:
+        raise ValueError("negative extraordinary component requires manual review")
+    due = cpp + rat + extra
+    result: dict[str, Any] = dict(
+        original_cents=original_due,
+        original_cpp_bps=terms["cpp_bps"],
+        original_rat_bps=terms["rat_bps"],
+        original_fap_10000=terms["fap_10000"],
+        corrected_cents=due,
+        excluded_cents=excluded,
+        cpp_delta=original["cpp"] - cpp,
+        rat_delta=original["rat"] - rat,
+        extraordinary_unchanged=extra,
+        cpp_bps=target,
+        rat_bps=rule.rat_bps,
+        fap_10000=rule.fap_10000,
+        tax="inss",
+        status="payment_missing",
+        principal_cents=0,
+        adjustment_cents=None,
+        estimated_cents=None,
+        as_of=audit.valuation,
+        simulation_only=True,
+        credit_recognized=False,
+    )
+    payment = audit.payment
+    if not payment:
+        return result
+    paid_on = date.fromisoformat(payment.paid_on)
+    if (
+        payment.cnpj != issuer
+        or payment.competence != audit.competence
+        or not last_day <= paid_on <= end
+        or payment.employer_cents > original_due
+        or paid_on.isoformat() != payment.paid_on
+    ):
+        raise ValueError("unreconciled payment")
+    principal = max(0, payment.employer_cents - due)
+    result.update(principal_cents=principal, status="no_excess", paid_cents=payment.employer_cents)
+    if not principal:
+        return result
+    valuation = federal_interest(principal, paid_on, end, version=DECEMBER_VERSION)
+    if valuation is None:
+        return dict(result, status="selic_unavailable")
+    interest, memory = valuation
+    return dict(
+        result,
+        status="potential",
+        adjustment_cents=interest,
+        estimated_cents=principal + interest,
+        rate_memory=memory,
+        selic=selic_reference(version=DECEMBER_VERSION),
+    )

@@ -1038,3 +1038,41 @@ test("T21 central shares scope and operates the verified recovery and archive co
   await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
   await expect(page.getByText("Federal — consultado")).toBeVisible();
 });
+
+test("T32 · prévia contábil e confirmação vinculada ao arquivo no Portal", async ({page,context})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route("**/v1/portal/bootstrap",route=>route.fulfill({json:{
+    tenant_id:"tenant-e2e",unit_ids:["unit-a"],role:"accountant",permissions:["portal.read","audit.read"],
+    supported_documents:["nfe"],projection:{economy_center_available:true,economy_recovery_available:true,
+      accounting_dossier_available:true,available_surfaces:["tax-reform","fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"A",environments:["homologation"]}]}}}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-e2e",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**",route=>route.fulfill({json:{rows:[]}}));
+  const audit={competence:"2026-01-01"}, finding_id="a".repeat(64);
+  await page.route("**/v1/portal/cognitive/economy/payroll-recovery/*",route=>{
+    const commit=route.request().url().endsWith("/post");
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-e2e");
+    expect(route.request().postDataJSON()).toEqual({unit_id:"unit-a",environment:"homologation",
+      competence:audit.competence,audit,...(commit?{selection:{finding_id,review:"dp1"}}:{})});
+    return route.fulfill({json:{simulation_only:true,credit_recognized:false,finding_id,
+      status:"potential",principal_cents:24000,adjustment_cents:240,estimated_cents:24240,as_of:"2026-03-15"}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByLabel("Competência da Central").fill("2026-01");
+  await page.getByRole("button",{name:"Recuperação e ledger"}).click();
+  const post=page.getByRole("button",{name:"Registrar lote e dossiê"});
+  const file=page.getByLabel("Auditoria INSS em JSON");
+  const send=async name=>file.setInputFiles({name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(audit))});
+  await expect(post).toBeDisabled();
+  await send("a.json");
+  await page.getByText("Conferir INSS",{exact:true}).click();
+  await expect(page.getByText(/Estimativa em.*242,40/)).toBeVisible();
+  await send("b.json");
+  await expect(post).toBeDisabled();
+  await page.getByText("Conferir INSS",{exact:true}).click();
+  await page.getByLabel("Referência do parecer INSS").fill("dp1");
+  await post.click();
+  await expect(page.getByText(/Lote registrado/)).toBeVisible();
+  await expect(post).toBeDisabled();
+});

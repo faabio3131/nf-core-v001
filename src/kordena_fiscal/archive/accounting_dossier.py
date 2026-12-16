@@ -188,8 +188,9 @@ def _pdf(payload: dict[str, Any], entries: list[dict[str, Any]]) -> bytes:
         ("estimated_cents", "Estimativa"),
     ):
         line(f"{label}: {_money(finding[field])} ({finding[field]} centavos)")
+    source_label = "Folha" if finding.get("tax") == "inss" else "T16"
     for key, value in _pairs(payload["t16"]):
-        line(f"T16 — {_label(key)}: {_display(value)}")
+        line(f"{source_label} — {_label(key)}: {_display(value)}")
     for key, value in _pairs(finding):
         line(f"T17 — {_label(key)}: {_display(value)}")
     section("3. Base legal revisada")
@@ -212,7 +213,12 @@ def _pdf(payload: dict[str, Any], entries: list[dict[str, Any]]) -> bytes:
         )
     section("5. Provas e limites")
     line(f"{len(entries)} arquivos de prova/memória. Consulte manifesto.json para SHA-256.")
-    line("XMLs originais preservados byte a byte; nunca assinados ou emitidos por este gerador.")
+    if finding.get("tax") == "inss":
+        line("Folha em homologação. Referências revisadas, sem consulta bancária ou transmissão.")
+    else:
+        line(
+            "XMLs originais preservados byte a byte; nunca assinados ou emitidos por este gerador."
+        )
     for key, value in _pairs(payload["opinion"]):
         line(f"{_label(key)}: {_display(value)}")
     pdf.add_page()
@@ -283,7 +289,8 @@ def _xlsx(payload: dict[str, Any], entries: list[dict[str, Any]]) -> bytes:
         "aviso": DISCLAIMER, "identificação": payload["identification"],
         "parecer": payload["opinion"],
     }))
-    sheet("Memória T16", _pairs(payload["t16"]))
+    payroll = payload["t17"].get("tax") == "inss"
+    sheet("Folha T32" if payroll else "Memória T16", _pairs(payload["t16"]))
     sheet("Memória T17", _pairs(payload["t17"]))
     sheet("Base legal", _pairs(payload["legal"]))
     sheet("Ledger T18", _pairs(
@@ -302,11 +309,24 @@ def _xlsx(payload: dict[str, Any], entries: list[dict[str, Any]]) -> bytes:
     return stream.getvalue()
 
 
+def _payroll_proof(payload: dict[str, Any], evidence: dict[str, bytes]) -> bool:
+    return (
+        payload.get("t17", {}).get("tax") == "inss"
+        and payload.get("basis", {}).get("origin") == "payroll/2026.1"
+        and evidence.get("fontes/folha.json") == json_bytes(payload["t16"])
+        and digest(evidence["fontes/folha.json"]) == payload["basis"]["t17"]["digest"]
+    )
+
+
 def render_package(payload: dict[str, Any], evidence: dict[str, bytes]) -> bytes:
     """One archive; exact XML/input bytes and a non-self-referential hash manifest."""
     if (
         not evidence
-        or not any(name.startswith("xml/") and name.endswith(".xml") for name in evidence)
+        or not (
+            _payroll_proof(payload, evidence)
+            if payload.get("t17", {}).get("tax") == "inss"
+            else any(name.startswith("xml/") and name.endswith(".xml") for name in evidence)
+        )
         or any(not _safe_path(name) or not raw for name, raw in evidence.items())
         or any("/" not in name for name in evidence)
         or len(evidence) + 4 > MAX_FILES
@@ -359,7 +379,8 @@ def verify_package(raw: bytes, basis_digest: str) -> None:
                 or sum(info.file_size for info in infos) > MAX_TOTAL
                 or not {"manifesto.json", "dossie.pdf", "memoria.xlsx", "memoria.json"}
                 <= set(names)
-                or not any(name.startswith("xml/") and name.endswith(".xml") for name in names)
+                or not (any(name.startswith("xml/") and name.endswith(".xml") for name in names)
+                        or "fontes/folha.json" in names)
             ):
                 raise ValueError("invalid dossier package members")
             manifest_raw = archive.read("manifesto.json")
@@ -386,6 +407,12 @@ def verify_package(raw: bytes, basis_digest: str) -> None:
                 if len(content) != entry["bytes"] or digest(content) != entry["sha256"]:
                     raise ValueError("dossier member integrity")
             memory = json.loads(archive.read("memoria.json"))
+            if memory.get("t17", {}).get("tax") == "inss":
+                source = {"fontes/folha.json": archive.read("fontes/folha.json")}
+                if not _payroll_proof(memory, source):
+                    raise ValueError("invalid payroll evidence")
+            elif not any(name.startswith("xml/") and name.endswith(".xml") for name in names):
+                raise ValueError("missing XML evidence")
             if (
                 digest(json_bytes(memory["basis"])) != basis_digest
                 or memory["identification"]["basis_digest"] != basis_digest

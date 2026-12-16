@@ -6375,6 +6375,7 @@ function renderEconomyCenter() {
       appendOpportunityRadar(section);
     } else if (id === "recovery") {
       appendHistoricalAudit(section);
+      appendPayrollRecovery(section, scope);
       appendRecoveryLedger(section, scope);
     } else if (id === "regimes") {
       if (economyMonth.slice(0, 4) !== "2026") {
@@ -6423,6 +6424,84 @@ function renderEconomyCenter() {
   });
   article.append(tabs, section);
   openTab(economyTab);
+}
+
+/** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendPayrollRecovery(parent, scope) {
+  if (scope.environment !== "homologation" || bootstrapState?.role !== "accountant" ||
+      bootstrapState.projection.accounting_dossier_available !== true) return;
+  const card = document.createElement("section");
+  card.className = "economy-card";
+  parent.append(card);
+  const active = () => card.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+  const heading = document.createElement("h4");
+  heading.textContent = "Auditoria previdenciária · INSS patronal";
+  card.append(heading);
+  economyLine(card, "Use a folha fechada de 2026 e o JSON revisado da competência. O lançamento é simulado e inclui o dossiê contábil. Apenas dados sintéticos.");
+  const inputs = document.createElement("div");
+  inputs.className = "economy-actions";
+  const file = document.createElement("input"), review = document.createElement("input");
+  file.type = "file"; file.accept = ".json,application/json"; file.style.maxWidth = "100%";
+  file.setAttribute("aria-label", "Auditoria INSS em JSON");
+  review.placeholder = "Referência do parecer"; review.required = true; review.maxLength = 128;
+  review.setAttribute("aria-label", "Referência do parecer INSS");
+  const preview = document.createElement("button"), post = document.createElement("button");
+  preview.type = post.type = "button"; post.disabled = true;
+  preview.textContent = "Conferir INSS"; post.textContent = "Registrar lote e dossiê";
+  inputs.append(file, review, preview, post);
+  const result = document.createElement("div"); result.setAttribute("aria-live","polite");
+  card.append(inputs, result);
+  /** @type {Record<string,unknown>|null} */
+  let audit = null;
+  let finding = "";
+  file.onchange = () => { finding = ""; audit = null; post.disabled = true; result.replaceChildren(); };
+  /** @param {boolean} commit */
+  async function run(commit) {
+    if (commit && (!finding || !audit || !review.reportValidity())) return;
+    preview.disabled = post.disabled = file.disabled = review.disabled = true;
+    try {
+      if (!commit) {
+        result.replaceChildren(); finding = ""; audit = null;
+        const input = file.files?.[0];
+        if (!input || input.size > 524288) throw new Error("Escolha o JSON da auditoria de até 512 KiB.");
+        audit = JSON.parse(await input.text());
+        if (!active()) return;
+        if (audit?.competence !== scope.competence) throw new Error("A competência diverge do filtro da Central.");
+      }
+      const data = await economyRequest("payroll-recovery/" + (commit ? "post" : "preview"),
+        {...scope, audit, ...(commit ? {selection:{finding_id:finding,review:review.value.trim()}} : {})}, active);
+      if (!active()) return;
+      if (data.simulation_only !== true || data.credit_recognized !== false) throw new Error("Resposta incompatível.");
+      if (commit) {
+        economyLine(result, (data.replay ? "Lote já registrado." : "Lote registrado.") +
+          " Consulte a aba Dossiês contábeis e atualize o ledger.");
+        finding = ""; return;
+      }
+      economyLine(result, "Original " + economyMoney(data.original_cents) + " · Revisado " +
+        economyMoney(data.corrected_cents) + " · Verbas excluídas " + economyMoney(data.excluded_cents));
+      economyLine(result, "Diferença CPP " + economyMoney(data.cpp_delta) +
+        " · Diferença RAT/FAP " + economyMoney(data.rat_delta));
+      if (data.active_lots?.length) {
+        economyLine(result, "A competência já tem lote de INSS. Consulte o ledger e revise a necessidade de estorno antes de substituir o lote.");
+        return;
+      }
+      if (data.status !== "potential") {
+        economyLine(result, data.status === "payment_missing" ? "Falta o comprovante revisado." :
+          data.status === "selic_unavailable" ? "SELIC indisponível para a data escolhida. Lançamento bloqueado." :
+          "Sem recolhimento excedente comprovado.");
+        return;
+      }
+      economyLine(result, "Principal " + economyMoney(data.principal_cents) + " · SELIC " +
+        economyMoney(data.adjustment_cents) + " · Estimativa em " + data.as_of + " · " + economyMoney(data.estimated_cents));
+      finding = data.finding_id; post.disabled = false;
+    } catch (error) {
+      finding = "";
+      if (active()) economyLine(result, error instanceof SyntaxError ? "JSON inválido." : errorMessage(error), "form-error");
+    } finally { preview.disabled = file.disabled = review.disabled = false; }
+  }
+  preview.onclick = () => void run(false);
+  post.onclick = () => void run(true);
 }
 
 /** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
@@ -6510,6 +6589,25 @@ function appendRecoveryLedger(parent, scope) {
         for (const event of lot.events) {
           economyLine(detail, "v" + event.version + " · " + label(event.movement) +
             " · " + economyAmount(event.amount) + " · SHA-256 " + event.digest);
+        }
+        if (lot.tax === "inss" && lot.events.length === 1 && bootstrapState?.role === "accountant" &&
+            bootstrapState.projection.accounting_dossier_available === true) {
+          const reason = document.createElement("input"), undo = document.createElement("button");
+          reason.required = true; reason.maxLength = 128; reason.placeholder = "Referência do estorno";
+          reason.setAttribute("aria-label","Referência do estorno INSS");
+          undo.type = "button"; undo.textContent = "Estornar lote INSS";
+          undo.onclick = async () => {
+            if (!active() || !reason.reportValidity() || !window.confirm("Estornar integralmente este lote simulado?")) return;
+            undo.disabled = true;
+            try {
+              await economyRequest("payroll-recovery/reverse",
+                {...scope,finding_id:lot.finding_id,review:reason.value.trim()},active);
+              if (active()) load.click();
+            } catch (error) {
+              if (active()) { feedback.textContent = errorMessage(error); undo.disabled = false; }
+            }
+          };
+          detail.append(reason,undo);
         }
         output.append(detail);
       }

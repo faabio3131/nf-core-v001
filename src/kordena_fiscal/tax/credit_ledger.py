@@ -57,7 +57,7 @@ def subtract(left: Amount, right: Amount) -> Amount:
 class Command(Strict):
     competence: Day
     finding_id: Digest
-    tax: CreditTax
+    tax: CreditTax | Literal["inss"]
     recovery_version: Version
     recovery_digest: Digest
     expected_version: Annotated[int, Field(ge=0, lt=MAX_EVENTS)]
