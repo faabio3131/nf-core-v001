@@ -1,0 +1,37 @@
+name: T28 eSocial official XSD evidence
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/kordena_fiscal/xml/esocial_schema.py'
+      - 'src/kordena_fiscal/signing/esocial_xmldsig.py'
+      - '.github/workflows/t28-esocial-xsd-evidence.yml'
+      - 'docs/NFCORE_T28_ESOCIAL.md'
+
+permissions:
+  contents: read
+
+jobs:
+  acquire:
+    if: github.head_ref == 'feat/nfcore-t28' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve public official release for independent review
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --connect-timeout 20 --max-time 120 --max-filesize 33554432 \
+            'https://www.gov.br/esocial/pt-br/documentacao-tecnica/manuais/2026-12-14_esquemas_xsd_v_s_01_03_00-2.zip' \
+            --output evidence/esocial-xsd.zip
+          sha256sum evidence/esocial-xsd.zip | tee evidence/sha256.txt
+          python3 -m zipfile -l evidence/esocial-xsd.zip > evidence/members.txt
+      - name: Preserve public artifact for review, not automatic runtime trust
+        uses: actions/upload-artifact@v4
+        with:
+          name: esocial-nt08-20261214-source
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14

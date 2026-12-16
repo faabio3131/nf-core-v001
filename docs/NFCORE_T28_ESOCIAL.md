@@ -33,3 +33,8 @@ Manual de Orientação do Desenvolvedor v1.16, seções 6.7 e 8.4 (https://www.g
 ## Terceira fatia — fila simulada
 
 O adapter de simulação usa FiscalOutboxService, DurableFiscalOutboxWorker e a seleção canônica de escopo/operação. Enfileira somente código e digests após verificação XMLDSig/XSD. Recibo explicitamente simulado, sem XML/CPF/CNPJ em payload da fila, sem transporte externo, sem registro no Worker live. Testes escritos para replay, conflito, segregação, reinício SQLite e conclusão única. Ainda faltam composição operacional, persistência canônica do XML, revisão dos dados DP, jornadas Portal e PostgreSQL no recorte específico T28. Não declarar envio, homologação ou certificação.
+
+
+## Aquisição governada do XSD oficial
+
+A URL exata publicada pelo eSocial foi confirmada na página de documentação técnica. O ambiente de edição não resolve DNS e a ferramenta de leitura Web não entrega ZIP binário. Workflow independente, somente leitura, condicionado à PR T28 do próprio repositório, coleta o ZIP público e o SHA-256 como artefato de revisão. Não modifica a CI integral, não lê segredos, não faz deploy, não transmite eventos e não promove automaticamente um hash baixado a pin confiável. Conferir conteúdo, proveniência e resultado antes de incorporar o pacote oficial. Este gate não substitui a compilação e testes de eventos reais contra os XSD.
