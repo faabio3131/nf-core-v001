@@ -104,7 +104,7 @@ def rubric_xml(
     identifier = f"ID1{issuer.value}{timestamp}{int(source[:12], 16) % 100000:05d}"
     name = EVENTS["S-1010"]
     ns = f"http://www.esocial.gov.br/schema/evt/{name}/v_S_01_03_00"
-    root = etree.Element(f"{{{ns}}}eSocial", nsmap={None: ns})
+    root = etree.Element(f"{{{ns}}}eSocial", nsmap={"e": ns})
 
     def node(parent: etree._Element, tag: str, value: str | None = None) -> etree._Element:
         child = etree.SubElement(parent, f"{{{ns}}}{tag}")

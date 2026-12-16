@@ -43,7 +43,10 @@ def synthetic_a1():
         .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=1))
         .add_extension(
             x509.SubjectAlternativeName([
-                x509.OtherName(ObjectIdentifier("2.16.76.1.3.3"), b"\\x0c\\x0e" + ISSUER.encode()),
+                x509.OtherName(
+                    ObjectIdentifier("2.16.76.1.3.3"),
+                    bytes.fromhex("0c0e") + ISSUER.encode("ascii"),
+                ),
             ]), critical=False,
         )
         .add_extension(x509.KeyUsage(

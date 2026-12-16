@@ -65,3 +65,8 @@ O gate #3 falhou antes da assinatura, no parser: xmldsig-core-schema.xsd contém
 ## Testes da primeira jornada Portal/DP/A1
 
 Testes escritos para sessão/RBAC, CSRF, unidade, tenant, revisão obsoleta, fonte de rubrica canônica, A1 cifrado de teste e download sem transmissão. O workflow dedicado passa a executar a jornada contra PostgreSQL descartável, cofre real com identidade sintética e ZIP oficial, sem fallback de schema. A CI geral conserva os casos fail-closed sem pacote. Resultados do HEAD ainda precisam ser confirmados.
+
+
+## Evidência oficial e correção de tipagem
+
+Gate XSD oficial #5 SUCCESS no HEAD dd610bde1fb4060e3e87cf73fd37a5c79e370f73: 10/10 eventos sintéticos assinados com verificação e casos negativos PASS (https://github.com/faabio3131/nf-core-v001/actions/runs/49700381294). CI geral #4070 falhou exclusivamente no Mypy: lxml-stubs tipa nsmap como dict[str,str], enquanto o builder usava chave None para namespace default. Ajustado para prefixo explícito sem alterar URI, conteúdo fiscal ou validação. A fixture A1 usa o mesmo formato DER do teste de cofre existente. A evidência oficial #5 não cobre a nova jornada Portal, ainda submetida aos gates próprios.
