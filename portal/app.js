@@ -6827,6 +6827,59 @@ function appendPayroll(article) {
       if(type==="month"){box.min="2026-01";box.max="2026-12";}
       label.append(caption,box);parent.append(label);return box;
     }
+    const clock=document.createElement("details"), clockTitle=document.createElement("summary");
+    clockTitle.textContent="Ponto e benefícios · folha mensal";
+    const clockGroup=document.createElement("fieldset"), clockNote=document.createElement("p");
+    clockNote.textContent="Importe o fechamento mensal em JSON com marcações diurnas ou descontos revisados. A compensação usa somente saldo deste mês. Apenas homologação.";
+    const clockFile=control(clockGroup,"Folha com ponto e benefícios (.json)","file");
+    clockFile.accept=".json,application/json";
+    const clockStatus=document.createElement("p");
+    clockStatus.setAttribute("aria-live","polite");
+    const commitClock=document.createElement("button");
+    commitClock.type="button";commitClock.textContent="Confirmar folha mensal";commitClock.disabled=true;
+    let clockDigest="";
+    clockFile.onchange=()=>{clockDigest="";commitClock.disabled=true;clockStatus.textContent="";};
+    /** @param {boolean} close */
+    async function clockRun(close){
+      if(!clockFile.reportValidity() || !valid() || (close&&!clockDigest))return;
+      clockGroup.disabled=true;
+      const previous=clockDigest;
+      clockDigest="";commitClock.disabled=true;
+      try{
+        const data=await readFile(clockFile);
+        if(!valid())return;
+        if(!Array.isArray(data?.pay)||!data.pay.some(/** @param {any} line */ line=>line?.attendance||line?.benefits))
+          throw new Error("Inclua marcações ou benefícios no arquivo mensal.");
+        const send=()=>fetch("/v1/portal/payroll/monthly/"+(close?"close-reviewed":"preview")+"?"+new URLSearchParams({unit_id:selectedUnit}),{
+          method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken(),"Content-Type":"application/json"},
+          body:JSON.stringify(close?{request:data,digest:previous}:data)});
+        let response=await send();
+        if(response.status===403 && (await response.clone().json()).detail?.code==="STEP_UP_REQUIRED" &&
+            valid() && await requestStepUp() && valid())response=await send();
+        if(!response.ok)throw new Error(response.status===409?"Revise a versão da folha e os cadastros.":"Confira os dias, horários, descontos e permissões.");
+        const row=await response.json();
+        if(!valid())return;
+        const totals=row.result.totals;
+        const currency=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+        clockStatus.textContent=(close?"Folha fechada · revisão "+row.revision:"Prévia para revisão")+" · "+row.request.competence.slice(0,7)+
+          " · Bruto "+currency.format(totals.gross/100)+" · Benefícios descontados "+currency.format((totals.benefits||0)/100)+
+          " · Líquido "+currency.format(totals.net/100);
+        for(const [code,line] of Object.entries(/** @type {Record<string,any>} */(row.result.lines))){
+          if(line.worked_minutes===undefined)continue;
+          const item=document.createElement("span");item.style.display="block";item.style.overflowWrap="anywhere";
+          item.textContent=code+" · Minutos trabalhados "+line.worked_minutes+" · Extras "+line.overtime_minutes+
+            " · Faltas "+line.absence_minutes+" · Saldo "+line.bank_balance;
+          clockStatus.append(item);
+        }
+        if(!close){clockDigest=row.digest;commitClock.disabled=false;}
+        else invalidate();
+      }catch(error){
+        if(valid())clockStatus.textContent=error instanceof SyntaxError?"JSON inválido.":error instanceof Error?error.message:"Falha na folha.";
+      }finally{clockGroup.disabled=false;}
+    }
+    action(clockGroup,"Conferir ponto e benefícios",()=>void clockRun(false));
+    commitClock.onclick=()=>void clockRun(true);
+    clockGroup.append(commitClock);clock.append(clockTitle,clockNote,clockGroup,clockStatus);content.append(clock);
     const period=control(group,"Competência da apuração","month");
     action(group,"Baixar holerites mensais",async()=>{
       if(!period.reportValidity() || !valid())return;

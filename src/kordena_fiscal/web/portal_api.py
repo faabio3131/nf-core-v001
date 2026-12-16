@@ -631,6 +631,14 @@ def create_portal_router(
                 store.ensure_monthly()
                 if operation == "preview":
                     return snapshot(store, Close.model_validate(body))
+                if operation == "close-reviewed":
+                    if set(body) != {"request", "digest"}:
+                        raise ValueError("invalid reviewed payroll")
+                    reviewed_close = Close.model_validate(body["request"])
+                    store.lock()
+                    if snapshot(store, reviewed_close)["digest"] != body["digest"]:
+                        raise Conflict("STALE_REVISION")
+                    return close(store, reviewed_close)
                 if operation == "close":
                     return close(store, Close.model_validate(body))
                 if operation == "factor-r":

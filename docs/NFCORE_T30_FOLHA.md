@@ -4,7 +4,7 @@ Em execução em 16/12/2026, branch feat/nfcore-t30, base 48f3c1f5f1eea627a830e6
 
 ## Conferência dos holerites
 
-Em Unidades, consulte a folha, abra Obrigações, selecione a competência e clique em Baixar holerites mensais. O arquivo ZIP contém um PDF por trabalhador, consolidando seus vínculos. Confira CNPJ, competência, revisão, código do trabalhador e digest. O demonstrativo resume bruto, INSS, IRRF e líquido da T24. Não inclui recibos especiais nem benefícios da próxima entrega.
+Em Unidades, consulte a folha, abra Obrigações, selecione a competência e clique em Baixar holerites mensais. O arquivo ZIP contém um PDF por trabalhador, consolidando seus vínculos. Confira CNPJ, competência, revisão, código do trabalhador e digest. O demonstrativo resume bruto, INSS, IRRF e líquido da T24. Inclui as participações informadas de VT, VR e VA. Os recibos especiais seguem na T25.
 
 O POST /v1/portal/payroll/obligations/payslips recebe unit_id na consulta e somente competence no corpo, por exemplo {"competence":"2026-12-01"}. Reutiliza payroll.manage, step-up, CSRF, sessão, unidade e RLS. Sob trava, o servidor reconstrói a última revisão e compara todas as fontes antes de gerar o arquivo sem cache. Sem nova tabela, alteração de saldo ou conexão bancária.
 
@@ -12,4 +12,17 @@ O POST /v1/portal/payroll/obligations/payslips recebe unit_id na consulta e some
 
 Executar pytest tests/test_t30_payslips.py com PostgreSQL descartável e Playwright tests/e2e/t29_obligations.spec.js em HTTPS. Conferir ausência de folha, unidade e perfil indevidos, rejeição de valores extras, repetição, mudança de vínculo, múltiplos contratos e download no Portal.
 
-Próximo incremento: ponto AFD/API, tratamento de faltas e banco de horas com alimentação automática de eventos. Integrar VT/VR/VA ao líquido, detalhar o demonstrativo e reconciliar CNAB 240 e Pix Folha com os layouts oficiais aplicáveis. Usar dados sintéticos e não transmitir. Exigir CI integral, governança e T2 efetiva fora do Draft antes da aprovação de merge.
+## Ponto e benefícios em homologação • PR #701
+
+A CI #4084 e a governança #3485 passaram na primeira versão e217575a. O job #1964 dispensou T2 em Draft. Essas evidências não certificam o incremento seguinte.
+
+No Portal, consulte a folha da unidade e abra Ponto e benefícios. Importe o JSON mensal da T24 com os campos abaixo em cada linha de pay aplicável. Veja o exemplo sintético completo em tests/test_t30_attendance.py, função data. Confira a competência, os minutos e os valores antes de confirmar. A prévia em POST /v1/portal/payroll/monthly/preview calcula os eventos no servidor. O Portal envia request e digest a close-reviewed, que revalida as fontes sob a trava mensal antes de delegar à T24. A revisão anterior permanece no histórico.
+
+- attendance.review identifica a revisão. rate é o valor da hora em centavos. days deve cobrir cada dia ativo, em ordem. day é o dia do mês, scheduled a duração prevista e punches os pares de entrada e saída em minutos a partir de meia-noite local. Dias de descanso sem trabalho têm zero minutos previstos e lista vazia.
+- O excedente diário desconta bank e gera horas extras. compensate usa saldo já acumulado na competência e excused abona minutos. A falta residual reduz o fixo antes do cálculo da folha. Não combinar com horas manuais. Somente jornada diurna no mesmo dia e salário fixo. O saldo final é informativo, sem transferência entre meses.
+- benefits recebe review e as participações vt, vr e va em centavos por vínculo. As participações são revisadas pelo operador e consolidadas por trabalhador após os tributos. O líquido não pode ficar negativo. Não há compra de benefícios ou integração com fornecedores.
+- As projeções mensais de remuneração e pagamento do eSocial ficam bloqueadas para essas deduções até a revisão das rubricas. Não transmitir. Os fechamentos antigos preservam a serialização e os hashes da T24.
+
+Validação local em 16/12/2026: 251 testes Python T23–T30 aprovados com PostgreSQL isolado, 32 frontend, duas jornadas Playwright em HTTPS, Ruff, Mypy sem cache em 579 arquivos, lint, typecheck e build. O teste de API confirma o fechamento e o replay. O navegador valida a prévia e o download sem alterar as competências da massa compartilhada.
+
+Pendências: importação AFD nativa, saldo intermensal, rubricas revisadas para o eSocial, detalhamento de eventos no holerite, CNAB 240 e Pix Folha validados contra layouts oficiais com dados sintéticos. Exigir CI integral, governança e T2 fora do Draft. Sem merge ou deploy.

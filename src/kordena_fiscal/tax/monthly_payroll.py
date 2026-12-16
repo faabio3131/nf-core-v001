@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 from kordena_fiscal.application.payroll import Contract, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.domain.payroll import EngagementKind, PayBasis
+from kordena_fiscal.tax.attendance import Attendance, Benefits
 from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
 
 Amount = Annotated[int, Field(ge=0, le=10**12)]
@@ -32,6 +33,8 @@ class Pay(ContractModel):
     revision: Annotated[int, Field(gt=0)]
     rubric: Ref
     rubric_revision: Annotated[int, Field(gt=0)]
+    attendance: Attendance | None = None
+    benefits: Benefits | None = None
     fixed: Amount = 0
     hourly_rate: Amount = 0
     regular_minutes: Minutes = 0
@@ -105,6 +108,35 @@ def withholding(gross: int, inss: int, person: Person) -> dict[str, int]:
 
 def components(p: Pay, contract: Contract, terms: Terms) -> dict[str, int]:
     employee = contract.kind in EMPLOYEE
+    details: dict[str, int] = {}
+    if (p.attendance or p.benefits) and not employee:
+        raise ValueError("employment contract required")
+    if p.attendance:
+        if not p.fixed or any(
+            (
+                p.regular_minutes,
+                p.overtime_minutes,
+                p.hourly_rate,
+                p.night_minutes,
+                p.night_overtime_minutes,
+            )
+        ):
+            raise ValueError("conflicting attendance or non-monthly basis")
+        details = p.attendance.events()
+        overtime = details["overtime_minutes"]
+        absence = rounded(Fraction(p.attendance.rate * details["absence_minutes"], 60))
+        if absence > p.fixed:
+            raise ValueError("absence exceeds base salary")
+        details["absence"] = absence
+        p = p.model_copy(
+            update=dict(
+                fixed=p.fixed - absence,
+                overtime_minutes=overtime,
+                hourly_rate=p.attendance.rate if overtime else 0,
+            )
+        )
+    if p.benefits:
+        details.update(vt=p.benefits.vt, vr=p.benefits.vr, va=p.benefits.va)
     if (
         p.contract != contract.code
         or (p.fixed and PayBasis.FIXED not in contract.bases)
@@ -133,6 +165,7 @@ def components(p: Pay, contract: Contract, terms: Terms) -> dict[str, int]:
     insured = employee or contract.kind in INDIVIDUAL
     fgts_rate = 200 if contract.kind == EngagementKind.APPRENTICE else 800
     return dict(
+        **details,
         fixed=p.fixed,
         hourly=regular,
         commission=p.commission,
@@ -164,10 +197,15 @@ def calculate(
     wages: dict[str, int] = defaultdict(int)
     independent: dict[str, int] = defaultdict(int)
     gross: dict[str, int] = defaultdict(int)
+    shares: dict[str, dict[str, int]] = {}
     for p in pay:
         c = contracts[p.contract]
         line = components(p, c, terms)
         lines[p.contract] = line
+        if p.benefits:
+            share = shares.setdefault(c.worker, dict(vt=0, vr=0, va=0))
+            for key in share:
+                share[key] += line[key]
         gross[c.worker] += line["gross"]
         if c.kind in EMPLOYEE:
             wages[c.worker] += line["gross"]
@@ -182,12 +220,17 @@ def calculate(
         retained = percentage(min(independent[key], max(0, CAP - after)), 1100)
         inss = insured + retained
         ir = withholding(gross[key], inss, w)
+        benefits = shares.get(key, {})
+        net = gross[key] - inss - ir["irrf"] - sum(benefits.values())
+        if benefits and net < 0:
+            raise ValueError("benefits exceed available net pay")
         workers[key] = dict(
+            **benefits,
             gross=gross[key],
             employee_inss=insured,
             individual_inss=retained,
             inss=inss,
-            net=gross[key] - inss - ir["irrf"],
+            net=net,
             **ir,
         )
     totals = {
@@ -196,6 +239,8 @@ def calculate(
     }
     for k in ("net", "inss", "irrf"):
         totals[k] = sum(row[k] for row in workers.values())
+    if shares:
+        totals["benefits"] = sum(sum(share.values()) for share in shares.values())
     totals["employer"] = totals["cpp"] + totals["rat"] + totals["third_party"]
     totals["expense"] = totals["gross"] + totals["fgts"] + totals["employer"]
     totals["qualifying_wages"] = sum(wages.values()) + sum(independent.values())

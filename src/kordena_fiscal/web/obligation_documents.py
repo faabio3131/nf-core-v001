@@ -60,6 +60,15 @@ def render(row: dict[str, Any], operation: str) -> tuple[bytes, str, str]:
                         "Remuneração bruta": values["gross"],
                         "INSS": values["inss"],
                         "IRRF": values["irrf"],
+                        **(
+                            {
+                                "Vale-transporte": values["vt"],
+                                "Vale-refeição": values["vr"],
+                                "Vale-alimentação": values["va"],
+                            }
+                            if "vt" in values
+                            else {}
+                        ),
                         "Líquido da folha ordinária": values["net"],
                     },
                 )

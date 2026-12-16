@@ -73,6 +73,16 @@ def digest(value: object) -> str:
     return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def _facts(request: Close) -> dict[str, Any]:
+    # Preserve exact pre-T30 request digests, including legacy nullable payment fields.
+    facts = request.model_dump(mode="json")
+    for line in facts["pay"]:
+        for key in ("attendance", "benefits"):
+            if line[key] is None:
+                del line[key]
+    return facts
+
+
 def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     for proof in (request.cpp_paid, request.fgts_paid, request.wages_paid):
         if proof and proof.month < request.competence:
@@ -108,6 +118,10 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         c = active[line.contract]
         first = max(start, c.start)
         last = min(end, c.end or end)
+        if line.attendance and [d.day for d in line.attendance.days] != list(
+            range(first.day, last.day + 1)
+        ):
+            raise ValueError("attendance must cover every active day exactly once")
         if (
             rubric.start > first
             or (rubric.end and rubric.end < last)
@@ -125,7 +139,7 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         if data and (category, code) in used
     )
     result = calculate(request.terms, request.pay, request.people, active)
-    facts = request.model_dump(mode="json")
+    facts = _facts(request)
     return dict(
         version="nfcore.payroll/2026.1",
         request=facts,
@@ -150,7 +164,7 @@ def close(store: Payroll, request: Close) -> dict[str, Any]:
 
     store.lock()
     old = history(store).get(request.competence)
-    if old and old["request"] == request.model_dump(mode="json"):
+    if old and old["request"] == _facts(request):
         return dict(old)
     if request.revision != (old["revision"] if old else 0):
         raise Conflict("STALE_REVISION")

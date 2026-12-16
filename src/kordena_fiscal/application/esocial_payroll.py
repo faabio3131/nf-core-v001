@@ -376,6 +376,11 @@ def _pay(
         ).fetchone():
             raise Conflict(STALE)
     amounts = workers[contract.worker]
+    # Do not issue a projection without reviewed codes for the new deductions.
+    if any(amounts.get(k, 0) for k in ("vt", "vr", "va")) or any(
+        lines[k].get("absence", 0) for k in codes
+    ):
+        raise Conflict(REVIEW)
     if isinstance(req, Payment):
         paid = month["request"]["wages_paid"]
         if (
