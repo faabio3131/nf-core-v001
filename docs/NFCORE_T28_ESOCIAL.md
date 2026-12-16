@@ -45,3 +45,8 @@ A URL exata publicada pelo eSocial foi confirmada na página de documentação t
 No HEAD 560ba91e4660adf04dd36395a4f969fee746fbe7, Ruff, governança #3467, completude #1946 e aquisição oficial #1 PASS; Mypy falhou em esocial_schema.py:55, pois lxml-stubs 0.5.1 omite DocInfo.doctype. O atributo existe no runtime: leitura com Protocol estrutural explícito e cast, sem ignore de Mypy ou remoção da proteção. Regressão UTF-16 escrita para garantir rejeição de DOCTYPE que não aparece na busca ASCII. Nova CI integral obrigatória.
 
 O artefato oficial #16952790499 foi baixado e inspecionado independentemente: ZIP interno com 231.855 bytes, 52 membros, SHA-256 5629b7086ba2f59f482fda1aa5a7c4400e09d4456725f7f3ff5a429729f8fd8d. Os dez schemas selecionados compilaram com lxml e resolução offline no ambiente de inspeção, sem dependência ausente. Esta evidência não equivale a validar XMLs de folha nem ao PASS da implementação T28. Pin e composição operacional ainda pendentes.
+
+
+## Pacote oficial e gate dos dez eventos
+
+O SHA-256 oficial efetivamente recuperado pelo workflow foi fixado em `OFFICIAL_ARCHIVE_SHA256`: 5629b7086ba2f59f482fda1aa5a7c4400e09d4456725f7f3ff5a429729f8fd8d. Os dez exemplos sintéticos foram conferidos localmente contra os XSD oficiais com estrutura XMLDSig de teste; 10/10 aceitos estruturalmente. O workflow passa a exigir o digest e a executar o código real de assinatura, verificação, XSD e rejeições para todos os dez eventos, sem promover um teste de layout a homologação de regras de negócio. CI #4067 do HEAD 3c640cea aprovada (9.316 Python PASS, 1 skip, 133 Playwright); novo HEAD exige nova CI. Dados e jornadas de produção permanecem bloqueados.

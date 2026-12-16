@@ -21,6 +21,7 @@ from kordena_fiscal.xml.schema import (
 )
 
 VERSION = "S-1.3-NT08-20261214"
+OFFICIAL_ARCHIVE_SHA256 = "5629b7086ba2f59f482fda1aa5a7c4400e09d4456725f7f3ff5a429729f8fd8d"
 SOURCE = (
     "https://www.gov.br/esocial/pt-br/documentacao-tecnica/manuais/"
     "2026-12-14_esquemas_xsd_v_s_01_03_00-2.zip"
@@ -188,6 +189,11 @@ class EsocialSandboxSchemas:
                 resources=resources,
                 source_uri=SOURCE,
             ))
+
+    @classmethod
+    def from_official_archive(cls, archive: bytes) -> EsocialSandboxSchemas:
+        """Use the reviewed public release only, not a caller-selected trust anchor."""
+        return cls(archive, expected_sha256=OFFICIAL_ARCHIVE_SHA256)
 
     def validate(
         self, code: str, xml: bytes, *, employer: tuple[str, str],
