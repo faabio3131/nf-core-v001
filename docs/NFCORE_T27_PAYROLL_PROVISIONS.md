@@ -1,6 +1,6 @@
 # T27 — Provisões de pessoal e rateio por centro de custo
 
-15/12/2026 · feat/nfcore-t27-provisions · base 6f0a916004d1c9dcf2528758dc55e2cc4f444654 · IMPLEMENTED_NOT_CERTIFIED
+15/12/2026 · feat/nfcore-t27-provisions · base 6f0a916004d1c9dcf2528758dc55e2cc4f444654 · DONE_CERTIFIED_INTERNAL
 
 ## Operação interna
 
@@ -22,6 +22,12 @@ A provisão usa remuneração bruta mensal elegível com diferenças T26 por ref
 
 Com remuneração de R$ 2.000, a referência sintética verifica R$ 166,67 de provisão mensal de 13º e R$ 166,67 de férias mais R$ 55,56 de terço antes dos encargos. O teste de transferência reconcilia o centro inicial após a baixa. O de adiantamento elimina duplicação de R$ 162 no cenário de dissídio. Ver tests/test_t27_provisions.py.
 
-Executar com NFCORE_TEST_POSTGRES_DSN descartável e PYTHONPATH=src. Em 15/12, python -m pytest -o addopts='' -q tests/test_t2[34567]*.py tests/test_portal_error_codes_translated.py passou em 190 casos, Ruff e Mypy aprovados. Conferir CI e governança da PR antes do merge autorizado e da certificação pós-merge. T28 aguarda esse fechamento.
+Executar com NFCORE_TEST_POSTGRES_DSN descartável e PYTHONPATH=src. Em 15/12, python -m pytest -o addopts='' -q tests/test_t2[34567]*.py tests/test_portal_error_codes_translated.py passou em 190 casos, Ruff e Mypy aprovados. Conferir CI e governança da PR antes do merge autorizado e da certificação pós-merge. T28 autorizada após a CI pós-merge aprovada.
 
 Escopo de simulação interna de 2026 para estabelecimento único. Não substitui revisão de bases variáveis, admissões parciais, regimes especiais, saldos iniciais ou ajustes fiscais pelo contador. A DRE cobre pessoal. Não realiza escrituração externa, pagamento, envio fiscal ou deploy. Homologação contábil e auditoria independente permanecem pendentes.
+
+## Certificação interna pós-merge
+
+> **CURRENT — 15/12/2026 — T27 DONE_CERTIFIED_INTERNAL • T28 EM PREPARAÇÃO.** #698 integrada em `84e456249384228e4fc66d9c5f6a9d4c1d933fa8`, árvore sem diferenças da candidata `ffb84f0a3021ce5b2107cb9e73e54ba37439876c`. CI #4064, governança #3465, completude #1945 e pós-merge #4065/governança #3466 PASS. 9.287 Python PASS, 1 skip, 133 Playwright PASS. Master 45/51 (88,24%), ERP 18/18; XLSX a reconciliar. T28 Motor eSocial (XSD + Sandbox) autorizada; T29 e H01 bloqueadas. Sem deploy.
+
+[CI #4065](https://github.com/faabio3131/nf-core-v001/actions/runs/49645050570) · [Governança #3466](https://github.com/faabio3131/nf-core-v001/actions/runs/49645050508). A homologação contábil externa permanece pendente.
