@@ -183,6 +183,26 @@ def migrate_monthly(conn: Connection[Any], role: str) -> None:
         sql.SQL("GRANT SELECT,INSERT ON fm_dp_provisions TO {}").format(sql.Identifier(role))
     )
 
+    conn.execute("""CREATE TABLE IF NOT EXISTS fm_dp_esocial(
+        host text NOT NULL,tenant text NOT NULL,unit text NOT NULL,
+        environment text NOT NULL CHECK(environment='homologation'),
+        logical_id text NOT NULL,source text NOT NULL,revision int NOT NULL CHECK(revision>0),
+        code text NOT NULL,proof text NOT NULL,sealed bytea NOT NULL,parents text NOT NULL,
+        actor text NOT NULL,correlation text NOT NULL,
+        sequence_no bigint GENERATED ALWAYS AS IDENTITY,
+        recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        status text NOT NULL, receipt text,
+        CHECK((status='stored' AND receipt IS NULL) OR
+              (status='simulated' AND receipt IS NOT NULL AND receipt LIKE 'simulated-esocial:%')),
+        PRIMARY KEY(host,tenant,unit,environment,logical_id,revision,status),
+        UNIQUE(host,tenant,unit,environment,source,status))""")
+    conn.execute("ALTER TABLE fm_dp_esocial ENABLE ROW LEVEL SECURITY")
+    conn.execute("ALTER TABLE fm_dp_esocial FORCE ROW LEVEL SECURITY")
+    conn.execute("DROP POLICY IF EXISTS esocial_scope ON fm_dp_esocial")
+    conn.execute(sql.SQL("CREATE POLICY esocial_scope ON fm_dp_esocial USING (" + PREDICATE
+        + ") WITH CHECK (" + PREDICATE + " AND actor=current_setting('nfcore.dp_actor',true))"))
+    conn.execute(sql.SQL("GRANT SELECT,INSERT ON fm_dp_esocial TO {}").format(sql.Identifier(role)))
+
 
 class Payroll:
     def __init__(self, conn: Connection[Any], role: str, scope: ExecutionScope, actor: str):

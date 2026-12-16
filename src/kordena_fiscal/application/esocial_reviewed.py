@@ -1,0 +1,256 @@
+"""T28 source-bound eSocial previews for ordinary private companies only."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
+
+from lxml import etree
+from pydantic import Field, TypeAdapter
+
+from kordena_fiscal.application.collective_payroll import historical
+from kordena_fiscal.application.esocial_payroll import PayrollReview, Review, payroll_xml
+from kordena_fiscal.application.esocial_projection import preview_envelope, preview_node
+from kordena_fiscal.application.monthly_payroll import digest
+from kordena_fiscal.application.payroll import Conflict, Ref
+from kordena_fiscal.domain.identifiers import Cnpj, Cpf
+from kordena_fiscal.domain.payroll import EngagementKind
+from kordena_fiscal.domain.primitives import FiscalEnvironment
+from kordena_fiscal.persistence.payroll import Payroll
+from kordena_fiscal.signing.esocial_xmldsig import sign_esocial_sandbox_xml
+from kordena_fiscal.tax.payroll_events import Day, Event, Leave, Vacation
+from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
+from kordena_fiscal.xml.esocial_schema import EsocialSandboxSchemas
+
+Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+Period = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])$")]
+Classification = Literal["01", "02", "03", "99"]
+Employer = tuple[str, str, str]
+ZONE = ZoneInfo("America/Sao_Paulo")
+
+
+class EmployerReview(Review):
+    event: Literal["S-1000"]
+    valid_from: Period
+    classification: Classification
+    non_cooperative_private_company: Literal[True]
+    construction: Literal[0, 1]
+    payroll_relief: Literal[0, 1]
+    small_business: bool
+    electronic_registry: Literal[0, 1] | None = None
+
+
+class LotationReview(Review):
+    event: Literal["S-1020"]
+    valid_from: Period
+    classification: Classification
+    lotation: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,29}$")]
+    fpas: Annotated[str, Field(pattern=r"^[0-9]{3}$")]
+    third_parties: Annotated[str, Field(pattern=r"^[0-9]{4}$")]
+    ordinary_establishment_without_suspension: Literal[True]
+
+
+class LeaveReview(Review):
+    event: Literal["S-2230"]
+    event_key: Ref
+    receipt_sha256: Hash
+    cpf: Annotated[str, Field(pattern=r"^[0-9]{11}$")]
+    reason: Literal["01", "03", "15"]
+    last_day: Day | None = None
+    return_evidence: Ref | None = None
+
+
+ReviewedEvent = Annotated[
+    EmployerReview | LotationReview | LeaveReview | PayrollReview, Field(discriminator="event")
+]
+REVIEW_ADAPTER: TypeAdapter[ReviewedEvent] = TypeAdapter(ReviewedEvent)
+
+
+def profile_reference(store: Payroll, employer: Employer) -> str:
+    return digest(["nfcore.esocial.profile/1", store.scope.identity_material, employer])
+
+
+def leave_sources(store: Payroll) -> list[dict[str, str]]:
+    """References to issued T25 facts, without CPF, names or medical details."""
+    if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
+        raise RuntimeError("Missing payroll event partition")
+    rows: list[dict[str, str]] = []
+    for (receipt,) in store.conn.execute("SELECT payload FROM fm_dp_events ORDER BY sequence_no"):
+        facts = Event.model_validate(receipt["facts"])
+        if isinstance(facts.event, (Vacation, Leave)):
+            rows.append({
+                "key": receipt["key"], "digest": receipt["digest"],
+                "contract": facts.contract, "start": facts.event.start.isoformat(),
+                "kind": facts.event.kind,
+            })
+    return rows
+
+
+def _employer(event: etree._Element, request: EmployerReview) -> None:
+    if (
+        (request.payroll_relief and request.classification not in ("02", "03", "99"))
+        or (request.valid_from >= "2026-02" and request.electronic_registry is not None)
+        or (request.valid_from < "2026-02" and request.electronic_registry is None)
+    ):
+        raise Conflict("ESOCIAL_EMPLOYER_REVIEW_REQUIRED")
+    node = preview_node
+    inclusion = node(node(event, "infoEmpregador"), "inclusao")
+    node(node(inclusion, "idePeriodo"), "iniValid", request.valid_from)
+    data = node(inclusion, "infoCadastro")
+    for key, value in (
+        ("classTrib", request.classification), ("indCoop", "0"),
+        ("indConstr", str(request.construction)), ("indDesFolha", str(request.payroll_relief)),
+    ):
+        node(data, key, value)
+    if request.small_business:
+        node(data, "indPorte", "S")
+    if request.electronic_registry is not None:
+        node(data, "indOptRegEletron", str(request.electronic_registry))
+
+
+def _lotation(event: etree._Element, request: LotationReview) -> None:
+    if (
+        "esocial" in request.lotation[:7].casefold()
+        or (request.classification in ("01", "02", "03") and request.third_parties != "0000")
+    ):
+        raise Conflict("ESOCIAL_LOTATION_REVIEW_REQUIRED")
+    node = preview_node
+    inclusion = node(node(event, "infoLotacao"), "inclusao")
+    ident = node(inclusion, "ideLotacao")
+    node(ident, "codLotacao", request.lotation)
+    node(ident, "iniValid", request.valid_from)
+    data = node(inclusion, "dadosLotacao")
+    node(data, "tpLotacao", "01")
+    fpas = node(data, "fpasLotacao")
+    node(fpas, "fpas", request.fpas)
+    node(fpas, "codTercs", request.third_parties)
+
+
+def _leave_facts(
+    store: Payroll, request: LeaveReview, issuer: Cnpj, now: datetime,
+) -> tuple[Event, str | None, str]:
+    if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
+        raise RuntimeError("Missing payroll event partition")
+    row = store.conn.execute(
+        "SELECT payload FROM fm_dp_events WHERE event_key=%s", (request.event_key,)
+    ).fetchone()
+    if not row:
+        raise Conflict("STALE_PAYROLL_REFERENCE")
+    receipt = row[0]
+    proof: str = receipt["digest"]
+    if (
+        proof != request.receipt_sha256
+        or proof != digest([
+            "nfcore.dp.events/1", store.scope.identity_material,
+            {k: v for k, v in receipt.items() if k != "digest"},
+        ])
+        or receipt["person_digest"] != digest([issuer.value, Cpf(request.cpf).value])
+    ):
+        raise Conflict("STALE_PAYROLL_REFERENCE")
+    facts = Event.model_validate(receipt["facts"])
+    contract = historical(store, facts.contract, facts.contract_revision)
+    leave = facts.event
+    if (
+        not isinstance(leave, (Vacation, Leave))
+        or contract.kind is not EngagementKind.CLT
+        or contract.worker != facts.person.worker
+        or len(contract.code) > 30
+        or leave.start < contract.start
+    ):
+        raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
+    last = leave.start + timedelta(days=leave.days - 1)
+    today = now.astimezone(ZONE).date()
+    if (
+        bool(request.last_day) != bool(request.return_evidence)
+        or (request.last_day is not None and (request.last_day != last or last > today))
+        or (contract.end is not None and last > contract.end)
+    ):
+        raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
+    if isinstance(leave, Vacation):
+        if (
+            request.reason != "15" or leave.start > today + timedelta(days=60)
+            or receipt["result"]["credits"].get("Licença remunerada", 0)
+            or "Novo período aquisitivo" in receipt["result"]["details"]
+        ):
+            raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
+        return facts, None, proof
+    if request.reason != ("01" if leave.kind == "accident" else "03") or leave.start > today:
+        raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
+    previous: list[tuple[bool, str]] = []
+    for (other,) in store.conn.execute(
+        "SELECT payload FROM fm_dp_events WHERE contract=%s ORDER BY sequence_no",
+        (facts.contract,),
+    ):
+        prior = Event.model_validate(other["facts"]).event
+        if not isinstance(prior, Leave) or prior.kind != leave.kind or prior.start >= leave.start:
+            continue
+        end = prior.start + timedelta(days=prior.days - 1)
+        if 0 < (leave.start - end).days <= 60:
+            if other["person_digest"] != receipt["person_digest"]:
+                raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
+            previous.append((prior.episode == leave.episode, other["digest"]))
+    same = "S" if any(item[0] for item in previous) else "N"
+    return facts, same, digest([proof, previous])
+
+
+def reviewed_xml(
+    store: Payroll, request: ReviewedEvent, *, employer: Employer, now: datetime,
+) -> tuple[bytes, str]:
+    if store.scope.environment is not FiscalEnvironment.HOMOLOGATION:
+        raise Conflict("ESOCIAL_SANDBOX_REQUIRED")
+    issuer = Cnpj(employer[0])
+    if not issuer.value.isascii() or not issuer.value.isdigit():
+        raise Conflict("ESOCIAL_ISSUER_UNSUPPORTED")
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("Timezone required")
+    store.lock()
+    profile = profile_reference(store, employer)
+    if request.profile_sha256 != profile:
+        raise Conflict("STALE_PAYROLL_REFERENCE")
+    if not isinstance(request, (EmployerReview, LotationReview, LeaveReview)):
+        return payroll_xml(store, request, issuer, now, profile)
+    facts = None
+    same = None
+    evidence = profile
+    if isinstance(request, LeaveReview):
+        facts, same, evidence = _leave_facts(store, request, issuer, now)
+    source = digest([
+        "nfcore.esocial.reviewed-preview/1", profile, evidence, request.model_dump(mode="json"),
+    ])
+    root, event = preview_envelope(request.event, issuer, source, now)
+    if isinstance(request, EmployerReview):
+        _employer(event, request)
+    elif isinstance(request, LotationReview):
+        _lotation(event, request)
+    else:
+        if facts is None or not isinstance(facts.event, (Vacation, Leave)):
+            raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
+        node = preview_node
+        ident = node(event, "ideVinculo")
+        node(ident, "cpfTrab", Cpf(request.cpf).value)
+        node(ident, "matricula", facts.contract)
+        info = node(event, "infoAfastamento")
+        start = node(info, "iniAfastamento")
+        node(start, "dtIniAfast", facts.event.start.isoformat())
+        node(start, "codMotAfast", request.reason)
+        if same is not None:
+            node(start, "infoMesmoMtv", same)
+        if isinstance(facts.event, Vacation):
+            node(node(start, "perAquis"), "dtInicio", facts.event.acquisition.isoformat())
+        if request.last_day is not None:
+            node(node(info, "fimAfastamento"), "dtTermAfast", request.last_day.isoformat())
+    return etree.tostring(root, encoding="utf-8", xml_declaration=True), source
+
+
+def sign_reviewed_preview(
+    store: Payroll, request: ReviewedEvent, *, employer: Employer, now: datetime,
+    vault: EncryptedA1Vault, schemas: EsocialSandboxSchemas,
+) -> tuple[bytes, str]:
+    unsigned, source = reviewed_xml(store, request, employer=employer, now=now)
+    issuer = Cnpj(employer[0])
+    material = vault.resolve(scope=store.scope, issuer_cnpj=issuer.value)
+    return sign_esocial_sandbox_xml(
+        request.event, unsigned, scope=store.scope, employer=("1", issuer.value[:8]),
+        material=material, schemas=schemas,
+    ), source
