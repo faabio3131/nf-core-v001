@@ -140,7 +140,11 @@ def build_app(database, payroll_database=None):
         )
     )
     vault = plan = None
-    if payroll_database and os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
+    if payroll_database and os.getenv("NFCORE_E2E_PORT") == "4179":
+        from t29_http_fixture import seed
+
+        seed(portal, payroll_database, fixture.scope())
+    elif payroll_database and os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
         from t28_http_fixture import sandbox
 
         portal, vault, plan = sandbox(portal, payroll_database, fixture.scope(), directory)
@@ -188,7 +192,7 @@ if __name__ == "__main__":
         with ExitStack() as stack:
             payroll = None
             dsn = os.getenv("NFCORE_TEST_POSTGRES_DSN")
-            if dsn and os.getenv("NFCORE_E2E_PORT", "4174") == "4174":
+            if dsn and os.getenv("NFCORE_E2E_PORT", "4174") in ("4174", "4179"):
                 dp = importlib.util.spec_from_file_location(
                     "dp_fixture", ROOT / "tests/support/t23_database.py"
                 )
