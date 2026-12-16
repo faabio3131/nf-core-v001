@@ -53,6 +53,14 @@ if(process.env.NFCORE_TEST_POSTGRES_DSN) test("T30 · prévia de ponto e benefí
   await page.getByLabel("Folha com ponto").setInputFiles({name:"folha.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(body))});
   await click("Conferir ponto e benefícios");
   await expect(page.getByText(/Extras 60/)).toBeVisible();
+  await expect(page.getByText(/Auditoria pré-fechamento.*Análise parcial/)).toBeVisible();
+  await page.getByLabel("Folha com ponto").setInputFiles({name:"zero.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({...body,pay:[{contract:"C",revision:1,rubric:"R",rubric_revision:1,fixed:0}]}))});
+  await expect(page.getByRole("button",{name:"Confirmar folha mensal"})).toBeDisabled();
+  await click("Conferir ponto e benefícios");
+  await expect(page.getByText(/Remuneração bruta zerada/)).toBeVisible();
+  await page.getByLabel("Folha com ponto").setInputFiles({name:"folha.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(body))});
+  await click("Conferir ponto e benefícios");
   await expect(page.getByText(/Saldo inicial 0 · Saldo final 0/)).toBeVisible();
   await expect(page.getByRole("button",{name:"Confirmar folha mensal"})).toBeEnabled();
 });
@@ -89,6 +97,7 @@ if(process.env.NFCORE_TEST_POSTGRES_DSN) test("T30 · AFD nativo e lotes bancár
   await panel.getByLabel("AFD 004 sintético").setInputFiles({name:"AFD.txt",mimeType:"text/plain",buffer:Buffer.from(text,"latin1")});
   await click("Conferir ponto e benefícios");
   await expect(panel.getByText(/Extras 60/)).toBeVisible();
+  await expect(panel.getByText(/Auditoria pré-fechamento/)).toBeVisible();
   await panel.getByText(/CNAB 240 e Pix Folha/).click();
   await panel.getByLabel("Competência do lote").fill("2026-12");
   await panel.getByLabel("Data simulada do crédito").fill("2027-01-05");
