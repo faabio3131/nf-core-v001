@@ -121,7 +121,9 @@ def verify_esocial_sandbox_xml(
         root.remove(signature)
         if not compare_digest(digest, sha256(_canonical(root)).digest()):
             raise ValueError
-        public_key.verify(signature_bytes, canonical_signed_info, padding.PKCS1v15(), hashes.SHA256())
+        public_key.verify(
+            signature_bytes, canonical_signed_info, padding.PKCS1v15(), hashes.SHA256(),
+        )
     except (ValueError, InvalidSignature, etree.C14NError):
         raise FiscalValidationError("Invalid eSocial whole-document signature") from None
     return schemas.validate(code, signed_xml, employer=employer)

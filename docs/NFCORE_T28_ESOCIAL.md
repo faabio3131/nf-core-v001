@@ -28,3 +28,8 @@ Sem deploy, certificado real, envio, efeito fiscal ou homologação externa. Aud
 ## Segunda fatia — assinatura interna
 
 Manual de Orientação do Desenvolvedor v1.16, seções 6.7 e 8.4 (https://www.gov.br/esocial/pt-br/documentacao-tecnica/manuais/996775-manualorientacaodesenvolvedoresocialv1-16.pdf): assinatura enveloped de todo o documento, URI vazia, RSA-SHA256 e C14N. Reutilizado append_nfse_signature no perfil whole_document, sem duplicar a infraestrutura criptográfica. Verificação do digest, identidade do certificado previamente resolvido, assinatura e XSD após assinar; rejeição de produção, empregador divergente, material inválido e assinatura anterior. Testes dos dez eventos com certificado sintético escritos. Ainda sem composição de identidade do Vault, pin do pacote XSD oficial ou CI aprovada. Nenhum envio ou efeito fiscal.
+
+
+## Terceira fatia — fila simulada
+
+O adapter de simulação usa FiscalOutboxService, DurableFiscalOutboxWorker e a seleção canônica de escopo/operação. Enfileira somente código e digests após verificação XMLDSig/XSD. Recibo explicitamente simulado, sem XML/CPF/CNPJ em payload da fila, sem transporte externo, sem registro no Worker live. Testes escritos para replay, conflito, segregação, reinício SQLite e conclusão única. Ainda faltam composição operacional, persistência canônica do XML, revisão dos dados DP, jornadas Portal e PostgreSQL no recorte específico T28. Não declarar envio, homologação ou certificação.

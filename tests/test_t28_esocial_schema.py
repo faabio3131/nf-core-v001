@@ -11,14 +11,19 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import NoEncryption, pkcs12
 
+from kordena_fiscal.application.esocial_sandbox import (
+    enqueue_esocial_simulation,
+    isolated_esocial_simulation_worker,
+)
+from kordena_fiscal.contingency import FiscalOutboxStatus, OutboxConflictError
 from kordena_fiscal.domain import FiscalValidationError
 from kordena_fiscal.domain.primitives import ExecutionScope, FiscalEnvironment
+from kordena_fiscal.persistence import SqliteFiscalDatabase
 from kordena_fiscal.signing.esocial_xmldsig import (
     sign_esocial_sandbox_xml,
     verify_esocial_sandbox_xml,
 )
 from kordena_fiscal.vault import EphemeralCertificateMaterial
-
 from kordena_fiscal.xml.esocial_schema import EVENTS, EsocialSandboxSchemas
 from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
 
@@ -94,7 +99,9 @@ def test_scope_and_xsd(schemas: EsocialSandboxSchemas) -> None:
     with pytest.raises(XmlSchemaValidationError, match="pinned XSD"):
         schemas.validate("S-1000", xml("S-1000", value="invalid"), employer=("1", "12345678"))
     with pytest.raises(XmlSchemaValidationError, match="DOCTYPE"):
-        schemas.validate("S-1000", b"<!DOCTYPE eSocial>" + xml("S-1000"), employer=("1", "12345678"))
+        schemas.validate(
+            "S-1000", b"<!DOCTYPE eSocial>" + xml("S-1000"), employer=("1", "12345678"),
+        )
 
 
 def test_package_fail_closed() -> None:
@@ -172,3 +179,47 @@ def test_signing_fails_closed(
             "S-1000", xml("S-1000"), scope=scoped, employer=("1", "87654321"),
             material=material, schemas=schemas,
         )
+
+
+def test_canonical_outbox_simulation(
+    schemas: EsocialSandboxSchemas,
+    a1: tuple[EphemeralCertificateMaterial, x509.Certificate],
+    tmp_path,
+) -> None:
+    material, certificate = a1
+    database = SqliteFiscalDatabase(tmp_path / "t28.sqlite3")
+    database.initialize()
+    scope = ExecutionScope("tenant", "unit", FiscalEnvironment.HOMOLOGATION, "corr", "nfcore")
+    other = ExecutionScope("other", "unit", FiscalEnvironment.HOMOLOGATION, "corr", "nfcore")
+    now = datetime.now(UTC)
+    signed = sign_esocial_sandbox_xml(
+        "S-1000", xml("S-1000"), scope=scope, employer=("1", "12345678"),
+        material=material, schemas=schemas,
+    )
+
+    def enqueue(payload: bytes):
+        return enqueue_esocial_simulation(
+            database, scope=scope, code="S-1000", signed_xml=payload,
+            employer=("1", "12345678"), certificate=certificate, schemas=schemas, now=now,
+        )
+
+    first = enqueue(signed)
+    assert not first.replay
+    assert enqueue(signed).replay
+    assert b"12345678" not in first.entry.payload
+    assert b"<eSocial" not in first.entry.payload
+    changed = sign_esocial_sandbox_xml(
+        "S-1000", xml("S-1000", value="2"), scope=scope, employer=("1", "12345678"),
+        material=material, schemas=schemas,
+    )
+    with pytest.raises(OutboxConflictError):
+        enqueue(changed)
+    assert isolated_esocial_simulation_worker(database, scope=other).run_once(now=now) == ()
+    restarted = SqliteFiscalDatabase(database.path)
+    restarted.initialize()
+    worker = isolated_esocial_simulation_worker(restarted, scope=scope)
+    result, = worker.run_once(now=now)
+    assert result.entry_id == first.entry.entry_id
+    assert result.status is FiscalOutboxStatus.SUCCEEDED
+    assert result.completion_reference == "simulated-esocial:" + first.entry.entry_id
+    assert worker.run_once(now=now) == ()
