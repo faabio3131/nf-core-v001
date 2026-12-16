@@ -2048,6 +2048,8 @@ async function api(path, options = {}) {
       MFA_ALREADY_ENROLLED: "O app autenticador já está ativo nesta conta.",
       MFA_ENROLLMENT_REQUIRED: "Sua conta exige o app autenticador. Ative-o para continuar.",
       PAYROLL_UNAVAILABLE: "Cadastro de folha indisponível. Confira a configuração do módulo.",
+      ESOCIAL_UNAVAILABLE: "A prévia do eSocial está indisponível. Confira a configuração dos XSD oficiais e do certificado A1. Nenhum envio foi realizado.",
+      INVALID_ESOCIAL_REVIEW: "Revise a rubrica, sua vigência e as incidências tributárias antes de gerar a prévia do eSocial.",
       STALE_REVISION: "Código já utilizado ou versão desatualizada. Recarregue os cadastros.",
       WORKER_IN_USE: "Arquive os vínculos do trabalhador antes de arquivar o cadastro.",
       WORKER_REQUIRED: "Selecione um trabalhador cadastrado. A titularidade do vínculo é fixa.",
