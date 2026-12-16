@@ -6885,6 +6885,9 @@ function appendPayroll(article) {
       if(!response.ok){
         const reason=(await response.json().catch(()=>({}))).detail?.code;
         const messages=/** @type {Record<string,string>} */({
+          INVALID_OBLIGATIONS:"Revise a competência e os dados informados para as obrigações da folha.",
+          UNKNOWN_OBLIGATION:"Escolha a prévia, o fechamento, as guias ou o informe de rendimentos.",
+          OBLIGATIONS_UNAVAILABLE:"As obrigações da folha estão indisponíveis. Tente novamente mais tarde.",
           REINF_SCOPE:"CNPJ ou competência divergente no extrato.",
           REINF_OVERLAP:"Referência duplicada ou já presente na folha.",
           REINF_TOTALS:"As retenções não conferem com os totais da EFD-Reinf.",
