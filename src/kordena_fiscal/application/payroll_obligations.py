@@ -111,6 +111,7 @@ def _event(result: Row) -> Row:
             credits.get(k, 0)
             for k in (
                 "Abono pecuniário",
+                "Dobra e terço",
                 "65 Férias proporcionais",
                 "66 Férias adquiridas e dobra",
                 "68 Terço constitucional",

@@ -15,6 +15,8 @@ from test_t26_collective import A, month, run
 from test_t27_provisions import close
 from test_t28_portal import scope
 
+from kordena_fiscal.application.payroll_obligations import _event
+
 database = db_fixture
 session = monthly_session
 URL = "/v1/portal/payroll/obligations/"
@@ -232,3 +234,13 @@ def test_zero_activity_and_separate_reinf(database, tmp_path):
     data["esocial"].update(previdenciario=0, fgts=0)
     row = commit(c, data)
     assert row["dctfweb"] == 120 and row["fgts_digital"]["cents"] == 0
+
+
+def test_overdue_vacation_income():
+    credits = {"Férias": 300000, "Terço de férias": 100000, "Dobra e terço": 400000}
+    row = _event({"credits": credits, "deductions": {}})
+    assert row["gross"] == 800000
+    assert row["exempt"] == 400000
+    assert row["gross"] - row["exempt"] == 400000
+    credits["Dobra e terço"] = 0
+    assert _event({"credits": credits, "deductions": {}})["exempt"] == 0
