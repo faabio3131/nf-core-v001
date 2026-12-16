@@ -6804,7 +6804,8 @@ function appendPayroll(article) {
     const esocialTitle = document.createElement("h4");
     esocialTitle.textContent = "eSocial · Prévia interna";
     const esocialStatus = document.createElement("p");
-    esocialStatus.setAttribute("role","status");
+    esocialStatus.setAttribute("aria-live","polite");
+    esocialStatus.setAttribute("aria-atomic","true");
     const inspect = document.createElement("button");
     inspect.type = "button"; inspect.textContent = "Consultar prontidão eSocial";
     esocial.append(esocialTitle, "Nenhum envio ao eSocial. A prévia não reserva protocolo.", inspect, esocialStatus);
