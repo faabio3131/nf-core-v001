@@ -111,6 +111,47 @@ def _resources(archive: bytes, expected_sha256: str) -> tuple[SchemaResource, ..
     return tuple(resources.values())
 
 
+def inspect_sandbox_event(
+    code: str, xml: bytes, *, employer: tuple[str, str],
+) -> etree._Element:
+    """Inspect the trusted employer binding before any cryptographic operation."""
+    if code not in EVENTS or not xml or len(xml) > 2_097_152:
+        raise XmlSchemaValidationError("Unsupported or oversized eSocial event")
+    namespace = _namespace(EVENTS[code])
+    root = _parse(xml)
+    ns = {"e": namespace}
+    events = root.findall(f"e:{EVENTS[code]}", ns)
+    if root.tag != f"{{{namespace}}}eSocial" or len(events) != 1:
+        raise XmlSchemaValidationError("Unexpected eSocial event root")
+    event = events[0]
+    children = list(root)
+    if (
+        children[0] is not event
+        or len(children) > 2
+        or (len(children) == 2 and children[1].tag != f"{{{_DS}}}Signature")
+    ):
+        raise XmlSchemaValidationError("Unexpected eSocial envelope")
+    identifier = event.get("Id", "")
+    if (
+        len(identifier) != 36
+        or not identifier.startswith("ID")
+        or sum(node.get("Id") == identifier for node in root.iter()) != 1
+    ):
+        raise XmlSchemaValidationError("Invalid eSocial event identity")
+    if [node.text for node in event.findall("e:ideEvento/e:tpAmb", ns)] != ["2"]:
+        raise XmlSchemaValidationError("eSocial sandbox requires tpAmb=2")
+    types = [node.text for node in event.findall("e:ideEmpregador/e:tpInsc", ns)]
+    numbers = [node.text for node in event.findall("e:ideEmpregador/e:nrInsc", ns)]
+    if types != [employer[0]] or numbers != [employer[1]]:
+        raise XmlSchemaValidationError("eSocial employer mismatch")
+    if root.getprevious() is not None or root.getnext() is not None:
+        raise XmlSchemaValidationError("Unexpected nodes outside eSocial document")
+    signatures = root.findall(f".//{{{_DS}}}Signature")
+    if len(signatures) != len(children) - 1:
+        raise XmlSchemaValidationError("Unexpected nested eSocial signature")
+    return root
+
+
 class EsocialSandboxSchemas:
     """Compile the ten Master events from a separately approved, hash-pinned ZIP.
 
@@ -147,33 +188,7 @@ class EsocialSandboxSchemas:
         validator = self._validators.get(code)
         if validator is None or not xml or len(xml) > 2_097_152:
             raise XmlSchemaValidationError("Unsupported or oversized eSocial event")
-        namespace = _namespace(EVENTS[code])
-        root = _parse(xml)
-        ns = {"e": namespace}
-        events = root.findall(f"e:{EVENTS[code]}", ns)
-        if root.tag != f"{{{namespace}}}eSocial" or len(events) != 1:
-            raise XmlSchemaValidationError("Unexpected eSocial event root")
-        event = events[0]
-        children = list(root)
-        if (
-            children[0] is not event
-            or len(children) > 2
-            or (len(children) == 2 and children[1].tag != f"{{{_DS}}}Signature")
-        ):
-            raise XmlSchemaValidationError("Unexpected eSocial envelope")
-        identifier = event.get("Id", "")
-        if (
-            len(identifier) != 36
-            or not identifier.startswith("ID")
-            or sum(node.get("Id") == identifier for node in root.iter()) != 1
-        ):
-            raise XmlSchemaValidationError("Invalid eSocial event identity")
-        if [node.text for node in event.findall("e:ideEvento/e:tpAmb", ns)] != ["2"]:
-            raise XmlSchemaValidationError("eSocial sandbox requires tpAmb=2")
-        types = [node.text for node in event.findall("e:ideEmpregador/e:tpInsc", ns)]
-        numbers = [node.text for node in event.findall("e:ideEmpregador/e:nrInsc", ns)]
-        if types != [employer[0]] or numbers != [employer[1]]:
-            raise XmlSchemaValidationError("eSocial employer mismatch")
+        inspect_sandbox_event(code, xml, employer=employer)
         try:
             return validator.validate_document(xml)
         except XmlSchemaValidationError:

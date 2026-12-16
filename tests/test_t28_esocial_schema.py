@@ -1,10 +1,23 @@
 """Synthetic schema tests for the first T28 increment, not official certification."""
 
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from io import BytesIO
 from zipfile import ZipFile
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import NoEncryption, pkcs12
+
+from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.domain.primitives import ExecutionScope, FiscalEnvironment
+from kordena_fiscal.signing.esocial_xmldsig import (
+    sign_esocial_sandbox_xml,
+    verify_esocial_sandbox_xml,
+)
+from kordena_fiscal.vault import EphemeralCertificateMaterial
 
 from kordena_fiscal.xml.esocial_schema import EVENTS, EsocialSandboxSchemas
 from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
@@ -34,8 +47,10 @@ def archive(*, omit: str = "", extra: tuple[str, str] | None = None) -> bytes:
               </xs:sequence></xs:complexType></xs:element>
               <xs:element name="synthetic" type="xs:integer"/>
               </xs:sequence><xs:attribute name="Id" type="xs:string" use="required"/>
-              </xs:complexType></xs:element></xs:sequence></xs:complexType>
-              </xs:element></xs:schema>"""
+              </xs:complexType></xs:element>
+              <xs:any namespace="http://www.w3.org/2000/09/xmldsig#" processContents="skip"
+                minOccurs="0" maxOccurs="1"/>
+              </xs:sequence></xs:complexType></xs:element></xs:schema>"""
             package.writestr(f"{name}.xsd", xsd)
         if extra:
             package.writestr(*extra)
@@ -96,3 +111,64 @@ def test_package_fail_closed() -> None:
     candidate = archive(extra=("remote.xsd", remote))
     with pytest.raises(SchemaIntegrityError, match="dependency"):
         EsocialSandboxSchemas(candidate, expected_sha256=sha256(candidate).hexdigest())
+
+
+@pytest.fixture(scope="module")
+def a1() -> tuple[EphemeralCertificateMaterial, x509.Certificate]:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Synthetic T28")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
+        .public_key(key.public_key()).serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=1))
+        .sign(key, hashes.SHA256())
+    )
+    material = EphemeralCertificateMaterial(
+        "ref:t28-synthetic",
+        pkcs12.serialize_key_and_certificates(b"synthetic", key, cert, None, NoEncryption()),
+    )
+    return material, cert
+
+
+@pytest.mark.parametrize("code", tuple(EVENTS))
+def test_whole_document_signature(
+    schemas: EsocialSandboxSchemas,
+    a1: tuple[EphemeralCertificateMaterial, x509.Certificate],
+    code: str,
+) -> None:
+    material, cert = a1
+    scope = ExecutionScope("test", "unit", FiscalEnvironment.HOMOLOGATION, "corr", "nfcore")
+    signed = sign_esocial_sandbox_xml(
+        code, xml(code), scope=scope, employer=("1", "12345678"),
+        material=material, schemas=schemas,
+    )
+    assert b'Reference URI=""' in signed
+    assert verify_esocial_sandbox_xml(
+        code, signed, scope=scope, employer=("1", "12345678"),
+        certificate=cert, schemas=schemas,
+    ).xml_sha256 == sha256(signed).hexdigest()
+    with pytest.raises(FiscalValidationError, match="signature"):
+        verify_esocial_sandbox_xml(
+            code, signed.replace(b"<synthetic>1", b"<synthetic>2"),
+            scope=scope, employer=("1", "12345678"), certificate=cert, schemas=schemas,
+        )
+
+
+def test_signing_fails_closed(
+    schemas: EsocialSandboxSchemas,
+    a1: tuple[EphemeralCertificateMaterial, x509.Certificate],
+) -> None:
+    material, _ = a1
+    production = ExecutionScope("test", "unit", FiscalEnvironment.PRODUCTION, "corr", "nfcore")
+    with pytest.raises(FiscalValidationError, match="homologation"):
+        sign_esocial_sandbox_xml(
+            "S-1000", xml("S-1000"), scope=production, employer=("1", "12345678"),
+            material=material, schemas=schemas,
+        )
+    scoped = ExecutionScope("test", "unit", FiscalEnvironment.HOMOLOGATION, "corr", "nfcore")
+    with pytest.raises(XmlSchemaValidationError, match="employer"):
+        sign_esocial_sandbox_xml(
+            "S-1000", xml("S-1000"), scope=scoped, employer=("1", "87654321"),
+            material=material, schemas=schemas,
+        )

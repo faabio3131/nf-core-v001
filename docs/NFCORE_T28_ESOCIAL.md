@@ -23,3 +23,8 @@ Fonte: https://www.gov.br/esocial/pt-br/documentacao-tecnica/ (S-1.3 NT 08/2026,
 6. Merge somente com autorização específica e pós-merge aprovado; T29/H01 bloqueadas.
 
 Sem deploy, certificado real, envio, efeito fiscal ou homologação externa. Auditoria independente integral no fechamento V1.
+
+
+## Segunda fatia — assinatura interna
+
+Manual de Orientação do Desenvolvedor v1.16, seções 6.7 e 8.4 (https://www.gov.br/esocial/pt-br/documentacao-tecnica/manuais/996775-manualorientacaodesenvolvedoresocialv1-16.pdf): assinatura enveloped de todo o documento, URI vazia, RSA-SHA256 e C14N. Reutilizado append_nfse_signature no perfil whole_document, sem duplicar a infraestrutura criptográfica. Verificação do digest, identidade do certificado previamente resolvido, assinatura e XSD após assinar; rejeição de produção, empregador divergente, material inválido e assinatura anterior. Testes dos dez eventos com certificado sintético escritos. Ainda sem composição de identidade do Vault, pin do pacote XSD oficial ou CI aprovada. Nenhum envio ou efeito fiscal.
