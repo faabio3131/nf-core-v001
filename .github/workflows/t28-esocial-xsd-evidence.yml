@@ -12,13 +12,14 @@ on:
       - 'scripts/fixtures/t28_esocial_xsd_examples.json'
       - 'src/kordena_fiscal/application/esocial_*.py'
       - 'tests/test_t28*.py'
+      - 'tests/test_t30_esocial.py'
 
 permissions:
   contents: read
 
 jobs:
   acquire:
-    if: github.head_ref == 'feat/nfcore-t28' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'feat/nfcore-t28' || github.head_ref == 'feat/nfcore-t30') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
@@ -58,7 +59,7 @@ jobs:
       - name: Exercise scoped Portal and actual A1 Vault against the official XSD
         run: |
           set -o pipefail
-          NFCORE_ESOCIAL_SCHEMA_ARCHIVE="$PWD/evidence/esocial-xsd.zip" python -m pytest -q tests/test_t28_portal.py tests/test_t28_reviewed_events.py | tee evidence/portal-validation.txt
+          NFCORE_ESOCIAL_SCHEMA_ARCHIVE="$PWD/evidence/esocial-xsd.zip" python -m pytest -q tests/test_t28_portal.py tests/test_t28_reviewed_events.py tests/test_t30_esocial.py | tee evidence/portal-validation.txt
       - name: Preserve public artifact and validation evidence
         uses: actions/upload-artifact@v4
         with:

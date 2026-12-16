@@ -74,7 +74,24 @@ class Closing(Monthly):
     no_other_periodic_events: Literal[True]
 
 
+class DeductionReference(ContractModel):
+    code: Code
+    revision: Annotated[int, Field(gt=0)]
+
+
+# T23 pinned Table 03. Card/ticket only for meal and food vouchers.
+DEDUCTIONS = {
+    "absence": {"9207", "9209"},
+    "vt": {"9216"},
+    "vr": {"9241", "9242"},
+    "va": {"9241", "9242"},
+}
+
+
 class PayReview(Personal, Monthly):
+    deduction_rubrics: dict[Literal["absence", "vt", "vr", "va"], DeductionReference] = Field(
+        default_factory=dict
+    )
     statement: Code
     ordinary_clt_101_single_contract: bool = Field(strict=True)
     additional_contracts: list[Code] = Field(default_factory=list, max_length=99)
@@ -376,11 +393,41 @@ def _pay(
         ).fetchone():
             raise Conflict(STALE)
     amounts = workers[contract.worker]
-    # Do not issue a projection without reviewed codes for the new deductions.
-    if any(amounts.get(k, 0) for k in ("vt", "vr", "va")) or any(
-        lines[k].get("absence", 0) for k in codes
-    ):
-        raise Conflict(REVIEW)
+    refs = req.deduction_rubrics
+    due = {part for part in DEDUCTIONS if any(lines[c].get(part, 0) for c in codes)}
+    if isinstance(req, Earnings) and req.basis != "monthly":
+        if refs or due:
+            raise Conflict(REVIEW)
+    else:
+        if set(refs) != due or len({r.code for r in refs.values()}) != len(refs):
+            raise Conflict(REVIEW)
+        for part, ref in refs.items():
+            revision, raw = roster.get(("rubric", ref.code), (0, None))
+            if (
+                not raw
+                or revision != ref.revision
+                or raw["nature"] not in DEDUCTIONS[part]
+                or raw["start"] > req.competence
+                or (raw.get("end") and raw["end"] < req.competence)
+            ):
+                raise Conflict(REVIEW)
+        benefit_total = 0
+        for part in ("vt", "vr", "va"):
+            value = sum(lines[c].get(part, 0) for c in codes)
+            if value != amounts.get(part, 0):
+                raise Conflict(REVIEW)
+            benefit_total += value
+        if amounts["net"] != amounts["gross"] - amounts["inss"] - amounts["irrf"] - benefit_total:
+            raise Conflict(REVIEW)
+        if isinstance(req, Earnings):
+            other = {
+                req.inss_rubric,
+                req.irrf_rubric,
+                *req.component_rubrics.values(),
+                *(p["rubric"] for p in month["request"]["pay"] if p["contract"] in codes),
+            }
+            if any(ref.code in other for ref in refs.values()):
+                raise Conflict(REVIEW)
     if isinstance(req, Payment):
         paid = month["request"]["wages_paid"]
         if (
@@ -522,7 +569,11 @@ def _pay(
             if components[k]:
                 entries.append((components[k], v))
                 seen.add(k)
-        gross = sum(x for x, _ in entries)
+        gross = sum(x for x, _ in entries) - components.get("absence", 0)
+        for part, ref in sorted(refs.items()):
+            amount = components.get(part, 0)
+            if amount:
+                entries.append((amount, ref.code))
         if gross != components["gross"]:
             raise Conflict(REVIEW)
         total += gross
@@ -585,7 +636,10 @@ def payroll_xml(
     today = now.astimezone(ZoneInfo("America/Sao_Paulo")).date()
     period = None
     month: dict[str, Any] = {}
-    evidence: list[Any] = [profile, req.model_dump(mode="json")]
+    review_facts = req.model_dump(mode="json")
+    if isinstance(req, PayReview) and not req.deduction_rubrics:
+        review_facts.pop("deduction_rubrics", None)
+    evidence: list[Any] = [profile, review_facts]
     if isinstance(req, Monthly):
         month = _month(store, req)
         period = req.competence[:7]
@@ -601,6 +655,11 @@ def payroll_xml(
                 raise Conflict("PROVISION_RECONCILE")
             evidence.extend([digest(dependencies), current["digest"]])
 
+        if isinstance(req, PayReview) and req.deduction_rubrics:
+            roster = store.latest()
+            evidence.extend(
+                roster.get(("rubric", ref.code)) for _, ref in sorted(req.deduction_rubrics.items())
+            )
         if isinstance(req, Earnings):
             roster = store.latest()
             evidence.extend(

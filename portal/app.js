@@ -7180,6 +7180,20 @@ function appendPayroll(article) {
             else {
               add("statement","Identificador do demonstrativo");
               add("additional_contracts","Outras matrículas CLT 101 na mesma lotação (separe por vírgula)","optional");
+              for(const [key,label] of Object.entries({absence:"Faltas",vt:"Vale-transporte",vr:"Vale-refeição",va:"Vale-alimentação"})){
+                const wrap=document.createElement("label"),select=document.createElement("select");
+                wrap.append(label+" · desconto mensal",select);
+                select.add(new Option("Sem desconto",""));
+                for(const item of data.rubrics)select.add(new Option(item.code+" · "+item.name+" · rev. "+item.revision,item.code));
+                inputs.append(wrap);
+                collect.push(()=>{
+                  if(!select.value)return;
+                  const entry=data.rubrics.find(/** @param {{code:string}} item */ item=>item.code===select.value);
+                  if(!entry)throw new Error("Atualize as rubricas da folha.");
+                  body.deduction_rubrics??={};
+                  body.deduction_rubrics[key]={code:entry.code,revision:entry.revision};
+                });
+              }
               add("confirmed_clt","Confirmo todos os vínculos CLT 101 e descontos na matrícula principal","checkbox");
             }
           }

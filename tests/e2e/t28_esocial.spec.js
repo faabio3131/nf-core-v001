@@ -14,7 +14,7 @@ for (const width of [390,1280]) test("eSocial por unidade "+width,async({page})=
   await page.route("**/v1/portal/payroll/esocial?unit_id=unit",route=>route.fulfill({json:{
     official_schemas:"available",certificate:"available",profile_sha256:"a".repeat(64),
     months:[{competence:"2026-01-01",revision:1,payroll_digest:"b".repeat(64)}],
-    leave_sources:[],personnel_sources:[],rubrics:[],simulation_available:true,
+    leave_sources:[],personnel_sources:[],rubrics:[{code:"VT",revision:2,name:"Transporte"}],simulation_available:true,
     history:[{event:"S-1000",revision:1,status:"simulated",receipt:"simulated-esocial:test",recorded_at:"2026-01-01"}]
   }}));
   let submitted;
@@ -35,6 +35,12 @@ for (const width of [390,1280]) test("eSocial por unidade "+width,async({page})=
   for(const event of ["S-1000","S-1020","S-2200","S-2206","S-2230","S-2299","S-1200","S-1210","S-1299"]){
     await select.selectOption(event);
     await expect(form.locator("legend")).toContainText(event);
+    if(["S-1200","S-1210"].includes(event)){
+      const discount=form.getByLabel("Vale-transporte · desconto mensal");
+      await discount.selectOption("VT");
+      await expect(discount).toHaveValue("VT");
+      await expect(form.getByLabel("Faltas · desconto mensal")).toHaveValue("");
+    }
     expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   }
   await form.getByLabel("Competência fechada").selectOption("0");

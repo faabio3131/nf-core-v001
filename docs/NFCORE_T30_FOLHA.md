@@ -21,7 +21,7 @@ No Portal, consulte a folha da unidade e abra Ponto e benefícios. Importe o JSO
 - attendance.review identifica a revisão. rate é o valor da hora em centavos. days deve cobrir cada dia ativo, em ordem. day é o dia do mês, scheduled a duração prevista e punches os pares de entrada e saída em minutos a partir de meia-noite local. Dias de descanso sem trabalho têm zero minutos previstos e lista vazia.
 - O excedente diário desconta bank e gera horas extras. compensate usa saldo já acumulado na competência e excused abona minutos. A falta residual reduz o fixo antes do cálculo da folha. Não combinar com horas manuais. Somente jornada diurna no mesmo dia e salário fixo. O saldo positivo passa à competência imediatamente seguinte dentro de 2026, conforme as regras abaixo.
 - benefits recebe review e as participações vt, vr e va em centavos por vínculo. As participações são revisadas pelo operador e consolidadas por trabalhador após os tributos. O líquido não pode ficar negativo. Não há compra de benefícios ou integração com fornecedores.
-- As projeções mensais de remuneração e pagamento do eSocial ficam bloqueadas para essas deduções até a revisão das rubricas. Não transmitir. Os fechamentos antigos preservam a serialização e os hashes da T24.
+- As projeções mensais de remuneração e pagamento do eSocial exigem a conferência das rubricas de desconto descrita abaixo. Não transmitir. Os fechamentos antigos preservam a serialização e os hashes da T24.
 
 Validação local em 16/12/2026: 251 testes Python T23–T30 aprovados com PostgreSQL isolado, 32 frontend, duas jornadas Playwright em HTTPS, Ruff, Mypy sem cache em 579 arquivos, lint, typecheck e build. O teste de API confirma o fechamento e o replay. O navegador valida a prévia e o download sem alterar as competências da massa compartilhada.
 
@@ -35,4 +35,16 @@ A prévia exibe saldo inicial e final em minutos. O PDF agrupa os componentes po
 
 Reprodução em tests/test_t30_attendance.py: fechar janeiro com 90 minutos, compensar 60 em fevereiro e 30 em março. Verificar repetição, tentativa de consumir 31 minutos, mês ausente, correção retroativa, saldo enviado pelo cliente, prévia desatualizada e extração das verbas no PDF.
 
-Pendências: importação AFD nativa, rubricas revisadas para o eSocial, CNAB 240 e Pix Folha validados contra layouts oficiais com dados sintéticos. Exigir CI integral, governança e T2 fora do Draft. Sem merge ou deploy.
+## Quarto incremento · descontos revisados em S-1200 e S-1210
+
+A terceira versão 2b28a1e5 passou na CI #4086 (9.353 Python, um skip e 137 Playwright) e na governança #3487. XSD #15 pulado pela condição de branch e T2 dispensada em Draft. Não transferir essas evidências ao próximo SHA.
+
+Na prontidão eSocial do Portal, escolha o evento, a competência e os vínculos. Confira as rubricas ativas da unidade. Selecione somente os descontos presentes no fechamento. O contrato deduction_rubrics recebe code e revision por componente. O servidor consulta a T23 e confere competência, natureza, revisão, presença e unicidade. Não aceita valores de desconto enviados pelo navegador. Uma mudança de rubrica invalida a seleção anterior.
+
+Recorte interno baseado no catálogo versionado runtime/official/esocial03.json (Tabela 03). Faltas ou faltas e atrasos usam 9207 ou 9209. O desconto de transporte usa 9216. VR e VA em cartão ou tíquete usam 9241 ou 9242 conforme o cadastro revisado de participação no PAT. Não inferir enquadramento pelo nome. São necessários códigos distintos para cada verba. Não cobre pagamento de alimentação em dinheiro nem cesta em espécie.
+
+O S-1200 conserva o fixo integral e discrimina as faltas por matrícula, conciliando o bruto sem duplicar o abatimento. A coparticipação em benefícios reduz o líquido. O S-1210 usa o valor líquido e exige a referência e data de pagamento já revisadas. Esses controles não comprovam aceite de S-1010 ou transmissão. Os demonstrativos especiais com esses descontos continuam bloqueados.
+
+Teste reproduzível em tests/test_t30_esocial.py com PostgreSQL descartável e NFCORE_ESOCIAL_SCHEMA_ARCHIVE apontando para o pacote oficial de hash fixado no workflow. Inclui certificado sintético, revisão obsoleta, natureza incompatível, duplicação, ausência de rubrica e conferência de valores XML. O workflow XSD passa a aceitar a branch T30 do próprio repositório.
+
+Pendências: importação AFD nativa, CNAB 240 e Pix Folha validados contra layouts oficiais com dados sintéticos. Exigir CI integral, governança e T2 fora do Draft. Sem merge ou deploy.
