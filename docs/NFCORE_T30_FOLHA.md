@@ -19,10 +19,20 @@ A CI #4084 e a governança #3485 passaram na primeira versão e217575a. O job #1
 No Portal, consulte a folha da unidade e abra Ponto e benefícios. Importe o JSON mensal da T24 com os campos abaixo em cada linha de pay aplicável. Veja o exemplo sintético completo em tests/test_t30_attendance.py, função data. Confira a competência, os minutos e os valores antes de confirmar. A prévia em POST /v1/portal/payroll/monthly/preview calcula os eventos no servidor. O Portal envia request e digest a close-reviewed, que revalida as fontes sob a trava mensal antes de delegar à T24. A revisão anterior permanece no histórico.
 
 - attendance.review identifica a revisão. rate é o valor da hora em centavos. days deve cobrir cada dia ativo, em ordem. day é o dia do mês, scheduled a duração prevista e punches os pares de entrada e saída em minutos a partir de meia-noite local. Dias de descanso sem trabalho têm zero minutos previstos e lista vazia.
-- O excedente diário desconta bank e gera horas extras. compensate usa saldo já acumulado na competência e excused abona minutos. A falta residual reduz o fixo antes do cálculo da folha. Não combinar com horas manuais. Somente jornada diurna no mesmo dia e salário fixo. O saldo final é informativo, sem transferência entre meses.
+- O excedente diário desconta bank e gera horas extras. compensate usa saldo já acumulado na competência e excused abona minutos. A falta residual reduz o fixo antes do cálculo da folha. Não combinar com horas manuais. Somente jornada diurna no mesmo dia e salário fixo. O saldo positivo passa à competência imediatamente seguinte dentro de 2026, conforme as regras abaixo.
 - benefits recebe review e as participações vt, vr e va em centavos por vínculo. As participações são revisadas pelo operador e consolidadas por trabalhador após os tributos. O líquido não pode ficar negativo. Não há compra de benefícios ou integração com fornecedores.
 - As projeções mensais de remuneração e pagamento do eSocial ficam bloqueadas para essas deduções até a revisão das rubricas. Não transmitir. Os fechamentos antigos preservam a serialização e os hashes da T24.
 
 Validação local em 16/12/2026: 251 testes Python T23–T30 aprovados com PostgreSQL isolado, 32 frontend, duas jornadas Playwright em HTTPS, Ruff, Mypy sem cache em 579 arquivos, lint, typecheck e build. O teste de API confirma o fechamento e o replay. O navegador valida a prévia e o download sem alterar as competências da massa compartilhada.
 
-Pendências: importação AFD nativa, saldo intermensal, rubricas revisadas para o eSocial, detalhamento de eventos no holerite, CNAB 240 e Pix Folha validados contra layouts oficiais com dados sintéticos. Exigir CI integral, governança e T2 fora do Draft. Sem merge ou deploy.
+## Terceiro incremento · transporte de minutos e demonstrativo detalhado
+
+A segunda versão 1298cc06 passou na CI #4085 (9.349 Python, um skip e 137 Playwright) e na governança #3486. O XSD #14 foi pulado e as execuções #1965 e #1966 dispensaram T2 em Draft. Revalidar no novo HEAD.
+
+A abertura vem da última revisão mensal persistida no mesmo escopo e vínculo. Não há campo de saldo aceito do navegador. Com saldo positivo, exigir competência consecutiva, ponto e mesma revisão contratual. A correção de um mês que mudaria o saldo utilizado por uma folha posterior é recusada. Uma alteração do saldo entre prévia e confirmação invalida o digest. O recálculo coletivo utiliza a abertura do fechamento original. Não há transferência para 2027, liquidação de saldo na rescisão ou migração automática entre revisões de contrato.
+
+A prévia exibe saldo inicial e final em minutos. O PDF agrupa os componentes por trabalhador. Mostra o fixo antes das faltas e destaca o abatimento já computado no bruto. O FGTS é informativo. O servidor confere a soma das parcelas com o bruto antes de liberar o ZIP.
+
+Reprodução em tests/test_t30_attendance.py: fechar janeiro com 90 minutos, compensar 60 em fevereiro e 30 em março. Verificar repetição, tentativa de consumir 31 minutos, mês ausente, correção retroativa, saldo enviado pelo cliente, prévia desatualizada e extração das verbas no PDF.
+
+Pendências: importação AFD nativa, rubricas revisadas para o eSocial, CNAB 240 e Pix Folha validados contra layouts oficiais com dados sintéticos. Exigir CI integral, governança e T2 fora do Draft. Sem merge ou deploy.

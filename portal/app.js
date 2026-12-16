@@ -6830,7 +6830,7 @@ function appendPayroll(article) {
     const clock=document.createElement("details"), clockTitle=document.createElement("summary");
     clockTitle.textContent="Ponto e benefícios · folha mensal";
     const clockGroup=document.createElement("fieldset"), clockNote=document.createElement("p");
-    clockNote.textContent="Importe o fechamento mensal em JSON com marcações diurnas ou descontos revisados. A compensação usa somente saldo deste mês. Apenas homologação.";
+    clockNote.textContent="Importe o fechamento mensal em JSON com marcações diurnas ou descontos revisados. O saldo vem da competência anterior do mesmo vínculo em 2026. Apenas homologação.";
     const clockFile=control(clockGroup,"Folha com ponto e benefícios (.json)","file");
     clockFile.accept=".json,application/json";
     const clockStatus=document.createElement("p");
@@ -6856,7 +6856,13 @@ function appendPayroll(article) {
         let response=await send();
         if(response.status===403 && (await response.clone().json()).detail?.code==="STEP_UP_REQUIRED" &&
             valid() && await requestStepUp() && valid())response=await send();
-        if(!response.ok)throw new Error(response.status===409?"Revise a versão da folha e os cadastros.":"Confira os dias, horários, descontos e permissões.");
+        if(!response.ok){
+          const code=(await response.json().catch(()=>({}))).detail?.code;
+          if(code==="BANK_MONTH_GAP")throw new Error("Feche o mês intermediário para transportar o saldo de horas.");
+          if(code==="BANK_CONTRACT_REVIEW")throw new Error("Confira o ponto e a revisão do vínculo com saldo anterior.");
+          if(code==="BANK_DEPENDENT_MONTH")throw new Error("Uma folha posterior depende deste saldo. A alteração foi bloqueada.");
+          throw new Error(response.status===409?"Revise a versão da folha e os cadastros.":"Confira os dias, horários, descontos e permissões.");
+        }
         const row=await response.json();
         if(!valid())return;
         const totals=row.result.totals;
@@ -6868,7 +6874,7 @@ function appendPayroll(article) {
           if(line.worked_minutes===undefined)continue;
           const item=document.createElement("span");item.style.display="block";item.style.overflowWrap="anywhere";
           item.textContent=code+" · Minutos trabalhados "+line.worked_minutes+" · Extras "+line.overtime_minutes+
-            " · Faltas "+line.absence_minutes+" · Saldo "+line.bank_balance;
+            " · Faltas "+line.absence_minutes+" · Saldo inicial "+(line.bank_opening||0)+" · Saldo final "+line.bank_balance;
           clockStatus.append(item);
         }
         if(!close){clockDigest=row.digest;commitClock.disabled=false;}

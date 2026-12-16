@@ -53,5 +53,6 @@ if(process.env.NFCORE_TEST_POSTGRES_DSN) test("T30 · prévia de ponto e benefí
   await page.getByLabel("Folha com ponto").setInputFiles({name:"folha.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(body))});
   await click("Conferir ponto e benefícios");
   await expect(page.getByText(/Extras 60/)).toBeVisible();
+  await expect(page.getByText(/Saldo inicial 0 · Saldo final 0/)).toBeVisible();
   await expect(page.getByRole("button",{name:"Confirmar folha mensal"})).toBeEnabled();
 });

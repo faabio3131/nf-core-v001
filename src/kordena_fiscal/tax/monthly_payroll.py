@@ -106,23 +106,29 @@ def withholding(gross: int, inss: int, person: Person) -> dict[str, int]:
     )
 
 
-def components(p: Pay, contract: Contract, terms: Terms) -> dict[str, int]:
+def components(p: Pay, contract: Contract, terms: Terms, opening: int = 0) -> dict[str, int]:
     employee = contract.kind in EMPLOYEE
     details: dict[str, int] = {}
     if (p.attendance or p.benefits) and not employee:
         raise ValueError("employment contract required")
     if p.attendance:
-        if not p.fixed or any(
-            (
-                p.regular_minutes,
-                p.overtime_minutes,
-                p.hourly_rate,
-                p.night_minutes,
-                p.night_overtime_minutes,
+        if (
+            not p.fixed
+            or PayBasis.FIXED not in contract.bases
+            or any(
+                (
+                    p.regular_minutes,
+                    p.overtime_minutes,
+                    p.hourly_rate,
+                    p.night_minutes,
+                    p.night_overtime_minutes,
+                )
             )
         ):
             raise ValueError("conflicting attendance or non-monthly basis")
-        details = p.attendance.events()
+        details = p.attendance.events(opening)
+        if opening:
+            details["bank_opening"] = opening
         overtime = details["overtime_minutes"]
         absence = rounded(Fraction(p.attendance.rate * details["absence_minutes"], 60))
         if absence > p.fixed:
@@ -184,7 +190,12 @@ def components(p: Pay, contract: Contract, terms: Terms) -> dict[str, int]:
 
 
 def calculate(
-    terms: Terms, pay: list[Pay], persons: list[Person], contracts: dict[str, Contract]
+    terms: Terms,
+    pay: list[Pay],
+    persons: list[Person],
+    contracts: dict[str, Contract],
+    *,
+    openings: dict[str, int] | None = None,
 ) -> dict[str, object]:
     if (
         len({p.contract for p in pay}) != len(pay)
@@ -200,7 +211,7 @@ def calculate(
     shares: dict[str, dict[str, int]] = {}
     for p in pay:
         c = contracts[p.contract]
-        line = components(p, c, terms)
+        line = components(p, c, terms, (openings or {}).get(p.contract, 0))
         lines[p.contract] = line
         if p.benefits:
             share = shares.setdefault(c.worker, dict(vt=0, vr=0, va=0))

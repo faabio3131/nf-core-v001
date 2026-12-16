@@ -25,8 +25,9 @@ class Attendance(ContractModel):
     rate: Annotated[int, Field(gt=0, le=10**12)]
     days: list[WorkDay] = Field(min_length=1, max_length=31)
 
-    def events(self) -> dict[str, int]:
-        balance = extra = missed = worked = 0
+    def events(self, opening: int = 0) -> dict[str, int]:
+        balance = opening
+        extra = missed = worked = 0
         for day in self.days:
             marks = day.punches
             if len(marks) % 2 or any(a >= b for a, b in zip(marks, marks[1:], strict=False)):

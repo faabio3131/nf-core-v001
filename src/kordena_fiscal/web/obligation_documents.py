@@ -29,14 +29,15 @@ def _document(title: str, subject: str, reference: str, lines: dict[str, int]) -
     pdf.set_text_color(130, 53, 12)
     line("CONTROLE INTERNO   |   SEM VALOR FISCAL OU PARA PAGAMENTO", 10, True)
     pdf.ln(7)
+    height = 7 if len(lines) > 12 else 10
     for i, (name, value) in enumerate(lines.items()):
         pdf.set_fill_color(235, 243, 251) if i % 2 == 0 else pdf.set_fill_color(247, 250, 253)
         pdf.set_text_color(17, 42, 76)
         pdf.set_font("Helvetica", "", 11)
-        pdf.cell(116, 11, "  " + name, fill=True)
+        pdf.cell(116, height, "  " + name, fill=True)
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(
-            0, 11, brl(value) + "  ", align="R", fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT
+            0, height, brl(value) + "  ", align="R", fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT
         )
     pdf.ln(10)
     line("Referência SHA-256", 9, True)
@@ -52,11 +53,25 @@ def render(row: dict[str, Any], operation: str) -> tuple[bytes, str, str]:
         archive = BytesIO()
         with ZipFile(archive, "w", compression=ZIP_DEFLATED) as batch:
             for index, (worker, values) in enumerate(sorted(row["workers"].items()), 1):
+                labels = {
+                    "fixed": "Salário fixo antes das faltas",
+                    "hourly": "Horas regulares",
+                    "commission": "Comissões",
+                    "overtime": "Horas extras",
+                    "night": "Adicional noturno",
+                    "night_overtime_premium": "Adicional noturno em extras",
+                    "risk": "Adicional de risco",
+                    "additional": "Outros adicionais",
+                    "dsr": "Repouso remunerado",
+                    "absence": "Faltas (desconto no bruto)",
+                }
+                parts = row["components"][worker]
                 pdf = _document(
                     "Holerite mensal - folha ordinária",
                     f"{subject}   /   {period} / Revisão {row['revision']} / Trabalhador {worker}",
                     row["source"],
                     {
+                        **{label: parts[key] for key, label in labels.items() if parts[key]},
                         "Remuneração bruta": values["gross"],
                         "INSS": values["inss"],
                         "IRRF": values["irrf"],
@@ -70,6 +85,7 @@ def render(row: dict[str, Any], operation: str) -> tuple[bytes, str, str]:
                             else {}
                         ),
                         "Líquido da folha ordinária": values["net"],
+                        "FGTS (informativo)": parts["fgts"],
                     },
                 )
                 batch.writestr(f"holerite-{index:04d}.pdf", pdf)
