@@ -519,6 +519,26 @@ def create_cognitive_router(
             return _bad("DOSSIER_SCOPE_FORBIDDEN", "Contador designado necessário.", 403)
         return _bad("DOSSIER_EVIDENCE_INVALID", "Atualize as fontes verificadas.", 409)
 
+    @router.post("/economy/payroll-recovery/{operation}")
+    async def payroll_recovery(
+        operation: str, request: Request, body: Annotated[dict[str, Any], Body()],
+    ) -> Response:
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.application.payroll_recovery import execute
+
+        _reject_browser_authority(body)
+        keys = {"unit_id", "environment", "competence"}
+        scope = dossier_context(request, {k: v for k, v in body.items() if k in keys})
+        try:
+            result = await run_in_threadpool(
+                execute, *scope, operation, {k: v for k, v in body.items() if k not in keys},
+            )
+            return JSONResponse(result, headers={"Cache-Control": "no-store"})
+        except (FiscalValidationError, HumanIdentityError, Conflict, ValueError) as exc:
+            raise dossier_error(exc) from None
+        except Exception:
+            raise _bad("INSS_UNAVAILABLE", "Auditoria indisponível.", 503) from None
+
     @router.post("/economy/accounting-dossier/candidates")
     async def dossier_candidates(
         request: Request, body: Annotated[dict[str, Any], Body()],

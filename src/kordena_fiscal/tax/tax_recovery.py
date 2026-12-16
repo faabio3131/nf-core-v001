@@ -75,17 +75,35 @@ def monthly_selic() -> dict[str, int]:
     return _monthly_selic_from(_ACCUMULATED)
 
 
-def selic_reference() -> dict[str, Any]:
-    data = monthly_selic()
+# Sicalc December 2026, page 4. Pin the new series without rewriting T17/T19.
+DECEMBER_VERSION = "sicalc-2026-12-01-v1"
+DECEMBER_URL = "https://www5.sefaz.mt.gov.br/documents/d/sefaz/selic-acumulada-12-2026-pdf"
+DECEMBER_HORIZON = date(2026, 12, 1)
+
+
+def _december_rates() -> dict[str, int]:
+    return _monthly_selic_from({
+        2026: (1192, 1092, 971, 862, 755, 643, 521, 412, 304, 197, 100)
+    })
+
+
+def selic_reference(*, version: str | None = None) -> dict[str, Any]:
+    if version is None:
+        version = TABLE_VERSION
+    if version not in (TABLE_VERSION, DECEMBER_VERSION):
+        raise FiscalValidationError("unknown SELIC reference")
+    december = version == DECEMBER_VERSION
+    data = _december_rates() if december else monthly_selic()
+    horizon = DECEMBER_HORIZON if december else TABLE_VALUATION_MONTH
     raw = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
     return {
-        "version": TABLE_VERSION,
-        "source_url": TABLE_URL,
+        "version": version,
+        "source_url": DECEMBER_URL if december else TABLE_URL,
         "normalized_sha256": hashlib.sha256(raw).hexdigest(),
         "first_month": min(data),
         "last_month": max(data),
         "unit": "basis_points",
-        "last_valuation_month": TABLE_VALUATION_MONTH.isoformat(),
+        "last_valuation_month": horizon.isoformat(),
     }
 
 
@@ -135,7 +153,7 @@ def federal_interest_from_memory(
 
 
 def federal_interest(
-    principal: int, payment: date, valuation: date
+    principal: int, payment: date, valuation: date, *, version: str | None = None,
 ) -> tuple[int, list[dict[str, Any]]] | None:
     """Simple sum of closed-month rates, plus 1% in the projected final month."""
     if (
@@ -143,6 +161,12 @@ def federal_interest(
         or type(payment) is not date or type(valuation) is not date or valuation < payment
     ):
         raise FiscalValidationError("invalid recovery principal or dates")
+    if version == DECEMBER_VERSION:
+        return _interest_with_rates(
+            principal, payment, valuation, _december_rates(), DECEMBER_HORIZON,
+        )
+    if version is not None and version != TABLE_VERSION:
+        raise FiscalValidationError("unknown SELIC reference")
     return _interest_with_rates(
         principal, payment, valuation, monthly_selic(), TABLE_VALUATION_MONTH,
     )
