@@ -161,7 +161,15 @@ def simulate(store: Payroll, a: Agreement) -> Row:
             workers.add(c.worker)
         covered.update(changed)
         pay = [revise(p, a) if p.contract in changed else p for p in request.pay]
-        after: Row = calculate(request.terms, pay, request.people, contracts)
+        after: Row = calculate(
+            request.terms,
+            pay,
+            request.people,
+            contracts,
+            openings={
+                k: line.get("bank_opening", 0) for k, line in source["result"]["lines"].items()
+            },
+        )
         before = source["result"]
         months.append(
             dict(

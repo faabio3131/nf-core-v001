@@ -73,6 +73,36 @@ def digest(value: object) -> str:
     return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def _facts(request: Close) -> dict[str, Any]:
+    # Preserve exact pre-T30 request digests, including legacy nullable payment fields.
+    facts = request.model_dump(mode="json")
+    for line in facts["pay"]:
+        for key in ("attendance", "benefits"):
+            if line[key] is None:
+                del line[key]
+    return facts
+
+
+def _bank(row: dict[str, Any], key: str) -> dict[str, int]:
+    return {code: line[key] for code, line in row["result"]["lines"].items() if line.get(key)}
+
+
+def _openings(rows: dict[str, Any], request: Close) -> dict[str, int]:
+    previous = max((m for m in rows if m < request.competence), default=None)
+    if not previous:
+        return {}
+    opening = _bank(rows[previous], "bank_balance")
+    if not opening:
+        return {}
+    if int(previous[5:7]) + 1 != int(request.competence[5:7]):
+        raise Conflict("BANK_MONTH_GAP")
+    revisions = {line["contract"]: line["revision"] for line in rows[previous]["request"]["pay"]}
+    tracked = {p.contract: p.revision for p in request.pay if p.attendance}
+    if any(tracked.get(code) != revisions[code] for code in opening):
+        raise Conflict("BANK_CONTRACT_REVIEW")
+    return opening
+
+
 def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     for proof in (request.cpp_paid, request.fgts_paid, request.wages_paid):
         if proof and proof.month < request.competence:
@@ -108,6 +138,10 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         c = active[line.contract]
         first = max(start, c.start)
         last = min(end, c.end or end)
+        if line.attendance and [d.day for d in line.attendance.days] != list(
+            range(first.day, last.day + 1)
+        ):
+            raise ValueError("attendance must cover every active day exactly once")
         if (
             rubric.start > first
             or (rubric.end and rubric.end < last)
@@ -124,8 +158,24 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         for (category, code), (version, data) in roster.items()
         if data and (category, code) in used
     )
-    result = calculate(request.terms, request.pay, request.people, active)
-    facts = request.model_dump(mode="json")
+    rows = history(store)
+    result = calculate(
+        request.terms, request.pay, request.people, active, openings=_openings(rows, request)
+    )
+    following = min((m for m in rows if m > request.competence), default=None)
+    if following:
+        closing = _bank({"result": result}, "bank_balance")
+        if closing != _bank(rows[following], "bank_opening") or (
+            closing and int(following[5:7]) != start.month + 1
+        ):
+            raise Conflict("BANK_DEPENDENT_MONTH")
+        if closing:
+            later = {p["contract"]: p["revision"] for p in rows[following]["request"]["pay"]}
+            if any(
+                p.contract in closing and later.get(p.contract) != p.revision for p in request.pay
+            ):
+                raise Conflict("BANK_CONTRACT_REVIEW")
+    facts = _facts(request)
     return dict(
         version="nfcore.payroll/2026.1",
         request=facts,
@@ -150,7 +200,7 @@ def close(store: Payroll, request: Close) -> dict[str, Any]:
 
     store.lock()
     old = history(store).get(request.competence)
-    if old and old["request"] == request.model_dump(mode="json"):
+    if old and old["request"] == _facts(request):
         return dict(old)
     if request.revision != (old["revision"] if old else 0):
         raise Conflict("STALE_REVISION")

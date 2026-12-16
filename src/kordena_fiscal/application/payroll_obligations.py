@@ -353,3 +353,57 @@ def income(store: Payroll, query: Annual, cnpj: str) -> Row:
         bonus_irrf=totals["bonus_irrf"],
         source=digest([book[m]["digest"] for m in months]),
     )
+
+
+class Payslips(ContractModel):
+    competence: Month
+
+
+def payslips(store: Payroll, query: Payslips, cnpj: str) -> Row:
+    """T30: only the current, reproducible ordinary payroll, grouped per worker."""
+    _scope(store)
+    row = history(store).get(query.competence)
+    if not row:
+        raise Conflict("PAYROLL_MONTH_MISSING")
+    request = Close.model_validate(row["request"])
+    _require(
+        request.competence == query.competence and row["revision"] == request.revision + 1, STALE
+    )
+    current = snapshot(store, request)
+    _require(row == dict(current, revision=row["revision"]), STALE)
+    workers = current["result"]["workers"]
+    _require(bool(workers), "NO_PAYSLIPS")
+    roster = store.latest()
+    components: dict[str, dict[str, int]] = {worker: {} for worker in workers}
+    for code, line in current["result"]["lines"].items():
+        worker = roster["contract", code][1]["worker"]
+        parts = components[worker]
+        for field in (
+            "fixed",
+            "hourly",
+            "commission",
+            "overtime",
+            "night",
+            "night_overtime_premium",
+            "risk",
+            "additional",
+            "dsr",
+            "absence",
+            "fgts",
+        ):
+            parts[field] = parts.get(field, 0) + line.get(field, 0)
+    for worker, parts in components.items():
+        _require(
+            sum(parts.values()) - parts["absence"] - parts["fgts"] == workers[worker]["gross"],
+            STALE,
+        )
+        parts["fixed"] += parts["absence"]
+    return dict(
+        cnpj=cnpj,
+        competence=query.competence,
+        revision=row["revision"],
+        workers=workers,
+        components=components,
+        net_total=current["result"]["totals"]["net"],
+        source=current["digest"],
+    )

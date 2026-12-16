@@ -625,12 +625,28 @@ def create_portal_router(
         from kordena_fiscal.application.payroll import Conflict
 
         response.headers["Cache-Control"] = "no-store"
-        _, context = payroll_context(request, unit_id, write=True)
+        scope, context = payroll_context(request, unit_id, write=True)
         try:
             with context as store:
                 store.ensure_monthly()
+                if operation in ("afd-preview", "afd-close"):
+                    from kordena_fiscal.application.payroll_afd import import_afd
+
+                    resolver = getattr(executor, "payroll_employer", None)
+                    employer = resolver(scope) if callable(resolver) else None
+                    if not employer:
+                        raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+                    return import_afd(store, body, employer[0], operation == "afd-close")
                 if operation == "preview":
                     return snapshot(store, Close.model_validate(body))
+                if operation == "close-reviewed":
+                    if set(body) != {"request", "digest"}:
+                        raise ValueError("invalid reviewed payroll")
+                    reviewed_close = Close.model_validate(body["request"])
+                    store.lock()
+                    if snapshot(store, reviewed_close)["digest"] != body["digest"]:
+                        raise Conflict("STALE_REVISION")
+                    return close(store, reviewed_close)
                 if operation == "close":
                     return close(store, Close.model_validate(body))
                 if operation == "factor-r":
@@ -671,15 +687,17 @@ def create_portal_router(
         from kordena_fiscal.application.payroll import Conflict
         from kordena_fiscal.application.payroll_obligations import (
             Annual,
+            Payslips,
             Review,
             income,
+            payslips,
             process,
         )
         from kordena_fiscal.web.obligation_documents import render
 
         scope, context = payroll_context(request, unit_id, write=True)
         headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
-        if operation not in ("preview", "close", "guides", "income"):
+        if operation not in ("preview", "close", "guides", "income", "payslips", "batches"):
             raise HTTPException(404, detail={"code": "UNKNOWN_OBLIGATION"})
         try:
             resolver = getattr(executor, "payroll_employer", None)
@@ -687,7 +705,16 @@ def create_portal_router(
             if not employer:
                 raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
             with context as store:
-                if operation == "income":
+                if operation == "batches":
+                    from kordena_fiscal.application.payroll_batches import BatchQuery, archive
+
+                    query = BatchQuery.model_validate(body)
+                    content, media, filename = archive(payslips(store, query, employer[0]), query)
+                    headers["Content-Disposition"] = "attachment; filename=" + filename
+                    return Response(content, media_type=media, headers=headers)
+                if operation == "payslips":
+                    result = payslips(store, Payslips.model_validate(body), employer[0])
+                elif operation == "income":
                     result = income(store, Annual.model_validate(body), employer[0])
                 else:
                     review = Review.model_validate(body)
