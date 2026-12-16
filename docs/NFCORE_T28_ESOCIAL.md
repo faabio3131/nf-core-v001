@@ -38,3 +38,10 @@ O adapter de simulação usa FiscalOutboxService, DurableFiscalOutboxWorker e a 
 ## Aquisição governada do XSD oficial
 
 A URL exata publicada pelo eSocial foi confirmada na página de documentação técnica. O ambiente de edição não resolve DNS e a ferramenta de leitura Web não entrega ZIP binário. Workflow independente, somente leitura, condicionado à PR T28 do próprio repositório, coleta o ZIP público e o SHA-256 como artefato de revisão. Não modifica a CI integral, não lê segredos, não faz deploy, não transmite eventos e não promove automaticamente um hash baixado a pin confiável. Conferir conteúdo, proveniência e resultado antes de incorporar o pacote oficial. Este gate não substitui a compilação e testes de eventos reais contra os XSD.
+
+
+## CI #4066 — diagnóstico e correção
+
+No HEAD 560ba91e4660adf04dd36395a4f969fee746fbe7, Ruff, governança #3467, completude #1946 e aquisição oficial #1 PASS; Mypy falhou em esocial_schema.py:55, pois lxml-stubs 0.5.1 omite DocInfo.doctype. O atributo existe no runtime: leitura com Protocol estrutural explícito e cast, sem ignore de Mypy ou remoção da proteção. Regressão UTF-16 escrita para garantir rejeição de DOCTYPE que não aparece na busca ASCII. Nova CI integral obrigatória.
+
+O artefato oficial #16952790499 foi baixado e inspecionado independentemente: ZIP interno com 231.855 bytes, 52 membros, SHA-256 5629b7086ba2f59f482fda1aa5a7c4400e09d4456725f7f3ff5a429729f8fd8d. Os dez schemas selecionados compilaram com lxml e resolução offline no ambiente de inspeção, sem dependência ausente. Esta evidência não equivale a validar XMLs de folha nem ao PASS da implementação T28. Pin e composição operacional ainda pendentes.

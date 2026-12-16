@@ -104,6 +104,17 @@ def test_scope_and_xsd(schemas: EsocialSandboxSchemas) -> None:
         )
 
 
+def test_utf16_doctype_rejected(schemas: EsocialSandboxSchemas) -> None:
+    payload = (
+        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE eSocial>'
+        + xml("S-1000").decode("utf-8")
+    ).encode("utf-16")
+    # Byte-level ASCII scanning cannot see the UTF-16 declaration.
+    assert b"<!DOCTYPE" not in payload.upper()
+    with pytest.raises(XmlSchemaValidationError, match="DOCTYPE"):
+        schemas.validate("S-1000", payload, employer=("1", "12345678"))
+
+
 def test_package_fail_closed() -> None:
     raw = archive()
     with pytest.raises(SchemaIntegrityError, match="digest"):

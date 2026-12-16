@@ -6,6 +6,7 @@ import posixpath
 from hashlib import sha256
 from io import BytesIO
 from types import MappingProxyType
+from typing import Protocol, cast
 from zipfile import BadZipFile, ZipFile
 
 from lxml import etree
@@ -42,6 +43,13 @@ _MAX_ARCHIVE = 32 * 1024 * 1024
 _MAX_XSD = 4 * 1024 * 1024
 
 
+class _DocumentInfo(Protocol):
+    """Runtime lxml DocInfo attribute omitted by the installed stubs."""
+
+    @property
+    def doctype(self) -> str: ...
+
+
 def _parse(content: bytes) -> etree._Element:
     if b"<!DOCTYPE" in content.upper():
         raise XmlSchemaValidationError("DOCTYPE forbidden in eSocial XML")
@@ -52,7 +60,7 @@ def _parse(content: bytes) -> etree._Element:
         )
     except etree.XMLSyntaxError:
         raise XmlSchemaValidationError("Invalid eSocial XML") from None
-    if root.getroottree().docinfo.doctype:
+    if cast(_DocumentInfo, root.getroottree().docinfo).doctype:
         raise XmlSchemaValidationError("DOCTYPE forbidden in eSocial XML")
     return root
 
