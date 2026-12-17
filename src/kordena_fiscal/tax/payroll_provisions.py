@@ -109,7 +109,8 @@ def movement(opening: Row, add: Row, settled: int, clear: bool) -> Row:
     return dict(opening=opening, accrual=add, reversal=released, closing=closing)
 
 
-def settlement(events: list[Row], terms: Terms) -> Row:
+def settlement(events: list[Row], terms: Terms, rate: int = 800) -> Row:
+    # R1-FOLHA-009: realized FGTS follows the contract (apprentice 2%), like accrue().
     vacation = bonus = actual = 0
     final = paid = False
     for receipt in events:
@@ -120,7 +121,7 @@ def settlement(events: list[Row], terms: Terms) -> Row:
             vacation += leave
             taxable = credits["Férias"] + credits["Terço de férias"] + credits["Licença remunerada"]
             actual += (
-                sum(credits.values()) + sum(provision(taxable, 0, terms, 800).values()) - taxable
+                sum(credits.values()) + sum(provision(taxable, 0, terms, rate).values()) - taxable
             )
         elif kind in ("first", "illness", "accident"):
             continue
@@ -136,5 +137,5 @@ def settlement(events: list[Row], terms: Terms) -> Row:
                 + credits["68 Terço constitucional"]
             )
             bonus += credits.get("13º salário", 0) + credits.get("13º projetado no ano seguinte", 0)
-    actual += sum(provision(bonus, 0, terms, 800).values())
+    actual += sum(provision(bonus, 0, terms, rate).values())
     return dict(vacation=vacation, bonus=bonus, expense=actual, termination=final, paid=paid)

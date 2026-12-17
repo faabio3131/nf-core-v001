@@ -17,6 +17,7 @@ from kordena_fiscal.application.monthly_payroll import (
 )
 from kordena_fiscal.application.payroll import Conflict, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
+from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.payroll_events import ensure
 from kordena_fiscal.tax.payroll_provisions import (
@@ -165,7 +166,9 @@ def statement(store: Payroll, req: Statement, monthly: Row, source: Row, previou
         ensure(sum(a.centers.values()) == 10000)
         line = lines.get(code, {})
         wages = sum(line.get(k, 0) for k in ("gross", "fgts", "cpp", "rat", "third_party"))
-        actual = settlement(events.get(code, []), close.terms)
+        held = contracts.get(code)
+        apprentice = held is not None and held.kind == EngagementKind.APPRENTICE
+        actual = settlement(events.get(code, []), close.terms, 200 if apprentice else 800)
         actual["vacation"] += source["leave_delta"].get(code, 0)
         posted = allocate(
             dict(

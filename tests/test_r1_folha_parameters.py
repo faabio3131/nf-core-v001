@@ -351,3 +351,19 @@ def test_batch_payment_date_follows_competence_across_years() -> None:
     query = BatchQuery(competence="2026-12-01", payment_date="2027-01-05")
     assert query.payment_date == "2027-01-05"
     assert BatchQuery(competence="2025-11-01", payment_date="2025-12-05")
+
+
+def test_provision_settlement_uses_apprentice_fgts_rate() -> None:
+    """R1-FOLHA-009: realized 13th FGTS for an apprentice is 2%, not 8%."""
+    from kordena_fiscal.tax.monthly_payroll import Terms
+    from kordena_fiscal.tax.payroll_provisions import settlement
+
+    terms = Terms(review="r", cpp_bps=2000, rat_bps=100, fap_10000=10000, third_party_bps=580)
+    events = [
+        {"facts": {"event": {"kind": "second"}}, "result": {"credits": {"13º salário": 300000}}}
+    ]
+    clt = settlement(events, terms)
+    apprentice = settlement(events, terms, 200)
+    # 13th 3000.00: FGTS 8% = 240.00, 2% = 60.00; every other charge is identical.
+    assert clt["expense"] - apprentice["expense"] == 24000 - 6000
+    assert clt["bonus"] == apprentice["bonus"] == 300000
