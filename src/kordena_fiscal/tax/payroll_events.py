@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 from typing import Annotated, Any, Literal
 
-from pydantic import BeforeValidator, Field
+from pydantic import BeforeValidator, Field, model_validator
 
 from kordena_fiscal.application.payroll import Contract, Label, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
@@ -67,6 +67,36 @@ class Leave(ContractModel):
     medical_reference: Ref
 
 
+class Absence(ContractModel):
+    """R1-FOLHA-012: maternity, paternity and unpaid leave (separate from ``Leave``).
+
+    Kept apart so the facts and digests of the certified illness/accident events
+    stay byte-for-byte. ``extension`` is the evidence of the employer's adhesion
+    to the Programa Empresa Cidadã (Lei 11.770/2008) and is only accepted for the
+    extended periods.
+    """
+
+    kind: Literal["maternity", "miscarriage", "paternity", "unpaid"]
+    start: Day
+    days: Annotated[int, Field(ge=1, le=366)]
+    evidence: Ref
+    extension: Ref | None = None
+
+    @model_validator(mode="after")
+    def _period(self) -> "Absence":
+        allowed = {"maternity": (120, 180), "paternity": (5, 20), "miscarriage": (14, 0)}.get(
+            self.kind
+        )
+        if allowed is None:
+            if self.extension is not None:
+                raise ValueError("unpaid leave has no Empresa Cidadã extension")
+        elif self.days != allowed[bool(self.extension)]:
+            raise ValueError(
+                f"{self.kind} leave lasts {allowed[0]} days, or {allowed[1]} with Empresa Cidadã"
+            )
+        return self
+
+
 class Termination(ContractModel):
     kind: Literal["dismissal", "resignation", "cause", "agreement", "expiry"]
     start: Day
@@ -99,7 +129,7 @@ class Event(ContractModel):
     review: Ref
     salary: Positive
     variable_average: Amount
-    event: Vacation | Christmas | Leave | Termination = Field(discriminator="kind")
+    event: Vacation | Christmas | Leave | Absence | Termination = Field(discriminator="kind")
 
 
 def ensure(ok: bool) -> None:
@@ -314,6 +344,46 @@ def leave(
     s.fund = percentage(
         ratio(base, e.days if e.kind == "accident" else paid, 30), fund_rate(p, kind)
     )
+    return s
+
+
+def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) -> Statement:
+    """R1-FOLHA-012: statement for maternity, paternity or unpaid leave.
+
+    - Salário-maternidade (CLT art. 392; Lei 8.213/1991 arts. 71-72): 120 days of
+      full remuneration paid by the employer and offset against the contributions
+      due (art. 72 §1º). The employer contribution does not apply to it (STF,
+      RE 576.967, Tema 72); FGTS is due (Decreto 99.684/1990, art. 28, IV).
+    - Aborto não criminoso (CLT art. 395; Decreto 3.048/1999 art. 93 §5º): two
+      weeks of salário-maternidade, paid and offset as above.
+    - Licença-paternidade (CF/88 ADCT art. 10 §1º): 5 days paid by the employer.
+    - Empresa Cidadã (Lei 11.770/2008): +60 / +15 days paid by the employer and
+      never offset against contributions.
+    - Unpaid leave suspends the contract: no salary and no FGTS deposit.
+    """
+    s = Statement()
+    p = select(e.start)
+    s.info = {"Fim": (e.start + ONE * (e.days - 1)).isoformat(), "Dias": e.days}
+    if e.kind == "unpaid":
+        s.info["Contrato"] = "Suspenso, sem salário e sem depósito de FGTS no período"
+        return s
+    legal = {"maternity": 120, "miscarriage": 14}.get(e.kind, 5)
+    if e.kind == "miscarriage":
+        s.credits["Salário-maternidade por aborto não criminoso (compensável)"] = ratio(
+            base, legal, 30
+        )
+        s.info["Compensação"] = "Lei 8.213/1991, art. 72, §1º; Decreto 3.048/1999, art. 93, §5º"
+        s.info["Contribuição patronal"] = "Não incide (STF, Tema 72)"
+    elif e.kind == "maternity":
+        s.credits["Salário-maternidade (compensável)"] = ratio(base, legal, 30)
+        s.info["Compensação"] = "Lei 8.213/1991, art. 72, §1º"
+        s.info["Contribuição patronal"] = "Não incide (STF, Tema 72)"
+    else:
+        s.credits["Licença-paternidade"] = ratio(base, legal, 30)
+    if e.extension is not None:
+        s.credits["Prorrogação Empresa Cidadã (não compensável)"] = ratio(base, e.days - legal, 30)
+        s.info["Empresa Cidadã"] = "Lei 11.770/2008"
+    s.fund = percentage(sum(s.credits.values()), fund_rate(p, kind))
     return s
 
 

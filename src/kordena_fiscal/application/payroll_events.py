@@ -14,12 +14,14 @@ from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.payroll_events import (
     ONE,
+    Absence,
     Christmas,
     Day,
     Event,
     Leave,
     Termination,
     Vacation,
+    absence,
     christmas,
     ensure,
     fund_rate,
@@ -56,7 +58,7 @@ class Batch(ContractModel):
     events: list[Issue] = Field(min_length=1, max_length=100)
 
 
-def interval(e: Leave | Vacation) -> date:
+def interval(e: Leave | Vacation | Absence) -> date:
     return e.start + (e.days - 1) * ONE
 
 
@@ -64,10 +66,11 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     e = f.event
     ensure(
         c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE)
-        and c.worker == f.person.worker and f.contract == c.code
+        and c.worker == f.person.worker
+        and f.contract == c.code
     )
     ensure(e.start >= c.start and (not c.end or e.start <= c.end))
-    if isinstance(e, (Leave, Vacation)):
+    if isinstance(e, (Leave, Vacation, Absence)):
         ensure(not c.end or interval(e) <= c.end)
     if isinstance(e, Termination):
         ensure(not c.end or c.end == e.start)
@@ -81,7 +84,9 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         old = Event.model_validate(row["facts"]).event
         if isinstance(old, Termination) or old.start > e.start:
             raise Conflict("EVENT_ORDER")
-        if isinstance(old, (Vacation, Leave)) and isinstance(e, (Vacation, Leave, Termination)):
+        if isinstance(old, (Vacation, Leave, Absence)) and isinstance(
+            e, (Vacation, Leave, Absence, Termination)
+        ):
             if interval(old) >= e.start:
                 raise Conflict("EVENT_OVERLAP")
         if isinstance(old, Vacation) and isinstance(e, Vacation):
@@ -120,6 +125,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         s = vacation(e, base, c, f.person, holidays)
     elif isinstance(e, Leave):
         s = leave(e, base, previous, c.kind)
+    elif isinstance(e, Absence):
+        s = absence(e, base, c.kind)
     elif isinstance(e, Christmas):
         s = christmas(e, base, c, f.person, advance)
     else:
