@@ -1,0 +1,91 @@
+"""R1-RTC: NF-e built under ADCT art. 128 rules passes the pinned official XSD.
+
+Synthetic data only. The schema is the pinned PL_010g v1.03 package; this is an
+offline structural check, not a SEFAZ homologation.
+"""
+# ruff: noqa: F811 -- imported pytest fixtures are requested by name.
+from dataclasses import replace
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import pytest
+from lxml import etree
+from test_bling_canonical import mapping, sale_document, signing_material  # noqa: F401
+
+from kordena_fiscal.domain import ElectronicInvoiceModel, FiscalValidationError
+from kordena_fiscal.issuance.nfe_builder import NfeSaleOptions, build_nfe_sale
+from kordena_fiscal.signing.nfe_xmldsig import (
+    NfeSignatureProfile,
+    sign_nfe_envi_xml,
+    verify_official_nfe4_signature,
+)
+from kordena_fiscal.tax.nfe_calculation import NfeRateParameters
+from kordena_fiscal.xml import AccessKeyInput, build_access_key
+from kordena_fiscal.xml.official_nfe_schema import OfficialNfeEnvelopeValidator
+
+NS = {"n": "http://www.portalfiscal.inf.br/nfe"}
+
+
+def _rtc_rule(mapping, year: int, *, law_rate: str, factor: str, reduced: str):
+    rule = mapping["rules"][0]
+    mapping["rules"] = (
+        replace(
+            rule,
+            outcome=replace(
+                rule.outcome,
+                nfe_rates=NfeRateParameters(
+                    Decimal(reduced), Decimal(0), Decimal(0),
+                    "net_less_icms", "net_less_icms",
+                    icms_rtc_transition=f"adct128-{year}-{factor}",
+                    icms_rtc_law_rate=Decimal(law_rate),
+                ),
+            ),
+        ),
+    )
+
+
+def _signed(document, signing_material, issued_at):
+    key = build_access_key(AccessKeyInput(
+        "35", issued_at, document.issuer.cnpj, ElectronicInvoiceModel.NFE, 1, 1, 1, 12345678,
+    ))
+    unsigned = build_nfe_sale(document, key, NfeSaleOptions("VENDA", 1, 9))
+    return sign_nfe_envi_xml(
+        unsigned, signing_material, profile=NfeSignatureProfile.NFE4_OFFICIAL_RSA_SHA1,
+    )
+
+
+@pytest.mark.parametrize(
+    ("year", "factor", "reduced"),
+    [(2029, "9/10", "16.2"), (2030, "8/10", "14.4"), (2031, "7/10", "12.6"),
+     (2032, "6/10", "10.8")],
+)
+def test_adct128_reduced_icms_nfe_passes_official_schema(
+    mapping, signing_material, year, factor, reduced,
+):
+    issued_at = datetime(year, 6, 1, 15, tzinfo=UTC)
+    sale_document(mapping, normal=True)  # prepares the synthetic mapping in 2026
+    mapping["issued_at"] = issued_at
+    _rtc_rule(mapping, year, law_rate="18", factor=factor, reduced=reduced)
+    from test_bling_canonical import order
+
+    from kordena_fiscal.connectors.bling_canonical import map_bling_document
+
+    document = map_bling_document(order(), **mapping)
+    signed = _signed(document, signing_material, issued_at)
+    OfficialNfeEnvelopeValidator()(signed)
+    root = etree.fromstring(signed)
+    verify_official_nfe4_signature(root, signing_material)
+    assert root.xpath("string(//n:ICMS00/n:pICMS)", namespaces=NS) == f"{Decimal(reduced):.4f}"
+
+
+def test_unreduced_icms_in_2030_never_reaches_the_xml(mapping):
+    issued_at = datetime(2030, 6, 1, 15, tzinfo=UTC)
+    sale_document(mapping, normal=True)
+    mapping["issued_at"] = issued_at
+    _rtc_rule(mapping, 2030, law_rate="18", factor="8/10", reduced="18")
+    from test_bling_canonical import order
+
+    from kordena_fiscal.connectors.bling_canonical import map_bling_document
+
+    with pytest.raises(FiscalValidationError, match="ADCT art. 128|difere"):
+        map_bling_document(order(), **mapping)
