@@ -65,7 +65,7 @@ class EmployerTotalizers(Monthly):
 
 TotalizerRequest = Annotated[WorkerTotalizers | EmployerTotalizers, Field(discriminator="scope")]
 TOTALIZER_ADAPTER: TypeAdapter[WorkerTotalizers | EmployerTotalizers] = TypeAdapter(
-    TotalizerRequest  # type: ignore[arg-type]
+    TotalizerRequest
 )
 
 

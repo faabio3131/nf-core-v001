@@ -84,8 +84,7 @@ ReviewedEvent = Annotated[
     EmployerReview | LotationReview | LeaveReview | PayrollReview | DpReview | SstReview,
     Field(discriminator="event"),
 ]
-# mypy cannot spell a many-member Annotated union as type[...]; runtime is unchanged.
-REVIEW_ADAPTER: TypeAdapter[ReviewedEvent] = TypeAdapter(ReviewedEvent)  # type: ignore[arg-type]
+REVIEW_ADAPTER: TypeAdapter[ReviewedEvent] = TypeAdapter(ReviewedEvent)
 
 
 def profile_reference(store: Payroll, employer: Employer) -> str:
