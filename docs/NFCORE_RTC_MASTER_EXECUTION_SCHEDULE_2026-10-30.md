@@ -138,3 +138,11 @@ Cada WP: auditar CURRENT e fonte oficial → mapear autoridade/camadas → conge
 ## Reconciliação RTC-RFB × Economia Fiscal T07 — 20/11/2026
 
 A reconciliação tem uma única autoridade documental: [cronograma central da Economia Fiscal — T07](NFCORE_CENTRAL_ECONOMIA_FISCAL_EXECUTION_SCHEDULE.md#reconciliação-rtc-rfb--economia-fiscal-t07--20112026). Consultar ali o estado e as evidências; este documento não replica o checkpoint.
+
+## R1-RTC — adequação à reforma tributária (17/12/2026)
+
+- **Base:** `main@10330c57`; branch local `feat/nfcore-r1-rtc-adequacao`, não publicada. Frente ligada a RTC-05 (coexistência e transição) e à Central de Economia Fiscal; não renumera RTC-00..12.
+- **Entregue:** achados F1–F6 corrigidos com prova; cronograma versionado ADCT 125–129 (`tax/rtc_transition.py`); guardas no motor (ICMS recusado sem a redução do ano 2029–2032 e a partir de 2033); Fundo de Compensação do ICMS (triagem, prazos, dossiê, marcos persistidos); linha do tempo 2026–2033 sem alíquota inventada.
+- **Estado:** IMPLEMENTED_LOCAL_NOT_CI_CERTIFIED. Parecer consolidado **NO-GO interno**; RTC-05 continua IMPLEMENTED_PARTIAL.
+- **Pendências internas:** devolução/ajuste de período anterior, reauditoria por regime, cesta básica e reduções 30/60%, créditos presumidos, ST/FCP/DIFAL 2029–2032, Portal do Fundo, documentos/XML/XSD, integrações.
+- **Evidência:** `docs/NFCORE_R1_RTC_CONFORMIDADE.md` e `docs/checkpoints/NFV1_R1_RTC_CHECKPOINT_2026-12-17.md`.

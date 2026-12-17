@@ -1,0 +1,14 @@
+F1 REIDI 2026-12: {'status': 'potential', 'reason_codes': ['accountant_review_required']}
+F1 REIDI 2027-01: {'status': 'potential', 'reason_codes': ['accountant_review_required']}
+F1 REIDI 2033-01: {'status': 'potential', 'reason_codes': ['accountant_review_required']}
+F2 RECAP 2027-01: {'status': 'potential', 'reason_codes': ['accountant_review_required']}
+F2 REINTEGRA 2027-01: {'status': 'potential', 'reason_codes': ['accountant_review_required']}
+F2 IPI_EXPORTADOR 2027-01: {'status': 'potential', 'reason_codes': ['accountant_review_required']}
+F3 SP ICMS 2029-03: {'status': 'potential', 'reason_codes': ['state_tax_expert_approval_required']}
+F3 SP ICMS 2033-01: {'status': 'potential', 'reason_codes': ['state_tax_expert_approval_required']}
+F3 ISS 2033-01: {'status': 'advisory', 'reason_codes': None}
+F4 ISS 2030 sem fator: {'status': 'advisory', 'reason_codes': None}
+F5 simulação trimestral 2028: raised FiscalValidationError: unsupported quarterly period
+F6 LEI_DO_BEM 2026-11 (campo lc224): False
+F4 motor ICMS 18% em 2029 sem fator: 18.0000
+F3/F4 motor ICMS 18% em 2033: 18.0000

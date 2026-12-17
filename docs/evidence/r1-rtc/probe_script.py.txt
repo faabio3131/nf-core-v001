@@ -1,0 +1,52 @@
+"""Probe of the six findings against unchanged main 10330c5 (synthetic data)."""
+import sys, types
+from datetime import date, datetime, UTC
+from decimal import Decimal
+import kordena_fiscal.tax.federal_benefits as fb
+orig = fb.assess_federal_program
+fb.decode_lc224 = lambda rule, program, period: None
+def compat(**kw):
+    kw.pop("lc224", None)
+    return orig(**kw)
+fb.assess_federal_program = compat
+sys.path.insert(0, "tests/tax")
+import importlib.util
+src = open("tests/tax/test_r1_rtc_supervision_findings.py").read()
+mod = types.ModuleType("probe"); mod.__dict__["__name__"]="probe"
+try:
+    from kordena_fiscal.tax import nfe_calculation as nc
+    exec(compile(src, "probe", "exec"), mod.__dict__)
+except Exception as e:
+    print("load", type(e).__name__, e)
+f = mod.__dict__
+def show(label, fn):
+    try:
+        r = fn()
+        if isinstance(r, dict):
+            r = {k: r.get(k) for k in ("status", "reason_codes")}
+        print(f"{label}: {r}")
+    except Exception as e:
+        print(f"{label}: raised {type(e).__name__}: {e}")
+show("F1 REIDI 2026-12", lambda: f["federal"]("REIDI", date(2026,12,1)))
+show("F1 REIDI 2027-01", lambda: f["federal"]("REIDI", date(2027,1,1)))
+show("F1 REIDI 2033-01", lambda: f["federal"]("REIDI", date(2033,1,1)))
+show("F2 RECAP 2027-01", lambda: f["federal"]("RECAP", date(2027,1,1)))
+show("F2 REINTEGRA 2027-01", lambda: f["federal"]("REINTEGRA", date(2027,1,1)))
+show("F2 IPI_EXPORTADOR 2027-01", lambda: f["federal"]("IPI_EXPORTADOR", date(2027,1,1)))
+show("F3 SP ICMS 2029-03", lambda: f["state"](date(2029,3,1)))
+show("F3 SP ICMS 2033-01", lambda: f["state"](date(2033,1,1)))
+show("F3 ISS 2033-01", lambda: f["iss"](date(2033,1,1)))
+show("F4 ISS 2030 sem fator", lambda: f["iss"](date(2030,1,1)))
+show("F5 simulação trimestral 2028", lambda: f["simulate"](date(2028,1,1), object()))
+show("F6 LEI_DO_BEM 2026-11 (campo lc224)", lambda: "lc224" in f["federal"]("LEI_DO_BEM", date(2026,11,1)))
+from zoneinfo import ZoneInfo
+from kordena_fiscal.tax.nfe_calculation import NfeRateParameters
+from kordena_fiscal.tax import TaxRule, TaxRuleOutcome, TaxRuleSelector
+def plain(rate, year):
+    sp = ZoneInfo("America/Sao_Paulo")
+    return TaxRule(rule_id="p", version=1, selector=TaxRuleSelector(state_code="SP"),
+        outcome=TaxRuleOutcome(cfop="5102", icms_code="00", pis_cst="07", cofins_cst="07",
+            nfe_rates=NfeRateParameters(icms_rate=Decimal(rate), pis_rate=Decimal("0"), cofins_rate=Decimal("0"), pis_base="net", cofins_base="net")),
+        source_normative="S", effective_from=datetime(year,1,1,tzinfo=sp), effective_to=datetime(year+1,1,1,tzinfo=sp))
+show("F4 motor ICMS 18% em 2029 sem fator", lambda: str(f["resolve_at"](plain("18.0000",2029), datetime(2029,6,1,12,tzinfo=UTC)).outcome.nfe_rates.icms_rate))
+show("F3/F4 motor ICMS 18% em 2033", lambda: str(f["resolve_at"](plain("18.0000",2033), datetime(2033,2,1,12,tzinfo=UTC)).outcome.nfe_rates.icms_rate))

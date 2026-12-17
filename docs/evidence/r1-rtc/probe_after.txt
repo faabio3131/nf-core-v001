@@ -1,0 +1,14 @@
+F1 REIDI 2026-12: {'status': 'insufficient_basis', 'reason_codes': ['lc224_classification_required']}
+F1 REIDI 2027-01: {'status': 'not_applicable', 'reason_codes': ['pis_cofins_extinct_from_2027_adct_126', 'reidi_pis_cofins_suspension_extinct_successor_review']}
+F1 REIDI 2033-01: {'status': 'not_applicable', 'reason_codes': ['pis_cofins_extinct_from_2027_adct_126', 'reidi_pis_cofins_suspension_extinct_successor_review']}
+F2 RECAP 2027-01: {'status': 'not_applicable', 'reason_codes': ['pis_cofins_extinct_from_2027_adct_126', 'recap_successor_not_established_in_primary_source']}
+F2 REINTEGRA 2027-01: {'status': 'not_applicable', 'reason_codes': ['pis_cofins_extinct_from_2027_adct_126', 'reintegra_pis_cofins_credit_basis_extinct']}
+F2 IPI_EXPORTADOR 2027-01: {'status': 'insufficient_basis', 'reason_codes': ['ipi_zero_rate_from_2027_adct_126_review_required']}
+F3 SP ICMS 2029-03: {'status': 'potential', 'reason_codes': ['state_tax_expert_approval_required', 'icms_benefit_reduced_same_proportion_review_adct_128_s1']}
+F3 SP ICMS 2033-01: {'status': 'not_applicable', 'reason_codes': ['icms_extinct_from_2033_adct_129']}
+F3 ISS 2033-01: {'status': 'not_applicable', 'reason_codes': ['iss_extinct_from_2033_adct_129']}
+F4 ISS 2030 sem fator: {'status': 'review_required', 'reason_codes': None}
+F5 simulação trimestral 2028: raised FiscalValidationError: simulação trimestral de 2028 sem parâmetro oficial versionado; só 2026 está publicado. Cadastre a norma oficial do ano antes de calcular
+F6 LEI_DO_BEM 2026-11 (campo lc224): True
+F4 motor ICMS 18% em 2029 sem fator: raised FiscalValidationError: em 2029 a alíquota de ICMS da regra p@v1 deve declarar a redução adct128-2029-9/10 do ADCT art. 128 sobre a alíquota fixada em lei
+F3/F4 motor ICMS 18% em 2033: raised FiscalValidationError: ICMS extinto a partir de 2033 (EC 132/2023, ADCT art. 129); a regra p@v1 ainda traz alíquota de ICMS
