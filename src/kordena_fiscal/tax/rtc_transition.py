@@ -35,10 +35,11 @@ LC224_STANDARD_EFFECTS = date(2026, 1, 1)
 LC224_TIMELINESS_EFFECTS = date(2026, 4, 1)
 ICMS_ISS_REDUCTION_START = date(2029, 1, 1)
 ICMS_ISS_EXTINCTION = date(2033, 1, 1)
-# ADCT art. 128, caput: fractions of the rates fixed in each tax's own law.
+# ADCT art. 128, caput: tenths of the rates fixed in each tax's own law. Kept as
+# written in the Constitution ("8/10", not "4/5") so evidence reads like the text.
+ADCT128_TENTHS: dict[int, int] = {2029: 9, 2030: 8, 2031: 7, 2032: 6}
 ADCT128_FACTORS: dict[int, Fraction] = {
-    2029: Fraction(9, 10), 2030: Fraction(8, 10),
-    2031: Fraction(7, 10), 2032: Fraction(6, 10),
+    year: Fraction(tenths, 10) for year, tenths in ADCT128_TENTHS.items()
 }
 LegacyTax = Literal["PIS_COFINS", "ICMS", "ISS"]
 _TAXES = frozenset({"PIS_COFINS", "ICMS", "ISS"})
@@ -58,7 +59,7 @@ class LegacyTaxPosition:
             "tax": self.tax, "competence": self.competence.isoformat(),
             "status": self.status,
             "factor": None if self.factor is None else
-            f"{self.factor.numerator}/{self.factor.denominator}",
+            f"{ADCT128_TENTHS[self.competence.year]}/10",
             "rate_reference": "aliquota_fixada_em_lei" if self.status == "reduced" else None,
             "legal_basis": self.legal_basis, "source": EC132_SOURCE,
             "schedule_version": SCHEDULE_VERSION,
@@ -85,11 +86,11 @@ def legacy_tax_position(tax: str, competence: date) -> LegacyTaxPosition:
         return LegacyTaxPosition(tax, competence, "full", None,
                                  "EC 132/2023, ADCT art. 128", "legacy_tax_in_force")
     if competence < ICMS_ISS_EXTINCTION:
-        factor = ADCT128_FACTORS[competence.year]
         return LegacyTaxPosition(
-            tax, competence, "reduced", factor, "EC 132/2023, ADCT art. 128",
+            tax, competence, "reduced", ADCT128_FACTORS[competence.year],
+            "EC 132/2023, ADCT art. 128",
             f"{tax.lower()}_adct128_{competence.year}_"
-            f"{factor.numerator}_{factor.denominator}",
+            f"{ADCT128_TENTHS[competence.year]}_10",
         )
     return LegacyTaxPosition(tax, competence, "extinct", None,
                              "EC 132/2023, ADCT art. 129",
@@ -98,12 +99,12 @@ def legacy_tax_position(tax: str, competence: date) -> LegacyTaxPosition:
 
 def adct128_tag(year: int) -> str:
     """The one declaration a reviewed rule carries when its ICMS/ISS rate is reduced."""
-    factor = ADCT128_FACTORS.get(year)
-    if factor is None:
+    tenths = ADCT128_TENTHS.get(year)
+    if tenths is None:
         raise FiscalValidationError(
             f"ADCT art. 128 só reduz ICMS/ISS de 2029 a 2032; {year} não tem fator"
         )
-    return f"adct128-{year}-{factor.numerator}/{factor.denominator}"
+    return f"adct128-{year}-{tenths}/10"
 
 
 def adct128_reduced_rate(law_rate: Decimal, tax: str, competence: date) -> Decimal:

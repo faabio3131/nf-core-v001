@@ -12,6 +12,7 @@ from typing import Any
 
 from kordena_fiscal.domain import BrazilianJurisdiction, FiscalValidationError
 from kordena_fiscal.tax.regimes import FederalIncomeTaxRegime
+from kordena_fiscal.tax.rtc_transition import legacy_tax_position
 from kordena_fiscal.tax.se_psdi_advisory import assess_se_psdi_context
 from kordena_fiscal.tax.t09_priority_state_guards import (
     PROGRAM_UF,
@@ -21,7 +22,7 @@ from kordena_fiscal.tax.t09_priority_state_guards import (
 
 RULE_SCHEMA = "nfcore.state-icms-benefit-rule/v1"
 FACTS_SCHEMA = "nfcore.state-icms-benefit-facts/v1"
-ENGINE_VERSION = "nfcore.state-icms-benefits/2026-v1"
+ENGINE_VERSION = "nfcore.state-icms-benefits/2026-v2-r1-rtc"
 _UF_CODES = {
     "AC": ("Acre", "12"), "AL": ("Alagoas", "27"),
     "AP": ("Amapá", "16"), "AM": ("Amazonas", "13"),
@@ -328,7 +329,30 @@ def assess_state_rule(
     rule: dict[str, Any], facts: dict[str, Any],
     issuer: ReviewedStateIssuer, competence: date,
 ) -> dict[str, Any]:
-    """Conservative state tax triage; never authorizes a fiscal adjustment."""
+    """Conservative state tax triage; never authorizes a fiscal adjustment.
+
+    R1-RTC: ICMS is reduced by ADCT art. 128 in 2029-2032 (benefits in the same
+    proportion, § 1º) and extinct from 2033 (art. 129). New competences after
+    extinction are refused; earlier competences stay assessable for
+    rectification and credits, whatever the grant's own end date.
+    """
+    position = legacy_tax_position("ICMS", competence)
+    if position.status == "extinct":
+        result = _result("not_applicable", (position.reason_code,))
+    else:
+        result = _assess_state_rule(rule, facts, issuer, competence)
+        if position.status == "reduced" and result["status"] == "potential":
+            result["reason_codes"].append(
+                "icms_benefit_reduced_same_proportion_review_adct_128_s1"
+            )
+    result["rtc_transition"] = position.as_json()
+    return result
+
+
+def _assess_state_rule(
+    rule: dict[str, Any], facts: dict[str, Any],
+    issuer: ReviewedStateIssuer, competence: date,
+) -> dict[str, Any]:
     if rule["uf"] != facts["uf"] or rule["uf"] != issuer.uf:
         return _result("not_applicable", ("state_jurisdiction_mismatch",))
     if not issuer.state_registration_present:
