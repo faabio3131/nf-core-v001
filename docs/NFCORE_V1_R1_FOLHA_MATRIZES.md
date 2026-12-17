@@ -20,7 +20,7 @@ Data: 17/12/2026. Branch `feat/nfcore-payroll-completeness-v1`. Classes A–F co
 | 13º | 1ª e 2ª parcela, média, prazos | prazos pelo ano do evento | B | 002, 003 |
 | Rescisões | Dispensa, acordo, pedido, justa causa, término | CLT; aprendiz só término, pedido e justa causa | B / F | 007, 022 |
 | Afastamentos | Doença e acidente | existentes | A | — |
-| Afastamentos | Maternidade (120/180), aborto não criminoso, paternidade (5/20), não remunerada | `Absence` (novo) | B | 012 |
+| Afastamentos | Maternidade (120/180), aborto não criminoso, paternidade (5/20 até 2026; 10/25 em 2027; 15/30 em 2028), não remunerada | `Absence` (novo) | B | 012 |
 | Afastamentos | Licença-adotante | bloqueada por incerteza normativa | C | 033 |
 | Intermitente | Convocação (parcelas do §6º) e férias de um mês (§9º) | `Convocation`, `Rest` (novos) | B | 013 |
 | Intermitente | Rescisão pela média (art. 37) | bloqueada: meses da média indefinidos | C | 034 |
@@ -66,7 +66,7 @@ dependente 189,59. A planilha de cálculo de cada competência fora de 2026 grav
 | VT, VR, VA (desconto) | não | não | não | descontos do empregado revisados |
 | Férias + 1/3 | sim | sim | sim (em separado) | T25 |
 | Abono pecuniário | não | não | não | T25 |
-| Terço sobre o abono | não | não | sim | bloqueada por incerteza normativa (R1-FOLHA-032) |
+| Terço sobre o abono | não | não | sim | SC Cosit 209/2021 (vinculante): tributado no IRRF (R1-FOLHA-032 resolvida) |
 | 13º | sim (em separado) | sim | sim (exclusivo) | T25 |
 | Aviso indenizado | não | sim | não | T25 |
 | Afastamento: 15 dias do empregador | sim | sim | sim | acidente: FGTS do período todo |
@@ -83,7 +83,8 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | Salário-família | Lei 8.213 arts. 65–70; Portaria Interministerial MPS/MF 6/2025; reajuste 2026 | gov.br (Previdência); agenciagov.ebc.com.br (2026) | cota por filho, proporcional aos dias ativos, compensa CPP | test_r1_folha_deductions |
 | Contribuição assistencial | STF Tema 935, com autorização e direito de oposição | stf.jus.br | valor fixo ou percentual com autorização registrada | test_r1_folha_deductions |
 | Maternidade e aborto não criminoso | CLT arts. 392 e 395; Lei 8.213 arts. 71–72 §1º; STF Tema 72 (sem CPP); Decreto 99.684 art. 28, IV (FGTS) | planalto.gov.br; stf.jus.br | base/30 × dias; compensável; prorrogação Empresa Cidadã não compensável | test_r1_folha_absences |
-| Paternidade | ADCT art. 10 §1º; Lei 11.770 (Empresa Cidadã) | planalto.gov.br | 5 dias (+15) pagos pelo empregador | test_r1_folha_absences |
+| Paternidade até 31/12/2026 | ADCT art. 10 §1º; Lei 11.770 (Empresa Cidadã) | planalto.gov.br | 5 dias (+15) pagos pelo empregador | test_r1_folha_absences |
+| Paternidade a partir de 01/01/2027 | Lei 15.371/2026 arts. 8º, 10, 11 e 14 (DOU 01/04/2026) | camara.leg.br (publicação original) | 10 dias em 2027, 15 em 2028 (+15 da Empresa Cidadã); salário-paternidade pago pela empresa e reembolsado; 2029 recusado (048) | test_r1_folha_paternity_2027 |
 | Convocação do intermitente | CLT art. 452-A §§6º–8º; Portaria MTP 671/2021 arts. 32 e 38 | camara.leg.br (Lei 13.467); gov.br (Portaria) | férias e 13º 1/12 do período, terço sobre as férias; método validado pelo DP | test_r1_folha_intermittent |
 | Férias do intermitente | CLT art. 452-A §9º; art. 134 §1º; Portaria MTP 671/2021 art. 31 | camara.leg.br; gov.br | um mês após 12 meses, até 3 períodos (14 + 5 + 5 mínimo), sem pagamento | test_r1_folha_intermittent |
 | Recesso de estágio | Lei 11.788/2008 art. 13 | planalto.gov.br | 30 dias após um ano; antes, 2,5 dias por mês completo (método validado pelo DP) | test_r1_folha_internship |
@@ -106,7 +107,7 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | Eventos do vínculo depois da reintegração | T25 recusa (falha segura) até a regra das verbas já pagas | C bloqueado (043) |
 | S-3000 (exclusão) | exige número do recibo do governo | E (039) |
 | S-2230 motivos 17, 18, 19 e 21 (maternidade, prorrogação, aborto não criminoso, não remunerada) | gerado com XSD, Tabela 18 oficial por vigência (sexta rodada) | corrigido (040) |
-| S-2230 licença-paternidade | Tabela 18 só tem códigos a partir de 2027 (Lei 15.371/2026); recusado com aviso | C bloqueado (046) |
+| S-2230 licença-paternidade | Tabela 18 códigos 46 e 47 a partir de 2027; antes disso recusado com aviso; 48 a 52 fora (048) | construído (046) |
 | S-1200 de pró-labore (722, 723) e RPA (701) | gerado com XSD, Tabelas 01 e 03 oficiais; S-5001/S-5002 conciliados (sexta rodada) | corrigido (041) |
 | Transmissão real | fora desta etapa | E (026) |
 
@@ -114,7 +115,7 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 
 | Categoria | Mensal | Férias | 13º | Afastamento | Rescisão | eSocial |
 |---|---|---|---|---|---|---|
-| CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (S-2230 da paternidade bloqueado, 046) |
+| CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (S-2230 da paternidade a partir de 2027, códigos 46 e 47; 48 a 52 bloqueados, 048) |
 | Aprendiz | sim | sim (novo) | sim (novo) | doença/acidente (novo) | término, pedido, justa causa (novo) | prévia não (021) |
 | Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | bloqueada (034) | não (021) |
 | Estagiário | sim | recesso (novo) | n/a | n/a | não | S-2300, S-2306, S-2399 e S-1200 (020, 021, 036) |

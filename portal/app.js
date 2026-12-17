@@ -7533,7 +7533,7 @@ function appendPayroll(article) {
           if(code==="S-2230") {
             pick("Selecione o afastamento",data.leave_sources,r=>r.contract+" · "+r.start+" · "+r.key,
               r=>Object.assign(body,{event_key:r.key,receipt_sha256:r.digest}));
-            add("cpf","CPF sintético"); add("reason","Motivo (01, 03, 15, 17, 18, 19 ou 21)");
+            add("cpf","CPF sintético"); add("reason","Motivo (01, 03, 15, 17, 18, 19, 21; 46 ou 47 a partir de 2027)");
             add("note","Observação (obrigatória para 21)","optional");
             add("last_day","Último dia confirmado (AAAA-MM-DD, opcional)","optional");
             add("return_evidence","Referência do retorno (se confirmado)","optional");

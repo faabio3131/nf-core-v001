@@ -21,7 +21,14 @@ from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.signing.esocial_xmldsig import sign_esocial_sandbox_xml
-from kordena_fiscal.tax.payroll_events import Absence, Day, Event, Leave, Vacation
+from kordena_fiscal.tax.payroll_events import (
+    Absence,
+    Day,
+    Event,
+    Leave,
+    Vacation,
+    paternity_days,
+)
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 from kordena_fiscal.xml.esocial_schema import EsocialSandboxSchemas
 
@@ -36,10 +43,19 @@ TABLE_18: dict[str, tuple[date, date | None]] = {
     "18": (date(2018, 1, 1), None),  # Prorrogação por 60 dias, Lei 11.770/2008 (Empresa Cidadã)
     "19": (date(2014, 1, 1), None),  # Aborto não criminoso
     "21": (date(2014, 1, 1), None),  # Licença não remunerada (observação obrigatória no XSD)
+    "46": (date(2027, 1, 1), None),  # Licença-paternidade (Lei 15.371/2026)
+    "47": (date(2027, 1, 1), None),  # Prorrogação da licença-paternidade (Empresa Cidadã)
 }
-ABSENCE_CODES = {"maternity": ("17", "18"), "miscarriage": ("19",), "unpaid": ("21",)}
-# Licença-paternidade: sem código na Tabela 18 até 31/12/2026; códigos 46 a 52 a
-# partir de 01/01/2027 dependem das regras da Lei 15.371/2026 (R1-FOLHA-046).
+ABSENCE_CODES = {
+    "maternity": ("17", "18"),
+    "miscarriage": ("19",),
+    "unpaid": ("21",),
+    "paternity": ("46", "47"),
+}
+# Licença-paternidade: sem código na Tabela 18 até 31/12/2026 (a data recusa 46/47).
+# Os códigos 48 a 52 (responsável sobrevivente, adoção, atestado, deficiência e
+# equiparações) exigem fatos que a licença do R1-FOLHA-012 não registra: ficam fora.
+EXTENSIONS = {"18": "17", "47": "46"}
 MATERNITY_DAYS = 120
 Period = Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])$")]
 Classification = Literal["01", "02", "03", "99"]
@@ -73,7 +89,7 @@ class LeaveReview(Review):
     event_key: Ref
     receipt_sha256: Hash
     cpf: Annotated[str, Field(pattern=r"^[0-9]{11}$")]
-    reason: Literal["01", "03", "15", "17", "18", "19", "21"]
+    reason: Literal["01", "03", "15", "17", "18", "19", "21", "46", "47"]
     last_day: Day | None = None
     return_evidence: Ref | None = None
     # S-2230 {observacao}: obrigatória para o código 21 (XSD), nunca para os demais.
@@ -151,13 +167,16 @@ def _absence_period(leave: Absence, reason: str) -> tuple[date, int]:
     """Período do afastamento informado no S-2230 para uma licença do R1-FOLHA-012."""
     if leave.kind not in ABSENCE_CODES:
         raise Conflict("ESOCIAL_LEAVE_CODE_UNAVAILABLE")
-    if reason not in ABSENCE_CODES[leave.kind] or (reason == "18" and leave.extension is None):
+    extension = reason in EXTENSIONS
+    if reason not in ABSENCE_CODES[leave.kind] or (extension and leave.extension is None):
         raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
-    if leave.kind == "maternity":
-        # XSD: o código 18 começa depois de encerrado o afastamento 17 (regra b).
-        if reason == "17":
-            return leave.start, MATERNITY_DAYS
-        return leave.start + timedelta(days=MATERNITY_DAYS), leave.days - MATERNITY_DAYS
+    if leave.kind in ("maternity", "paternity"):
+        # XSD regra b: a prorrogação (18 ou 47) começa depois de encerrado o afastamento
+        # legal (17 ou 46), num S-2230 separado.
+        legal = MATERNITY_DAYS if leave.kind == "maternity" else paternity_days(leave.start)[0]
+        if not extension:
+            return leave.start, legal
+        return leave.start + timedelta(days=legal), leave.days - legal
     return leave.start, leave.days
 
 

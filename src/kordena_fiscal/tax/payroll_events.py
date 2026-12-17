@@ -68,6 +68,30 @@ class Leave(ContractModel):
     medical_reference: Ref
 
 
+PATERNITY_2027 = date(2027, 1, 1)
+PATERNITY_2028 = date(2028, 1, 1)
+PATERNITY_2029 = date(2029, 1, 1)
+
+
+def paternity_days(start: date) -> tuple[int, int]:
+    """R1-FOLHA-046: dias da licença-paternidade (legal, com Empresa Cidadã) pela data de início.
+
+    - Até 31/12/2026: 5 dias (CF/88, ADCT art. 10 §1º) e +15 da Empresa Cidadã
+      (Lei 11.770/2008, art. 1º, II).
+    - Lei 15.371/2026 (DOU 01/04/2026, vigência 01/01/2027, art. 14), art. 11: 10 dias a
+      partir de 01/01/2027 e 15 a partir de 01/01/2028; o art. 10 mantém +15 dias da
+      Empresa Cidadã além do período obrigatório.
+    - 20 dias a partir de 01/01/2029 só valem se a meta fiscal da LDO for cumprida
+      (art. 11, §§ 1º e 2º): sem confirmação oficial, o motor recusa em vez de supor.
+    """
+    if start >= PATERNITY_2029:
+        raise ValueError(
+            "paternity leave from 2029 depends on Lei 15.371/2026 art. 11 §§1º-2º (R1-FOLHA-046)"
+        )
+    legal = 15 if start >= PATERNITY_2028 else 10 if start >= PATERNITY_2027 else 5
+    return legal, legal + 15
+
+
 class Absence(ContractModel):
     """R1-FOLHA-012: maternity, paternity and unpaid leave (separate from ``Leave``).
 
@@ -85,9 +109,11 @@ class Absence(ContractModel):
 
     @model_validator(mode="after")
     def _period(self) -> "Absence":
-        allowed = {"maternity": (120, 180), "paternity": (5, 20), "miscarriage": (14, 0)}.get(
-            self.kind
-        )
+        allowed = {
+            "maternity": (120, 180),
+            "paternity": paternity_days(self.start),
+            "miscarriage": (14, 0),
+        }.get(self.kind)
         if allowed is None:
             if self.extension is not None:
                 raise ValueError("unpaid leave has no Empresa Cidadã extension")
@@ -452,6 +478,9 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
     - Aborto não criminoso (CLT art. 395; Decreto 3.048/1999 art. 93 §5º): two
       weeks of salário-maternidade, paid and offset as above.
     - Licença-paternidade (CF/88 ADCT art. 10 §1º): 5 days paid by the employer.
+      From 01/01/2027 (Lei 15.371/2026): salário-paternidade of 10 days (15 from
+      2028) paid by the employer and reimbursed by the Previdência (Lei 8.213/1991,
+      art. 73-D, §1º); see ``paternity_days``.
     - Empresa Cidadã (Lei 11.770/2008): +60 / +15 days paid by the employer and
       never offset against contributions.
     - Unpaid leave suspends the contract: no salary and no FGTS deposit.
@@ -462,7 +491,7 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
     if e.kind == "unpaid":
         s.info["Contrato"] = "Suspenso, sem salário e sem depósito de FGTS no período"
         return s
-    legal = {"maternity": 120, "miscarriage": 14}.get(e.kind, 5)
+    legal = {"maternity": 120, "miscarriage": 14}.get(e.kind) or paternity_days(e.start)[0]
     if e.kind == "miscarriage":
         s.credits["Salário-maternidade por aborto não criminoso (compensável)"] = ratio(
             base, legal, 30
@@ -473,6 +502,12 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
         s.credits["Salário-maternidade (compensável)"] = ratio(base, legal, 30)
         s.info["Compensação"] = "Lei 8.213/1991, art. 72, §1º"
         s.info["Contribuição patronal"] = "Não incide (STF, Tema 72)"
+    elif e.start >= PATERNITY_2027:
+        s.credits["Salário-paternidade (reembolsável)"] = ratio(base, legal, 30)
+        s.info["Reembolso"] = (
+            "Lei 8.213/1991, art. 73-D, §1º (Lei 15.371/2026), nos termos de regulamento"
+        )
+        s.info["Contribuição patronal"] = "Pendente de parecer (R1-FOLHA-046)"
     else:
         s.credits["Licença-paternidade"] = ratio(base, legal, 30)
     if e.extension is not None:

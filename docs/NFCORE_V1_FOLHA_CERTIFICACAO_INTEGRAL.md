@@ -7,7 +7,32 @@ movimentação financeira real, certificado real ou dado pessoal real.
 
 ## Parecer
 
-**NO-GO INTERNO.** Sexta rodada (17/12/2026): com as Tabelas oficiais do eSocial S-1.3
+**NO-GO INTERNO.** Sétima rodada (17/12/2026, supervisão técnica da PR #707):
+
+- **Correção de um registro errado.** A sexta rodada registrou "Mypy ok", mas a CI #4108 a
+  #4110 reprovou com dois comentários `type: ignore` sem uso (`esocial_totalizers.py:68` e
+  `esocial_reviewed.py:88`). O Mypy local usou um cache incremental antigo e não viu o erro.
+  Os dois pontos foram corrigidos com anotação de tipo explícita (commit 2243ea9) e o Mypy
+  passou a ser executado com `--no-incremental` (591 arquivos, sem erros). Na CI #4111 o
+  passo Mypy passou.
+- **XSD oficial na CI.** O workflow `t28-esocial-xsd-evidence.yml` agora roda nesta branch,
+  baixa o pacote oficial, confere o SHA-256 fixado e executa os testes eSocial da folha com
+  `NFCORE_REQUIRE_T33_XSD=1` (sem o arquivo o teste falha, não pula). Execução #31 aprovada.
+- **Playwright.** Nesta máquina o download do navegador continua bloqueado pela rede; a jornada
+  roda na CI, no passo "E2E critical" do FM NFCORE V1 CI, aprovado na #4111.
+- **Testes pulados.** Os 4 pulados foram investigados (seção 7). Com a telemetria instalada
+  restam 2, ambos por desenho ou por recurso que só a CI monta.
+- **Regras bloqueadas.** As 5 regras foram pesquisadas nas fontes oficiais vigentes. A 032 foi
+  resolvida por norma oficial (Solução de Consulta Cosit 209/2021) e a parte de 2027 e 2028 da
+  046 foi construída a partir da Lei 15.371/2026. A pesquisa achou uma divergência nova na
+  dobra de férias (047), mantida como está até parecer, e o restante da 046 virou a 048. Seguem
+  bloqueadas 033, 034, 043, 047 e 048, cada uma com fundamento, dúvida objetiva e consequência
+  na seção 10.
+
+Continua **NO-GO INTERNO**: 0 pendência interna de engenharia e 5 regras que dependem de
+parecer de contador ou advogado trabalhista, ou de regulamento ainda não publicado.
+
+Sexta rodada (17/12/2026): com as Tabelas oficiais do eSocial S-1.3
 consolidadas até a NT 08/2026, enviadas pelo proprietário (Tabelas 01, 03 e 18 completas,
 extração sem cortes), foram construídas as duas regras que dependiam delas, ambas validadas
 contra o XSD oficial:
@@ -27,8 +52,7 @@ bloqueado até as regras da nova lei serem validadas; hoje a tela recusa com avi
 registrado e corrigido o 045 (o script de evidência do T28 não cobria os 12 eventos novos; agora
 confere 22 de 22).
 
-Continua **NO-GO INTERNO** com 0 pendência interna e 5 regras bloqueadas (032, 033, 034, 043 e
-046), que dependem de validação de contador ou advogado trabalhista, não de mais código.
+Ao fim da sexta rodada ficaram 5 regras bloqueadas (032, 033, 034, 043 e 046).
 
 Quinta rodada (17/12/2026): construída a última pendência interna, a 042
 (cessão em que o cessionário paga a remuneração). A cessão passou a ser um evento do DP com
@@ -82,11 +106,11 @@ não trazem XSD novo. Não há versão posterior que precise entrar antes da cer
 
 ## 3. Pendências encontradas
 
-46 registradas individualmente (R1-FOLHA-001 a 046), ver o bloco. Por classe:
-B 13 · C 8 · D 14 · E 8 · F 2 · teste não executado 1. 033 e 034 surgiram na segunda rodada,
+48 registradas individualmente (R1-FOLHA-001 a 048), ver o bloco. Por classe:
+B 13 · C 10 · D 14 · E 8 · F 2 · teste executado só na CI 1. 033 e 034 surgiram na segunda rodada,
 ao separar do 012 e do 013 as regras sem fonte oficial suficiente; 035 a 041 na terceira, ao
 separar do 020 e do 021 o que não foi construído e ao achar o defeito das provisões; 042 a 044
-na quarta; 045 e 046 na sexta. (Classe A = o que já estava certificado e
+na quarta; 045 e 046 na sexta; 047 e 048 na sétima. (Classe A = o que já estava certificado e
 não gerou pendência.)
 
 ## 4. Pendências corrigidas nesta branch
@@ -120,6 +144,8 @@ não gerou pendência.)
 | 041 | S-1200 de 722, 723 e 701 (Tabelas 01 e 03 oficiais) e conciliação do S-5001/S-5002 desses casos | sexta rodada |
 | 045 | Script de evidência do T28 com os 12 eventos novos (22 de 22 no XSD oficial) | sexta rodada |
 | 031 | Painel da planilha segue a sequência real | planilha nova |
+| 032 | Abono isento e terço sobre o abono tributado no IRRF, confirmado pela SC Cosit 209/2021; teste fixa a regra | sétima rodada |
+| 046 | Licença-paternidade da Lei 15.371/2026: 10 dias em 2027, 15 em 2028, +15 da Empresa Cidadã, salário-paternidade, S-2230 códigos 46 e 47 | sétima rodada |
 
 O snapshot certificado de 2026 (`nfcore.payroll/2026.1`) continua idêntico byte a byte.
 
@@ -177,6 +203,21 @@ para 7XX: sem `grauExp` (salvo 731, 734 e 738, fora do escopo), `infoComplem` e 
 não há cadastro no eSocial, sem matrícula. A leitura do código 21 (afastamento não remunerado
 "por interesse do empregado") deve ser conferida pelo contador; a incidência (`codIncCP`) das
 rubricas do contribuinte individual continua na revisão do S-1010, como as demais.
+Sétima rodada (fontes lidas na publicação oficial ou em cópia integral da norma):
+- Solução de Consulta Cosit 209/2021 (DOU 29/12/2021): abono pecuniário com IR afastado e
+  adicional de férias sobre o abono, pago no curso do contrato, tributado. Vincula a RFB (IN RFB
+  2.058/2021 art. 33 I). Resolve a 032.
+- Lei 15.371/2026 (DOU 01/04/2026, vigência 01/01/2027 pelo art. 14): art. 11 (10 dias em
+  2027, 15 em 2028, 20 a partir de 2029 condicionados aos §§1º e 2º), art. 10 (Empresa Cidadã
+  +15 dias), art. 8º (art. 73-D da Lei 8.213: a empresa paga o salário-paternidade e é
+  reembolsada "nos termos de regulamento"; ME, EPP, avulso e empregado de MEI com regras
+  próprias) e alteração do art. 28 §9º a da Lei 8.212. Regulamento não localizado.
+- Lei 8.213/1991 art. 71-A §1º (redação da Lei 12.873/2013): salário-maternidade da adoção
+  pago diretamente pela Previdência. Lei 15.415/2026 não muda isso.
+- Portaria MTP 671/2021 art. 37: média dos valores recebidos no curso do contrato
+  intermitente, sem período, divisor ou lista de verbas; a Portaria MTB 349/2018 foi revogada.
+- Solução de Divergência Cosit 1/2009 e RIR/2018 art. 36: férias em dobro pagas no curso do
+  contrato compõem a base do IRRF (047, sem mudança de código).
 
 ## 7. Testes executados
 
@@ -184,6 +225,9 @@ rubricas do contribuinte individual continua na revisão do S-1010, como as dema
 |---|---|---|---|---|
 | T23–T33 + R1-FOLHA (segunda rodada) | 404 | 0 | 0 | — |
 | eSocial e R1-FOLHA novos com o XSD oficial (terceira rodada) | 71 | 0 | 0 | — |
+| Suíte completa do repositório (sétima rodada, com o XSD oficial e a telemetria) | 9.595 | 0 | 2 | — |
+| Testes da sétima rodada (paternidade 2027/2028 e terço do abono) com o XSD oficial | 14 | 0 | 0 | — |
+| R1-FOLHA, T25, T28 e T29 com o XSD oficial (sétima rodada) | 340 | 0 | 0 | — |
 | Suíte completa do repositório (sexta rodada, com o XSD oficial) | 9.578 | 0 | 4 | — |
 | R1-FOLHA da quinta e sexta rodadas com o XSD oficial (5 arquivos) | 42 | 0 | 0 | — |
 | Suíte completa do repositório (quinta rodada, com o XSD oficial) | 9.560 | 0 | 4 | — |
@@ -194,12 +238,17 @@ rubricas do contribuinte individual continua na revisão do S-1010, como as dema
 | Suíte completa do repositório (segunda rodada, DSN TCP) | 9.499 | 0 | 4 | — |
 | Os 13 itens que dependiam de PostgreSQL por TCP, reexecutados com DSN 127.0.0.1 | 29 (arquivos inteiros) | 0 | 0 | — |
 | Ruff (`ruff check .`) | ok | — | — | — |
-| Mypy (591 arquivos de `src`, sexta rodada) | ok | — | — | — |
+| Mypy `--no-incremental` (591 arquivos de `src`, sétima rodada) | ok | — | — | — |
+| Mypy (sexta rodada): registrado como ok por engano, com cache antigo; a CI #4110 reprovou | — | 2 erros | — | — |
+| CI FM NFCORE V1 #4111 (commit 2243ea9): Pytest | 9.577 | 0 | 5 | — |
+| CI FM NFCORE V1 #4111: Ruff, Mypy, frontend, build e imagens | ok | — | — | — |
+| CI FM NFCORE V1 #4111: Playwright (E2E critical) | 141 | 0 | 0 | — |
+| CI T28 eSocial XSD oficial #31 (commit 2243ea9) | ok | — | — | — |
 | Frontend `node --test` | 32 | 0 | 0 | — |
 | Build do Portal | ok | — | — | — |
 | ESLint e tsc | ok | — | — | — |
-| Validação XSD eSocial (ramo com o arquivo oficial) | sim, terceira rodada | 0 | — | — |
-| Playwright | — | — | — | sim (030) |
+| Validação XSD eSocial (ramo com o arquivo oficial) | sim, local e na CI (T28 #31) | 0 | — | — |
+| Playwright | na CI (#4111, passo E2E critical) | 0 | — | nesta máquina (030) |
 
 Quarta rodada: a primeira execução da suíte completa achou 1 falha e 52 erros em
 `test_t28_esocial_schema.py`, causados pela própria rodada: o leitor de esquemas passou a exigir
@@ -208,9 +257,21 @@ sintético passou a incluir os totalizadores (o leitor continua exigindo todos) 
 que confirma a recusa quando falta o XSD de um totalizador. A suíte foi executada de novo.
 
 A falha e os 12 erros da primeira rodada vieram do DSN por socket (`host=/tmp`), que alguns
-testes de runtime recusam por desenho; com DSN TCP local todos passaram. Os 4 pulados:
-2 exigem `opentelemetry.sdk` (não listado na instalação feita), 1 exige composição de produção
-e 1 exige a base V0073. Nenhum teste foi desativado.
+testes de runtime recusam por desenho; com DSN TCP local todos passaram. Os 4 pulados das
+rodadas anteriores, investigados na sétima:
+- 2 de telemetria (`opentelemetry.sdk`): faltava o extra `telemetry` aqui; a CI instala
+  `.[dev,telemetry]` e os executa. Com o extra instalado, passaram também aqui.
+- `tests/tax/test_rtc_group_indicators.py`: exige a base oficial RFB V0073, que a CI monta por
+  Docker com `NFCORE_RFB_CALCULATOR_DB_REQUIRED=true` (sem a base falha, não pula). Esta máquina
+  não tem Docker.
+- `tests/runtime/test_p02_t02_fiscal_surfaces.py:397`: variante SQLite que o teste pula por
+  desenho; a variante PostgreSQL do mesmo teste roda. É o único pulado na CI #4107.
+Na CI #4111 os 5 pulados foram essa variante SQLite e 4 testes de `test_r1_folha_leave_codes.py`
+que dependem do XSD oficial: a CI principal não recebe o pacote, e esses testes rodam no
+workflow T28 com o pacote oficial. Com `NFCORE_REQUIRE_T33_XSD=1` (usado no T28) a falta do
+pacote faz o teste falhar em vez de pular. Na suíte local da sétima rodada, com o pacote e a
+telemetria, restam 2 pulados (a variante SQLite e a base V0073).
+Nenhum teste foi desativado.
 
 Volume: 1, 10, 100 e 500 empregados com totais calculados à mão (menos de 1 s para 500).
 Multiempresa e isolamento por tenant: testes T24/T26/T33 verdes. Bissexto: 2028 sintético.
@@ -225,7 +286,8 @@ rodada e, depois de incluir os eventos novos (045), 22/22 na sexta.
 Pela API do Portal com PostgreSQL real isolado: fechamento de 12/2025 (versão BR-2025.05),
 01/2026 (2026.1 certificado), recusa de 2027, e a jornada T33 completa. A jornada no navegador
 (Playwright) não rodou nesta máquina (030): os pacotes do Portal foram instalados com sua
-autorização, mas o download do navegador foi recusado pela rede. Os eventos novos (afastamentos,
+autorização, mas o download do navegador foi recusado pela rede. Ela roda na CI, no passo
+"E2E critical", aprovado na #4107 (141 testes) e na #4111. Os eventos novos (afastamentos,
 convocação e férias do intermitente, recesso) entram pelo lote de eventos em JSON revisado,
 o mesmo caminho dos eventos certificados; o teste do intermitente emite o recibo pela API do
 Portal. A contabilização da folha ainda não tem tela própria. Terceira rodada: cada evento
@@ -242,16 +304,28 @@ antecipada/acordo (022); intermitente com convocação, férias e S-1200 com os 
 rescisão pela média bloqueada (034); estagiário com bolsa, recesso, S-2300, S-2306, S-1200 e
 S-2399; pró-labore (722, 723) e RPA (701) no cálculo mensal, no S-1200 e na conciliação do
 S-5001/S-5002 (041); licença-maternidade, prorrogação, aborto não criminoso e não remunerada no
-S-2230 (040); licença-paternidade bloqueada (046); doméstico inexistente (019, decisão sua).
+S-2230 (040); licença-paternidade de 2027 e 2028 com salário-paternidade e S-2230 46 e 47
+(046), com contribuição patronal, reembolso, 2029 e códigos 48 a 52 bloqueados (048);
+licença-adotante bloqueada (033); doméstico inexistente (019, decisão sua).
 
 ## 10. Pendência interna remanescente (0) e bloqueios normativos (5)
 
-Pendente interno: nenhum. A 042 foi construída na quinta rodada; 040, 041 e 045 na sexta.
+Pendente interno: nenhum. A 042 foi construída na quinta rodada; 040, 041 e 045 na sexta; 032
+(por norma) e 046 na sétima.
 
-Bloqueados: 032 IRRF sobre o terço do abono · 033 licença-adotante (quem paga e FGTS) · 034
-rescisão do intermitente (quais meses entram na média) · 043 efeitos da reintegração sobre as
-verbas rescisórias já pagas e o FGTS · 046 licença-paternidade da Lei 15.371/2026 (códigos 46
-a 52 da Tabela 18, a partir de 2027).
+Resolvidas sem intervenção humana na sétima rodada:
+- 032: a SC Cosit 209/2021 é vinculante e diz exatamente o que o motor já fazia.
+- 046 (2027 e 2028): a Lei 15.371/2026 fixa duração, Empresa Cidadã e quem paga.
+
+Exigem parecer profissional ou regulamento (nenhuma interpretação foi inventada):
+
+| ID | Fundamento | Dúvida objetiva | Consequência operacional hoje |
+|---|---|---|---|
+| 033 licença-adotante | Lei 8.213 art. 71-A §1º (INSS paga direto); Lei 11.770 art. 1º §2º (prorrogação da Empresa Cidadã); Tabela 18 código 20 | O empregador deposita FGTS durante os 120 dias pagos pela Previdência? Nenhuma norma oficial lida responde para a adoção, e a Tabela 03 não tem natureza para salário-maternidade pago pelo INSS | O motor recusa a adoção; o afastamento, o FGTS e o S-2230 código 20 ficam fora do sistema |
+| 034 rescisão do intermitente | Portaria MTP 671/2021 art. 37; CLT art. 452-A §6º | Quais meses entram na média (todos os do contrato, só os com convocação ou os últimos 12), qual o divisor e quais verbas entram, já que férias e 13º são pagos a cada convocação | O motor recusa a rescisão do intermitente; o cálculo é feito fora |
+| 043 reintegração | S-2298 (leiaute); não há regra geral em lei ou portaria | Como compensar as verbas rescisórias já pagas, pagar os salários do afastamento e tratar o FGTS e a multa depende de cada decisão judicial ou acordo | O motor recusa eventos depois do desligamento; a folha do reintegrado é feita fora até o parecer |
+| 047 dobra de férias no IRRF | CLT art. 137; SD Cosit 1/2009; RIR/2018 art. 36 | A dobra paga no curso do contrato tem natureza de indenização (isenta, como o motor certificado trata) ou compõe a base (como diz a SD 1/2009)? | Possível retenção a menor de IRRF e classificação errada no informe; regra certificada mantida até parecer |
+| 048 licença-paternidade (restante) | Lei 15.371/2026 art. 8º (art. 73-D da Lei 8.213, "nos termos de regulamento") e art. 11 §§1º-2º | Incidência da contribuição patronal e mecânica do reembolso sem regulamento publicado; se os 20 dias valerão em 2029; códigos 48 a 52 e empregador MEI | O motor marca a contribuição patronal como pendente, recusa início em 2029 e não aceita os códigos 48 a 52 |
 
 ## 11. Homologações externas (8)
 
@@ -263,8 +337,11 @@ que exige o número do recibo do governo.
 
 - Até cadastrar BR-2027.01, toda competência de 2027 é recusada (por desenho). A tabela deve
   entrar antes do fechamento de janeiro/2027.
-- Ainda feitos fora do sistema: S-2230 da licença-paternidade (046), CAT de reabertura ou
-  óbito (exige recibo da CAT original) e eventos do vínculo depois de uma reintegração (043).
+- Ainda feitos fora do sistema: licença-adotante (033), rescisão do intermitente (034), CAT de
+  reabertura ou óbito (exige recibo da CAT original), eventos do vínculo depois de uma
+  reintegração (043) e os casos de paternidade da 048.
+- O registro "Mypy ok" da sexta rodada estava errado (cache local antigo). Daqui em diante o
+  Mypy roda sem cache incremental antes de qualquer relatório.
 - Sócio que também é empregado com FGTS (721) e cooperado (711, 712) não são calculados pelo
   motor e o S-1200 recusa essas categorias.
 - A conciliação dos totalizadores não confere a cadeia de confiança da assinatura do governo
@@ -272,7 +349,8 @@ que exige o número do recibo do governo.
 - A validação no XSD confirma o leiaute, não a regra de negócio nem a aceitação pelo governo.
 - As rotinas novas foram testadas com dados sintéticos e regras lidas na fonte oficial, mas
   não foram conferidas por um contador ou advogado trabalhista.
-- PR #707 em rascunho; o CI roda no GitHub e não foi acompanhado, como pedido.
+- PR #707 em rascunho. A CI foi conferida uma vez por commit, sem acompanhamento automático,
+  como pedido.
 
 ## 13. Branch e SHA
 
@@ -310,11 +388,16 @@ inalterada), `web/portal_api.py`, `portal/app.js`, testes `test_r1_folha_esocial
 `portal/app.js`, `scripts/check_t28_esocial_official.py` e
 `scripts/fixtures/t28_esocial_xsd_examples.json`, testes novos `test_r1_folha_leave_codes.py`
 e `test_r1_folha_individual_s1200.py` e ajuste em `test_r1_folha_esocial_totalizers.py`.
+Sétima rodada: `application/esocial_totalizers.py` e `application/esocial_reviewed.py`
+(Mypy; códigos 46 e 47), `tax/payroll_events.py` (licença-paternidade de 2027 e 2028),
+`portal/app.js`, `.github/workflows/t28-esocial-xsd-evidence.yml`, testes novos
+`test_r1_folha_paternity_2027.py` e `test_r1_folha_vacation_abono_irrf.py` e ajuste em
+`test_r1_folha_leave_codes.py`.
 
 ## 15. Situação na Master v4.2
 
 Bloco I 51/51 preservado; R1 11/11 construído e não ativado, intocado; R1-FOLHA inserido entre R1
-e R2, em execução com 0 pendência interna e 5 bloqueios. Master e Ledger não foram editados nesta branch
+e R2, em execução com 0 pendência interna e 5 bloqueios (033, 034, 043, 047 e 048). Master e Ledger não foram editados nesta branch
 para não conflitar com #705/#706; o texto pronto está no checkpoint. Planilha nova com a aba
 `R1_FOLHA_Pendencias`, próxima tarefa pela sequência real e sete indicadores separados.
 
@@ -331,8 +414,8 @@ para não conflitar com #705/#706; o texto pronto está no checkpoint. Planilha 
 4. **O que ainda exige construção?** As 5 regras bloqueadas, depois de validadas.
 5. **O que depende só de homologação externa?** Os 8 itens da seção 11.
 6. **Alguma limitação impede substituir um sistema profissional?** Sim, para escritórios que
-   usam reintegração com eventos posteriores, licença-paternidade a partir de 2027,
-   licença-adotante, rescisão de intermitente ou sócio empregado com FGTS. Nos demais casos da V1 o motor cobre a
+   usam reintegração com eventos posteriores, licença-paternidade a partir de 2029 ou com os
+   códigos 48 a 52, licença-adotante, rescisão de intermitente ou sócio empregado com FGTS. Nos demais casos da V1 o motor cobre a
    rotina, ainda sem conferência de um contador ou advogado trabalhista.
 
 Veredito: **NO-GO INTERNO**.

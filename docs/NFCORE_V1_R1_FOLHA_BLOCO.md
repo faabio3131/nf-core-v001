@@ -66,11 +66,11 @@ C parcial; D ausente; E dependência externa comprovada; F decisão de escopo do
 | R1-FOLHA-027 | DCTFWeb e FGTS Digital: transmissão e guia oficial | Obrigações | E | DEPENDÊNCIA EXTERNA | documentos de conferência gerados | H03 |
 | R1-FOLHA-028 | Remessa bancária real (CNAB 240 e Pix Folha) com banco | Bancário | E | DEPENDÊNCIA EXTERNA | simulação FEBRABAN 240 sem dados reais | H04 |
 | R1-FOLHA-029 | Ponto: certificação do REP e AFD real do equipamento | Ponto | E | DEPENDÊNCIA EXTERNA | importação AFD sintética | Homologação com fabricante |
-| R1-FOLHA-030 | Jornada do Portal no navegador (Playwright) não executada nesta máquina | Testes | — | TESTE NÃO EXECUTADO | pacotes npm instalados com autorização; download do navegador do Playwright bloqueado na rede desta máquina; node --test 32/32, lint, typecheck e build OK | Rodar a jornada no CI ou em máquina com o navegador |
+| R1-FOLHA-030 | Jornada do Portal no navegador (Playwright) não executada nesta máquina | Testes | — | EXECUTADO NA CI | CI FM NFCORE V1 #4111 (commit 2243ea9): passo "E2E critical" (Playwright) aprovado; nesta máquina o download do navegador continua bloqueado | Conferir a execução do commit final |
 | R1-FOLHA-031 | Painel da planilha apontava #625 como próxima tarefa | Governança | B | CORRIGIDO NA PLANILHA NOVA | NFCore_Cronograma_Master_v4_2_R1-FOLHA_2026-12-17.xlsx | Revisão do proprietário |
-| R1-FOLHA-032 | IRRF sobre o terço do abono pecuniário: o motor isenta o abono e tributa o terço; normas da RFB divergem (SD Cosit 1/2009, ADI RFB 28/2009, IN RFB 1.500/2014 art. 62) | Férias | C | BLOQUEADO POR INCERTEZA NORMATIVA | tax/payroll_events.vacation IRRF férias | Revisão normativa pelo contador antes de mudar regra certificada |
-| R1-FOLHA-033 | Licença-adotante: forma de pagamento (empresa x INSS) e FGTS não confirmados em norma oficial lida | Afastamentos | C | BLOQUEADO POR INCERTEZA NORMATIVA | R1-FOLHA-012 construiu as demais licenças; Absence não aceita adoção | Validação do contador/jurídico antes de construir |
-| R1-FOLHA-034 | Rescisão do intermitente: Portaria MTP 671/2021 art. 37 manda usar a média dos valores recebidos, sem dizer quais meses entram | Rescisões | C | BLOQUEADO POR INCERTEZA NORMATIVA | evaluate recusa Termination em contrato intermitente | Definição validada pelo DP/jurídico do período da média |
+| R1-FOLHA-032 | IRRF sobre o terço do abono pecuniário: abono isento e terço sobre o abono tributado | Férias | C | RESOLVIDO POR NORMA OFICIAL | Solução de Consulta Cosit 209/2021 (DOU 29/12/2021), vinculante pela IN RFB 2.058/2021 art. 33 I: abono pecuniário com IR afastado e adicional de 1/3 sobre o abono tributado. O motor já seguia a regra; tests/test_r1_folha_vacation_abono_irrf.py fixa o comportamento | Revisão da PR e CI |
+| R1-FOLHA-033 | Licença-adotante: o salário-maternidade é pago direto pela Previdência (Lei 8.213/1991 art. 71-A §1º); falta norma oficial sobre o depósito de FGTS pelo empregador nesses 120 dias | Afastamentos | C | BLOQUEADO POR INCERTEZA NORMATIVA | Absence recusa adoção (falha segura). Pagamento pelo INSS confirmado na lei; Tabela 18 código 20; sem natureza da Tabela 03 nem regra do FGTS Digital para o período pago pela Previdência | Parecer do contador/jurídico sobre FGTS na licença-adotante e sobre a prorrogação de 60 dias da Empresa Cidadã |
+| R1-FOLHA-034 | Rescisão do intermitente: Portaria MTP 671/2021 art. 37 manda usar a média dos valores recebidos no curso do contrato, sem definir meses, divisor nem verbas | Rescisões | C | BLOQUEADO POR INCERTEZA NORMATIVA | evaluate recusa Termination em contrato intermitente (falha segura). A regra antiga dos 12 meses (Portaria MTB 349/2018 art. 5º) foi revogada | Parecer do DP/jurídico sobre período, divisor e verbas da média |
 | R1-FOLHA-035 | Provisões (T27) caíam com erro ao encontrar licença-maternidade/paternidade, licença não remunerada, convocação do intermitente, férias do intermitente ou recesso de estágio; intermitente acumulava provisão já paga | Provisões | B | CORRIGIDO NA BRANCH | tax/payroll_provisions.py; tests/test_r1_folha_provision_events.py (falha no código anterior, passa agora) | Revisão da PR e CI |
 | R1-FOLHA-036 | Eventos S-2231 (cessão), S-2298 (reintegração) e S-2306 (alteração de estágio): o NFCore não tem cadastro de cessão, reintegração nem alteração contratual de estágio | eSocial | D | CORRIGIDO NA BRANCH | application/esocial_dp_events.py (S-2231 com empresa pagando, S-2298, S-2306); validados no XSD S-1.3; tests/test_r1_folha_esocial_dp.py; telas no Portal | Revisão da PR e CI |
 | R1-FOLHA-037 | SST: S-2210 (CAT), S-2220 (ASO) e S-2240 (agentes nocivos) sem domínio de saúde e segurança | eSocial SST | D | CORRIGIDO NA BRANCH | application/esocial_sst_events.py (S-2210 CAT inicial, S-2220, S-2240) validados no XSD S-1.3; tests/test_r1_folha_esocial_sst.py; telas no Portal. Códigos das Tabelas 13 a 17, 24, 27 e CID são informados pelo profissional responsável; existência conferida pelo eSocial | Revisão da PR e CI; CAT de reabertura/óbito (tpCat 2/3) exige recibo da CAT original (R1-FOLHA-039) |
@@ -79,29 +79,34 @@ C parcial; D ausente; E dependência externa comprovada; F decisão de escopo do
 | R1-FOLHA-040 | S-2230 para licença-maternidade, paternidade e não remunerada: códigos da Tabela 18 não estão enumerados no XSD | eSocial | D | CORRIGIDO NA BRANCH | Tabela 18 oficial (Tabelas S-1.3 cons. até NT 08/2026, SHA-256 f425f150...136a): 17 maternidade, 18 prorrogação Empresa Cidadã (afastamento próprio, 60 dias após os 120), 19 aborto não criminoso, 21 não remunerada com observação obrigatória; vigência por código; application/esocial_reviewed.py; tests/test_r1_folha_leave_codes.py (XSD oficial). Paternidade separada em R1-FOLHA-046 | Revisão da PR e CI; leitura do código 21 a conferir pelo contador |
 | R1-FOLHA-041 | S-1200 de pró-labore e RPA (categorias 7XX): códigos da Tabela 01 e grupos de contribuinte individual não conferidos em fonte oficial | eSocial | D | CORRIGIDO NA BRANCH | Tabelas 01 e 03 oficiais (NT 08/2026): 722 (natureza 3506), 723 (3508), 701 (3501); infoComplem, codCBO e sem matrícula conforme regras do XSD; S-5001 (109901) e S-5002 (056107/058806) conciliados; application/esocial_payroll.py e esocial_totalizers.py; tests/test_r1_folha_individual_s1200.py e test_r1_folha_esocial_totalizers.py (XSD oficial). 721, 711 e 712 fora (motor não calcula esses casos); codIncCP da rubrica fica na revisão do S-1010 | Revisão da PR e CI |
 | R1-FOLHA-042 | S-2231 em que o cessionário paga a remuneração (respRemun N): a folha mensal (T24) continuaria pagando o trabalhador cedido | eSocial | D | CORRIGIDO NA BRANCH | Cessão como recibo do T25 (início e fim, com quem paga); T24 recusa pagar os dias cedidos; S-2231 N ligado ao recibo; tests/test_r1_folha_cession.py | Revisão da PR e CI |
-| R1-FOLHA-043 | Depois de um desligamento revertido (reintegração), o T25 recusa novos eventos do vínculo (EVENT_ORDER); o tratamento das verbas rescisórias já pagas depende da decisão de reintegração | Rescisões | C | BLOQUEADO POR INCERTEZA NORMATIVA | payroll_events.py recusa qualquer evento após Termination; falha segura, sem cálculo errado | Regra validada pelo DP/jurídico sobre compensação das verbas e FGTS na reintegração |
+| R1-FOLHA-043 | Reintegração: depois de um desligamento revertido, o T25 recusa novos eventos do vínculo; o tratamento das verbas rescisórias já pagas, dos salários do período e do FGTS depende da decisão | Rescisões | C | BLOQUEADO POR INCERTEZA NORMATIVA | payroll_events.py recusa qualquer evento após Termination (falha segura). Não há regra geral em norma: cada decisão judicial ou acordo define compensação e salários | Parecer do jurídico; a engenharia de reabrir o vínculo com valores informados pela decisão fica para depois do parecer |
 | R1-FOLHA-044 | Portal: formulários das rodadas 020, 036 e 037 existiam, mas não constavam no seletor de eventos (inacessíveis) | Portal | B | CORRIGIDO NA BRANCH | portal/app.js; tests/test_r1_folha_portal_event_menu.py (falha no código anterior, passa agora) | Revisão da PR e CI |
 | R1-FOLHA-045 | Script de evidência do T28 (check_t28_esocial_official.py) não cobria os 12 eventos novos do R1-FOLHA | Testes | B | CORRIGIDO NA BRANCH | scripts/fixtures/t28_esocial_xsd_examples.json e scripts/check_t28_esocial_official.py: 22/22 eventos válidos no XSD oficial com integridade SHA-256 preservada | Revisão da PR e CI |
-| R1-FOLHA-046 | Licença-paternidade no S-2230: a Tabela 18 só traz códigos a partir de 2027 (46 a 52, Lei 15.371/2026); o motor de afastamentos ainda trata só 5 e 20 dias | eSocial | C | BLOQUEADO POR INCERTEZA NORMATIVA | Portal e API recusam com ESOCIAL_LEAVE_CODE_UNAVAILABLE; sem cálculo errado. Faltam as regras de duração e pagamento da Lei 15.371/2026 validadas | Regra validada pelo DP/jurídico sobre a nova licença-paternidade (vigência 2027) |
+| R1-FOLHA-046 | Licença-paternidade da Lei 15.371/2026 (vigência 01/01/2027): 10 dias em 2027, 15 dias em 2028, +15 da Empresa Cidadã, salário-paternidade pago pela empresa e reembolsado | Afastamentos | C | CORRIGIDO NA BRANCH | payroll_events.paternity_days e absence(); S-2230 códigos 46 e 47 (Tabela 18); portal; tests/test_r1_folha_paternity_2027.py (inclui XSD oficial e ano bissexto 2028). Antes de 2027 nada muda | Revisão da PR e CI; o que ficou aberto está em R1-FOLHA-048 |
+| R1-FOLHA-047 | Dobra de férias (CLT art. 137) tratada como isenta de IRRF; a Solução de Divergência Cosit 1/2009 diz que férias em dobro pagas no curso do contrato compõem a base | Férias | C | BLOQUEADO POR INCERTEZA NORMATIVA | Regra certificada do T25/T29 (test_overdue_vacation_income) mantida sem mudança; achado da pesquisa desta rodada | Parecer do contador sobre a dobra no curso do contrato antes de mudar regra certificada |
+| R1-FOLHA-048 | Licença-paternidade (restante): contribuição patronal e reembolso do salário-paternidade dependem de regulamento ainda não publicado; 20 dias a partir de 2029 são condicionais (art. 11 §§1º-2º); códigos 48 a 52 e o empregador MEI não construídos | Afastamentos | C | BLOQUEADO POR INCERTEZA NORMATIVA | Motor marca "Contribuição patronal: Pendente de parecer (R1-FOLHA-046)" e recusa início em 2029 (falha segura) | Regulamento da Lei 15.371/2026 e parecer do contador |
 
 Observação: a classe mostra o estado encontrado na auditoria (D ausente, C parcial); a coluna
 Situação mostra o estado atual. Itens corrigidos na branch passam a B (falta revisão da PR e CI).
 
 ## 4. Totais do bloco
 
-Atualizado em 17/12/2026, sexta rodada de construção (46 itens), com o pacote XSD oficial
+Atualizado em 17/12/2026, sétima rodada (48 itens; supervisão técnica da PR #707), com o pacote XSD oficial
 eSocial S-1.3 de 14/12/2026 e as Tabelas S-1.3 consolidadas até a NT 08/2026, ambos fornecidos
 pelo proprietário (SHA-256 do XSD igual ao fixado; Tabelas f425f150...136a).
 
-- Corrigidos nesta branch: 29 (001 a 009, 011 a 018, 020, 021, 023, 035 a 038, 040 a 042, 044,
-  045), mais o painel da planilha (031).
+- Corrigidos nesta branch: 30 (001 a 009, 011 a 018, 020, 021, 023, 035 a 038, 040 a 042, 044
+  a 046), mais o painel da planilha (031). Resolvido por norma oficial, com teste que fixa a
+  regra: 032 (SC Cosit 209/2021).
 - Pendente interno de engenharia: 0.
-- Bloqueados até validação competente: 5 (032 IRRF do terço do abono, 033 licença-adotante, 034
-  média da rescisão do intermitente, 043 efeitos da reintegração sobre as verbas rescisórias já
-  pagas, 046 licença-paternidade da Lei 15.371/2026, códigos 46 a 52 a partir de 2027).
+- Bloqueados até parecer ou regulamento: 5 (033 FGTS na licença-adotante, 034 média da rescisão
+  do intermitente, 043 efeitos da reintegração sobre as verbas já pagas, 047 dobra de férias no
+  IRRF, 048 contribuição patronal e reembolso do salário-paternidade, 2029 e códigos 48 a 52).
+  Fundamento, dúvida objetiva e consequência de cada uma na seção 10 do relatório de
+  certificação.
 - Dependências externas comprovadas: 8 (010, 024 a 029, 039 S-3000, que exige recibo do governo).
 - Decisões do proprietário: 2 (019, 022).
-- Teste não executado nesta máquina: 1 (030, jornada Playwright).
+- Teste executado só na CI: 1 (030, jornada Playwright, aprovada no passo E2E critical).
 
 ## 5. Painel executivo: sete indicadores separados
 
@@ -109,7 +114,7 @@ pelo proprietário (SHA-256 do XSD igual ao fixado; Tabelas f425f150...136a).
 |---|---|---|
 | 1 | Construção funcional original (bloco I) | 51/51 certificadas internamente |
 | 2 | Engenharia operacional (R1) | 11/11 construídos, 0/11 ativados |
-| 3 | Engenharia complementar da folha (R1-FOLHA) | 30 de 35 itens internos corrigidos (29 no código, 1 no painel); 0 pendente interno; 5 bloqueados por norma. Os outros 11 dos 46 registrados são externos (8), do proprietário (2) ou teste não executado (1) |
+| 3 | Engenharia complementar da folha (R1-FOLHA) | 32 de 37 itens internos resolvidos (30 no código, 1 por norma oficial, 1 no painel); 0 pendente interno; 5 bloqueados por norma. Os outros 11 dos 48 registrados são externos (8), do proprietário (2) ou teste executado só na CI (1) |
 | 4 | Certificação operacional interna (R2) | 0/3, aguarda R1-FOLHA e autorização de deploy |
 | 5 | Certificação comercial (R3) | 0/3, aguarda R2 e autorização de compra real |
 | 6 | Homologações externas (H01–H06) | 0/6, não bloqueiam o interno |

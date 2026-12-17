@@ -99,7 +99,10 @@ Sexta rodada:
 | S-2230 motivo 21 | Licença não remunerada | afastamento não remunerado e a observação (obrigatória, de 3 a 255 caracteres) |
 | S-1200 de 722, 723 ou 701 | Pró-labore de diretor não empregado (722) ou de sócio (723), autônomo pago por RPA (701) | categoria, data de nascimento, CBO, "S" para confirmar que o trabalhador não tem cadastro no eSocial e rubrica de pagamento revisada com a natureza 3506, 3508 ou 3501 |
 
-A licença-paternidade ainda não tem S-2230: a tela recusa com aviso (046). Depois do retorno do
+Licença-paternidade com início a partir de 01/01/2027: motivo 46 para a licença (10 dias em
+2027, 15 em 2028) e 47 para a prorrogação da Empresa Cidadã (15 dias depois da licença). Antes
+de 2027 a tela recusa com aviso, porque a Tabela 18 não tem código; início em 2029 é recusado até
+a regra do art. 11 §§1º-2º da Lei 15.371/2026 ficar definida (048). Depois do retorno do
 eSocial, o S-5001 e o S-5002 do pró-labore e do RPA também são conciliados na tela de
 totalizadores.
 
@@ -129,8 +132,10 @@ Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Nesta data:
   eventos do DP. Enquanto o cessionário paga, a linha do cedido no fechamento mensal tem de ter
   frequência só dos dias não cedidos e nenhum valor nos dias cedidos (recusa `CEDED_CONTRACT`),
   e o S-2231 com "N" na tela eSocial só sai com a cessão registrada.
-- **Bloqueados (5):** 032, 033 (licença-adotante), 034 (rescisão do intermitente pela média),
-  043 (eventos depois de uma reintegração) e 046 (licença-paternidade da Lei 15.371/2026, a
-  partir de 2027). Precisam de validação competente antes de calcular. 040 e 041 foram
+- **Bloqueados (5):** 033 (FGTS na licença-adotante), 034 (rescisão do intermitente pela
+  média), 043 (eventos depois de uma reintegração), 047 (dobra de férias no IRRF) e 048
+  (contribuição patronal e reembolso do salário-paternidade, 2029 e códigos 48 a 52). Precisam
+  de parecer ou regulamento antes de calcular. 032 foi resolvida por norma oficial e 046
+  construída na sétima rodada. 040 e 041 foram
   construídas na sexta rodada com as Tabelas oficiais.
 - **Dependências externas (8)** e **decisões do proprietário (2)** seguem no registro.

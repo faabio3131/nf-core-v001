@@ -3,8 +3,8 @@
 Códigos conferidos no Anexo I dos leiautes S-1.3 (cons. até NT 08/2026, Tabela 18):
 17 licença-maternidade, 18 prorrogação Empresa Cidadã (afastamento separado, depois
 do 17), 19 aborto não criminoso, 21 licença não remunerada (observação obrigatória
-pelo XSD). Licença-paternidade só tem código a partir de 01/01/2027 (46 a 52) e fica
-bloqueada (R1-FOLHA-046). Dados sintéticos.
+pelo XSD). Licença-paternidade só tem código a partir de 01/01/2027 (46 e 47, ver
+tests/test_r1_folha_paternity_2027.py, R1-FOLHA-046). Dados sintéticos.
 """
 
 import os
@@ -129,9 +129,19 @@ def test_unpaid_leave_is_code_21_with_mandatory_note(database, tmp_path):
 
 def test_paternity_has_no_code_before_2027(database, tmp_path):
     _, profile, row = prepared(database, tmp_path, PATERNITY)
+    # R1-FOLHA-046: 46 e 47 existem só a partir de 01/01/2027 (Tabela 18).
+    refused(database, review(profile, row, "46"), "ESOCIAL_LEAVE_CODE_UNAVAILABLE")
+    refused(database, review(profile, row, "47"))  # sem adesão à Empresa Cidadã
     for reason in ("17", "18", "19", "21"):
         extra = {"note": "licenca"} if reason == "21" else {}
-        refused(database, review(profile, row, reason, **extra), "ESOCIAL_LEAVE_CODE_UNAVAILABLE")
+        refused(database, review(profile, row, reason, **extra))
+
+
+def test_extended_paternity_has_no_code_47_before_2027(database, tmp_path):
+    event = dict(PATERNITY, days=20, extension="adesao-empresa-cidada")
+    _, profile, row = prepared(database, tmp_path, event)
+    for reason in ("46", "47"):
+        refused(database, review(profile, row, reason), "ESOCIAL_LEAVE_CODE_UNAVAILABLE")
 
 
 def test_new_codes_do_not_apply_to_illness(database, tmp_path):
@@ -153,6 +163,8 @@ def test_new_codes_do_not_apply_to_illness(database, tmp_path):
 )
 def test_official_xsd_accepts_the_new_codes(database, tmp_path, event, reason, extra):
     if not os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
+        if os.getenv("NFCORE_REQUIRE_T33_XSD") == "1":
+            pytest.fail("NFCORE_REQUIRE_T33_XSD=1 requires the official eSocial XSD archive")
         pytest.skip("official eSocial XSD archive not configured")
     from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
 

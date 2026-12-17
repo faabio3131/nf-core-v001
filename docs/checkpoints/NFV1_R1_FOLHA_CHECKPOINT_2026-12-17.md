@@ -29,6 +29,10 @@ Branch `feat/nfcore-payroll-completeness-v1`, base `main` 10330c5.
 - (este commit, com a quinta) sexta rodada: R1-FOLHA-040 (S-2230 motivos 17, 18, 19 e 21 da
   Tabela 18 oficial), 041 (S-1200 de 722, 723 e 701 e conciliação do S-5001/S-5002), 045
   (script de evidência 22/22) e novo registro 046 (licença-paternidade de 2027, bloqueado)
+- 2243ea9 sétima rodada: Mypy da CI #4110 (dois `type: ignore` sem uso) e XSD oficial no
+  workflow T28 desta branch
+- (este commit) sétima rodada: 032 resolvida pela SC Cosit 209/2021 (teste fixa a regra), 046
+  construída (Lei 15.371/2026, 2027 e 2028, S-2230 46 e 47), novos registros 047 e 048
 
 ## Texto para a Master v4.2 e o Ledger (aplicar depois do merge da PR #705)
 
@@ -37,8 +41,8 @@ edita. Ao integrar, acrescentar:
 
 **Master v4.2 — aba/ seção de blocos, entre R1 e R2:**
 > R1-FOLHA — Auditoria, completude e certificação da engenharia de folha. Referência:
-> `docs/NFCORE_V1_R1_FOLHA_BLOCO.md`. Situação: em execução; 29 correções internas na branch;
-> 0 pendência interna; 5 regras
+> `docs/NFCORE_V1_R1_FOLHA_BLOCO.md`. Situação: em execução; 30 correções internas na branch e
+> 1 regra resolvida por norma oficial; 0 pendência interna; 5 regras
 > bloqueadas por norma; 8 dependências externas; 2 decisões do proprietário. Não encerra a
 > engenharia enquanto houver pendência interna. Preserva as 51 entregas e os 11 itens do R1.
 
@@ -54,7 +58,9 @@ edita. Ao integrar, acrescentar:
 > quarta rodada: cessão, reintegração, alteração de estágio, SST e conciliação dos totalizadores
 > validados no XSD oficial, e formulários do Portal acessíveis no seletor; quinta rodada:
 > cessão em que o cessionário paga (folha sem os dias cedidos, S-2231 N); sexta rodada: S-2230
-> das licenças da Tabela 18 e S-1200 de pró-labore e RPA com as Tabelas oficiais NT 08/2026.
+> das licenças da Tabela 18 e S-1200 de pró-labore e RPA com as Tabelas oficiais NT 08/2026;
+> sétima rodada: Mypy da CI corrigido, XSD oficial executado na CI da branch, IRRF do terço do
+> abono confirmado pela SC Cosit 209/2021 e licença-paternidade da Lei 15.371/2026 (2027 e 2028).
 > Veredito interno: NO-GO INTERNO (5 regras bloqueadas aguardam validação competente). Sem merge,
 > sem deploy, sem transmissão real.
 
@@ -62,6 +68,6 @@ edita. Ao integrar, acrescentar:
 
 Próximo passo da engenharia: as regras bloqueadas, depois de validadas. O pacote XSD fica fora do repositório; para rodar a
 validação local, informar o arquivo em `NFCORE_ESOCIAL_SCHEMA_ARCHIVE` (hash conferido pela
-verificação existente). As regras 032, 033, 034, 043 e 046 dependem de validação
-competente. As Tabelas oficiais (NT 08/2026) ficam em
+verificação existente). As regras 033, 034, 043, 047 e 048 dependem de parecer ou de
+regulamento. As Tabelas oficiais (NT 08/2026) ficam em
 `/mnt/project-files/nfcore-folha-20261217/tabelas/` fora do repositório.
