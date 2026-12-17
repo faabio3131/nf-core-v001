@@ -1974,6 +1974,10 @@ async function api(path, options = {}) {
       TOTALIZER_PERIOD_MISMATCH: "O período do totalizador não é a competência selecionada.",
       TOTALIZER_WORKER_MISMATCH: "O CPF do totalizador não é o do trabalhador selecionado.",
       TOTALIZER_WORKER_NOT_IN_MONTH: "O trabalhador selecionado não consta da competência fechada.",
+      CEDED_CONTRACT: "O vínculo está cedido o mês inteiro com a remuneração paga pelo cessionário. Retire a linha de pagamento.",
+      CESSION_OPEN: "Há uma cessão aberta neste vínculo. Registre o fim da cessão antes deste evento.",
+      CESSION_NOT_OPEN: "Não há cessão aberta neste vínculo para encerrar.",
+      INVALID_CESSION: "O CNPJ do cessionário é inválido ou pertence ao próprio empregador.",
       BLING_NOT_CONFIGURED: "Integração Bling ainda não configurada para revisão.",
       BLING_REVIEW_CONFLICT: "O pedido mudou ou o documento não está preparado neste escopo. Consulte novamente antes de aprovar.",
       BLING_ORDER_NOT_FOUND: "Pedido ainda não recebido nesta instalação Bling.",
@@ -2059,6 +2063,7 @@ async function api(path, options = {}) {
       ESOCIAL_EMPLOYER_REVIEW_REQUIRED: "Revise a classificação tributária e os dados do empregador.",
       ESOCIAL_LOTATION_REVIEW_REQUIRED: "Revise a lotação, FPAS e código de terceiros.",
       ESOCIAL_LEAVE_REVIEW_REQUIRED: "Revise o afastamento emitido, motivo, vínculo e evidência de retorno.",
+      ESOCIAL_LEAVE_CODE_UNAVAILABLE: "Esse motivo não existe na Tabela 18 do eSocial para a data do afastamento.",
       STALE_REVISION: "Código já utilizado ou versão desatualizada. Recarregue os cadastros.",
       WORKER_IN_USE: "Arquive os vínculos do trabalhador antes de arquivar o cadastro.",
       WORKER_REQUIRED: "Selecione um trabalhador cadastrado. A titularidade do vínculo é fixa.",
@@ -7528,7 +7533,8 @@ function appendPayroll(article) {
           if(code==="S-2230") {
             pick("Selecione o afastamento",data.leave_sources,r=>r.contract+" · "+r.start+" · "+r.key,
               r=>Object.assign(body,{event_key:r.key,receipt_sha256:r.digest}));
-            add("cpf","CPF sintético"); add("reason","Motivo (01, 03 ou 15)");
+            add("cpf","CPF sintético"); add("reason","Motivo (01, 03, 15, 17, 18, 19 ou 21)");
+            add("note","Observação (obrigatória para 21)","optional");
             add("last_day","Último dia confirmado (AAAA-MM-DD, opcional)","optional");
             add("return_evidence","Referência do retorno (se confirmado)","optional");
           }
@@ -7587,7 +7593,7 @@ function appendPayroll(article) {
             add("phase","Fase: start (início) ou end (término)"); add("start","Início da cessão","date");
             add("end","Término (AAAA-MM-DD, somente na fase end)","optional");
             add("cessionary_cnpj","CNPJ do cessionário (somente na fase start)","optional");
-            add("employer_keeps_paying_text","Empresa continua pagando a remuneração: digite S (somente na fase start)","optional");
+            add("employer_keeps_paying_text","Quem paga a remuneração na cessão: S = a empresa; N = o cessionário, com a cessão já registrada nos eventos do DP (somente na fase start)","optional");
           }
           if(code==="S-2298") {
             bindRoster(data.reinstatement_sources,"Desligamento revertido no contrato");
@@ -7685,8 +7691,11 @@ function appendPayroll(article) {
               risk:"Risco",additional:"Adicionais",dsr:"Descanso semanal"}))
               add("part_"+part,"Rubrica · "+label+" (se devido)","optional");
             add("inss_rubric","Rubrica INSS (se devido)","optional"); add("irrf_rubric","Rubrica IRRF (se devido)","optional");
-            add("category","Categoria eSocial do vínculo (101, 103, 111 ou 901)","optional");
-            add("exposure","Grau de exposição a agentes nocivos · Tabela 02 (1 a 4; vazio só para estagiário 901)","optional");
+            add("category","Categoria eSocial do vínculo (101, 103, 111, 901; sócio 722 ou 723; autônomo 701)","optional");
+            add("exposure","Grau de exposição a agentes nocivos · Tabela 02 (1 a 4; vazio para 901, 701, 722 e 723)","optional");
+            add("birth","Nascimento do contribuinte individual sem S-2300 (AAAA-MM-DD, só 701, 722 e 723)","optional");
+            add("cbo","CBO do contribuinte individual (6 dígitos, só 701, 722 e 723)","optional");
+            add("no_ret_registration","Sem cadastro no eSocial na competência (S para confirmar, só 701, 722 e 723)","optional");
             add("worked_days","Dias trabalhados do intermitente 111 (separe por vírgula; 0 se não houve convocação)","optional");
           }
           if(code==="S-1210") {
@@ -7712,8 +7721,8 @@ function appendPayroll(article) {
               if(code==="S-2231") {
                 const keeps=body.employer_keeps_paying_text; delete body.employer_keeps_paying_text;
                 if(keeps!==undefined) {
-                  if(keeps!=="S") throw new Error("Somente a cessão em que a empresa continua pagando é suportada.");
-                  body.employer_keeps_paying=true;
+                  if(keeps!=="S" && keeps!=="N") throw new Error("Informe S ou N para quem paga a remuneração.");
+                  body.employer_keeps_paying=keeps==="S";
                 }
               }
               /** @param {string} text @param {string[]} keys */
@@ -7741,6 +7750,10 @@ function appendPayroll(article) {
               }
               if(code==="S-1200") {
                 if(body.exposure!==undefined)body.exposure=Number(body.exposure);
+                if(body.no_ret_registration!==undefined) {
+                  if(body.no_ret_registration!=="S") throw new Error("Confirme a ausência de cadastro com S ou deixe vazio.");
+                  body.no_ret_registration=true;
+                }
                 if(body.worked_days!==undefined)body.worked_days=String(body.worked_days).split(",").map(/** @param {string} v */ v=>Number(v.trim()));
                 body.component_rubrics={};
                 for(const key of Object.keys(body)) if(key.startsWith("part_")) {

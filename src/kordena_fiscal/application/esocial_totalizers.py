@@ -22,6 +22,7 @@ from lxml import etree
 from pydantic import Field, TypeAdapter
 
 from kordena_fiscal.application.esocial_payroll import (
+    INDIVIDUAL_CATEGORIES,
     Monthly,
     Personal,
     month_close,
@@ -43,6 +44,11 @@ CP_BASE, CP_WITHHELD = "11", "21"
 CP_REVENUE = "108201"
 FGTS_MONTHLY = {"11", "15"}
 IRRF_REVENUE = "056107"
+# R1-FOLHA-041 (XSD S-5001 {tpCR} e S-5002 {CRMen}): contribuinte individual 11% em
+# 109901; IRRF em 056107 para 722/723 e em 058806 para 701.
+INDIVIDUALS = tuple(INDIVIDUAL_CATEGORIES)
+CI_REVENUE = "109901"
+IRRF_BY_CATEGORY = {"722": IRRF_REVENUE, "723": IRRF_REVENUE, "701": "058806"}
 Xml = Annotated[str, Field(min_length=1, max_length=2_097_152)]
 STALE = "STALE_PAYROLL_REFERENCE"
 
@@ -135,13 +141,21 @@ def _kinds(store: Payroll, lines: dict[str, Any]) -> dict[str, Contract]:
     return out
 
 
-def _s5001(doc: _Doc, mine: set[str], worker: dict[str, Any], base: int) -> list[Any]:
+def _s5001(
+    doc: _Doc,
+    mine: set[str],
+    worker: dict[str, Any],
+    base: int,
+    individual: tuple[set[str], int] = (set(), 0),
+) -> list[Any]:
     items: list[dict[str, Any]] = []
-    total = withheld = 0
+    total = withheld = ci_total = ci_withheld = 0
     for incid in doc.all("e:infoCp/e:ideEstabLot/e:infoCategIncid"):
         matricula = doc.text("e:matricula", incid)
-        if doc.text("e:codCateg", incid) not in CATEGORIES or (
-            matricula is not None and matricula not in mine
+        category = doc.text("e:codCateg", incid)
+        ci = category in individual[0] and matricula is None
+        if not ci and (
+            category not in CATEGORIES or (matricula is not None and matricula not in mine)
         ):
             _unsupported(items, doc.code, "categoria ou matrícula fora dos vínculos do NFCore")
             continue
@@ -149,36 +163,71 @@ def _s5001(doc: _Doc, mine: set[str], worker: dict[str, Any], base: int) -> list
             kind, thirteenth = doc.text("e:tpValor", value), doc.text("e:ind13", value)
             amount = _cents(doc.text("e:valor", value))
             if thirteenth == "0" and kind == CP_BASE:
-                total += amount
+                if ci:
+                    ci_total += amount
+                else:
+                    total += amount
             elif thirteenth == "0" and kind == CP_WITHHELD:
-                withheld += amount
+                if ci:
+                    ci_withheld += amount
+                else:
+                    withheld += amount
             else:
                 _unsupported(items, doc.code, f"tipo de valor {kind} (13º {thirteenth})")
-    _item(items, doc.code, "base de contribuição previdenciária mensal", base, total)
-    _item(
-        items, doc.code, "contribuição descontada do trabalhador", worker["employee_inss"], withheld
-    )
-    calculated = discounted = 0
+    if mine or not individual[0]:
+        _item(items, doc.code, "base de contribuição previdenciária mensal", base, total)
+        _item(
+            items,
+            doc.code,
+            "contribuição descontada do trabalhador",
+            worker["employee_inss"],
+            withheld,
+        )
+    if individual[0]:
+        _item(items, doc.code, "remuneração do contribuinte individual", individual[1], ci_total)
+        _item(
+            items,
+            doc.code,
+            "contribuição descontada do contribuinte individual",
+            worker["individual_inss"],
+            ci_withheld,
+        )
+    calculated = discounted = ci_calculated = ci_discounted = 0
     for calc in doc.all("e:infoCpCalc"):
-        if doc.text("e:tpCR", calc) != CP_REVENUE:
-            _unsupported(items, doc.code, f"código de receita {doc.text('e:tpCR', calc)}")
+        revenue = doc.text("e:tpCR", calc)
+        if revenue == CI_REVENUE and individual[0]:
+            ci_calculated += _cents(doc.text("e:vrCpSeg", calc))
+            ci_discounted += _cents(doc.text("e:vrDescSeg", calc))
+            continue
+        if revenue != CP_REVENUE:
+            _unsupported(items, doc.code, f"código de receita {revenue}")
             continue
         calculated += _cents(doc.text("e:vrCpSeg", calc))
         discounted += _cents(doc.text("e:vrDescSeg", calc))
-    _item(
-        items,
-        doc.code,
-        "contribuição calculada pelo eSocial (108201)",
-        worker["employee_inss"],
-        calculated,
-    )
-    _item(
-        items,
-        doc.code,
-        "contribuição descontada informada (108201)",
-        worker["employee_inss"],
-        discounted,
-    )
+    if mine or not individual[0]:
+        _item(
+            items,
+            doc.code,
+            "contribuição calculada pelo eSocial (108201)",
+            worker["employee_inss"],
+            calculated,
+        )
+        _item(
+            items,
+            doc.code,
+            "contribuição descontada informada (108201)",
+            worker["employee_inss"],
+            discounted,
+        )
+    if individual[0]:
+        for name, amount in (("calculada", ci_calculated), ("descontada", ci_discounted)):
+            _item(
+                items,
+                doc.code,
+                f"contribuição do contribuinte individual {name} (109901)",
+                worker["individual_inss"],
+                amount,
+            )
     return items
 
 
@@ -214,7 +263,13 @@ def _s5003(doc: _Doc, mine: set[str], base: int, deposit: int) -> list[Any]:
     return items + extra
 
 
-def _s5002(doc: _Doc, competence: str, paid: str | None, worker: dict[str, Any]) -> list[Any]:
+def _s5002(
+    doc: _Doc,
+    competence: str,
+    paid: str | None,
+    worker: dict[str, Any],
+    allowed: set[str] = CATEGORIES,
+) -> list[Any]:
     items: list[dict[str, Any]] = []
     period = doc.text("e:ideEvento/e:perApur")
     if paid is None:
@@ -231,13 +286,12 @@ def _s5002(doc: _Doc, competence: str, paid: str | None, worker: dict[str, Any])
         )
     income = social = tax = 0
     for dm in doc.all("e:ideTrabalhador/e:dmDev"):
-        if doc.text("e:perRef", dm) != competence[:7] or doc.text("e:codCateg", dm) not in (
-            CATEGORIES
-        ):
+        category = doc.text("e:codCateg", dm) or ""
+        if doc.text("e:perRef", dm) != competence[:7] or category not in allowed:
             _unsupported(items, doc.code, "demonstrativo de outro período ou categoria")
             continue
         for total in doc.all("e:totApurMen", dm):
-            if doc.text("e:CRMen", total) != IRRF_REVENUE:
+            if doc.text("e:CRMen", total) != IRRF_BY_CATEGORY.get(category, IRRF_REVENUE):
                 _unsupported(items, doc.code, f"código de receita {doc.text('e:CRMen', total)}")
                 continue
             income += _cents(doc.text("e:vlrRendTrib", total))
@@ -249,7 +303,8 @@ def _s5002(doc: _Doc, competence: str, paid: str | None, worker: dict[str, Any])
                 _unsupported(items, doc.code, "IRRF sobre 13º salário")
     _item(items, doc.code, "rendimento tributável mensal", worker["gross"], income)
     _item(items, doc.code, "previdência oficial deduzida", worker["inss"], social)
-    _item(items, doc.code, "IRRF mensal (056107)", worker["irrf"], tax)
+    revenues = sorted({IRRF_BY_CATEGORY.get(c, IRRF_REVENUE) for c in allowed})
+    _item(items, doc.code, f"IRRF mensal ({', '.join(revenues)})", worker["irrf"], tax)
     return items
 
 
@@ -276,7 +331,9 @@ def reconcile_totalizers(
         for code, xml in sorted(req.documents.items())
     }
     if isinstance(req, WorkerTotalizers):
-        contract, _, _, _ = receipt_person(store, req, issuer, EMPLOYEES, admission=True)
+        contract, _, _, _ = receipt_person(
+            store, req, issuer, (*EMPLOYEES, *INDIVIDUALS), admission=True
+        )
         cpf = Cpf(req.cpf).value
         worker = month["result"]["workers"].get(contract.worker)
         if worker is None:
@@ -288,6 +345,18 @@ def reconcile_totalizers(
         }
         base = sum(lines[code]["gross"] for code in mine)
         deposit = sum(lines[code]["fgts"] for code in mine)
+        ci_codes = {
+            code
+            for code, c in contracts.items()
+            if c.worker == contract.worker and c.kind in INDIVIDUALS
+        }
+        ci_categories = {
+            category
+            for code in ci_codes
+            for category in INDIVIDUAL_CATEGORIES[contracts[code].kind]
+        }
+        individual = (ci_categories, sum(lines[code]["gross"] for code in ci_codes))
+        allowed = (CATEGORIES if mine else set()) | ci_categories
         for code, doc in docs.items():
             path = (
                 "e:ideTrabalhador/e:cpfBenef"
@@ -297,12 +366,12 @@ def reconcile_totalizers(
             if doc.text(path) != cpf:
                 raise Conflict("TOTALIZER_WORKER_MISMATCH")
             if code == "S-5001":
-                items += _s5001(doc, mine, worker, base)
+                items += _s5001(doc, mine, worker, base, individual)
             elif code == "S-5003":
                 items += _s5003(doc, mine, base, deposit)
             else:
                 paid = (month["request"].get("wages_paid") or {}).get("month")
-                items += _s5002(doc, req.competence, paid, worker)
+                items += _s5002(doc, req.competence, paid, worker, allowed)
         subject: Any = ["worker", contract.worker]
     else:
         employees = {code for code, c in contracts.items() if c.kind in EMPLOYEES}

@@ -99,26 +99,27 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | S-2200, S-2206, S-2230 (motivos 01 e 03), S-2299 | gerado com XSD | A |
 | S-1005, S-1298, S-2190, S-2205, S-2300, S-2399 | gerado com XSD (terceira rodada) | B (020) |
 | S-2231 (empresa continua pagando), S-2298, S-2306 | gerado com XSD (quarta rodada) | B (036) |
-| S-2231 em que o cessionário paga (respRemun N) | recusado; falta o registro da cessão que impeça o S-1200 do cedido | D (042) |
+| S-2231 em que o cessionário paga (respRemun N) | gerado só com o recibo da cessão no T25; a folha mensal não paga os dias cedidos | corrigido (042) |
 | S-2210 (CAT inicial), S-2220, S-2240 (SST) | gerado com XSD (quarta rodada); códigos das Tabelas 13–17, 24, 27 e CID informados pelo profissional | B (037) |
 | S-2210 de reabertura ou óbito (tpCat 2/3) | exige o recibo da CAT original | E (039) |
 | S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura, validação no XSD e conciliação com a folha fechada (quarta rodada) | B (038) |
 | Eventos do vínculo depois da reintegração | T25 recusa (falha segura) até a regra das verbas já pagas | C bloqueado (043) |
 | S-3000 (exclusão) | exige número do recibo do governo | E (039) |
-| S-2230 das licenças novas (maternidade, paternidade etc.) | códigos da Tabela 18 não estão no XSD | C bloqueado (040) |
-| S-1200 de pró-labore e RPA (7XX) | códigos e grupos da Tabela 01 não conferidos | C bloqueado (041) |
+| S-2230 motivos 17, 18, 19 e 21 (maternidade, prorrogação, aborto não criminoso, não remunerada) | gerado com XSD, Tabela 18 oficial por vigência (sexta rodada) | corrigido (040) |
+| S-2230 licença-paternidade | Tabela 18 só tem códigos a partir de 2027 (Lei 15.371/2026); recusado com aviso | C bloqueado (046) |
+| S-1200 de pró-labore (722, 723) e RPA (701) | gerado com XSD, Tabelas 01 e 03 oficiais; S-5001/S-5002 conciliados (sexta rodada) | corrigido (041) |
 | Transmissão real | fora desta etapa | E (026) |
 
 ## 5. Cobertura por categoria
 
 | Categoria | Mensal | Férias | 13º | Afastamento | Rescisão | eSocial |
 |---|---|---|---|---|---|---|
-| CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (motivos novos do S-2230 pendentes, 020) |
+| CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (S-2230 da paternidade bloqueado, 046) |
 | Aprendiz | sim | sim (novo) | sim (novo) | doença/acidente (novo) | término, pedido, justa causa (novo) | prévia não (021) |
 | Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | bloqueada (034) | não (021) |
 | Estagiário | sim | recesso (novo) | n/a | n/a | não | S-2300, S-2306, S-2399 e S-1200 (020, 021, 036) |
-| Pró-labore | sim | n/a | n/a | n/a | n/a | não |
-| RPA | sim | n/a | n/a | n/a | n/a | não |
+| Pró-labore | sim | n/a | n/a | n/a | n/a | S-1200 722/723 e conciliação (041) |
+| RPA | sim | n/a | n/a | n/a | n/a | S-1200 701 e conciliação (041) |
 | Doméstico | não | não | não | não | não | não |
 
 ## 6. Matriz de testes
@@ -134,7 +135,7 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | Ruff | passou |
 | Mypy (`--no-incremental`) | passou |
 | PostgreSQL real isolado (16, porta local) | usado nos testes de Portal |
-| XSD eSocial | terceira rodada: pacote oficial S-1.3 de 14/12/2026 fornecido pelo proprietário, SHA-256 conferido; validação contra o XSD executada localmente (`NFCORE_REQUIRE_T33_XSD=1`), `check_t28_esocial_official.py` 10/10 |
+| XSD eSocial | terceira rodada: pacote oficial S-1.3 de 14/12/2026 fornecido pelo proprietário, SHA-256 conferido; validação contra o XSD executada localmente (`NFCORE_REQUIRE_T33_XSD=1`), `check_t28_esocial_official.py` 10/10; sexta rodada 22/22 (045) |
 | Frontend: `node --test` (32) e build do Portal | passou |
 | ESLint e tsc | passaram (pacotes npm instalados com autorização) |
 | Playwright | não executado: o download do navegador é bloqueado nesta máquina |

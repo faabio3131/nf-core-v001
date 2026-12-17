@@ -15,6 +15,8 @@ from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.payroll_events import (
     ONE,
     Absence,
+    CessionEnd,
+    CessionStart,
     Christmas,
     Convocation,
     Day,
@@ -25,6 +27,8 @@ from kordena_fiscal.tax.payroll_events import (
     Termination,
     Vacation,
     absence,
+    cession,
+    cession_periods,
     christmas,
     convocation,
     ensure,
@@ -93,6 +97,24 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         ensure(not c.end or e.end <= c.end)
     if isinstance(e, Termination):
         ensure(not c.end or c.end == e.start)
+    if isinstance(e, (CessionStart, CessionEnd)):
+        # R1-FOLHA-042: S-2231 is for employees (CLT and apprentice).
+        ensure(c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE))
+    history = [Event.model_validate(row["facts"]).event for row in prior]
+    periods = cession_periods(history)
+    open_cession = periods[-1][0] if periods and periods[-1][1] is None else None
+    if isinstance(e, CessionStart) and open_cession:
+        raise Conflict("CESSION_OPEN")
+    if isinstance(e, CessionEnd) and not open_cession:
+        raise Conflict("CESSION_NOT_OPEN")
+    if open_cession and (
+        isinstance(e, Termination)
+        or (open_cession.payer == "cessionary" and not isinstance(e, CessionEnd))
+    ):
+        # Fail closed: with the cessionary paying, leaves, vacation, 13º and
+        # termination during the cession are not calculated by this employer;
+        # a termination always waits for the end of the cession.
+        raise Conflict("CESSION_OPEN")
     base = f.salary + f.variable_average
     holidays = []
     rests: list[Rest] = []
@@ -105,7 +127,7 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         if isinstance(old, Termination) or old.start > e.start:
             raise Conflict("EVENT_ORDER")
         if isinstance(old, (Vacation, Leave, Absence)) and isinstance(
-            e, (Vacation, Leave, Absence, Termination)
+            e, (Vacation, Leave, Absence, Termination, CessionStart)
         ):
             if interval(old) >= e.start:
                 raise Conflict("EVENT_OVERLAP")
@@ -164,6 +186,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         s = rest(e, c, rests)
     elif isinstance(e, Christmas):
         s = christmas(e, base, c, f.person, advance)
+    elif isinstance(e, (CessionStart, CessionEnd)):
+        s = cession(e)
     else:
         s = termination(e, base, c, f.person, advance if settled is None else 0)
         if settled is not None:
@@ -247,6 +271,11 @@ def process(
         ]
         if prior and prior[-1]["person_digest"] != digest([item.identity.cnpj, item.identity.cpf]):
             raise Conflict("PERSON_CHANGED")
+        if isinstance(f.event, CessionStart):
+            # R1-FOLHA-042: another employer, never one of this employer's establishments.
+            Cnpj(f.event.cessionary_cnpj)
+            if f.event.cessionary_cnpj[:8] == item.identity.cnpj[:8]:
+                raise Conflict("INVALID_CESSION")
         outcome = evaluate(f, c, prior)
         receipt = dict(
             key=item.key,

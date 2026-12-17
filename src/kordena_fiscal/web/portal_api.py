@@ -862,10 +862,10 @@ def create_portal_router(
                     reinstatement_sources,
                     tsv_end_sources,
                 )
-                from kordena_fiscal.application.esocial_payroll import CATEGORY
+                from kordena_fiscal.application.esocial_payroll import KINDS
 
                 result["category_sources"] = personnel_sources(
-                    store, tuple(str(k) for k in CATEGORY)
+                    store, tuple(str(k) for k in KINDS)
                 )
                 result["tsv_end_sources"] = tsv_end_sources(store)
                 result["registry_sources"] = registry_sources(store)

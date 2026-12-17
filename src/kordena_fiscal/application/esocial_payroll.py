@@ -33,7 +33,25 @@ CATEGORY = {
     EngagementKind.INTERMITTENT: "111",
     EngagementKind.INTERN: "901",
 }
-Category = Literal["101", "103", "111", "901"]
+# R1-FOLHA-041: contribuintes individuais, conferidos no Anexo I dos leiautes S-1.3
+# (Tabelas, cons. até NT 08/2026, SHA-256 f425f150...136a): Tabela 01 códigos 701
+# (autônomo em geral), 722 (diretor não empregado sem FGTS) e 723 (empresário, sócio
+# e membro de conselho), com a natureza da Tabela 03 exigida da rubrica do pró-labore
+# ou do serviço (3501, 3506 e 3508). 721 fica de fora porque o motor não calcula FGTS
+# para sócio; 711/712 (transportadores) têm base própria e continuam fora.
+INDIVIDUAL_CATEGORIES = {
+    EngagementKind.PARTNER: {"722": "3506", "723": "3508"},
+    EngagementKind.INDEPENDENT: {"701": "3501"},
+}
+KINDS = (*CATEGORY, *INDIVIDUAL_CATEGORIES)
+# S-1200 {infoAgNocivo}: N for 901 and for 7XX other than 731/734/738 (XSD).
+NO_EXPOSURE = {"901", "701", "722", "723"}
+Category = Literal["101", "103", "111", "901", "701", "722", "723"]
+INDIVIDUAL = {"701", "722", "723"}
+
+
+def category_matches(kind: EngagementKind, category: str) -> bool:
+    return CATEGORY.get(kind) == category or category in INDIVIDUAL_CATEGORIES.get(kind, {})
 
 
 class Review(ContractModel):
@@ -142,6 +160,12 @@ class Earnings(PayReview):
     worked_days: list[Annotated[int, Field(ge=0, le=31)]] = Field(
         default_factory=list, max_length=31
     )
+    # R1-FOLHA-041, only for 701/722/723 without S-2300: {infoComplem} (nmTrab from
+    # the T23 cadastro, dtNascto reviewed) and {infoComplCont/codCBO}. The reviewer
+    # confirms the worker has no RET registration active in the competence.
+    birth: Day | None = None
+    cbo: Annotated[str, Field(pattern=r"^[0-9]{6}$")] | None = None
+    no_ret_registration: Literal[True] | None = None
 
 
 class Payment(PayReview):
@@ -211,7 +235,7 @@ def _person(
     if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
         raise RuntimeError("Missing payroll partition")
     if kinds is None:
-        kinds = tuple(CATEGORY) if isinstance(req, PayReview) else (EngagementKind.CLT,)
+        kinds = KINDS if isinstance(req, PayReview) else (EngagementKind.CLT,)
     # R1-FOLHA-038: the totalizer reconciliation binds a worker like S-1200 does.
     if admission if admission is not None else isinstance(req, (Admission, PayReview)):
         for source in personnel_sources(store, tuple(str(k) for k in kinds)):
@@ -411,14 +435,16 @@ def _pay(
         or len(codes) != len(expected)
         or contract.worker not in workers
         or req.ordinary_clt_101_single_contract != (len(codes) == 1)
-        or CATEGORY.get(contract.kind) != req.category
+        or not category_matches(contract.kind, req.category)
         or any(roster["contract", c][1]["kind"] != contract.kind for c in codes)
         # 13th salary and retroactive bases stay reviewed for 101 and 103 only.
         or (
-            req.category in ("111", "901")
+            req.category in ("111", *NO_EXPOSURE)
             and isinstance(req, Earnings)
             and req.basis != "monthly"
         )
+        # Without S-2300 a contribuinte individual has no {matricula}: one dmDev line.
+        or (req.category in INDIVIDUAL and len(codes) != 1)
     ):
         raise Conflict(REVIEW)
     for c in codes:
@@ -489,10 +515,26 @@ def _pay(
         return
     if not isinstance(req, Earnings):
         raise Conflict(REVIEW)
-    if (req.exposure is None) != (req.category == "901"):
+    if (req.exposure is None) != (req.category in NO_EXPOSURE):
+        raise Conflict(REVIEW)
+    individual = req.category in INDIVIDUAL
+    extra = (req.birth, req.cbo, req.no_ret_registration)
+    if any(x is None for x in extra) if individual else any(x is not None for x in extra):
         raise Conflict(REVIEW)
     who = node(event, "ideTrabalhador")
     node(who, "cpfTrab", req.cpf)
+    if individual:
+        name = roster["worker", contract.worker][1]["name"]
+        if (
+            req.birth is None
+            or req.birth >= contract.start
+            or not 2 <= len(name) <= 70
+            or due
+            or req.component_rubrics
+        ):
+            raise Conflict(REVIEW)
+        complement = node(who, "infoComplem")
+        _value(complement, dict(nmTrab=name, dtNascto=req.birth.isoformat()))
     if req.category == "111":
         _intermittent(store, who, req, codes)
     elif req.worked_days:
@@ -601,11 +643,18 @@ def _pay(
         return
     if req.credit_rubric or req.advance_rubric or req.instrument or req.agreement_date:
         raise Conflict(REVIEW)
+    nature = INDIVIDUAL_CATEGORIES.get(contract.kind, {}).get(req.category)
     site = site_at(node(dm, "infoPerApur"))
     seen = set()
     total = 0
     for key in codes:
         line = next(p for p in month["request"]["pay"] if p["contract"] == key)
+        if nature is not None and (
+            not line["fixed"] or roster.get(("rubric", line["rubric"]), (0, {}))[1].get(
+                "nature"
+            ) != nature
+        ):
+            raise Conflict(REVIEW)
         components = lines[key]
         entries = [(line["fixed"], line["rubric"])] if line["fixed"] else []
         for k, v in sorted(req.component_rubrics.items()):
@@ -623,14 +672,16 @@ def _pay(
         # The reviewer designates the primary registration for consolidated deductions.
         if key == contract.code:
             entries.extend([(amounts["inss"], req.inss_rubric), (amounts["irrf"], req.irrf_rubric)])
-        _items(site, key, entries, req, roster)
+        _items(site, None if nature else key, entries, req, roster)
     if total != amounts["gross"] or seen != set(req.component_rubrics):
         raise Conflict(REVIEW)
+    if req.cbo is not None:
+        node(node(dm, "infoComplCont"), "codCBO", req.cbo)
 
 
 def _items(
     site: etree._Element,
-    registration: str,
+    registration: str | None,
     items: list[tuple[int, str | None]],
     req: Earnings,
     roster: Any,
@@ -638,7 +689,8 @@ def _items(
     prior: bool = False,
 ) -> None:
     remun = node(site, "remunPerAnt" if prior else "remunPerApur")
-    node(remun, "matricula", registration)
+    if registration is not None:
+        node(remun, "matricula", registration)
     used = set()
     for amount, code in items:
         if not amount and not code:
@@ -711,6 +763,10 @@ def payroll_xml(
     review_facts = req.model_dump(mode="json")
     if isinstance(req, PayReview) and not req.deduction_rubrics:
         review_facts.pop("deduction_rubrics", None)
+    # R1-FOLHA-041 fields stay out of the certified digests when unused.
+    for key in ("birth", "cbo", "no_ret_registration"):
+        if review_facts.get(key, 0) is None:
+            review_facts.pop(key)
     evidence: list[Any] = [profile, review_facts]
     if isinstance(req, Monthly):
         month = _month(store, req)

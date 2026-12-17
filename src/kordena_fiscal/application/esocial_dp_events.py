@@ -31,7 +31,7 @@ from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
-from kordena_fiscal.tax.payroll_events import Day, Termination
+from kordena_fiscal.tax.payroll_events import CessionStart, Day, Event, Termination, cession_periods
 from kordena_fiscal.tax.payroll_provisions import TERMINATIONS
 
 STALE = "STALE_PAYROLL_REFERENCE"
@@ -150,10 +150,11 @@ class Reopening(Review):
 class Cession(Personal):
     """R1-FOLHA-036, S-2231: start or end of a CLT employee's cession.
 
-    Only the employer that keeps paying the employee (respRemun = S) is
-    supported: with N the S-1200 for the employee must stop, which no reviewed
-    T24 rule decides yet (R1-FOLHA-042). The end carries the reviewed start so
-    that dtTermCessao >= dtIniCessao is checked without storing previews.
+    respRemun follows ``employer_keeps_paying``. R1-FOLHA-042: N (the cessionary
+    pays) needs the T25 cession receipt with the same start, cessionary and payer,
+    the fact that makes the monthly close (T24) stop paying the ceded days; its
+    end needs the T25 end receipt on the same day. The end carries the reviewed
+    start so that dtTermCessao >= dtIniCessao is checked without storing previews.
     """
 
     event: Literal["S-2231"]
@@ -161,7 +162,7 @@ class Cession(Personal):
     start: Day
     end: Day | None = None
     cessionary_cnpj: Digits14 | None = None
-    employer_keeps_paying: Literal[True] | None = None
+    employer_keeps_paying: bool | None = None
 
 
 class Reinstatement(Personal):
@@ -282,6 +283,24 @@ def _active(
                 )
             )
     return rows
+
+
+def _t25_cession(
+    store: Payroll, contract: str, start: date
+) -> tuple[CessionStart, date | None, str] | None:
+    """R1-FOLHA-042: the T25 cession that starts on ``start``, its last day and receipt."""
+    rows = store.conn.execute(
+        "SELECT payload FROM fm_dp_events WHERE contract=%s "
+        "AND payload->'facts'->'event'->>'kind' IN ('cession','cession_end') "
+        "ORDER BY sequence_no",
+        (contract,),
+    ).fetchall()
+    events = [Event.model_validate(row["facts"]).event for (row,) in rows]
+    digests = [row["digest"] for (row,) in rows if row["facts"]["event"]["kind"] == "cession"]
+    for (opened, last), receipt in zip(cession_periods(events), digests, strict=True):
+        if opened.start == start:
+            return opened, last, receipt
+    return None
 
 
 def cession_sources(store: Payroll) -> list[dict[str, Any]]:
@@ -450,6 +469,19 @@ def dp_xml(
             # Different from the employer and from its S-1005 establishments.
             if req.cessionary_cnpj[:8] == issuer.value[:8]:
                 raise Conflict(REVIEW)
+        recorded = _t25_cession(store, contract.code, req.start)
+        if recorded is not None:
+            opened, last, receipt = recorded
+            if (
+                (starting and opened.cessionary_cnpj != req.cessionary_cnpj)
+                or (starting and req.employer_keeps_paying != (opened.payer == "employer"))
+                or (not starting and opened.payer == "cessionary" and last != req.end)
+            ):
+                raise Conflict(REVIEW)
+            evidence.append(["cession", receipt])
+        elif req.employer_keeps_paying is False:
+            # R1-FOLHA-042: without the T25 receipt only S (employer pays) is reviewed.
+            raise Conflict(REVIEW)
     elif isinstance(req, Reinstatement):
         if not any(
             s["event_key"] == req.event_key
@@ -550,7 +582,7 @@ def _body(event: etree._Element, req: DpReview, contract: Contract, worker: Work
         start = node(info, "iniCessao")
         node(start, "dtIniCessao", req.start.isoformat())
         node(start, "cnpjCess", req.cessionary_cnpj or "")
-        node(start, "respRemun", "S")
+        node(start, "respRemun", "S" if req.employer_keeps_paying else "N")
         return
     if isinstance(req, Reinstatement):
         ident = node(event, "ideVinculo")

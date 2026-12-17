@@ -66,7 +66,7 @@ transmitido.
 | S-2399 | Término de estágio | vínculo de estagiário com data de término registrada em revisão do cadastro |
 | S-2205 | Alteração cadastral do trabalhador | cadastro revisado, data da alteração e dados pessoais |
 | S-1298 | Reabertura de um período já fechado | AAAA-MM do mês fechado (ou AAAA para o 13º); o período precisa estar fechado e no passado |
-| S-1200 | Remuneração mensal | categoria (101, 103, 111 ou 901), grau de exposição 1 a 4 para empregados e, no intermitente, os dias trabalhados das convocações da competência |
+| S-1200 | Remuneração mensal | categoria (101, 103, 111 ou 901; sócio 722 ou 723; autônomo 701), grau de exposição 1 a 4 para empregados e, no intermitente, os dias trabalhados das convocações da competência |
 
 Quarta rodada:
 
@@ -89,6 +89,20 @@ cada valor como "confere", "diverge" (com os dois valores em centavos) ou "fora 
 (13º, rescisão, períodos anteriores). Nada é corrigido nem gravado; divergência vai para a
 revisão do contador.
 
+Sexta rodada:
+
+| Evento | Quando usar | O que o formulário pede |
+|---|---|---|
+| S-2230 motivo 17 | Licença-maternidade de 120 dias | afastamento de maternidade registrado no DP (120 dias) |
+| S-2230 motivo 18 | Prorrogação da Empresa Cidadã | afastamento de maternidade com prorrogação; gere um S-2230 com 17 e outro com 18, que começa no dia seguinte ao 120º |
+| S-2230 motivo 19 | Aborto não criminoso | afastamento registrado como aborto não criminoso |
+| S-2230 motivo 21 | Licença não remunerada | afastamento não remunerado e a observação (obrigatória, de 3 a 255 caracteres) |
+| S-1200 de 722, 723 ou 701 | Pró-labore de diretor não empregado (722) ou de sócio (723), autônomo pago por RPA (701) | categoria, data de nascimento, CBO, "S" para confirmar que o trabalhador não tem cadastro no eSocial e rubrica de pagamento revisada com a natureza 3506, 3508 ou 3501 |
+
+A licença-paternidade ainda não tem S-2230: a tela recusa com aviso (046). Depois do retorno do
+eSocial, o S-5001 e o S-5002 do pró-labore e do RPA também são conciliados na tela de
+totalizadores.
+
 Se a prévia for recusada, confira se o cadastro tem a revisão exigida e se a competência já foi
 fechada (T24) e provisionada (T27) quando o evento depende disso.
 
@@ -110,10 +124,13 @@ fechada (T24) e provisionada (T27) quando o evento depende disso.
 
 Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Nesta data:
 
-- **Pendente interno (1):** cessão em que o cessionário paga (042). Até ser construída, esse
-  S-2231 é feito fora do sistema.
-- **Bloqueados (6):** 032, 033 (licença-adotante), 034 (rescisão do intermitente pela média),
-  040 (código do S-2230 das licenças novas, Tabela 18), 041 (S-1200 de pró-labore e RPA,
-  Tabela 01) e 043 (eventos depois de uma reintegração). Precisam de validação competente ou da
-  tabela oficial antes de calcular.
+- **Pendente interno (0):** a cessão em que o cessionário paga (042) foi construída. Registre
+  o início (`cession`, com CNPJ do cessionário e quem paga) e o fim (`cession_end`) no lote de
+  eventos do DP. Enquanto o cessionário paga, a linha do cedido no fechamento mensal tem de ter
+  frequência só dos dias não cedidos e nenhum valor nos dias cedidos (recusa `CEDED_CONTRACT`),
+  e o S-2231 com "N" na tela eSocial só sai com a cessão registrada.
+- **Bloqueados (5):** 032, 033 (licença-adotante), 034 (rescisão do intermitente pela média),
+  043 (eventos depois de uma reintegração) e 046 (licença-paternidade da Lei 15.371/2026, a
+  partir de 2027). Precisam de validação competente antes de calcular. 040 e 041 foram
+  construídas na sexta rodada com as Tabelas oficiais.
 - **Dependências externas (8)** e **decisões do proprietário (2)** seguem no registro.

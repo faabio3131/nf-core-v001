@@ -71,7 +71,7 @@ def employer(event, add):
     add(ide, "nrInsc", ISSUER[:8])
 
 
-def s5001(period, base, withheld, *, matricula="C1"):
+def s5001(period, base, withheld, *, matricula="C1", category="101", revenue="108201"):
     def build(event, add):
         ide = add(event, "ideEvento")
         add(ide, "nrRecArqBase", RECEIPT)
@@ -80,7 +80,7 @@ def s5001(period, base, withheld, *, matricula="C1"):
         employer(event, add)
         add(add(event, "ideTrabalhador"), "cpfTrab", CPF)
         calc = add(event, "infoCpCalc")
-        add(calc, "tpCR", "108201")
+        add(calc, "tpCR", revenue)
         add(calc, "vrCpSeg", money(withheld))
         add(calc, "vrDescSeg", money(withheld))
         cp = add(event, "infoCp")
@@ -90,8 +90,9 @@ def s5001(period, base, withheld, *, matricula="C1"):
         add(lot, "nrInsc", ISSUER)
         add(lot, "codLotacao", "L1")
         incid = add(lot, "infoCategIncid")
-        add(incid, "matricula", matricula)
-        add(incid, "codCateg", "101")
+        if matricula is not None:
+            add(incid, "matricula", matricula)
+        add(incid, "codCateg", category)
         for kind, value in (("11", base), ("21", withheld)):
             cs = add(incid, "infoBaseCS")
             add(cs, "ind13", "0")
@@ -122,7 +123,7 @@ def s5003(period, base, deposit, matricula="C1"):
     return envelope("evtBasesFGTS", build)
 
 
-def s5002(paid, competence, income, social, tax):
+def s5002(paid, competence, income, social, tax, category="101", revenue="056107"):
     def build(event, add):
         ide = add(event, "ideEvento")
         add(ide, "nrRecArqBase", RECEIPT)
@@ -135,9 +136,9 @@ def s5002(paid, competence, income, social, tax):
         add(dm, "ideDmDev", "M1")
         add(dm, "tpPgto", "1")
         add(dm, "dtPgto", paid + "-05")
-        add(dm, "codCateg", "101")
+        add(dm, "codCateg", category)
         total = add(dm, "totApurMen")
-        add(total, "CRMen", "056107")
+        add(total, "CRMen", revenue)
         values = dict(vlrRendTrib=income, vlrPrevOficial=social, vlrCRMen=tax)
         for tag in (
             "vlrRendTrib vlrRendTrib13 vlrPrevOficial vlrPrevOficial13 vlrCRMen vlrCR13Men "
@@ -290,6 +291,62 @@ def test_employer_totalizers_and_unsupported_amounts(month, database, tmp_path):
     assert any(i["status"] == "unsupported" for i in result["items"])
     if ARCHIVE:
         c = client_for(tmp_path / "http", database)
+        headers = {"X-CSRF-Token": c.cookies.get("nfcore_csrf")}
+        response = c.post(ROUTE, json=payload, headers=headers)
+        assert response.status_code == 200, response.text[:300]
+        assert response.json()["status"] == "reconciled"
+
+
+@pytest.mark.parametrize(
+    "kind,category,nature,irrf",
+    [("pro_labore", "723", "3508", "056107"), ("rpa", "701", "3501", "058806")],
+)
+def test_contribuinte_individual_totalizers(database, tmp_path, kind, category, nature, irrf):
+    """R1-FOLHA-041: 109901 for the 11% withheld, no {matricula}, IRRF by category."""
+    c = client_for(tmp_path / "owner", database)
+    for record in (WORKER, dict(LINK, kind=kind), dict(ITEM, nature=nature)):
+        assert send(c, record).status_code == 200
+    view = c.get(URL).json()
+    (src,) = [s for s in view["category_sources"] if s["contract"] == "C"]
+    facts = command()
+    with database.payroll(scope(), "operator") as store:
+        row = close(store, Close.model_validate(facts))
+    worker = row["result"]["workers"]["W"]
+    # Pró-labore/RPA R$ 2.000,00: 11% retido = R$ 220,00, nada de FGTS.
+    assert (worker["gross"], worker["individual_inss"], worker["employee_inss"]) == (
+        200000, 22000, 0,
+    )
+    period = facts["competence"][:7]
+    documents = {
+        "S-5001": s5001(
+            period, 200000, 22000, matricula=None, category=category, revenue="109901"
+        ),
+        "S-5002": s5002(
+            period, period, 200000, 22000, worker["irrf"], category=category, revenue=irrf
+        ),
+    }
+    bound = {k: v for k, v in src.items() if k not in ("contract", "worker", "kind")}
+    payload = dict(
+        profile_sha256=view["profile_sha256"], review="review-1", approved=True,
+        competence=facts["competence"], payroll_digest=row["digest"],
+        **bound, cpf=CPF, scope="worker", documents=documents,
+    )
+    result = run(database, payload, view["profile_sha256"])
+    assert result["status"] == "reconciled", [i for i in result["items"] if i["status"] != "match"]
+    assert len(result["items"]) == 7
+    # An employee category, or the employee revenue code, is not this worker's.
+    wrong = dict(documents, **{"S-5001": s5001(period, 200000, 22000, matricula=None)})
+    assert run(database, dict(payload, documents=wrong), view["profile_sha256"])["status"] != (
+        "reconciled"
+    )
+    other = "058806" if irrf == "056107" else "056107"
+    wrong = dict(documents, **{"S-5002": s5002(
+        period, period, 200000, 22000, worker["irrf"], category=category, revenue=other
+    )})
+    assert run(database, dict(payload, documents=wrong), view["profile_sha256"])["status"] != (
+        "reconciled"
+    )
+    if ARCHIVE:
         headers = {"X-CSRF-Token": c.cookies.get("nfcore_csrf")}
         response = c.post(ROUTE, json=payload, headers=headers)
         assert response.status_code == 200, response.text[:300]

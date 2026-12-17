@@ -28,6 +28,8 @@ TITLES = {
     "resignation": "TRCT - Pedido de demissão",
     "agreement": "TRCT - Acordo",
     "expiry": "TRCT - Término do contrato a prazo",
+    "cession": "Termo de cessão do empregado",
+    "cession_end": "Termo de encerramento da cessão",
 }
 
 

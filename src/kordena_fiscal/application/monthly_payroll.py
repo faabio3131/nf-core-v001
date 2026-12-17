@@ -2,7 +2,7 @@
 
 import json
 from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 from hashlib import sha256
 from typing import Annotated, Any, Literal
@@ -14,6 +14,7 @@ from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.annual_regime_comparison import HistoryMonth
 from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, Amount, Pay, Person, Terms, calculate
+from kordena_fiscal.tax.payroll_events import Event, cession_periods
 from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import Quarter, simulate
 from kordena_fiscal.tax.simples_nacional import (
@@ -156,6 +157,7 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
             c = Contract.model_validate(data)
             if c.start <= end and (not c.end or c.end >= start):
                 active[code] = c
+    ceded = _ceded(store, active, start, end)
     if bool(request.no_activity_review) != (not active):
         raise Conflict("INVALID_NO_ACTIVITY")
     if not active and any((request.wages_paid, request.cpp_paid, request.fgts_paid)):
@@ -177,14 +179,24 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         c = active[line.contract]
         first = max(start, c.start)
         last = min(end, c.end or end)
-        if line.attendance and [d.day for d in line.attendance.days] != list(
-            range(first.day, last.day + 1)
+        # R1-FOLHA-042: days ceded with the cessionary paying are not paid here.
+        paid_days = [
+            d for d in range(first.day, last.day + 1) if d not in ceded.get(line.contract, ())
+        ]
+        if not paid_days and any(
+            value not in (0, None)
+            for key, value in line.model_dump().items()
+            if key not in ("contract", "revision", "rubric", "rubric_revision")
+            and not key.endswith("_bps")
         ):
+            # The engine needs one line per active contract: here it pays nothing.
+            raise Conflict("CEDED_CONTRACT")
+        if line.attendance and [d.day for d in line.attendance.days] != paid_days:
             raise ValueError("attendance must cover every active day exactly once")
         if (
             rubric.start > first
             or (rubric.end and rubric.end < last)
-            or line.working_days + line.rest_days > (last - first).days + 1
+            or line.working_days + line.rest_days > len(paid_days)
         ):
             raise Conflict("INVALID_INTERVAL")
     used = (
@@ -206,7 +218,7 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         openings=_openings(rows, request),
         params=params,
         obligations={o.worker: o for o in request.obligations},
-        active=_active_share(active, start, end),
+        active=_active_share(active, start, end, ceded),
     )
     following = min((m for m in rows if m > request.competence), default=None)
     if following:
@@ -237,15 +249,54 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     return payload
 
 
-def _active_share(active: dict[str, Contract], start: date, end: date) -> dict[str, Fraction]:
-    """Share of the month each worker had an employment contract (salário-família)."""
+def _active_share(
+    active: dict[str, Contract],
+    start: date,
+    end: date,
+    ceded: dict[str, set[int]] | None = None,
+) -> dict[str, Fraction]:
+    """Share of the month each worker had an employment contract (salário-família).
+
+    R1-FOLHA-042: days ceded with the cessionary paying the remuneration are left
+    out, because this employer pays no salary with which to pay the quota.
+    """
     days: dict[str, set[int]] = {}
-    for c in active.values():
+    for code, c in active.items():
         if c.kind in EMPLOYEE:
             first = max(start, c.start).day
             last = min(end, c.end or end).day
-            days.setdefault(c.worker, set()).update(range(first, last + 1))
+            off = (ceded or {}).get(code, set())
+            days.setdefault(c.worker, set()).update(
+                d for d in range(first, last + 1) if d not in off
+            )
     return {worker: Fraction(len(d), end.day) for worker, d in days.items()}
+
+
+def _ceded(
+    store: Payroll, active: dict[str, Contract], start: date, end: date
+) -> dict[str, set[int]]:
+    """R1-FOLHA-042: days of the month ceded with the cessionary paying (T25 receipts)."""
+    if not active:
+        return {}
+    events: dict[str, list[object]] = {}
+    for code, payload in store.conn.execute(
+        "SELECT contract, payload FROM fm_dp_events WHERE contract = ANY(%s) "
+        "AND payload->'facts'->'event'->>'kind' IN ('cession','cession_end') "
+        "ORDER BY sequence_no",
+        (sorted(active),),
+    ):
+        events.setdefault(code, []).append(Event.model_validate(payload["facts"]).event)
+    ceded: dict[str, set[int]] = {}
+    for code, items in events.items():
+        for opened, last in cession_periods(items):
+            if opened.payer != "cessionary":
+                continue
+            day = max(start, opened.start)
+            stop = min(end, last or end)
+            while day <= stop:
+                ceded.setdefault(code, set()).add(day.day)
+                day += timedelta(days=1)
+    return ceded
 
 
 def history(store: Payroll) -> dict[str, Any]:

@@ -121,6 +121,8 @@ def movement(opening: Row, add: Row, settled: int, clear: bool) -> Row:
 UNSETTLED = (
     "first", "illness", "accident", "maternity", "miscarriage", "paternity", "unpaid",
     "convocation", "intermittent_vacation", "recess",
+    # R1-FOLHA-042: a cession boundary carries no amount.
+    "cession", "cession_end",
 )
 TERMINATIONS = ("dismissal", "resignation", "cause", "agreement", "expiry")
 

@@ -7,6 +7,7 @@ from the event year. A competence without official parameters fails closed.
 """
 
 from calendar import monthrange
+from collections.abc import Sequence
 from datetime import date, timedelta
 from fractions import Fraction
 from typing import Annotated, Any, Literal
@@ -155,6 +156,31 @@ class Recess(ContractModel):
     commitment: Ref
 
 
+class CessionStart(ContractModel):
+    """R1-FOLHA-042: start of the cession of a CLT employee to another employer.
+
+    ``payer`` records who pays the remuneration during the cession, the fact the
+    eSocial S-2231 reports as respRemun (S = this employer, N = the cessionary).
+    With ``cessionary`` this employer pays no salary for the ceded days, so the
+    monthly close (T24) refuses pay lines for them; leaves, vacation and
+    termination wait until the end of the cession is recorded.
+    """
+
+    kind: Literal["cession"]
+    start: Day
+    cessionary_cnpj: Annotated[str, Field(pattern=r"^[0-9]{14}$")]
+    payer: Literal["employer", "cessionary"]
+    agreement: Ref
+
+
+class CessionEnd(ContractModel):
+    """R1-FOLHA-042: last day of the open cession (dtTermCessao of S-2231)."""
+
+    kind: Literal["cession_end"]
+    start: Day
+    agreement: Ref
+
+
 class Termination(ContractModel):
     kind: Literal["dismissal", "resignation", "cause", "agreement", "expiry"]
     start: Day
@@ -187,9 +213,18 @@ class Event(ContractModel):
     review: Ref
     salary: Positive
     variable_average: Amount
-    event: Vacation | Christmas | Leave | Absence | Convocation | Rest | Recess | Termination = (
-        Field(discriminator="kind")
-    )
+    event: (
+        Vacation
+        | Christmas
+        | Leave
+        | Absence
+        | Convocation
+        | Rest
+        | Recess
+        | Termination
+        | CessionStart
+        | CessionEnd
+    ) = Field(discriminator="kind")
 
 
 def ensure(ok: bool) -> None:
@@ -608,3 +643,42 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
         **s.info,
     }
     return s
+
+
+def cession(e: CessionStart | CessionEnd) -> Statement:
+    """R1-FOLHA-042: statement of a cession boundary; it carries no amount.
+
+    Who pays during the cession is recorded, never calculated: the monthly close
+    reads it to refuse this employer's pay lines for the ceded days.
+    """
+    s = Statement()
+    if isinstance(e, CessionStart):
+        s.info = {
+            "Início da cessão": e.start.isoformat(),
+            "CNPJ do cessionário": e.cessionary_cnpj,
+            "Remuneração durante a cessão": (
+                "Paga pelo cessionário: a folha mensal da empresa não paga os dias cedidos"
+                if e.payer == "cessionary"
+                else "Mantida pela empresa (cedente) na folha mensal"
+            ),
+        }
+    else:
+        s.info = {"Último dia da cessão": e.start.isoformat()}
+    return s
+
+
+def cession_periods(events: Sequence[object]) -> list[tuple[CessionStart, date | None]]:
+    """R1-FOLHA-042: cession periods of one contract, in receipt order.
+
+    Each start is paired with the last ceded day of the following end, or None
+    while the cession is open.
+    """
+    periods: list[tuple[CessionStart, date | None]] = []
+    for e in events:
+        if isinstance(e, CessionStart):
+            ensure(not periods or periods[-1][1] is not None)
+            periods.append((e, None))
+        elif isinstance(e, CessionEnd):
+            ensure(bool(periods) and periods[-1][1] is None and periods[-1][0].start <= e.start)
+            periods[-1] = (periods[-1][0], e.start)
+    return periods

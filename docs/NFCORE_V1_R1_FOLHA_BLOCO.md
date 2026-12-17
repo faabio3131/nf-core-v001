@@ -76,28 +76,29 @@ C parcial; D ausente; E dependência externa comprovada; F decisão de escopo do
 | R1-FOLHA-037 | SST: S-2210 (CAT), S-2220 (ASO) e S-2240 (agentes nocivos) sem domínio de saúde e segurança | eSocial SST | D | CORRIGIDO NA BRANCH | application/esocial_sst_events.py (S-2210 CAT inicial, S-2220, S-2240) validados no XSD S-1.3; tests/test_r1_folha_esocial_sst.py; telas no Portal. Códigos das Tabelas 13 a 17, 24, 27 e CID são informados pelo profissional responsável; existência conferida pelo eSocial | Revisão da PR e CI; CAT de reabertura/óbito (tpCat 2/3) exige recibo da CAT original (R1-FOLHA-039) |
 | R1-FOLHA-038 | Leitura e conciliação dos totalizadores S-5001, S-5002, S-5003, S-5011 e S-5013 com a folha calculada | eSocial | D | CORRIGIDO NA BRANCH | application/esocial_totalizers.py; POST /payroll/esocial/totalizers/reconcile; retornos sintéticos validados no XSD S-1.3; tests/test_r1_folha_esocial_totalizers.py. 13º, rescisão e períodos anteriores aparecem como "fora do escopo"; a cadeia de confiança da assinatura do governo é validação externa | Revisão da PR e CI; conferir com retorno real na homologação externa |
 | R1-FOLHA-039 | S-3000 (exclusão de evento) exige o número do recibo entregue pelo governo | eSocial | E | DEPENDÊNCIA EXTERNA | nrRecEvt só existe após transmissão real (R1-FOLHA-026) | Construir junto com a transmissão homologada |
-| R1-FOLHA-040 | S-2230 para licença-maternidade, paternidade e não remunerada: códigos da Tabela 18 não estão enumerados no XSD | eSocial | C | BLOQUEADO POR INCERTEZA NORMATIVA | Tabela 18 oficial não acessível desta máquina (www.gov.br bloqueado); códigos não inferidos | Fornecer a Tabela 18 oficial (com origem) ou liberar o acesso |
-| R1-FOLHA-041 | S-1200 de pró-labore e RPA (categorias 7XX): códigos da Tabela 01 e grupos de contribuinte individual não conferidos em fonte oficial | eSocial | C | BLOQUEADO POR INCERTEZA NORMATIVA | XSD só confirma 721 em documentação de S-2399; Tabela 01 oficial não acessível | Fornecer a Tabela 01 oficial (com origem) ou liberar o acesso |
-| R1-FOLHA-042 | S-2231 em que o cessionário paga a remuneração (respRemun N): a folha mensal (T24) continuaria pagando o trabalhador cedido | eSocial | D | PENDENTE INTERNO | esocial_dp_events recusa respRemun N; T24 não tem exclusão de vínculo cedido sem ônus | Construir a suspensão do pagamento na T24 durante a cessão e então liberar respRemun N |
+| R1-FOLHA-040 | S-2230 para licença-maternidade, paternidade e não remunerada: códigos da Tabela 18 não estão enumerados no XSD | eSocial | D | CORRIGIDO NA BRANCH | Tabela 18 oficial (Tabelas S-1.3 cons. até NT 08/2026, SHA-256 f425f150...136a): 17 maternidade, 18 prorrogação Empresa Cidadã (afastamento próprio, 60 dias após os 120), 19 aborto não criminoso, 21 não remunerada com observação obrigatória; vigência por código; application/esocial_reviewed.py; tests/test_r1_folha_leave_codes.py (XSD oficial). Paternidade separada em R1-FOLHA-046 | Revisão da PR e CI; leitura do código 21 a conferir pelo contador |
+| R1-FOLHA-041 | S-1200 de pró-labore e RPA (categorias 7XX): códigos da Tabela 01 e grupos de contribuinte individual não conferidos em fonte oficial | eSocial | D | CORRIGIDO NA BRANCH | Tabelas 01 e 03 oficiais (NT 08/2026): 722 (natureza 3506), 723 (3508), 701 (3501); infoComplem, codCBO e sem matrícula conforme regras do XSD; S-5001 (109901) e S-5002 (056107/058806) conciliados; application/esocial_payroll.py e esocial_totalizers.py; tests/test_r1_folha_individual_s1200.py e test_r1_folha_esocial_totalizers.py (XSD oficial). 721, 711 e 712 fora (motor não calcula esses casos); codIncCP da rubrica fica na revisão do S-1010 | Revisão da PR e CI |
+| R1-FOLHA-042 | S-2231 em que o cessionário paga a remuneração (respRemun N): a folha mensal (T24) continuaria pagando o trabalhador cedido | eSocial | D | CORRIGIDO NA BRANCH | Cessão como recibo do T25 (início e fim, com quem paga); T24 recusa pagar os dias cedidos; S-2231 N ligado ao recibo; tests/test_r1_folha_cession.py | Revisão da PR e CI |
 | R1-FOLHA-043 | Depois de um desligamento revertido (reintegração), o T25 recusa novos eventos do vínculo (EVENT_ORDER); o tratamento das verbas rescisórias já pagas depende da decisão de reintegração | Rescisões | C | BLOQUEADO POR INCERTEZA NORMATIVA | payroll_events.py recusa qualquer evento após Termination; falha segura, sem cálculo errado | Regra validada pelo DP/jurídico sobre compensação das verbas e FGTS na reintegração |
 | R1-FOLHA-044 | Portal: formulários das rodadas 020, 036 e 037 existiam, mas não constavam no seletor de eventos (inacessíveis) | Portal | B | CORRIGIDO NA BRANCH | portal/app.js; tests/test_r1_folha_portal_event_menu.py (falha no código anterior, passa agora) | Revisão da PR e CI |
+| R1-FOLHA-045 | Script de evidência do T28 (check_t28_esocial_official.py) não cobria os 12 eventos novos do R1-FOLHA | Testes | B | CORRIGIDO NA BRANCH | scripts/fixtures/t28_esocial_xsd_examples.json e scripts/check_t28_esocial_official.py: 22/22 eventos válidos no XSD oficial com integridade SHA-256 preservada | Revisão da PR e CI |
+| R1-FOLHA-046 | Licença-paternidade no S-2230: a Tabela 18 só traz códigos a partir de 2027 (46 a 52, Lei 15.371/2026); o motor de afastamentos ainda trata só 5 e 20 dias | eSocial | C | BLOQUEADO POR INCERTEZA NORMATIVA | Portal e API recusam com ESOCIAL_LEAVE_CODE_UNAVAILABLE; sem cálculo errado. Faltam as regras de duração e pagamento da Lei 15.371/2026 validadas | Regra validada pelo DP/jurídico sobre a nova licença-paternidade (vigência 2027) |
 
 Observação: a classe mostra o estado encontrado na auditoria (D ausente, C parcial); a coluna
 Situação mostra o estado atual. Itens corrigidos na branch passam a B (falta revisão da PR e CI).
 
 ## 4. Totais do bloco
 
-Atualizado em 17/12/2026, quarta rodada de construção (44 itens), com o pacote XSD oficial
-eSocial S-1.3 de 14/12/2026 fornecido pelo proprietário (SHA-256 igual ao fixado).
+Atualizado em 17/12/2026, sexta rodada de construção (46 itens), com o pacote XSD oficial
+eSocial S-1.3 de 14/12/2026 e as Tabelas S-1.3 consolidadas até a NT 08/2026, ambos fornecidos
+pelo proprietário (SHA-256 do XSD igual ao fixado; Tabelas f425f150...136a).
 
-- Corrigidos nesta branch: 25 (001 a 009, 011 a 018, 020, 021, 023, 035 a 038, 044), mais o
-  painel da planilha (031).
-- Pendente interno de engenharia: 1 (042, cessão em que o cessionário paga a remuneração;
-  respRemun N continua recusado até existir o registro da cessão que impeça o S-1200 do cedido).
-- Bloqueados até validação competente ou tabela oficial: 6 (032 IRRF do terço do abono, 033
-  licença-adotante, 034 média da rescisão do intermitente, 040 códigos da Tabela 18 para o
-  S-2230 das licenças novas, 041 categorias 7XX da Tabela 01 para pró-labore e RPA no S-1200,
-  043 efeitos da reintegração sobre as verbas rescisórias já pagas).
+- Corrigidos nesta branch: 29 (001 a 009, 011 a 018, 020, 021, 023, 035 a 038, 040 a 042, 044,
+  045), mais o painel da planilha (031).
+- Pendente interno de engenharia: 0.
+- Bloqueados até validação competente: 5 (032 IRRF do terço do abono, 033 licença-adotante, 034
+  média da rescisão do intermitente, 043 efeitos da reintegração sobre as verbas rescisórias já
+  pagas, 046 licença-paternidade da Lei 15.371/2026, códigos 46 a 52 a partir de 2027).
 - Dependências externas comprovadas: 8 (010, 024 a 029, 039 S-3000, que exige recibo do governo).
 - Decisões do proprietário: 2 (019, 022).
 - Teste não executado nesta máquina: 1 (030, jornada Playwright).
@@ -108,14 +109,14 @@ eSocial S-1.3 de 14/12/2026 fornecido pelo proprietário (SHA-256 igual ao fixad
 |---|---|---|
 | 1 | Construção funcional original (bloco I) | 51/51 certificadas internamente |
 | 2 | Engenharia operacional (R1) | 11/11 construídos, 0/11 ativados |
-| 3 | Engenharia complementar da folha (R1-FOLHA) | 22 de 30 itens internos corrigidos (21 no código, 1 no painel); 3 pendentes internos (eSocial); 5 bloqueados por norma ou tabela oficial. Os outros 11 dos 41 registrados são externos (8), do proprietário (2) ou teste não executado (1) |
+| 3 | Engenharia complementar da folha (R1-FOLHA) | 30 de 35 itens internos corrigidos (29 no código, 1 no painel); 0 pendente interno; 5 bloqueados por norma. Os outros 11 dos 46 registrados são externos (8), do proprietário (2) ou teste não executado (1) |
 | 4 | Certificação operacional interna (R2) | 0/3, aguarda R1-FOLHA e autorização de deploy |
 | 5 | Certificação comercial (R3) | 0/3, aguarda R2 e autorização de compra real |
 | 6 | Homologações externas (H01–H06) | 0/6, não bloqueiam o interno |
 | 7 | Expansão nacional | acompanhada no cronograma próprio da expansão; fora deste painel |
 
 A próxima tarefa liberada passa a seguir a sequência real: enquanto houver pendência interna
-no R1-FOLHA, ela é a próxima; o painel antigo apontava o gate #625, já certificado.
+ou regra bloqueada no R1-FOLHA, ela é a próxima; o painel antigo apontava o gate #625, já certificado.
 
 ## 6. Reconciliação com as PRs #705 (R0) e #706 (R1)
 

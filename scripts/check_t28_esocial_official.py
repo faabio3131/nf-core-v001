@@ -46,11 +46,11 @@ def run(archive: Path) -> None:
     employer = ("1", "11222333")
     for i, (code, name) in enumerate(EVENTS.items(), 1):
         ide = "<indRetif>1</indRetif>" if (
-            code.startswith("S-22") or code in ("S-1200", "S-1210")
+            code[:4] in ("S-22", "S-23") or code in ("S-1200", "S-1210", "S-2190")
         ) else ""
-        if code in ("S-1200", "S-1299"):
+        if code in ("S-1200", "S-1298", "S-1299"):
             ide += "<indApuracao>1</indApuracao>"
-        if code in ("S-1200", "S-1210", "S-1299"):
+        if code in ("S-1200", "S-1210", "S-1298", "S-1299"):
             ide += "<perApur>2026-01</perApur>"
         ide += "<tpAmb>2</tpAmb><procEmi>1</procEmi><verProc>NFCore</verProc>"
         xml = (
@@ -85,7 +85,10 @@ def run(archive: Path) -> None:
         else:
             raise AssertionError("Invalid official XML accepted")
         print(f"{code}: official XSD + XMLDSig + negative cases PASS")
-    print("10/10 official XSD event examples validated; not business-rule or external approval")
+    print(
+        f"{len(EVENTS)}/{len(EVENTS)} official XSD event examples validated; "
+        "not business-rule or external approval"
+    )
 
 
 if __name__ == "__main__":

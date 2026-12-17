@@ -348,7 +348,7 @@ def test_s2231_cession_start_and_end(database, tmp_path):
     ):
         with pytest.raises(Conflict):
             project(database, start | bad)
-    with pytest.raises(ValueError):  # respRemun N is not supported (R1-FOLHA-042)
+    with pytest.raises(Conflict):  # respRemun N needs the T25 cession receipt (R1-FOLHA-042)
         project(database, start | dict(employer_keeps_paying=False))
     schema_ok(c, start)
     end = {k: v for k, v in start.items() if k not in ("cessionary_cnpj", "employer_keeps_paying")}
