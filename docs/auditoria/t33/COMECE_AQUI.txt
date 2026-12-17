@@ -1,0 +1,3 @@
+Extraia o pacote em uma pasta fora do repositório. Abra o Claude Code com acesso de leitura ao NFCore e a esta pasta. Cole o texto abaixo, informando o caminho da pasta extraída.
+
+Leia integralmente NFCore_Prompt_Auditoria_Claude_Code.md, inclusive o anexo. Execute o mandato de auditoria independente da revisão indicada. Use a Master e a matriz desta pasta como entradas. Grave os resultados fora do repositório. Entregue o relatório e a decisão formal de certificação mesmo em caso de reprovação ou evidência insuficiente. Não altere o produto, não publique, não monitore a CI e não faça deploy.
