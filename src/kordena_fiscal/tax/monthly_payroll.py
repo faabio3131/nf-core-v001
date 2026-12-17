@@ -10,7 +10,7 @@ passes the version explicitly; the default only keeps the certified T24-T33
 from collections import defaultdict
 from datetime import date
 from fractions import Fraction
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -20,6 +20,13 @@ from kordena_fiscal.domain.payroll import EngagementKind, PayBasis
 from kordena_fiscal.tax.attendance import Attendance, Benefits
 from kordena_fiscal.tax.payroll_parameters import PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
+from kordena_fiscal.tax.worker_deductions import (
+    Obligations,
+    alimony_amounts,
+    consigned_amounts,
+    family_allowance,
+    union_due,
+)
 
 Amount = Annotated[int, Field(ge=0, le=10**12)]
 Minutes = Annotated[int, Field(ge=0, le=44640)]
@@ -214,6 +221,8 @@ def calculate(
     *,
     openings: dict[str, int] | None = None,
     params: PayrollParameters = LEGACY_2026,
+    obligations: dict[str, Obligations] | None = None,
+    active: dict[str, Fraction] | None = None,
 ) -> dict[str, object]:
     if (
         len({p.contract for p in pay}) != len(pay)
@@ -240,7 +249,7 @@ def calculate(
             wages[c.worker] += line["gross"]
         elif c.kind in INDIVIDUAL:
             independent[c.worker] += line["gross"]
-    workers = {}
+    workers: dict[str, dict[str, Any]] = {}
     for w in persons:
         key = w.worker
         before = w.prior_social_base
@@ -250,19 +259,34 @@ def calculate(
             min(independent[key], max(0, params.ceiling - after)), params.individual_rate_bps
         )
         inss = insured + retained
-        ir = withholding(gross[key], inss, w, params)
-        benefits = shares.get(key, {})
-        net = gross[key] - inss - ir["irrf"] - sum(benefits.values())
-        if benefits and net < 0:
-            raise ValueError("benefits exceed available net pay")
-        workers[key] = dict(
-            **benefits,
-            gross=gross[key],
-            employee_inss=insured,
-            individual_inss=retained,
-            inss=inss,
-            net=net,
-            **ir,
+        ob = (obligations or {}).get(key)
+        if ob is None:
+            ir = withholding(gross[key], inss, w, params)
+            benefits = shares.get(key, {})
+            net = gross[key] - inss - ir["irrf"] - sum(benefits.values())
+            if benefits and net < 0:
+                raise ValueError("benefits exceed available net pay")
+            workers[key] = dict(
+                **benefits,
+                gross=gross[key],
+                employee_inss=insured,
+                individual_inss=retained,
+                inss=inss,
+                net=net,
+                **ir,
+            )
+            continue
+        workers[key] = obliged(
+            ob,
+            w,
+            gross[key],
+            wages[key],
+            inss,
+            insured,
+            retained,
+            shares.get(key, {}),
+            params,
+            (active or {}).get(key, Fraction(1)),
         )
     totals = {
         k: sum(row[k] for row in lines.values())
@@ -272,7 +296,71 @@ def calculate(
         totals[k] = sum(row[k] for row in workers.values())
     if shares:
         totals["benefits"] = sum(sum(share.values()) for share in shares.values())
+    extra = {
+        k: sum(row.get(k, 0) for row in workers.values())
+        for k in ("alimony", "consigned", "union_due", "family_allowance")
+    }
+    totals.update({k: v for k, v in extra.items() if v})
+    if extra["family_allowance"]:
+        # Salário-família is reimbursed by offsetting the employer contribution.
+        totals["cpp_offset"] = extra["family_allowance"]
     totals["employer"] = totals["cpp"] + totals["rat"] + totals["third_party"]
     totals["expense"] = totals["gross"] + totals["fgts"] + totals["employer"]
     totals["qualifying_wages"] = sum(wages.values()) + sum(independent.values())
     return {"lines": lines, "workers": workers, "totals": totals}
+
+
+def obliged(
+    ob: Obligations,
+    w: Person,
+    gross: int,
+    wages: int,
+    inss: int,
+    insured: int,
+    retained: int,
+    benefits: dict[str, int],
+    params: PayrollParameters,
+    active: Fraction,
+) -> dict[str, object]:
+    """R1-FOLHA-014/015/016/017: one worker with legal deductions or credits."""
+    if (ob.family or ob.consigned) and not wages:
+        raise ValueError("salário-família and consignado require an employment contract")
+
+    def irrf_for(pension: int) -> dict[str, int]:
+        bumped = w.model_copy(update={"other_legal_deductions": w.other_legal_deductions + pension})
+        return withholding(gross, inss, bumped, params)
+
+    pensions, ir = alimony_amounts(ob.alimony, gross, inss, params, irrf_for)
+    alimony = sum(pensions)
+    available = max(0, gross - inss - ir["irrf"] - alimony)
+    taken, shortfall = consigned_amounts(ob.consigned, available, params)
+    union = union_due(ob.union, gross)
+    family = family_allowance(ob.family, wages, params, active)
+    consigned = sum(taken.values())
+    net = gross + family - inss - ir["irrf"] - alimony - sum(benefits.values()) - union - consigned
+    if net < 0:
+        raise ValueError("deductions exceed available net pay")
+    row: dict[str, object] = dict(
+        **benefits,
+        gross=gross,
+        employee_inss=insured,
+        individual_inss=retained,
+        inss=inss,
+        net=net,
+        **ir,
+    )
+    if ob.alimony:
+        row["alimony"] = alimony
+        row["alimony_orders"] = {a.order: v for a, v in zip(ob.alimony, pensions, strict=True)}
+    if ob.consigned:
+        row["consigned"] = consigned
+        row["consigned_contracts"] = taken
+        row["consigned_margin_base"] = available
+        if shortfall:
+            row["consigned_shortfall"] = shortfall
+    if ob.union:
+        row["union_due"] = union
+    if ob.family:
+        row["family_allowance"] = family
+        row["family_children"] = ob.family.children
+    return row

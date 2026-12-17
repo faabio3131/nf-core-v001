@@ -73,6 +73,12 @@ class PayrollParameters:
     individual_rate_bps: int = 1100
     fgts_bps: int = 800
     apprentice_fgts_bps: int = 200
+    # R1-FOLHA-014/015/016: zero means "not available" and fails closed where used.
+    minimum_wage: int = 0
+    family_quota: int = 0
+    family_limit: int = 0
+    consigned_loan_bps: int = 3500
+    consigned_card_bps: int = 500
     synthetic: bool = False
     notes: tuple[str, ...] = field(default_factory=tuple)
 
@@ -155,6 +161,32 @@ _INSS_2025 = Source(
         " (proxy). A página do INSS aponta, por engano, para a portaria de 2023 no link."
     ),
 )
+_FAMILY_2026 = Source(
+    rule="Salário-família (cota e limite de remuneração) e piso do salário de contribuição 2026",
+    norm="Portaria Interministerial MPS/MF nº 13, de 09/01/2026, arts. 2º e 4º",
+    url="https://agenciagov.ebc.com.br/noticias/202601/beneficios-com-valor-acima-do-salario-minimo-sao-reajustados-em-3-9",
+    published="2026-01-12",
+    retrieved="2026-12-17",
+    note=(
+        "Cota R$ 67,54; remuneração até R$ 1.980,38; piso igual ao salário mínimo R$ 1.621,00."
+        " Fonte: Agência Gov (EBC); DOU de 12/01/2026."
+    ),
+)
+_FAMILY_2025 = Source(
+    rule="Salário-família (cota e limite de remuneração) e piso do salário de contribuição 2025",
+    norm="Portaria Interministerial MPS/MF nº 6, de 10/01/2025, arts. 2º e 4º",
+    url="https://www.gov.br/previdencia/pt-br/assuntos/rpps/legislacao-dos-rpps/2025/PortariaInterministerialMPSMFn6de10jan2025Revogada.pdf",
+    published="2025-01-13",
+    retrieved="2026-12-17",
+    note="Cota R$ 65,00; remuneração até R$ 1.906,04; piso R$ 1.518,00 (revogada pela nº 13/2026).",
+)
+_L10820 = Source(
+    rule="Margem do consignado: 35% empréstimos + 5% cartão, 40% da remuneração disponível",
+    norm="Lei 10.820/2003, art. 1º §1º e art. 2º VIII (redação da Lei 14.431/2022)",
+    url="https://www.planalto.gov.br/ccivil_03/leis/2003/l10.820compilado.htm",
+    published="2022-08-03",
+    retrieved="2026-12-17",
+)
 _L8212 = Source(
     rule="Contribuição do contribuinte individual (11%) e incidências",
     norm="Lei 8.212/1991",
@@ -200,7 +232,10 @@ OFFICIAL: tuple[PayrollParameters, ...] = tuple(
             dependent_deduction=18959,
             simplified_deduction=56480,
             reduction=None,
-            sources=(_INSS_2025, _RFB_2025, _L8212, _L8036),
+            minimum_wage=151800,
+            family_quota=6500,
+            family_limit=190604,
+            sources=(_INSS_2025, _RFB_2025, _L8212, _L8036, _FAMILY_2025, _L10820),
         ),
         PayrollParameters(
             version="BR-2025.05",
@@ -212,7 +247,10 @@ OFFICIAL: tuple[PayrollParameters, ...] = tuple(
             dependent_deduction=18959,
             simplified_deduction=60720,
             reduction=None,
-            sources=(_INSS_2025, _RFB_2025, _L8212, _L8036),
+            minimum_wage=151800,
+            family_quota=6500,
+            family_limit=190604,
+            sources=(_INSS_2025, _RFB_2025, _L8212, _L8036, _FAMILY_2025, _L10820),
         ),
         PayrollParameters(
             version="BR-2026.01",
@@ -231,7 +269,10 @@ OFFICIAL: tuple[PayrollParameters, ...] = tuple(
                 factor=Fraction(133145, 1000000),
                 zero_from=735000,
             ),
-            sources=(_INSS_2026, _RFB_2026, _L15270, _L8212, _L8036),
+            minimum_wage=162100,
+            family_quota=6754,
+            family_limit=198038,
+            sources=(_INSS_2026, _RFB_2026, _L15270, _L8212, _L8036, _FAMILY_2026, _L10820),
         ),
     )
 )

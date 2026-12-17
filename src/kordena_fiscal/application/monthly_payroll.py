@@ -3,6 +3,7 @@
 import json
 from calendar import monthrange
 from datetime import date
+from fractions import Fraction
 from hashlib import sha256
 from typing import Annotated, Any, Literal
 
@@ -12,7 +13,7 @@ from kordena_fiscal.application.payroll import Conflict, Contract, Ref, Rubric
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.annual_regime_comparison import HistoryMonth
-from kordena_fiscal.tax.monthly_payroll import Amount, Pay, Person, Terms, calculate
+from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, Amount, Pay, Person, Terms, calculate
 from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import Quarter, simulate
 from kordena_fiscal.tax.simples_nacional import (
@@ -22,6 +23,7 @@ from kordena_fiscal.tax.simples_nacional import (
     calculate_simples,
     next_factor_r,
 )
+from kordena_fiscal.tax.worker_deductions import Obligations
 
 # R1-FOLHA-001: competence is no longer locked to 2026. Any month is accepted by the
 # contract and the engine fails closed (PAYROLL_PARAMETERS_UNAVAILABLE) when no
@@ -44,9 +46,15 @@ class Close(ContractModel):
     wages_paid: Paid | None = None
     fgts_paid: Paid | None = None
     cpp_paid: Paid | None = None
+    # R1-FOLHA-014/015/016/017: pensão, consignado, salário-família, assistencial.
+    obligations: list[Obligations] = Field(default_factory=list, max_length=2000)
 
     @model_validator(mode="after")
     def _covered(self) -> "Close":
+        if len({o.worker for o in self.obligations}) != len(self.obligations) or not {
+            o.worker for o in self.obligations
+        } <= {w.worker for w in self.people}:
+            raise ValueError("obligations must name distinct workers of the close")
         # Fail closed at the contract boundary (422) when no official version covers
         # the competence: never calculate with an assumed or future table.
         select(date.fromisoformat(self.competence))
@@ -88,6 +96,8 @@ def digest(value: object) -> str:
 def _facts(request: Close) -> dict[str, Any]:
     # Preserve exact pre-T30 request digests, including legacy nullable payment fields.
     facts = request.model_dump(mode="json")
+    if not facts["obligations"]:
+        del facts["obligations"]
     for line in facts["pay"]:
         for key in ("attendance", "benefits"):
             if line[key] is None:
@@ -195,6 +205,8 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         active,
         openings=_openings(rows, request),
         params=params,
+        obligations={o.worker: o for o in request.obligations},
+        active=_active_share(active, start, end),
     )
     following = min((m for m in rows if m > request.competence), default=None)
     if following:
@@ -223,6 +235,17 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     if label != "2026.1":
         payload["parameters"] = params.describe()
     return payload
+
+
+def _active_share(active: dict[str, Contract], start: date, end: date) -> dict[str, Fraction]:
+    """Share of the month each worker had an employment contract (salário-família)."""
+    days: dict[str, set[int]] = {}
+    for c in active.values():
+        if c.kind in EMPLOYEE:
+            first = max(start, c.start).day
+            last = min(end, c.end or end).day
+            days.setdefault(c.worker, set()).update(range(first, last + 1))
+    return {worker: Fraction(len(d), end.day) for worker, d in days.items()}
 
 
 def history(store: Payroll) -> dict[str, Any]:
