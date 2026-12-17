@@ -213,7 +213,7 @@ class Lc224Classification:
                 "modality": self.modality,
                 "provision": f"LC 224/2025, art. 4º, § 4º, {item}",
                 "mechanism": mechanism, "exception": None,
-                "review_reference": self.review_reference,
+                "review_reference": self.review_reference, "source": LC224_SOURCE,
             }
         provision = (
             "LC 224/2025, art. 4º, § 1º" if self.exception == LC224_OUT_OF_SCOPE
@@ -222,7 +222,7 @@ class Lc224Classification:
         return {
             "applies": False, "effective": None, "modality": None,
             "provision": provision, "mechanism": None, "exception": self.exception,
-            "review_reference": self.review_reference,
+            "review_reference": self.review_reference, "source": LC224_SOURCE,
         }
 
 

@@ -152,6 +152,7 @@ def test_finding6_lc224_modality_specific_mechanism_without_linear_discount():
         "provision": "LC 224/2025, art. 4º, § 4º, III",
         "mechanism": "base_reduction_kept_at_90pct_of_specific_law",
         "exception": None, "review_reference": "synthetic-lc224-review",
+        "source": "https://legis.senado.leg.br/norma/41886467/publicacao/41889674",
     }
     credit = federal("LEI_DO_BEM", date(2026, 11, 1), lc224={"lc224": {
         "applies": True, "modality": "credito", "effective_from": "2026-04-01",
