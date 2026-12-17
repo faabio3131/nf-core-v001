@@ -14,12 +14,25 @@ Nenhum passo aqui transmite evento real, movimenta dinheiro ou usa certificado r
 3. Fechar a competência. O Portal recusa uma competência sem tabela oficial cadastrada com a
    mensagem de parâmetros indisponíveis. Isso não é erro do sistema: é a trava que impede
    calcular com tabela errada.
-4. Lançar eventos: férias, 13º, afastamentos (doença e acidente), rescisões. Para aprendiz,
-   rescisão só por término, pedido ou justa causa; outras hipóteses exigem revisão jurídica.
+4. Lançar eventos: férias, 13º, afastamentos (doença, acidente, maternidade, paternidade e
+   licença não remunerada), rescisões. Para aprendiz, rescisão só por término, pedido ou justa
+   causa; outras hipóteses exigem revisão jurídica.
+   - Intermitente: cada convocação vira um evento `convocation` (até 30 dias), que paga
+     remuneração, DSR, adicionais e as parcelas de férias + 1/3 e 13º proporcionais. As férias
+     do intermitente (`intermittent_vacation`) só registram o descanso: a remuneração já foi
+     paga em cada convocação. Parcelamento em até 3 períodos exige acordo anexado.
+   - Estagiário: o recesso (`recess`) é proporcional aos meses completos do termo (30 dias a
+     cada 12 meses). A bolsa continua no fechamento mensal.
+   - Pensão alimentícia, consignado, contribuição assistencial e salário-família entram como
+     deduções revisadas no fechamento da competência, cada uma com o documento de origem.
+   - Os eventos novos não têm formulário próprio no Portal: entram no lote de eventos da
+     folha, importado como JSON revisado (o mesmo caminho dos demais eventos).
 5. Rodar a auditoria de pré-fechamento (T31). Ela aconselha; o cálculo continua sendo do motor.
-6. Gerar provisões, documentos de conferência (DCTFWeb, FGTS Digital, informe), contracheques,
+6. Contabilização da folha: o motor gera os lançamentos de débito e crédito da competência a
+   partir do plano de contas revisado pelo contador. Ainda não há tela própria no Portal.
+7. Gerar provisões, documentos de conferência (DCTFWeb, FGTS Digital, informe), contracheques,
    prévias eSocial e a simulação bancária. Nada disso é transmitido ou pago pelo NFCore nesta fase.
-7. Para dezembro pago em janeiro, a data de pagamento do lote pode estar no mês seguinte.
+8. Para dezembro pago em janeiro, a data de pagamento do lote pode estar no mês seguinte.
 
 ### 1.2 Como saber qual tabela foi usada
 
@@ -49,12 +62,17 @@ Nenhum passo aqui transmite evento real, movimenta dinheiro ou usa certificado r
 | Provisões com saldo inconsistente | Recalcular a cadeia a partir do primeiro janeiro do livro |
 | Banco de horas dezembro→janeiro | O saldo de dezembro abre janeiro; lacuna de mês é recusada |
 | Lote bancário recusado | Conferir data de pagamento (mesmo mês ou seguinte) e líquidos positivos |
+| Auditoria previdenciária de 2025 | Usa a tabela de cada competência e a SELIC publicada para a data de valoração; sem SELIC publicada, o motor devolve indisponível |
+| Evento de intermitente recusado por sobreposição | Conferir datas de convocações e férias; períodos não podem se cruzar |
 | Banco de dados | Usar o procedimento de backup e restauração do R1 (PR #706), não um processo paralelo |
 
 ## Parte 3 — O que o NFCore ainda não faz na folha (V1)
 
-Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Itens `PENDENTE INTERNO`
-(maternidade e outros afastamentos, intermitente, pensão alimentícia, consignado,
-salário-família, contribuição assistencial, eventos TSVE, demais eventos eSocial, prévias por
-categoria, contabilização da folha, auditoria previdenciária fora de 2026, terço do abono)
-precisam ser feitos fora do sistema até serem construídos.
+Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Nesta data:
+
+- **Pendentes internos (2):** eventos eSocial de TSVE e demais eventos eSocial (020, 021).
+  Dependem do leiaute oficial S-1.3 (XSD), que não pôde ser baixado nesta máquina. Até serem
+  construídos, esses eventos são feitos fora do sistema.
+- **Bloqueados por incerteza normativa (3):** 032, 033 (licença-adotante) e 034 (rescisão do
+  intermitente pela média). Precisam de validação de profissional competente antes de calcular.
+- **Dependências externas (7)** e **decisões do proprietário (2)** seguem no registro.

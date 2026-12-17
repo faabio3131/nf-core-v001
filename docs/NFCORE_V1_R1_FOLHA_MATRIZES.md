@@ -20,10 +20,12 @@ Data: 17/12/2026. Branch `feat/nfcore-payroll-completeness-v1`. Classes A–F co
 | 13º | 1ª e 2ª parcela, média, prazos | prazos pelo ano do evento | B | 002, 003 |
 | Rescisões | Dispensa, acordo, pedido, justa causa, término | CLT; aprendiz só término, pedido e justa causa | B / F | 007, 022 |
 | Afastamentos | Doença e acidente | existentes | A | — |
-| Afastamentos | Maternidade, paternidade, adoção, outros | ausentes | D | 012 |
-| Intermitente | Convocação e eventos | ausente | D | 013 |
-| Descontos | Pensão alimentícia, consignado, assistencial | ausentes | D | 014, 015, 017 |
-| Benefícios | Salário-família | ausente | D | 016 |
+| Afastamentos | Maternidade (120/180), aborto não criminoso, paternidade (5/20), não remunerada | `Absence` (novo) | B | 012 |
+| Afastamentos | Licença-adotante | bloqueada por incerteza normativa | C | 033 |
+| Intermitente | Convocação (parcelas do §6º) e férias de um mês (§9º) | `Convocation`, `Rest` (novos) | B | 013 |
+| Intermitente | Rescisão pela média (art. 37) | bloqueada: meses da média indefinidos | C | 034 |
+| Descontos | Pensão alimentícia, consignado, assistencial | `tax/worker_deductions.py` (novo) | B | 014, 015, 017 |
+| Benefícios | Salário-família | cota e limite por vigência, compensa CPP | B | 016 |
 | Benefícios | CCT, dissídio retroativo, pisos | T26, agora entre anos | B | 004 |
 | Ponto | AFD, banco de horas, apuração | T30; sem certificação de REP | A / E | 029 |
 | eSocial | 10 eventos existentes com XSD | T28/T30 | A | — |
@@ -34,8 +36,8 @@ Data: 17/12/2026. Branch `feat/nfcore-payroll-completeness-v1`. Classes A–F co
 | Bancário | Remessa real | homologação bancária | E | 028 |
 | Obrigações | DCTFWeb, FGTS Digital, informe | conferência gerada; informe por ano | B / E | 006, 027 |
 | Contábil | Provisões e DRE por centro | T27; FGTS do aprendiz | B | 005, 009 |
-| Contábil | Lançamentos da folha no exportador contábil | ausente | C | 023 |
-| Fiscal | Auditoria previdenciária e recuperação | só 2026; identificado ≠ efetivado | C | 011 |
+| Contábil | Lançamentos da folha no exportador contábil | `tax/payroll_accounting.py` (novo) | B | 023 |
+| Fiscal | Auditoria previdenciária e recuperação | 2025 e 2026; identificado ≠ efetivado | B | 011 |
 | Core Cognitivo | IA não substitui o motor | T31 só aconselha sobre snapshot revisado | A | — |
 | Portal | Jornadas sem JSON/terminal | T33; navegador não rodado aqui | A / — | 030 |
 | Segurança | Escopo por tenant, RLS, sem dado pessoal em log | T23–T33 e novos testes | A | — |
@@ -64,13 +66,29 @@ dependente 189,59. A planilha de cálculo de cada competência fora de 2026 grav
 | VT, VR, VA (desconto) | não | não | não | descontos do empregado revisados |
 | Férias + 1/3 | sim | sim | sim (em separado) | T25 |
 | Abono pecuniário | não | não | não | T25 |
-| Terço sobre o abono | não | não | sim | regra a revisar (R1-FOLHA-032) |
+| Terço sobre o abono | não | não | sim | bloqueada por incerteza normativa (R1-FOLHA-032) |
 | 13º | sim (em separado) | sim | sim (exclusivo) | T25 |
 | Aviso indenizado | não | sim | não | T25 |
 | Afastamento: 15 dias do empregador | sim | sim | sim | acidente: FGTS do período todo |
 | Pró-labore / RPA | 11% individual | não | sim | teto único entre vínculos |
 
 A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é revisada pelo DP.
+
+## 3.1 Regras novas desta rodada (fonte oficial lida)
+
+| Regra | Fundamento | Fonte oficial | Cálculo e arredondamento | Testes |
+|---|---|---|---|---|
+| Pensão alimentícia | decisão judicial revisada pelo DP; Lei 9.250 art. 4º, II (dedução no IRRF) | planalto.gov.br | percentual sobre bruto ou líquido (ponto fixo), centavo meio-para-cima | test_r1_folha_deductions |
+| Consignado e cartão | Lei 10.820/2003 art. 1º §1º (35% + 5%, teto 40%) | planalto.gov.br | margem sobre remuneração disponível; corte por ordem de contrato | test_r1_folha_deductions |
+| Salário-família | Lei 8.213 arts. 65–70; Portaria Interministerial MPS/MF 6/2025; reajuste 2026 | gov.br (Previdência); agenciagov.ebc.com.br (2026) | cota por filho, proporcional aos dias ativos, compensa CPP | test_r1_folha_deductions |
+| Contribuição assistencial | STF Tema 935, com autorização e direito de oposição | stf.jus.br | valor fixo ou percentual com autorização registrada | test_r1_folha_deductions |
+| Maternidade e aborto não criminoso | CLT arts. 392 e 395; Lei 8.213 arts. 71–72 §1º; STF Tema 72 (sem CPP); Decreto 99.684 art. 28, IV (FGTS) | planalto.gov.br; stf.jus.br | base/30 × dias; compensável; prorrogação Empresa Cidadã não compensável | test_r1_folha_absences |
+| Paternidade | ADCT art. 10 §1º; Lei 11.770 (Empresa Cidadã) | planalto.gov.br | 5 dias (+15) pagos pelo empregador | test_r1_folha_absences |
+| Convocação do intermitente | CLT art. 452-A §§6º–8º; Portaria MTP 671/2021 arts. 32 e 38 | camara.leg.br (Lei 13.467); gov.br (Portaria) | férias e 13º 1/12 do período, terço sobre as férias; método validado pelo DP | test_r1_folha_intermittent |
+| Férias do intermitente | CLT art. 452-A §9º; art. 134 §1º; Portaria MTP 671/2021 art. 31 | camara.leg.br; gov.br | um mês após 12 meses, até 3 períodos (14 + 5 + 5 mínimo), sem pagamento | test_r1_folha_intermittent |
+| Recesso de estágio | Lei 11.788/2008 art. 13 | planalto.gov.br | 30 dias após um ano; antes, 2,5 dias por mês completo (método validado pelo DP) | test_r1_folha_internship |
+| Lançamentos contábeis da folha | partidas dobradas por grupo, validadas pelo exportador ERP-16 | — (regra interna) | grupos FOLHA, SALFAM, ENCARGOS, FGTS balanceados ao centavo | test_r1_folha_accounting |
+| SELIC na auditoria previdenciária | tabelas Sicalc nov e dez/2026 já fixadas (T17/T19/T32) | sefaz.mt.gov.br (cópia do relatório RFB) | soma simples das taxas mensais + 1% no mês final | test_r1_folha_recovery_years |
 
 ## 4. Matriz de eventos eSocial
 
@@ -80,7 +98,7 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | S-1200, S-1210, S-1299 | gerado com XSD (CLT) | A / C (021) |
 | S-2200, S-2206, S-2230 (motivos 01 e 03), S-2299 | gerado com XSD | A |
 | S-1005, S-1298, S-2190, S-2205, S-2210, S-2220, S-2231, S-2240, S-2298 | ausente | D (020) |
-| S-2300, S-2306, S-2399 (TSVE) | ausente | D (018, 020) |
+| S-2300, S-2306, S-2399 (TSVE) | ausente | D (020) |
 | S-3000 (exclusão) | ausente | D (020) |
 | S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura ausente | D (020) |
 | Transmissão real | fora desta etapa | E (026) |
@@ -89,10 +107,10 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 
 | Categoria | Mensal | Férias | 13º | Afastamento | Rescisão | eSocial |
 |---|---|---|---|---|---|---|
-| CLT | sim | sim | sim | doença/acidente | todas | sim |
+| CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (motivos novos do S-2230 pendentes, 020) |
 | Aprendiz | sim | sim (novo) | sim (novo) | doença/acidente (novo) | término, pedido, justa causa (novo) | prévia não (021) |
-| Intermitente | sim | não | não | não | não | não |
-| Estagiário | cadastro | não | n/a | n/a | não | não |
+| Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | bloqueada (034) | não (021) |
+| Estagiário | sim | recesso (novo) | n/a | n/a | não | não (020) |
 | Pró-labore | sim | n/a | n/a | n/a | n/a | não |
 | RPA | sim | n/a | n/a | n/a | n/a | não |
 | Doméstico | não | não | não | não | não | não |
@@ -110,9 +128,10 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | Ruff | passou |
 | Mypy (`--no-incremental`) | passou |
 | PostgreSQL real isolado (16, porta local) | usado nos testes de Portal |
-| XSD eSocial | testes T28/T30 na suíte |
+| XSD eSocial | só no CI: o pacote oficial S-1.3 não baixa nesta máquina (www.gov.br bloqueado); localmente os testes passam pelo ramo de bloqueio (503) e a validação contra o XSD não é executada |
 | Frontend: `node --test` (32) e build do Portal | passou |
-| ESLint, tsc, Playwright | não executados (pacotes npm não autorizados nesta máquina) |
+| ESLint e tsc | passaram (pacotes npm instalados com autorização) |
+| Playwright | não executado: o download do navegador é bloqueado nesta máquina |
 
 ## 7. Homologações externas (não bloqueiam o interno)
 
