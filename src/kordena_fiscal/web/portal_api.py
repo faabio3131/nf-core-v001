@@ -854,6 +854,18 @@ def create_portal_router(
                 result["profile_sha256"] = profile_reference(store, employer) if employer else None
                 result["leave_sources"] = leave_sources(store)
                 result["personnel_sources"] = personnel_sources(store)
+                # R1-FOLHA-020/021: references only (no CPF or names), additive keys.
+                from kordena_fiscal.application.esocial_dp_events import (
+                    registry_sources,
+                    tsv_end_sources,
+                )
+                from kordena_fiscal.application.esocial_payroll import CATEGORY
+
+                result["category_sources"] = personnel_sources(
+                    store, tuple(str(k) for k in CATEGORY)
+                )
+                result["tsv_end_sources"] = tsv_end_sources(store)
+                result["registry_sources"] = registry_sources(store)
                 result["simulation_available"] = esocial_synthetic_plan is not None
                 if esocial_synthetic_plan is not None:
                     result["history"] = esocial_synthetic_plan.history(store)

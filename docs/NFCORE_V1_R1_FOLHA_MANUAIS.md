@@ -52,6 +52,25 @@ Nenhum passo aqui transmite evento real, movimenta dinheiro ou usa certificado r
 5. Rodar ruff, mypy e a suíte; abrir PR. Até o merge, a competência nova continua bloqueada.
 6. Mudança no meio do ano (como maio/2025): criar nova versão a partir da data da norma.
 
+### Eventos eSocial do DP (terceira rodada)
+
+Na tela eSocial do Portal, escolha o evento, preencha o formulário e gere a prévia revisada.
+A prévia é assinada com certificado de teste e validada contra o XSD oficial S-1.3; nada é
+transmitido.
+
+| Evento | Quando usar | O que o formulário pede |
+|---|---|---|
+| S-1005 | Cadastro de estabelecimento da mesma raiz de CNPJ | início da vigência, CNPJ do estabelecimento, CNAE preponderante e FAP (opcional) |
+| S-2190 | Admissão preliminar de empregado (CLT, aprendiz, intermitente) | vínculo em cadastro inicial, data de nascimento e categoria (101, 103 ou 111) |
+| S-2300 | Início de estágio | vínculo de estagiário, nascimento, dados pessoais e endereço, obrigatório ou não, nível, término previsto, CNPJ da instituição de ensino; agente de integração e supervisor opcionais |
+| S-2399 | Término de estágio | vínculo de estagiário com data de término registrada em revisão do cadastro |
+| S-2205 | Alteração cadastral do trabalhador | cadastro revisado, data da alteração e dados pessoais |
+| S-1298 | Reabertura de um período já fechado | AAAA-MM do mês fechado (ou AAAA para o 13º); o período precisa estar fechado e no passado |
+| S-1200 | Remuneração mensal | categoria (101, 103, 111 ou 901), grau de exposição 1 a 4 para empregados e, no intermitente, os dias trabalhados das convocações da competência |
+
+Se a prévia for recusada, confira se o cadastro tem a revisão exigida e se a competência já foi
+fechada (T24) e provisionada (T27) quando o evento depende disso.
+
 ## Parte 2 — Manual de recuperação
 
 | Situação | O que fazer |
@@ -70,9 +89,10 @@ Nenhum passo aqui transmite evento real, movimenta dinheiro ou usa certificado r
 
 Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Nesta data:
 
-- **Pendentes internos (2):** eventos eSocial de TSVE e demais eventos eSocial (020, 021).
-  Dependem do leiaute oficial S-1.3 (XSD), que não pôde ser baixado nesta máquina. Até serem
-  construídos, esses eventos são feitos fora do sistema.
-- **Bloqueados por incerteza normativa (3):** 032, 033 (licença-adotante) e 034 (rescisão do
-  intermitente pela média). Precisam de validação de profissional competente antes de calcular.
-- **Dependências externas (7)** e **decisões do proprietário (2)** seguem no registro.
+- **Pendentes internos (3):** S-2231, S-2298 e S-2306 (036), eventos de SST S-2210, S-2220 e
+  S-2240 (037) e leitura dos totalizadores S-5001 a S-5013 (038). Até serem construídos,
+  esses eventos são feitos fora do sistema.
+- **Bloqueados (5):** 032, 033 (licença-adotante), 034 (rescisão do intermitente pela média),
+  040 (código do S-2230 das licenças novas, Tabela 18) e 041 (S-1200 de pró-labore e RPA,
+  Tabela 01). Precisam de validação competente ou da tabela oficial antes de calcular.
+- **Dependências externas (8)** e **decisões do proprietário (2)** seguem no registro.

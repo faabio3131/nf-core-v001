@@ -7522,7 +7522,7 @@ function appendPayroll(article) {
             add("return_evidence","Referência do retorno (se confirmado)","optional");
           }
           if(["S-2200","S-2206","S-2299","S-1200","S-1210"].includes(code)) {
-            pick("Trabalhador, vínculo e comprovante",data.personnel_sources.filter(
+            pick("Trabalhador, vínculo e comprovante",(code.startsWith("S-12")?(data.category_sources??data.personnel_sources):data.personnel_sources).filter(
               /** @param {{kind:string}} row */ row=>code==="S-2200" || code.startsWith("S-12") || row.kind!=="admission"),
               r=>r.worker+" · "+r.contract+" · "+(r.kind==="admission"?"Cadastro inicial":r.event_key),r=>Object.assign(body,{
                 event_key:r.event_key,receipt_sha256:r.receipt_sha256,worker_revision:r.worker_revision,
@@ -7540,6 +7540,41 @@ function appendPayroll(article) {
             add("cbo","CBO (6 dígitos)"); add("ordinary_clt_101_rgps","CLT 101, RGPS","checkbox");
           }
           if(code==="S-2299") add("reason","Código do desligamento (01, 02, 06, 07 ou 33)");
+          // R1-FOLHA-020: admissão preliminar, alteração cadastral, estagiário e estabelecimento.
+          /** @param {any[]} rows @param {string} title */
+          const bindRoster=(rows,title)=>{
+            pick(title,rows??[],r=>r.contract+" · rev. "+r.contract_revision+"/"+r.worker_revision,r=>Object.assign(body,{
+              event_key:r.event_key,receipt_sha256:r.receipt_sha256,worker_revision:r.worker_revision,
+              contract_revision:r.contract_revision}));
+            add("cpf","CPF sintético do trabalhador");
+          };
+          const personData=()=>{
+            add("sex","Sexo (M ou F)"); add("race","Raça/cor (1 a 5)","number"); add("education","Escolaridade (01 a 12)");
+            add("born_in_brazil_and_brazilian","Nascido no Brasil e brasileiro","checkbox");
+            add("addr_street","Logradouro"); add("addr_number","Número"); add("addr_district","Bairro");
+            add("addr_cep","CEP (8 dígitos)"); add("addr_city","Código IBGE do município (7 dígitos)"); add("addr_uf","UF");
+          };
+          if(code==="S-2190") {
+            bindRoster((data.category_sources??[]).filter(/** @param {{kind:string}} r */ r=>r.kind==="admission"),"Vínculo em cadastro inicial");
+            add("birth","Nascimento","date"); add("category","Categoria (101, 103 ou 111)");
+          }
+          if(code==="S-2300") {
+            bindRoster((data.category_sources??[]).filter(/** @param {{kind:string}} r */ r=>r.kind==="admission"),"Estágio em cadastro inicial");
+            add("birth","Nascimento","date"); personData();
+            add("mandatory","Estágio obrigatório (O) ou não obrigatório (N)"); add("level","Nível (1, 2, 3, 4 ou 8)");
+            add("expected_end","Término previsto","date"); add("school_cnpj","CNPJ da instituição de ensino");
+            add("agent_cnpj","CNPJ do agente de integração","optional"); add("supervisor_cpf","CPF do supervisor","optional");
+          }
+          if(code==="S-2399") bindRoster(data.tsv_end_sources,"Estágio encerrado");
+          if(code==="S-2205") {
+            bindRoster(data.registry_sources,"Cadastro revisado");
+            add("effective","Data da alteração","date"); personData();
+          }
+          if(code==="S-1005") {
+            add("valid_from","Início da vigência","month"); add("establishment_cnpj","CNPJ do estabelecimento (mesma raiz)");
+            add("cnae","CNAE preponderante (7 dígitos)"); add("fap","FAP (0.5000 a 2.0000)","optional");
+          }
+          if(code==="S-1298") add("period","Período a reabrir (AAAA-MM, ou AAAA para o 13º)");
           if(code.startsWith("S-12")) {
             pick("Competência fechada",data.months,r=>r.competence+" · revisão "+r.revision,
               r=>Object.assign(body,{competence:r.competence,payroll_digest:r.payroll_digest}));
@@ -7580,6 +7615,9 @@ function appendPayroll(article) {
               risk:"Risco",additional:"Adicionais",dsr:"Descanso semanal"}))
               add("part_"+part,"Rubrica · "+label+" (se devido)","optional");
             add("inss_rubric","Rubrica INSS (se devido)","optional"); add("irrf_rubric","Rubrica IRRF (se devido)","optional");
+            add("category","Categoria eSocial do vínculo (101, 103, 111 ou 901)","optional");
+            add("exposure","Grau de exposição a agentes nocivos · Tabela 02 (1 a 4; vazio só para estagiário 901)","optional");
+            add("worked_days","Dias trabalhados do intermitente 111 (separe por vírgula; 0 se não houve convocação)","optional");
           }
           if(code==="S-1210") {
             add("paid_on","Data comprovada de pagamento","date"); add("settlement_evidence","Referência da liquidação");
@@ -7601,7 +7639,14 @@ function appendPayroll(article) {
                 body.additional_contracts=body.additional_contracts?.split(",").map(/** @param {string} v */ v=>v.trim())??[];
                 body.ordinary_clt_101_single_contract=body.additional_contracts.length===0;
               }
+              if(code==="S-2300" || code==="S-2205") {
+                body.address={street:body.addr_street,number:body.addr_number,district:body.addr_district,
+                  cep:body.addr_cep,city:body.addr_city,uf:body.addr_uf};
+                for(const key of ["street","number","district","cep","city","uf"]) delete body["addr_"+key];
+              }
               if(code==="S-1200") {
+                if(body.exposure!==undefined)body.exposure=Number(body.exposure);
+                if(body.worked_days!==undefined)body.worked_days=String(body.worked_days).split(",").map(/** @param {string} v */ v=>Number(v.trim()));
                 body.component_rubrics={};
                 for(const key of Object.keys(body)) if(key.startsWith("part_")) {
                   body.component_rubrics[key.slice(5)]=body[key]; delete body[key];

@@ -96,11 +96,11 @@ def preview_envelope(
     timestamp = now.astimezone(ZoneInfo("America/Sao_Paulo")).strftime("%Y%m%d%H%M%S")
     event.set("Id", f"ID1{issuer.value}{timestamp}{int(source[:12], 16) % 100000:05d}")
     ide = preview_node(event, "ideEvento")
-    if code.startswith("S-22") or code in ("S-1200", "S-1210"):
+    if code.startswith("S-2") or code in ("S-1200", "S-1210"):
         preview_node(ide, "indRetif", "1")
-    if code in ("S-1200", "S-1299"):
+    if code in ("S-1200", "S-1298", "S-1299"):
         preview_node(ide, "indApuracao", "2" if period and len(period)==4 else "1")
-    if code in ("S-1200", "S-1210", "S-1299"):
+    if code in ("S-1200", "S-1210", "S-1298", "S-1299"):
         if not period:
             raise Conflict("ESOCIAL_PERIOD_REQUIRED")
         preview_node(ide, "perApur", period)

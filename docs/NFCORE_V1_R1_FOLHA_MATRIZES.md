@@ -95,12 +95,15 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | Evento | Situação | Classe |
 |---|---|---|
 | S-1000, S-1010, S-1020 | gerado com XSD | A |
-| S-1200, S-1210, S-1299 | gerado com XSD (CLT) | A / C (021) |
+| S-1200, S-1210, S-1299 | gerado com XSD: categorias 101, 103, 111 (com `infoInterm`) e 901; `grauExp` (Tabela 02, enumerada no XSD) | A / B (021) |
 | S-2200, S-2206, S-2230 (motivos 01 e 03), S-2299 | gerado com XSD | A |
-| S-1005, S-1298, S-2190, S-2205, S-2210, S-2220, S-2231, S-2240, S-2298 | ausente | D (020) |
-| S-2300, S-2306, S-2399 (TSVE) | ausente | D (020) |
-| S-3000 (exclusão) | ausente | D (020) |
-| S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura ausente | D (020) |
+| S-1005, S-1298, S-2190, S-2205, S-2300, S-2399 | gerado com XSD (terceira rodada) | B (020) |
+| S-2231, S-2298, S-2306 | ausente (sem cadastro de cessão, reintegração e alteração de estágio) | D (036) |
+| S-2210, S-2220, S-2240 (SST) | ausente (sem domínio de SST) | D (037) |
+| S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura ausente | D (038) |
+| S-3000 (exclusão) | exige número do recibo do governo | E (039) |
+| S-2230 das licenças novas (maternidade, paternidade etc.) | códigos da Tabela 18 não estão no XSD | C bloqueado (040) |
+| S-1200 de pró-labore e RPA (7XX) | códigos e grupos da Tabela 01 não conferidos | C bloqueado (041) |
 | Transmissão real | fora desta etapa | E (026) |
 
 ## 5. Cobertura por categoria
@@ -128,7 +131,7 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | Ruff | passou |
 | Mypy (`--no-incremental`) | passou |
 | PostgreSQL real isolado (16, porta local) | usado nos testes de Portal |
-| XSD eSocial | só no CI: o pacote oficial S-1.3 não baixa nesta máquina (www.gov.br bloqueado); localmente os testes passam pelo ramo de bloqueio (503) e a validação contra o XSD não é executada |
+| XSD eSocial | terceira rodada: pacote oficial S-1.3 de 14/12/2026 fornecido pelo proprietário, SHA-256 conferido; validação contra o XSD executada localmente (`NFCORE_REQUIRE_T33_XSD=1`), `check_t28_esocial_official.py` 10/10 |
 | Frontend: `node --test` (32) e build do Portal | passou |
 | ESLint e tsc | passaram (pacotes npm instalados com autorização) |
 | Playwright | não executado: o download do navegador é bloqueado nesta máquina |

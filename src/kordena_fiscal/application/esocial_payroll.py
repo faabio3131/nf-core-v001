@@ -1,6 +1,6 @@
 """Scoped, reviewed CLT previews. No inferred payment date or personnel registry."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
@@ -18,12 +18,22 @@ from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
-from kordena_fiscal.tax.payroll_events import Day, Event, Termination
+from kordena_fiscal.tax.payroll_events import Convocation, Day, Event, Termination
 
 Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,29}$")]
 STALE = "STALE_PAYROLL_REFERENCE"
 REVIEW = "ESOCIAL_PAYROLL_REVIEW_REQUIRED"
+# R1-FOLHA-021: worker categories evidenced by the official S-1.3 XSD itself
+# (S-2200 {aprend} for 103, S-1200 {infoInterm} for 111, S-2300 {infoEstagiario}
+# for 901). Other Table 01 codes stay blocked until the official table is pinned.
+CATEGORY = {
+    EngagementKind.CLT: "101",
+    EngagementKind.APPRENTICE: "103",
+    EngagementKind.INTERMITTENT: "111",
+    EngagementKind.INTERN: "901",
+}
+Category = Literal["101", "103", "111", "901"]
 
 
 class Review(ContractModel):
@@ -95,6 +105,8 @@ class PayReview(Personal, Monthly):
     statement: Code
     ordinary_clt_101_single_contract: bool = Field(strict=True)
     additional_contracts: list[Code] = Field(default_factory=list, max_length=99)
+    # The reviewer confirms the Table 01 category derived from the T23 contract.
+    category: Category = "101"
 
 
 class Earnings(PayReview):
@@ -122,6 +134,14 @@ class Earnings(PayReview):
     agreement_date: Day | None = None
     inss_rubric: Code | None = None
     irrf_rubric: Code | None = None
+    # S-1200 {infoAgNocivo}: mandatory for 1XX categories (XSD CONDICAO_GRUPO),
+    # Table 02 values enumerated in the XSD; never inferred by NFCore.
+    exposure: Literal[1, 2, 3, 4] | None = None
+    # S-1200 {infoInterm}: days actually worked by a 111 employee, bound to the
+    # T25 convocation receipts of the competence; [0] when nobody was called.
+    worked_days: list[Annotated[int, Field(ge=0, le=31)]] = Field(
+        default_factory=list, max_length=31
+    )
 
 
 class Payment(PayReview):
@@ -133,7 +153,9 @@ class Payment(PayReview):
 PayrollReview = Admission | Change | Exit | Earnings | Payment | Closing
 
 
-def personnel_sources(store: Payroll) -> list[dict[str, Any]]:
+def personnel_sources(
+    store: Payroll, kinds: tuple[str, ...] = ("clt",)
+) -> list[dict[str, Any]]:
     if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
         raise RuntimeError("Missing payroll partition")
     roster = store.latest()
@@ -142,7 +164,7 @@ def personnel_sources(store: Payroll) -> list[dict[str, Any]]:
         facts = Event.model_validate(row["facts"])
         revision, raw = roster.get(("contract", facts.contract), (0, None))
         worker, person = roster.get(("worker", facts.person.worker), (0, None))
-        if raw and person and raw["worker"] == facts.person.worker and raw["kind"] == "clt":
+        if raw and person and raw["worker"] == facts.person.worker and raw["kind"] in kinds:
             result.append(
                 dict(
                     event_key=row["key"],
@@ -158,7 +180,7 @@ def personnel_sources(store: Payroll) -> list[dict[str, Any]]:
     # current T23 revisions, only while no T25 identity exists for the contract.
     issued = {r["contract"] for r in result}
     for (category, code), (cv, raw) in roster.items():
-        if category != "contract" or not raw or raw["kind"] != "clt" or code in issued:
+        if category != "contract" or not raw or raw["kind"] not in kinds or code in issued:
             continue
         wv, person = roster.get(("worker", raw["worker"]), (0, None))
         if not person or raw.get("end"):
@@ -184,8 +206,9 @@ def _person(
 ) -> tuple[Contract, Worker, Event | None, dict[str, Any]]:
     if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
         raise RuntimeError("Missing payroll partition")
+    kinds = tuple(CATEGORY) if isinstance(req, PayReview) else (EngagementKind.CLT,)
     if isinstance(req, (Admission, PayReview)):
-        for source in personnel_sources(store):
+        for source in personnel_sources(store, tuple(str(k) for k in kinds)):
             if (
                 source["kind"] == "admission"
                 and source["event_key"] == req.event_key
@@ -238,7 +261,7 @@ def _person(
         or old.worker != contract.worker
         or old.start != contract.start
         or old.kind != contract.kind
-        or contract.kind is not EngagementKind.CLT
+        or contract.kind not in kinds
         or len(contract.code) > 30
         or facts.person.revision != wv
     ):
@@ -382,7 +405,14 @@ def _pay(
         or len(codes) != len(expected)
         or contract.worker not in workers
         or req.ordinary_clt_101_single_contract != (len(codes) == 1)
-        or any(roster["contract", c][1]["kind"] != "clt" for c in codes)
+        or CATEGORY.get(contract.kind) != req.category
+        or any(roster["contract", c][1]["kind"] != contract.kind for c in codes)
+        # 13th salary and retroactive bases stay reviewed for 101 and 103 only.
+        or (
+            req.category in ("111", "901")
+            and isinstance(req, Earnings)
+            and req.basis != "monthly"
+        )
     ):
         raise Conflict(REVIEW)
     for c in codes:
@@ -453,9 +483,16 @@ def _pay(
         return
     if not isinstance(req, Earnings):
         raise Conflict(REVIEW)
-    node(node(event, "ideTrabalhador"), "cpfTrab", req.cpf)
+    if (req.exposure is None) != (req.category == "901"):
+        raise Conflict(REVIEW)
+    who = node(event, "ideTrabalhador")
+    node(who, "cpfTrab", req.cpf)
+    if req.category == "111":
+        _intermittent(store, who, req, codes)
+    elif req.worked_days:
+        raise Conflict(REVIEW)
     dm = node(event, "dmDev")
-    _value(dm, dict(ideDmDev=req.statement, codCateg="101"))
+    _value(dm, dict(ideDmDev=req.statement, codCateg=req.category))
 
     def site_at(parent: etree._Element) -> etree._Element:
         site = node(parent, "ideEstabLot")
@@ -623,6 +660,35 @@ def _items(
 
     if not used:
         raise Conflict(REVIEW)
+    if req.exposure is not None:
+        node(node(remun, "infoAgNocivo"), "grauExp", str(req.exposure))
+
+
+def _intermittent(
+    store: Payroll, parent: etree._Element, req: Earnings, codes: list[str]
+) -> None:
+    """Bind {infoInterm} to the convocation receipts (T25) of the competence."""
+    days = req.worked_days
+    if not days or len(set(days)) != len(days) or (0 in days and days != [0]):
+        raise Conflict(REVIEW)
+    month = req.competence[:7]
+    called: set[int] = set()
+    for (row,) in store.conn.execute(
+        "SELECT payload FROM fm_dp_events WHERE contract = ANY(%s) ORDER BY sequence_no",
+        (codes,),
+    ):
+        fact = Event.model_validate(row["facts"]).event
+        if not isinstance(fact, Convocation):
+            continue
+        current = fact.start
+        while current <= fact.end:
+            if current.isoformat()[:7] == month:
+                called.add(current.day)
+            current += timedelta(days=1)
+    if days != [0] and not set(days) <= called:
+        raise Conflict(REVIEW)
+    for day in sorted(days):
+        node(node(parent, "infoInterm"), "dia", str(day))
 
 
 def payroll_xml(

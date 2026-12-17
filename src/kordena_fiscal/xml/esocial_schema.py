@@ -40,6 +40,13 @@ EVENTS = MappingProxyType({
     "S-1200": "evtRemun",
     "S-1210": "evtPgtos",
     "S-1299": "evtFechaEvPer",
+    # R1-FOLHA-020: same pinned package, no new download or fallback.
+    "S-1005": "evtTabEstab",
+    "S-2190": "evtAdmPrelim",
+    "S-2205": "evtAltCadastral",
+    "S-2300": "evtTSVInicio",
+    "S-2399": "evtTSVTermino",
+    "S-1298": "evtReabreEvPer",
 })
 _XS = "http://www.w3.org/2001/XMLSchema"
 _DS = "http://www.w3.org/2000/09/xmldsig#"

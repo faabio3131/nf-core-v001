@@ -10,6 +10,7 @@ from lxml import etree
 from pydantic import Field, TypeAdapter
 
 from kordena_fiscal.application.collective_payroll import historical
+from kordena_fiscal.application.esocial_dp_events import DP_REVIEWS, DpReview, dp_xml
 from kordena_fiscal.application.esocial_payroll import PayrollReview, Review, payroll_xml
 from kordena_fiscal.application.esocial_projection import preview_envelope, preview_node
 from kordena_fiscal.application.monthly_payroll import digest
@@ -62,9 +63,11 @@ class LeaveReview(Review):
 
 
 ReviewedEvent = Annotated[
-    EmployerReview | LotationReview | LeaveReview | PayrollReview, Field(discriminator="event")
+    EmployerReview | LotationReview | LeaveReview | PayrollReview | DpReview,
+    Field(discriminator="event"),
 ]
-REVIEW_ADAPTER: TypeAdapter[ReviewedEvent] = TypeAdapter(ReviewedEvent)
+# mypy cannot spell a 14-member Annotated union as type[...]; runtime is unchanged.
+REVIEW_ADAPTER: TypeAdapter[ReviewedEvent] = TypeAdapter(ReviewedEvent)  # type: ignore[arg-type]
 
 
 def profile_reference(store: Payroll, employer: Employer) -> str:
@@ -208,6 +211,8 @@ def reviewed_xml(
     profile = profile_reference(store, employer)
     if request.profile_sha256 != profile:
         raise Conflict("STALE_PAYROLL_REFERENCE")
+    if isinstance(request, DP_REVIEWS):
+        return dp_xml(store, request, issuer, now, profile)
     if not isinstance(request, (EmployerReview, LotationReview, LeaveReview)):
         return payroll_xml(store, request, issuer, now, profile)
     facts = None
