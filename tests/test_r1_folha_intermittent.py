@@ -97,3 +97,50 @@ def test_issue_convocation_receipt_through_portal(portal):
         assert "convocação - intermitente" in text
     vacation = call(portal, issue(V, key="ferias"))
     assert vacation.status_code >= 400
+
+
+REST = dict(
+    kind="intermittent_vacation",
+    start="2026-01-05",
+    days=30,
+    acquisition="2025-01-01",
+    notice="aviso-1",
+)
+
+
+def test_intermittent_rest_month_is_unpaid_and_blocks_convocation():
+    r = result(REST, contract=INTERMITTENT)
+    assert (r["gross"], r["withheld"], r["fgts"]) == (0, 0, 0)
+    assert r["details"]["Fim"] == "2026-02-03"
+    assert r["details"]["Dias restantes"] == "0"
+    old = dict(facts=issue(REST)["facts"])
+    with pytest.raises(Conflict, match="EVENT_OVERLAP"):
+        result(dict(CALL, start="2026-01-20", end="2026-01-25"), contract=INTERMITTENT, prior=[old])
+
+
+def test_rest_split_in_three_periods_with_agreement():
+    first = dict(REST, days=14, agreement="acordo-1")
+    second = dict(first, start="2026-03-02", days=10)
+    third = dict(first, start="2026-06-01", days=6)
+    prior = []
+    for event in (first, second, third):
+        r = result(event, contract=INTERMITTENT, prior=prior)
+        prior.insert(0, dict(facts=issue(event)["facts"]))
+    assert r["details"]["Dias restantes"] == "0"
+    with pytest.raises(ValueError):  # a fourth period
+        result(dict(first, start="2026-08-03", days=5), contract=INTERMITTENT, prior=prior)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        dict(days=14),  # split without prior agreement
+        dict(days=26, agreement="acordo-1"),  # leaves 4 days, below the 5-day minimum
+        dict(start="2025-12-15"),  # before twelve months
+        dict(start="2026-12-15"),  # ends after the following twelve months
+        dict(acquisition="2023-12-01"),  # before the contract
+    ],
+)
+def test_reject_bad_rest(changes):
+    with pytest.raises(ValueError):
+        result(dict(REST, **changes), contract=INTERMITTENT)

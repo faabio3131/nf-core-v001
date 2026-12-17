@@ -122,6 +122,23 @@ class Convocation(ContractModel):
         return self
 
 
+class Rest(ContractModel):
+    """R1-FOLHA-013: férias do intermitente (CLT art. 452-A §9º).
+
+    After each 12 months the employee may rest one month in the following 12,
+    without being convoked; the pay was settled with each convocation (§6º, II).
+    Splitting in up to three periods needs prior agreement (Portaria MTP
+    671/2021, art. 31; CLT art. 134 §1º).
+    """
+
+    kind: Literal["intermittent_vacation"]
+    start: Day
+    days: Annotated[int, Field(ge=5, le=30)]
+    acquisition: Day
+    notice: Ref
+    agreement: Ref | None = None
+
+
 class Recess(ContractModel):
     """R1-FOLHA-018: recesso do estagiário (Lei 11.788/2008, art. 13).
 
@@ -170,8 +187,8 @@ class Event(ContractModel):
     review: Ref
     salary: Positive
     variable_average: Amount
-    event: Vacation | Christmas | Leave | Absence | Convocation | Recess | Termination = Field(
-        discriminator="kind"
+    event: Vacation | Christmas | Leave | Absence | Convocation | Rest | Recess | Termination = (
+        Field(discriminator="kind")
     )
 
 
@@ -459,6 +476,30 @@ def convocation(e: Convocation) -> Statement:
         ),
         "INSS e FGTS": "No fechamento mensal (Portaria MTP 671/2021, art. 38)",
         "Método proporcional": "1/12 por período, validado pelo DP",
+    }
+    return s
+
+
+def rest(e: Rest, c: Contract, prior: list[Rest]) -> Statement:
+    """CLT art. 452-A §9º with the splitting rule of art. 134 §1º."""
+    s = Statement()
+    select(e.start)
+    end = e.start + (e.days - 1) * ONE
+    ensure(c.start <= e.acquisition and (not c.end or end <= c.end))
+    ensure(shifted(e.acquisition, 12) <= e.start and end < shifted(e.acquisition, 24))
+    ensure(len(prior) < 3 and (e.days == 30 or e.agreement is not None))
+    left = 30 - e.days - sum(p.days for p in prior)
+    ensure(left >= 0)
+    if left:
+        ensure(left >= 5 and len(prior) + 1 < 3)
+    ensure(max([e.days, left] + [p.days for p in prior]) >= 14)
+    s.info = {
+        "Fim": end.isoformat(),
+        "Base legal": "CLT art. 452-A, §9º; art. 134, §1º; Portaria MTP 671/2021, art. 31",
+        "Período aquisitivo": e.acquisition.isoformat(),
+        "Dias restantes": str(left),
+        "Remuneração": "Já paga em cada convocação (CLT art. 452-A, §6º, II)",
+        "Convocação": "Vedada pelo mesmo empregador durante o período",
     }
     return s
 

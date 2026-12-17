@@ -22,6 +22,7 @@ TITLES = {
     "unpaid": "Termo de licença não remunerada",
     "convocation": "Recibo de período de convocação - intermitente",
     "recess": "Comunicado de recesso de estágio",
+    "intermittent_vacation": "Aviso de férias - intermitente",
     "dismissal": "TRCT - Dispensa sem justa causa",
     "cause": "TRCT - Justa causa",
     "resignation": "TRCT - Pedido de demissão",
