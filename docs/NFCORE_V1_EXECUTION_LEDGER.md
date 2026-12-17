@@ -1,4 +1,6 @@
-> **CURRENT — 16/12/2026 — T32 DONE_CERTIFIED_INTERNAL • T33 IMPLEMENTED_NOT_CERTIFIED.** [PR #703](https://github.com/faabio3131/nf-core-v001/pull/703) feat/nfcore-t32 em 3b73d08ad23c2b80934391c8e13ec59ba66ed819 → main 8b1938fb56800a19c803d3e2d26bb3c9b132b5a5, base 241fb0c93eb2841b6be063f5fa2b681ad9e1a36b. Árvore idêntica à candidata. [CI #4092](https://github.com/faabio3131/nf-core-v001/actions/runs/49902487487) aprovada na segunda tentativa após falha do Docker Hub, governança #3493 e T2 #1975 aprovadas. Na candidata, Python 9.392 aprovados e 1 skip por dependência de PostgreSQL na composição produtiva, Playwright 139 aprovados. [CI pós-merge #4093](https://github.com/faabio3131/nf-core-v001/actions/runs/49925577834) e [governança #3494](https://github.com/faabio3131/nf-core-v001/actions/runs/49925577714) aprovadas na main com os mesmos totais. Master 50/51 (98,04%), ERP 18/18. T33 em feat/nfcore-t33 a partir de 8b1938fb. Ver docs/NFCORE_T33_FOLHA.md. Próximos passos incluem CI, XSD, governança, T2 efetiva e autorização específica de merge. Sem monitoramento automático, deploy ou operações reais.
+> **CURRENT — 17/12/2026 — T33 DONE_CERTIFIED_INTERNAL • Master 51/51 • Master v4.2 adotada • R0 em execução.** [PR #704](https://github.com/faabio3131/nf-core-v001/pull/704) feat/nfcore-t33 em e6b0dfa97d3012fc82ce615fd31de55515c9ab44 → main 10330c57b6c79394facbc438c8f7e11c73cfd436, árvore idêntica ecb699c4e43c32ab9bb762baf9efb239a16eb55c. Na candidata, [CI #4094](https://github.com/faabio3131/nf-core-v001/actions/runs/49935381772), governança #3495, PR Block Completeness #1976 e evidência XSD T28 #18 aprovadas. [CI pós-merge #4095](https://github.com/faabio3131/nf-core-v001/actions/runs/49948159257) e [governança #3496](https://github.com/faabio3131/nf-core-v001/actions/runs/49948159705) aprovadas na main. Master 51/51 (100%), ERP 18/18; auditoria independente de 17/12 sem achado crítico. O proprietário adotou a **Master v4.2** como cronograma único e oficial: `docs/NFCORE_V1_MASTER_V4_2_2026-12-17.md`. Blocos: I (51/51 fechado), R0 documentação, R1 engenharia (monitoramento externo sem assinatura paga e correção do backup, RPO confirmado no repositório), R2 certificação operacional interna, R3 certificação comercial real, H01–H06 inalteradas. Os 27 IDs sem aceite do plano de 59 estão reconciliados em `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md` (A 9, B 11, C 2, D 5); nenhum foi marcado concluído fora da ordem do ledger. Matriz de lançamento proposta em `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md`, aguardando aprovação. Verificações de Contabo, Cakto e FM Command pendentes, somente leitura. **Certificação comercial definitiva não declarada.** NFCore sem clientes ativos; branch production em a489cfb090f52ac40ecaa0a8da47ed697c6db8ff (06/12) preservada, 355 commits atrás da main; plano de atualização da produção vem depois do R0 e exige autorização específica. XLSX v4.1 na Biblioteca do proprietário a reconciliar com a v4.2. Sem merge do R0, deploy, compra real, transmissão fiscal ou monitoramento automático.
+
+> **HISTÓRICO — 16/12/2026 — T32 DONE_CERTIFIED_INTERNAL • T33 IMPLEMENTED_NOT_CERTIFIED.** [PR #703](https://github.com/faabio3131/nf-core-v001/pull/703) feat/nfcore-t32 em 3b73d08ad23c2b80934391c8e13ec59ba66ed819 → main 8b1938fb56800a19c803d3e2d26bb3c9b132b5a5, base 241fb0c93eb2841b6be063f5fa2b681ad9e1a36b. Árvore idêntica à candidata. [CI #4092](https://github.com/faabio3131/nf-core-v001/actions/runs/49902487487) aprovada na segunda tentativa após falha do Docker Hub, governança #3493 e T2 #1975 aprovadas. Na candidata, Python 9.392 aprovados e 1 skip por dependência de PostgreSQL na composição produtiva, Playwright 139 aprovados. [CI pós-merge #4093](https://github.com/faabio3131/nf-core-v001/actions/runs/49925577834) e [governança #3494](https://github.com/faabio3131/nf-core-v001/actions/runs/49925577714) aprovadas na main com os mesmos totais. Master 50/51 (98,04%), ERP 18/18. T33 em feat/nfcore-t33 a partir de 8b1938fb. Ver docs/NFCORE_T33_FOLHA.md. Próximos passos incluem CI, XSD, governança, T2 efetiva e autorização específica de merge. Sem monitoramento automático, deploy ou operações reais.
 
 > **HISTÓRICO — 16/12/2026 — T31 DONE_CERTIFIED_INTERNAL • T32 IMPLEMENTED_NOT_CERTIFIED.** [PR #702](https://github.com/faabio3131/nf-core-v001/pull/702) feat/nfcore-t31 em 4e41d93ec89018429290d332f65fd0e7da73625a → main 241fb0c93eb2841b6be063f5fa2b681ad9e1a36b, sem diferenças de arquivos. CI #4090, governança #3491 e T2 efetiva #1974 aprovadas na candidata. Python 9.385 aprovados e 1 skip por dependência de PostgreSQL na composição produtiva, Playwright 138 aprovados. [CI pós-merge #4091](https://github.com/faabio3131/nf-core-v001/actions/runs/49885141074) e [governança #3492](https://github.com/faabio3131/nf-core-v001/actions/runs/49885141195) aprovadas na main. Mesmos totais de testes da candidata. Master 49/51 (96,08%), ERP 18/18. T32 em feat/nfcore-t32, base 241fb0c9. Auditoria da CPP e RAT/FAP da folha ordinária de 2026, atualização SELIC, ledger simulado e dossiê contábil. Ver docs/NFCORE_T32_AUDITORIA_INSS.md. Exigir CI, governança, T2 efetiva e autorização específica antes do merge. T33 bloqueada. Sem monitoramento automático, deploy, transmissão ou pagamento.
 
@@ -660,6 +662,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R2 (C1); fecha com: smoke da release atual com onboarding e Worker. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 34. NFV1-P05-T04 — E2E real
 
@@ -673,6 +676,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R3 (C2) + H01; fecha com: fecha com a compra controlada e com a homologação. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 35. NFV1-P05-T05 — Rollback rehearsal
 
@@ -686,6 +690,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0; fecha com: registro do ensaio de rollback de 06/12 (#663, 3/3). Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 36. NFV1-P07-T01 — Definir launch matrix
 
@@ -699,6 +704,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R0 (D2); fecha com: aprovação da matriz de lançamento. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 37. NFV1-P07-T02 — Adapter de transporte
 
@@ -712,6 +718,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R1 (E2, condicional) + H01; fecha com: engenharia só para células sem transporte escolhidas. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 38. NFV1-P07-T03 — Signer/CSC/certificado
 
@@ -725,6 +732,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0 (D5); fecha com: política LTV aprovada. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 39. NFV1-P07-T04 — Contract tests
 
@@ -738,6 +746,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0; fecha com: registro dos testes de contrato existentes. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 40. NFV1-P08-T01 — Configurar provider aprovado
 
@@ -751,6 +760,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0; fecha com: registro do provedor Cakto ativo (decisão de 09/11). Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 41. NFV1-P08-T02 — Compra controlada
 
@@ -764,6 +774,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R3 (C2); fecha com: compra real controlada com reembolso. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 42. NFV1-P08-T03 — Lifecycle
 
@@ -777,6 +788,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R3 (C3); fecha com: eventos de ciclo de vida Cakto. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 43. NFV1-P08-T04 — Reconciliação
 
@@ -790,6 +802,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R3 (C4); fecha com: conciliação contra a conta real. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 44. NFV1-P09-T04 — Backup/restore operacional
 
@@ -803,6 +816,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R1 (E3) + R2 (C5); fecha com: correção de backup e prova de restauração. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 45. NFV1-P09-T05 — Runbooks
 
@@ -816,6 +830,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0 (D3); fecha com: índice de runbooks Contabo. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 46. NFV1-P10-T01 — Credenciais oficiais
 
@@ -829,6 +844,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe D; bloco H01; fecha com: credenciais oficiais. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 47. NFV1-P10-T02 — Homologação oficial
 
@@ -842,6 +858,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe D; bloco H01; fecha com: homologação oficial. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 48. NFV1-P10-T03 — Evidence ledger
 
@@ -855,6 +872,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe D; bloco H01; fecha com: evidências oficiais por célula. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 49. NFV1-P10-T04 — Controlled pilot
 
@@ -868,6 +886,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe D; bloco H05; fecha com: piloto controlado. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 50. NFV1-P11-T01 — Environment
 
@@ -881,6 +900,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0 (D4); fecha com: decisão de segredos sem GSM. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 51. NFV1-P11-T02 — DNS/TLS
 
@@ -894,6 +914,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0; fecha com: registro de DNS/TLS vigentes (health 4/4 em 06/12). Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 52. NFV1-P11-T03 — Observabilidade/backup
 
@@ -907,6 +928,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe C; bloco R1 (E1); fecha com: monitor externo e alertas fora do servidor. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 53. NFV1-P11-T04 — Promotion readiness
 
@@ -920,6 +942,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0 (D4); fecha com: promoção pelo runbook P0. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 54. NFV1-P12-T01 — Certificar prontidão funcional
 
@@ -933,6 +956,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R0 (D6-A) + H01; fecha com: matriz A; parte real em H01. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 55. NFV1-P12-T02 — Certificar paridade comercial
 
@@ -946,6 +970,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R0 (D6-B) + R3; fecha com: matriz B; fecha com P08. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 56. NFV1-P12-T03 — Certificar prontidão técnica de produção
 
@@ -959,6 +984,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe A; bloco R0 (D6-C); fecha com: matriz C. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 57. NFV1-P12-T04 — Certificar prontidão operacional
 
@@ -972,6 +998,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe C; bloco R1 + R2 (D6-D); fecha com: fecha com P11-T03, P09-T04 e matriz D. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 58. NFV1-P12-T05 — Certificar prontidão comercial
 
@@ -985,6 +1012,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe D; bloco H05; fecha com: prontidão comercial com piloto. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ### 59. NFV1-P12-T06 — Go/No-Go humano e promoção controlada
 
@@ -998,6 +1026,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Riscos / não confirmado:** preencher na PR/checkpoint; ausência de prova permanece não confirmada.
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
+- **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R2 (C6); fecha com: Go/No-Go humano e promoção da main atual. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
 
 ## Relatório final
 
