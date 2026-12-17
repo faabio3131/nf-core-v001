@@ -98,9 +98,12 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | S-1200, S-1210, S-1299 | gerado com XSD: categorias 101, 103, 111 (com `infoInterm`) e 901; `grauExp` (Tabela 02, enumerada no XSD) | A / B (021) |
 | S-2200, S-2206, S-2230 (motivos 01 e 03), S-2299 | gerado com XSD | A |
 | S-1005, S-1298, S-2190, S-2205, S-2300, S-2399 | gerado com XSD (terceira rodada) | B (020) |
-| S-2231, S-2298, S-2306 | ausente (sem cadastro de cessão, reintegração e alteração de estágio) | D (036) |
-| S-2210, S-2220, S-2240 (SST) | ausente (sem domínio de SST) | D (037) |
-| S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura ausente | D (038) |
+| S-2231 (empresa continua pagando), S-2298, S-2306 | gerado com XSD (quarta rodada) | B (036) |
+| S-2231 em que o cessionário paga (respRemun N) | recusado; falta o registro da cessão que impeça o S-1200 do cedido | D (042) |
+| S-2210 (CAT inicial), S-2220, S-2240 (SST) | gerado com XSD (quarta rodada); códigos das Tabelas 13–17, 24, 27 e CID informados pelo profissional | B (037) |
+| S-2210 de reabertura ou óbito (tpCat 2/3) | exige o recibo da CAT original | E (039) |
+| S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura, validação no XSD e conciliação com a folha fechada (quarta rodada) | B (038) |
+| Eventos do vínculo depois da reintegração | T25 recusa (falha segura) até a regra das verbas já pagas | C bloqueado (043) |
 | S-3000 (exclusão) | exige número do recibo do governo | E (039) |
 | S-2230 das licenças novas (maternidade, paternidade etc.) | códigos da Tabela 18 não estão no XSD | C bloqueado (040) |
 | S-1200 de pró-labore e RPA (7XX) | códigos e grupos da Tabela 01 não conferidos | C bloqueado (041) |
@@ -113,7 +116,7 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (motivos novos do S-2230 pendentes, 020) |
 | Aprendiz | sim | sim (novo) | sim (novo) | doença/acidente (novo) | término, pedido, justa causa (novo) | prévia não (021) |
 | Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | bloqueada (034) | não (021) |
-| Estagiário | sim | recesso (novo) | n/a | n/a | não | não (020) |
+| Estagiário | sim | recesso (novo) | n/a | n/a | não | S-2300, S-2306, S-2399 e S-1200 (020, 021, 036) |
 | Pró-labore | sim | n/a | n/a | n/a | n/a | não |
 | RPA | sim | n/a | n/a | n/a | n/a | não |
 | Doméstico | não | não | não | não | não | não |

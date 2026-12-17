@@ -78,7 +78,7 @@ def test_esocial_portal_scope_and_fail_closed(tmp_path, database, monkeypatch):
     assert data.headers["Cache-Control"] == "no-store"
     assert data.json()["rubrics"] == [{"code": "R", "revision": 1, "name": "Base"}]
     # T28 catalogue (10) plus the six R1-FOLHA-020 DP events.
-    assert len(data.json()["catalogue"]) == 16
+    assert len(data.json()["catalogue"]) == 22
     assert data.json()["official_schemas"] == "blocked"
     assert data.json()["transmission_enabled"] is False
     assert c.get(URL + "2").status_code == 403

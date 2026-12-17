@@ -8,7 +8,7 @@ official XSD package (Tabelas do eSocial) are not inferred here.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
@@ -20,6 +20,7 @@ from kordena_fiscal.application.esocial_payroll import (
     Personal,
     Review,
     personnel_sources,
+    receipt_person,
 )
 from kordena_fiscal.application.esocial_projection import preview_envelope
 from kordena_fiscal.application.esocial_projection import preview_node as node
@@ -30,7 +31,8 @@ from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
-from kordena_fiscal.tax.payroll_events import Day
+from kordena_fiscal.tax.payroll_events import Day, Termination
+from kordena_fiscal.tax.payroll_provisions import TERMINATIONS
 
 STALE = "STALE_PAYROLL_REFERENCE"
 REVIEW = "ESOCIAL_DP_REVIEW_REQUIRED"
@@ -145,8 +147,74 @@ class Reopening(Review):
     period: Annotated[str, Field(pattern=r"^20[2-9][0-9](-(0[1-9]|1[012]))?$")]
 
 
-DpReview = Prelim | InternStart | InternEnd | RegistryChange | EstablishmentReview | Reopening
-DP_REVIEWS = (Prelim, InternStart, InternEnd, RegistryChange, EstablishmentReview, Reopening)
+class Cession(Personal):
+    """R1-FOLHA-036, S-2231: start or end of a CLT employee's cession.
+
+    Only the employer that keeps paying the employee (respRemun = S) is
+    supported: with N the S-1200 for the employee must stop, which no reviewed
+    T24 rule decides yet (R1-FOLHA-042). The end carries the reviewed start so
+    that dtTermCessao >= dtIniCessao is checked without storing previews.
+    """
+
+    event: Literal["S-2231"]
+    phase: Literal["start", "end"]
+    start: Day
+    end: Day | None = None
+    cessionary_cnpj: Digits14 | None = None
+    employer_keeps_paying: Literal[True] | None = None
+
+
+class Reinstatement(Personal):
+    """R1-FOLHA-036, S-2298: reinstatement bound to the T25 termination receipt.
+
+    The T23 contract revision must already have removed the end date, so the
+    monthly payroll includes the employee again. Types 3 to 6 are for public
+    administration only and are refused.
+    """
+
+    event: Literal["S-2298"]
+    type: Literal["1", "2", "9"]
+    court_case: Annotated[str, Field(pattern=r"^[0-9]{20}$")] | None = None
+    amnesty_law: Annotated[str, Field(pattern=r"^\w{5,13}$")] | None = None
+    returned: Day
+    effective: Day
+
+
+class InternChange(Personal):
+    """R1-FOLHA-036, S-2306: reviewed change of a 901 internship contract."""
+
+    event: Literal["S-2306"]
+    effective: Day
+    mandatory: Literal["O", "N"]
+    level: Literal["1", "2", "3", "4", "8"]
+    expected_end: Day
+    school_cnpj: Digits14
+    agent_cnpj: Digits14 | None = None
+    supervisor_cpf: Annotated[str, Field(pattern=r"^[0-9]{11}$")] | None = None
+
+
+DpReview = (
+    Prelim
+    | InternStart
+    | InternEnd
+    | RegistryChange
+    | EstablishmentReview
+    | Reopening
+    | Cession
+    | Reinstatement
+    | InternChange
+)
+DP_REVIEWS = (
+    Prelim,
+    InternStart,
+    InternEnd,
+    RegistryChange,
+    EstablishmentReview,
+    Reopening,
+    Cession,
+    Reinstatement,
+    InternChange,
+)
 
 
 def tsv_end_sources(store: Payroll) -> list[dict[str, Any]]:
@@ -191,6 +259,53 @@ def registry_sources(store: Payroll) -> list[dict[str, Any]]:
                 )
             )
     return rows
+
+
+def _active(
+    store: Payroll, purpose: str, kinds: tuple[str, ...], minimum: int
+) -> list[dict[str, Any]]:
+    roster = store.latest()
+    rows = []
+    for (category, code), (cv, raw) in sorted(roster.items()):
+        if category != "contract" or not raw or raw["kind"] not in kinds or raw.get("end"):
+            continue
+        wv, person = roster.get(("worker", raw["worker"]), (0, None))
+        if person and cv >= minimum:
+            rows.append(
+                dict(
+                    event_key=code,
+                    contract=code,
+                    contract_revision=cv,
+                    worker_revision=wv,
+                    kind=purpose,
+                    receipt_sha256=_bound(store, purpose, cv, raw, wv, person),
+                )
+            )
+    return rows
+
+
+def cession_sources(store: Payroll) -> list[dict[str, Any]]:
+    """R1-FOLHA-036: active employee contracts (no end date), references only."""
+    return _active(store, "cession", tuple(str(k) for k in EMPLOYEES), 1)
+
+
+def intern_change_sources(store: Payroll) -> list[dict[str, Any]]:
+    """R1-FOLHA-036: active intern contracts with a later T23 contract revision."""
+    return _active(store, "intern_change", (str(EngagementKind.INTERN),), 2)
+
+
+def reinstatement_sources(store: Payroll) -> list[dict[str, Any]]:
+    """R1-FOLHA-036: last T25 receipt is a termination and the contract has no end."""
+    last: dict[str, dict[str, Any]] = {}
+    for row in personnel_sources(store, tuple(str(k) for k in EMPLOYEES)):
+        if row["kind"] != "admission":
+            last[row["contract"]] = row
+    roster = store.latest()
+    return [
+        dict(row, kind="reinstatement")
+        for code, row in sorted(last.items())
+        if row["kind"] in TERMINATIONS and not roster["contract", code][1].get("end")
+    ]
 
 
 def _bound(store: Payroll, purpose: str, cv: int, raw: Any, wv: int, person: Any) -> str:
@@ -319,6 +434,53 @@ def dp_xml(
         contract, worker = _roster(store, req, tsv_end_sources(store))
         if contract.end is None or contract.end > today:
             raise Conflict(REVIEW)
+    elif isinstance(req, Cession):
+        contract, worker = _roster(store, req, cession_sources(store))
+        starting = req.phase == "start"
+        if (
+            not contract.start <= req.start <= today
+            or starting != (req.end is None)
+            or starting != (req.cessionary_cnpj is not None)
+            or starting != (req.employer_keeps_paying is not None)
+            or (req.end is not None and not req.start <= req.end <= today)
+        ):
+            raise Conflict(REVIEW)
+        if req.cessionary_cnpj is not None:
+            Cnpj(req.cessionary_cnpj)
+            # Different from the employer and from its S-1005 establishments.
+            if req.cessionary_cnpj[:8] == issuer.value[:8]:
+                raise Conflict(REVIEW)
+    elif isinstance(req, Reinstatement):
+        if not any(
+            s["event_key"] == req.event_key
+            and s["receipt_sha256"] == req.receipt_sha256
+            for s in reinstatement_sources(store)
+        ):
+            raise Conflict(STALE)
+        contract, worker, facts, _ = receipt_person(store, req, issuer, EMPLOYEES)
+        term = facts.event if facts else None
+        if (
+            not isinstance(term, Termination)
+            or contract.end is not None
+            or not term.start < req.effective <= req.returned <= today + timedelta(days=30)
+            or (req.type == "1") != (req.court_case is not None)
+            or (req.type == "2") != (req.amnesty_law is not None)
+        ):
+            raise Conflict(REVIEW)
+        evidence.append(["termination", term.start.isoformat(), term.kind])
+    elif isinstance(req, InternChange):
+        contract, worker = _roster(store, req, intern_change_sources(store))
+        if (
+            not contract.start <= req.effective <= today
+            or req.expected_end <= req.effective
+            or (contract.end is not None and req.expected_end > contract.end)
+        ):
+            raise Conflict(REVIEW)
+        Cnpj(req.school_cnpj)
+        if req.agent_cnpj:
+            Cnpj(req.agent_cnpj)
+        if req.supervisor_cpf:
+            Cpf(req.supervisor_cpf)
     else:
         contract, worker = _roster(store, req, registry_sources(store))
         if not contract.start <= req.effective <= today:
@@ -365,14 +527,43 @@ def _body(event: etree._Element, req: DpReview, contract: Contract, worker: Work
             node(info, key, value)
         intern = node(node(info, "infoComplementares"), "infoEstagiario")
         node(intern, "natEstagio", req.mandatory)
-        node(intern, "nivEstagio", req.level)
-        node(intern, "dtPrevTerm", req.expected_end.isoformat())
-        school = node(intern, "instEnsino")
-        node(school, "cnpjInstEnsino", req.school_cnpj)
-        if req.agent_cnpj:
-            node(node(intern, "ageIntegracao"), "cnpjAgntInteg", req.agent_cnpj)
-        if req.supervisor_cpf:
-            node(node(intern, "supervisorEstagio"), "cpfSupervisor", req.supervisor_cpf)
+        _intern(intern, req)
+        return
+    if isinstance(req, InternChange):
+        ident = node(event, "ideTrabSemVinculo")
+        node(ident, "cpfTrab", req.cpf)
+        node(ident, "matricula", contract.code)
+        change = node(event, "infoTSVAlteracao")
+        node(change, "dtAlteracao", req.effective.isoformat())
+        intern = node(node(change, "infoComplementares"), "infoEstagiario")
+        node(intern, "natEstagio", req.mandatory)
+        _intern(intern, req)
+        return
+    if isinstance(req, Cession):
+        ident = node(event, "ideVinculo")
+        node(ident, "cpfTrab", req.cpf)
+        node(ident, "matricula", contract.code)
+        info = node(event, "infoCessao")
+        if req.end is not None:
+            node(node(info, "fimCessao"), "dtTermCessao", req.end.isoformat())
+            return
+        start = node(info, "iniCessao")
+        node(start, "dtIniCessao", req.start.isoformat())
+        node(start, "cnpjCess", req.cessionary_cnpj or "")
+        node(start, "respRemun", "S")
+        return
+    if isinstance(req, Reinstatement):
+        ident = node(event, "ideVinculo")
+        node(ident, "cpfTrab", req.cpf)
+        node(ident, "matricula", contract.code)
+        info = node(event, "infoReintegr")
+        node(info, "tpReint", req.type)
+        if req.court_case:
+            node(info, "nrProcJud", req.court_case)
+        if req.amnesty_law:
+            node(info, "nrLeiAnistia", req.amnesty_law)
+        node(info, "dtEfetRetorno", req.returned.isoformat())
+        node(info, "dtEfeito", req.effective.isoformat())
         return
     if isinstance(req, InternEnd):
         ident = node(event, "ideTrabSemVinculo")
@@ -389,6 +580,17 @@ def _body(event: etree._Element, req: DpReview, contract: Contract, worker: Work
     _person(data, req, worker)
     node(data, "paisNac", "105")
     _address(data, req.address)
+
+
+def _intern(intern: etree._Element, req: InternStart | InternChange) -> None:
+    node(intern, "nivEstagio", req.level)
+    node(intern, "dtPrevTerm", req.expected_end.isoformat())
+    school = node(intern, "instEnsino")
+    node(school, "cnpjInstEnsino", req.school_cnpj)
+    if req.agent_cnpj:
+        node(node(intern, "ageIntegracao"), "cnpjAgntInteg", req.agent_cnpj)
+    if req.supervisor_cpf:
+        node(node(intern, "supervisorEstagio"), "cpfSupervisor", req.supervisor_cpf)
 
 
 def _end(contract: Contract) -> date:

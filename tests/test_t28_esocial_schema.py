@@ -24,7 +24,7 @@ from kordena_fiscal.signing.esocial_xmldsig import (
     verify_esocial_sandbox_xml,
 )
 from kordena_fiscal.vault import EphemeralCertificateMaterial
-from kordena_fiscal.xml.esocial_schema import EVENTS, EsocialSandboxSchemas
+from kordena_fiscal.xml.esocial_schema import EVENTS, TOTALIZERS, EsocialSandboxSchemas
 from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
 
 
@@ -35,7 +35,8 @@ def namespace(name: str) -> str:
 def archive(*, omit: str = "", extra: tuple[str, str] | None = None) -> bytes:
     buf = BytesIO()
     with ZipFile(buf, "w") as package:
-        for code, name in EVENTS.items():
+        # R1-FOLHA-038: the pinned archive also carries the returned totalizers.
+        for code, name in (*EVENTS.items(), *TOTALIZERS.items()):
             if code == omit:
                 continue
             ns = namespace(name)
@@ -249,4 +250,11 @@ def test_official_style_schema_comment_not_a_dtd() -> None:
     )
     raw = archive(extra=("forbidden.xsd", real_dtd))
     with pytest.raises(XmlSchemaValidationError, match="DOCTYPE"):
+        EsocialSandboxSchemas(raw, expected_sha256=sha256(raw).hexdigest())
+
+
+@pytest.mark.parametrize("code", tuple(TOTALIZERS))
+def test_missing_totalizer_schema_fails_closed(code: str) -> None:
+    raw = archive(omit=code)
+    with pytest.raises(SchemaIntegrityError, match="Missing or ambiguous"):
         EsocialSandboxSchemas(raw, expected_sha256=sha256(raw).hexdigest())

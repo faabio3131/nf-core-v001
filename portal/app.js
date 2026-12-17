@@ -1968,6 +1968,12 @@ async function api(path, options = {}) {
       BLING_PREPARATION_NOT_CONFIGURED: "A política fiscal da integração ainda não foi configurada.",
       BLING_PREPARATION_BLOCKED: "Preparação bloqueada. Confira destinatário, perfis fiscais, regras, pagamentos e certificado; nenhum envio foi iniciado por esta tentativa.",
       ERP_CATALOG_UNAVAILABLE: "Não foi possível validar o catálogo de integrações.",
+      INVALID_TOTALIZER_REVIEW: "Dados da conciliação incompletos. Confira competência, vínculo, CPF e os XML colados.",
+      TOTALIZER_SCHEMA_INVALID: "O totalizador colado não confere com o XSD oficial S-1.3 ou não é deste empregador.",
+      TOTALIZER_INVALID: "O totalizador colado tem valor ilegível. Cole o XML devolvido sem alterações.",
+      TOTALIZER_PERIOD_MISMATCH: "O período do totalizador não é a competência selecionada.",
+      TOTALIZER_WORKER_MISMATCH: "O CPF do totalizador não é o do trabalhador selecionado.",
+      TOTALIZER_WORKER_NOT_IN_MONTH: "O trabalhador selecionado não consta da competência fechada.",
       BLING_NOT_CONFIGURED: "Integração Bling ainda não configurada para revisão.",
       BLING_REVIEW_CONFLICT: "O pedido mudou ou o documento não está preparado neste escopo. Consulte novamente antes de aprovar.",
       BLING_ORDER_NOT_FOUND: "Pedido ainda não recebido nesta instalação Bling.",
@@ -7421,7 +7427,12 @@ function appendPayroll(article) {
         choice.add(new Option("Selecione outro evento para revisar",""));
         for (const label of ["S-1000 Empregador","S-1020 Lotação","S-2200 Admissão",
           "S-2206 Alteração contratual","S-2230 Afastamento","S-2299 Desligamento",
-          "S-1200 Remuneração","S-1210 Pagamento","S-1299 Fechamento"]) {
+          "S-1200 Remuneração","S-1210 Pagamento","S-1299 Fechamento",
+          // R1-FOLHA-020/036/037: formulários já existentes precisam constar no seletor.
+          "S-1005 Estabelecimento","S-1298 Reabertura","S-2190 Admissão preliminar",
+          "S-2205 Alteração cadastral","S-2231 Cessão","S-2298 Reintegração","S-2300 Estágio · início",
+          "S-2306 Estágio · alteração","S-2399 Estágio · término","S-2210 CAT","S-2220 ASO",
+          "S-2240 Condições ambientais"]) {
           choice.add(new Option(label,label.split(" ")[0]));
         }
         const inputs=document.createElement("fieldset");
@@ -7570,6 +7581,65 @@ function appendPayroll(article) {
             bindRoster(data.registry_sources,"Cadastro revisado");
             add("effective","Data da alteração","date"); personData();
           }
+          // R1-FOLHA-036: cessão (empresa continua pagando), reintegração e alteração de estágio.
+          if(code==="S-2231") {
+            bindRoster(data.cession_sources,"Vínculo ativo");
+            add("phase","Fase: start (início) ou end (término)"); add("start","Início da cessão","date");
+            add("end","Término (AAAA-MM-DD, somente na fase end)","optional");
+            add("cessionary_cnpj","CNPJ do cessionário (somente na fase start)","optional");
+            add("employer_keeps_paying_text","Empresa continua pagando a remuneração: digite S (somente na fase start)","optional");
+          }
+          if(code==="S-2298") {
+            bindRoster(data.reinstatement_sources,"Desligamento revertido no contrato");
+            add("type","Tipo (1 judicial, 2 anistia, 9 outros)"); add("court_case","Processo judicial (20 dígitos, tipo 1)","optional");
+            add("amnesty_law","Lei de anistia (tipo 2)","optional"); add("returned","Retorno efetivo","date");
+            add("effective","Início dos efeitos financeiros","date");
+          }
+          if(code==="S-2306") {
+            bindRoster(data.intern_change_sources,"Estágio com contrato revisado");
+            add("effective","Data da alteração","date");
+            add("mandatory","Estágio obrigatório (O) ou não obrigatório (N)"); add("level","Nível (1, 2, 3, 4 ou 8)");
+            add("expected_end","Término previsto","date"); add("school_cnpj","CNPJ da instituição de ensino");
+            add("agent_cnpj","CNPJ do agente de integração","optional"); add("supervisor_cpf","CPF do supervisor","optional");
+          }
+          // R1-FOLHA-037: SST. Códigos das Tabelas 13 a 17, 24 e 27 e o CID vêm do profissional responsável.
+          // Listas: itens separados por "|" e campos de cada item separados por ";".
+          if(["S-2210","S-2220","S-2240"].includes(code)) bindRoster(data.sst_sources,"Vínculo ativo");
+          if(code==="S-2220") {
+            add("exam_type","Tipo do ASO (0 admissional, 1 periódico, 2 retorno, 3 mudança de risco, 4 monitoração pontual, 9 demissional)");
+            add("aso_date","Data do ASO","date"); add("aso_result","Resultado do ASO (1 apto, 2 inapto)","optional");
+            add("exams_text","Exames: data;procedimento Tabela 27;ordem 1/2;resultado 1 a 4;observação, separados por |");
+            add("doctor","Médico emitente"); add("doctor_crm","CRM"); add("doctor_uf","UF do CRM");
+            add("coordinator_text","Médico coordenador do PCMSO: nome;CRM;UF;CPF (opcional)","optional");
+          }
+          if(code==="S-2240") {
+            add("start","Início da condição","date"); add("sector","Setor"); add("establishment_cnpj","CNPJ do estabelecimento");
+            add("activities","Atividades desempenhadas");
+            add("agents_json","Agentes nocivos (Tabela 24) em JSON, conforme o manual R1-FOLHA");
+            add("responsible_text","Responsáveis: CPF;conselho 1/4/9;nome do conselho;número;UF, separados por |");
+            add("note","Observação","optional");
+          }
+          if(code==="S-2210") {
+            add("date","Data do acidente","date"); add("type","Tipo (1 típico, 2 doença, 3 trajeto)");
+            add("hour","Hora (HHMM)","optional"); add("hours_before","Horas trabalhadas antes (HHMM)","optional");
+            add("death","Houve óbito","checkbox"); add("death_date","Data do óbito (AAAA-MM-DD)","optional");
+            add("police","Registro policial (S ou N)"); add("situation","Situação geradora · Tabela 16");
+            add("initiative","Iniciativa (1 empregador, 2 judicial, 3 SUS ou outros)"); add("note","Observação","optional");
+            add("last_day","Último dia trabalhado","date"); add("leave","Houve afastamento (S ou N)");
+            add("place_type","Tipo do local (1, 3, 4, 5, 6 ou 9)"); add("place_description","Descrição do local","optional");
+            add("addr_street","Logradouro"); add("addr_number","Número"); add("addr_district","Bairro");
+            add("addr_cep","CEP (8 dígitos)"); add("addr_city","Código IBGE do município (7 dígitos)"); add("addr_uf","UF");
+            add("place_cnpj","CNPJ do local (tipos 1 e 3)","optional");
+            add("body_part","Parte do corpo · Tabela 13"); add("laterality","Lateralidade (0 a 3)");
+            add("cause","Agente causador · Tabela 14 ou 15"); add("care_date","Data do atendimento","date");
+            add("care_hour","Hora do atendimento (HHMM)"); add("hospitalized","Internação (S ou N)");
+            add("treatment_days","Dias de tratamento","number"); add("away","Afastamento previsto (S ou N)");
+            add("injury","Natureza da lesão · Tabela 17"); add("injury_detail","Complemento da lesão","optional");
+            add("diagnosis","Diagnóstico provável","optional"); add("cid","CID (sem ponto)");
+            add("observation","Observação do atestado","optional"); add("issuer_name","Emitente do atestado");
+            add("issuer_council","Conselho (1 CRM, 2 CRO, 3 RMS)"); add("issuer_number","Número no conselho");
+            add("issuer_uf","UF do conselho (CRM ou CRO)","optional");
+          }
           if(code==="S-1005") {
             add("valid_from","Início da vigência","month"); add("establishment_cnpj","CNPJ do estabelecimento (mesma raiz)");
             add("cnae","CNAE preponderante (7 dígitos)"); add("fap","FAP (0.5000 a 2.0000)","optional");
@@ -7639,7 +7709,32 @@ function appendPayroll(article) {
                 body.additional_contracts=body.additional_contracts?.split(",").map(/** @param {string} v */ v=>v.trim())??[];
                 body.ordinary_clt_101_single_contract=body.additional_contracts.length===0;
               }
-              if(code==="S-2300" || code==="S-2205") {
+              if(code==="S-2231") {
+                const keeps=body.employer_keeps_paying_text; delete body.employer_keeps_paying_text;
+                if(keeps!==undefined) {
+                  if(keeps!=="S") throw new Error("Somente a cessão em que a empresa continua pagando é suportada.");
+                  body.employer_keeps_paying=true;
+                }
+              }
+              /** @param {string} text @param {string[]} keys */
+              const rows=(text,keys)=>String(text).split("|").map(item=>{
+                const parts=item.split(";").map(v=>v.trim());
+                /** @type {Record<string,string>} */
+                const row={};
+                keys.forEach((key,i)=>{ if(parts[i]) row[key]=parts[i]; }); return row;
+              });
+              if(code==="S-2220") {
+                body.exams=rows(body.exams_text,["date","procedure","order","result","note"]); delete body.exams_text;
+                if(body.coordinator_text!==undefined) {
+                  body.coordinator=rows(body.coordinator_text,["name","crm","uf","cpf"])[0]; delete body.coordinator_text;
+                }
+              }
+              if(code==="S-2240") {
+                try { body.agents=JSON.parse(body.agents_json); } catch { throw new Error("Agentes em JSON inválido."); }
+                delete body.agents_json;
+                body.responsible=rows(body.responsible_text,["cpf","council","council_name","number","uf"]); delete body.responsible_text;
+              }
+              if(code==="S-2300" || code==="S-2205" || code==="S-2210") {
                 body.address={street:body.addr_street,number:body.addr_number,district:body.addr_district,
                   cep:body.addr_cep,city:body.addr_city,uf:body.addr_uf};
                 for(const key of ["street","number","district","cep","city","uf"]) delete body["addr_"+key];
@@ -7662,6 +7757,88 @@ function appendPayroll(article) {
               if(current()) esocialStatus.textContent=error instanceof Error?error.message:"Prévia indisponível.";
             } finally { inputs.disabled=choice.disabled=false; }
           };
+        };
+        // R1-FOLHA-038: conciliação dos totalizadores devolvidos (S-5001/5002/5003/5011/5013).
+        // Somente leitura: nada é assinado, enviado, corrigido ou gravado.
+        const totals=document.createElement("form");
+        totals.dataset.esocial="totalizers"; totals.autocomplete="off";
+        const totalsGroup=document.createElement("fieldset");
+        const totalsTitle=document.createElement("legend");
+        totalsTitle.textContent="Totalizadores devolvidos · conciliação com a folha fechada";
+        const scope=document.createElement("select");
+        scope.setAttribute("aria-label","Escopo dos totalizadores"); scope.required=true;
+        scope.add(new Option("Trabalhador · S-5001, S-5002 e S-5003","worker"));
+        scope.add(new Option("Empregador · S-5011 e S-5013","employer"));
+        const month=document.createElement("select");
+        month.setAttribute("aria-label","Competência fechada"); month.required=true;
+        month.add(new Option(data.months.length?"Competência fechada":"Sem competência fechada",""));
+        data.months.forEach(/** @param {any} r @param {number} i */ (r,i)=>month.add(new Option(r.competence+" · revisão "+r.revision,String(i))));
+        const person=document.createElement("select");
+        person.setAttribute("aria-label","Trabalhador e vínculo");
+        const people=data.category_sources??data.personnel_sources??[];
+        person.add(new Option(people.length?"Trabalhador e vínculo":"Sem vínculo disponível",""));
+        people.forEach(/** @param {any} r @param {number} i */ (r,i)=>person.add(new Option(r.worker+" · "+r.contract,String(i))));
+        /** @param {string} label @param {string} [type] */
+        const totalsField=(label,type="text")=>{
+          const wrap=document.createElement("label"),field=document.createElement("input");
+          field.type=type; wrap.append(label,field); totalsGroup.append(wrap); return field;
+        };
+        totalsGroup.append(totalsTitle,scope,month,person);
+        const cpf=totalsField("CPF sintético do trabalhador");
+        /** @type {Record<string,HTMLTextAreaElement>} */
+        const xml={};
+        for(const code of ["S-5001","S-5002","S-5003","S-5011","S-5013"]) {
+          const wrap=document.createElement("label"),area=document.createElement("textarea");
+          area.rows=3; wrap.append(code+" · XML devolvido (opcional)",area); totalsGroup.append(wrap); xml[code]=area;
+        }
+        const totalsReview=totalsField("Referência da revisão");
+        const totalsApproved=totalsField("Revisei os totalizadores colados","checkbox");
+        const totalsSubmit=document.createElement("button");
+        totalsSubmit.type="submit"; totalsSubmit.textContent="Conciliar com a folha fechada";
+        const totalsResult=document.createElement("div");
+        totalsResult.setAttribute("aria-live","polite");
+        totalsGroup.append(totalsSubmit,totalsResult); totals.append(totalsGroup); esocial.append(totals);
+        totals.onsubmit=async event=>{
+          event.preventDefault(); if(!current()) return;
+          totalsGroup.disabled=true;
+          try {
+            const closed=data.months[Number(month.value)];
+            if(!month.value || !closed) throw new Error("Selecione a competência fechada.");
+            if(!totalsApproved.checked) throw new Error("Confirme a revisão.");
+            const worker=scope.value==="worker";
+            /** @type {Record<string,string>} */
+            const documents={};
+            for(const code of worker?["S-5001","S-5002","S-5003"]:["S-5011","S-5013"])
+              if(xml[code].value.trim()) documents[code]=xml[code].value.trim();
+            if(!Object.keys(documents).length) throw new Error("Cole ao menos um totalizador do escopo escolhido.");
+            /** @type {Record<string,any>} */
+            const body={scope:scope.value,profile_sha256:data.profile_sha256,review:totalsReview.value,
+              approved:true,competence:closed.competence,payroll_digest:closed.payroll_digest,documents};
+            if(worker) {
+              const row=people[Number(person.value)];
+              if(!person.value || !row) throw new Error("Selecione o trabalhador e o vínculo.");
+              Object.assign(body,{event_key:row.event_key,receipt_sha256:row.receipt_sha256,
+                worker_revision:row.worker_revision,contract_revision:row.contract_revision,cpf:cpf.value});
+            }
+            const result=await api("/v1/portal/payroll/esocial/totalizers/reconcile?"+
+              new URLSearchParams({unit_id:selected}),{method:"POST",headers:{"X-CSRF-Token":csrfToken()},body:JSON.stringify(body),isCurrent:current});
+            if(!current()) return;
+            const status={reconciled:"conciliado",partial:"parcial · há valores fora do escopo",divergent:"divergente"};
+            totalsResult.replaceChildren();
+            const head=document.createElement("p");
+            head.textContent="Resultado: "+(status[/** @type {"reconciled"|"partial"|"divergent"} */ (result.status)]??result.status)+
+              " · Nada foi corrigido, enviado ou gravado.";
+            totalsResult.append(head);
+            for(const item of result.items??[]) {
+              const line=document.createElement("p");
+              line.textContent=item.event+" · "+item.item+" · "+({match:"confere",divergent:"diverge",unsupported:"fora do escopo"}[
+                /** @type {"match"|"divergent"|"unsupported"} */ (item.status)]??item.status)+
+                (item.status==="divergent"?" · eSocial "+item.esocial+" · folha "+item.nfcore+" (centavos)":"");
+              totalsResult.append(line);
+            }
+          } catch(error) {
+            if(current()) totalsResult.textContent=error instanceof Error?error.message:"Conciliação indisponível.";
+          } finally { totalsGroup.disabled=false; }
         };
         const reviewForm = document.createElement("form");
         const fields = document.createElement("fieldset");

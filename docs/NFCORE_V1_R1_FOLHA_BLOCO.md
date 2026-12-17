@@ -72,29 +72,32 @@ C parcial; D ausente; E dependência externa comprovada; F decisão de escopo do
 | R1-FOLHA-033 | Licença-adotante: forma de pagamento (empresa x INSS) e FGTS não confirmados em norma oficial lida | Afastamentos | C | BLOQUEADO POR INCERTEZA NORMATIVA | R1-FOLHA-012 construiu as demais licenças; Absence não aceita adoção | Validação do contador/jurídico antes de construir |
 | R1-FOLHA-034 | Rescisão do intermitente: Portaria MTP 671/2021 art. 37 manda usar a média dos valores recebidos, sem dizer quais meses entram | Rescisões | C | BLOQUEADO POR INCERTEZA NORMATIVA | evaluate recusa Termination em contrato intermitente | Definição validada pelo DP/jurídico do período da média |
 | R1-FOLHA-035 | Provisões (T27) caíam com erro ao encontrar licença-maternidade/paternidade, licença não remunerada, convocação do intermitente, férias do intermitente ou recesso de estágio; intermitente acumulava provisão já paga | Provisões | B | CORRIGIDO NA BRANCH | tax/payroll_provisions.py; tests/test_r1_folha_provision_events.py (falha no código anterior, passa agora) | Revisão da PR e CI |
-| R1-FOLHA-036 | Eventos S-2231 (cessão), S-2298 (reintegração) e S-2306 (alteração de estágio): o NFCore não tem cadastro de cessão, reintegração nem alteração contratual de estágio | eSocial | D | PENDENTE INTERNO | domínio ausente em application/payroll.py; XSD oficial disponível | Construir o cadastro revisado e as prévias no mesmo padrão de esocial_dp_events |
-| R1-FOLHA-037 | SST: S-2210 (CAT), S-2220 (ASO) e S-2240 (agentes nocivos) sem domínio de saúde e segurança | eSocial SST | D | PENDENTE INTERNO | sem módulo SST; os códigos das Tabelas 24 e 27 não estão enumerados no XSD | Construir o domínio SST; códigos das tabelas oficiais conferidos antes de usar |
-| R1-FOLHA-038 | Leitura e conciliação dos totalizadores S-5001, S-5002, S-5003, S-5011 e S-5013 com a folha calculada | eSocial | D | PENDENTE INTERNO | sem leitor de retorno; pode ser construído com retornos sintéticos validados no XSD | Construir o leitor e o relatório de divergências |
+| R1-FOLHA-036 | Eventos S-2231 (cessão), S-2298 (reintegração) e S-2306 (alteração de estágio): o NFCore não tem cadastro de cessão, reintegração nem alteração contratual de estágio | eSocial | D | CORRIGIDO NA BRANCH | application/esocial_dp_events.py (S-2231 com empresa pagando, S-2298, S-2306); validados no XSD S-1.3; tests/test_r1_folha_esocial_dp.py; telas no Portal | Revisão da PR e CI |
+| R1-FOLHA-037 | SST: S-2210 (CAT), S-2220 (ASO) e S-2240 (agentes nocivos) sem domínio de saúde e segurança | eSocial SST | D | CORRIGIDO NA BRANCH | application/esocial_sst_events.py (S-2210 CAT inicial, S-2220, S-2240) validados no XSD S-1.3; tests/test_r1_folha_esocial_sst.py; telas no Portal. Códigos das Tabelas 13 a 17, 24, 27 e CID são informados pelo profissional responsável; existência conferida pelo eSocial | Revisão da PR e CI; CAT de reabertura/óbito (tpCat 2/3) exige recibo da CAT original (R1-FOLHA-039) |
+| R1-FOLHA-038 | Leitura e conciliação dos totalizadores S-5001, S-5002, S-5003, S-5011 e S-5013 com a folha calculada | eSocial | D | CORRIGIDO NA BRANCH | application/esocial_totalizers.py; POST /payroll/esocial/totalizers/reconcile; retornos sintéticos validados no XSD S-1.3; tests/test_r1_folha_esocial_totalizers.py. 13º, rescisão e períodos anteriores aparecem como "fora do escopo"; a cadeia de confiança da assinatura do governo é validação externa | Revisão da PR e CI; conferir com retorno real na homologação externa |
 | R1-FOLHA-039 | S-3000 (exclusão de evento) exige o número do recibo entregue pelo governo | eSocial | E | DEPENDÊNCIA EXTERNA | nrRecEvt só existe após transmissão real (R1-FOLHA-026) | Construir junto com a transmissão homologada |
 | R1-FOLHA-040 | S-2230 para licença-maternidade, paternidade e não remunerada: códigos da Tabela 18 não estão enumerados no XSD | eSocial | C | BLOQUEADO POR INCERTEZA NORMATIVA | Tabela 18 oficial não acessível desta máquina (www.gov.br bloqueado); códigos não inferidos | Fornecer a Tabela 18 oficial (com origem) ou liberar o acesso |
 | R1-FOLHA-041 | S-1200 de pró-labore e RPA (categorias 7XX): códigos da Tabela 01 e grupos de contribuinte individual não conferidos em fonte oficial | eSocial | C | BLOQUEADO POR INCERTEZA NORMATIVA | XSD só confirma 721 em documentação de S-2399; Tabela 01 oficial não acessível | Fornecer a Tabela 01 oficial (com origem) ou liberar o acesso |
+| R1-FOLHA-042 | S-2231 em que o cessionário paga a remuneração (respRemun N): a folha mensal (T24) continuaria pagando o trabalhador cedido | eSocial | D | PENDENTE INTERNO | esocial_dp_events recusa respRemun N; T24 não tem exclusão de vínculo cedido sem ônus | Construir a suspensão do pagamento na T24 durante a cessão e então liberar respRemun N |
+| R1-FOLHA-043 | Depois de um desligamento revertido (reintegração), o T25 recusa novos eventos do vínculo (EVENT_ORDER); o tratamento das verbas rescisórias já pagas depende da decisão de reintegração | Rescisões | C | BLOQUEADO POR INCERTEZA NORMATIVA | payroll_events.py recusa qualquer evento após Termination; falha segura, sem cálculo errado | Regra validada pelo DP/jurídico sobre compensação das verbas e FGTS na reintegração |
+| R1-FOLHA-044 | Portal: formulários das rodadas 020, 036 e 037 existiam, mas não constavam no seletor de eventos (inacessíveis) | Portal | B | CORRIGIDO NA BRANCH | portal/app.js; tests/test_r1_folha_portal_event_menu.py (falha no código anterior, passa agora) | Revisão da PR e CI |
 
 Observação: a classe mostra o estado encontrado na auditoria (D ausente, C parcial); a coluna
 Situação mostra o estado atual. Itens corrigidos na branch passam a B (falta revisão da PR e CI).
 
 ## 4. Totais do bloco
 
-Atualizado em 17/12/2026, terceira rodada de construção (41 itens), com o pacote XSD oficial
+Atualizado em 17/12/2026, quarta rodada de construção (44 itens), com o pacote XSD oficial
 eSocial S-1.3 de 14/12/2026 fornecido pelo proprietário (SHA-256 igual ao fixado).
 
-- Corrigidos nesta branch: 21 (001 a 009, 011 a 018, 020, 021, 023, 035), mais o painel da
-  planilha (031).
-- Pendentes internos de engenharia: 3 (036 S-2231, S-2298 e S-2306; 037 eventos de SST S-2210,
-  S-2220 e S-2240; 038 leitura e conciliação dos totalizadores S-5001 a S-5013). Exigem domínio
-  novo (cessão, reintegração, SST), não só leiaute.
-- Bloqueados até validação competente ou tabela oficial: 5 (032 IRRF do terço do abono, 033
+- Corrigidos nesta branch: 25 (001 a 009, 011 a 018, 020, 021, 023, 035 a 038, 044), mais o
+  painel da planilha (031).
+- Pendente interno de engenharia: 1 (042, cessão em que o cessionário paga a remuneração;
+  respRemun N continua recusado até existir o registro da cessão que impeça o S-1200 do cedido).
+- Bloqueados até validação competente ou tabela oficial: 6 (032 IRRF do terço do abono, 033
   licença-adotante, 034 média da rescisão do intermitente, 040 códigos da Tabela 18 para o
-  S-2230 das licenças novas, 041 categorias 7XX da Tabela 01 para pró-labore e RPA no S-1200).
+  S-2230 das licenças novas, 041 categorias 7XX da Tabela 01 para pró-labore e RPA no S-1200,
+  043 efeitos da reintegração sobre as verbas rescisórias já pagas).
 - Dependências externas comprovadas: 8 (010, 024 a 029, 039 S-3000, que exige recibo do governo).
 - Decisões do proprietário: 2 (019, 022).
 - Teste não executado nesta máquina: 1 (030, jornada Playwright).

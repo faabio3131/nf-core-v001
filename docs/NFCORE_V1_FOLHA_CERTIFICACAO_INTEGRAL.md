@@ -7,20 +7,29 @@ movimentação financeira real, certificado real ou dado pessoal real.
 
 ## Parecer
 
-**NO-GO INTERNO.** Terceira rodada (17/12/2026), com o pacote oficial eSocial S-1.3 de
-14/12/2026 enviado pelo proprietário (52 XSD, SHA-256 igual ao fixado no repositório, conferido
-pela verificação de integridade existente, que não mudou). Com o XSD na máquina foram construídas
-as prévias S-1005, S-1298, S-2190, S-2205, S-2300 e S-2399 (020) e o S-1200 de aprendiz,
-intermitente e estagiário (021), todas validadas contra o XSD oficial. A validação revelou e
-corrigiu uma falha no S-1200 já existente: faltava o grau de exposição (`infoAgNocivo`), que o
-XSD exige para empregados. A rodada também achou e corrigiu um defeito da segunda rodada: as
-provisões (T27) davam erro quando havia licença-maternidade, convocação do intermitente ou
-recesso de estágio (035).
+**NO-GO INTERNO.** Quarta rodada (17/12/2026), sobre o pacote oficial eSocial S-1.3 de
+14/12/2026 enviado pelo proprietário (52 XSD, SHA-256 igual ao fixado; verificação de integridade
+inalterada). Foram construídos os três itens internos que restavam da terceira rodada, todos
+validados contra o XSD oficial:
 
-Restam 3 pendências internas (036 cessão, reintegração e alteração de estágio; 037 eventos de
-SST; 038 leitura dos totalizadores S-5001 a S-5013). Pela regra da missão não cabe GO INTERNO
-com engenharia essencial pendente. Cinco regras ficam bloqueadas por incerteza normativa ou por
-falta da tabela oficial (032, 033, 034, 040, 041).
+- 036: S-2231 (cessão em que a empresa continua pagando), S-2298 (reintegração) e S-2306
+  (alteração de estágio), ligados às revisões do cadastro e aos recibos do T25.
+- 037: eventos de SST S-2210 (CAT inicial), S-2220 (ASO) e S-2240 (condições ambientais), com
+  as regras condicionais do XSD. Os códigos das Tabelas 13 a 17, 24, 27 e o CID são informados
+  pelo profissional responsável; o eSocial confere a existência na transmissão.
+- 038: leitor e conciliação dos totalizadores devolvidos S-5001, S-5002, S-5003, S-5011 e S-5013
+  com a competência fechada (T24), por rota da API e tela no Portal. Nada é gravado, corrigido
+  ou enviado; 13º, rescisão e períodos anteriores aparecem como "fora do escopo".
+
+A rodada também achou e corrigiu um defeito das rodadas anteriores: os formulários eSocial do
+Portal de 020, 036 e 037 existiam, mas não estavam no seletor de eventos, então ninguém
+conseguia abri-los (044, com teste que falha no código anterior).
+
+Resta 1 pendência interna nova (042: cessão em que o cessionário paga, que hoje é recusada e
+exige um registro de cessão que impeça o S-1200 do cedido). Pela regra da missão não cabe GO
+INTERNO com engenharia pendente. Seis regras ficam bloqueadas por incerteza normativa ou falta
+da tabela oficial (032, 033, 034, 040, 041 e a nova 043, efeitos da reintegração sobre as
+verbas rescisórias já pagas, em que o motor hoje recusa novos eventos em vez de calcular).
 
 Versão do leiaute: a mais recente publicada é a NT S-1.3 nº 08/2026, com o pacote de produção de
 14/12/2026, o mesmo recebido. Depois dela só saíram Notas Orientativas (10, 12 e 13/2026), que
@@ -42,10 +51,11 @@ não trazem XSD novo. Não há versão posterior que precise entrar antes da cer
 
 ## 3. Pendências encontradas
 
-41 registradas individualmente (R1-FOLHA-001 a 041), ver o bloco. Por classe:
-B 11 · C 8 · D 11 · E 8 · F 2 · teste não executado 1. 033 e 034 surgiram na segunda rodada,
+44 registradas individualmente (R1-FOLHA-001 a 044), ver o bloco. Por classe:
+B 12 · C 9 · D 12 · E 8 · F 2 · teste não executado 1. 033 e 034 surgiram na segunda rodada,
 ao separar do 012 e do 013 as regras sem fonte oficial suficiente; 035 a 041 na terceira, ao
-separar do 020 e do 021 o que não foi construído e ao achar o defeito das provisões. (Classe A = o que já estava certificado e
+separar do 020 e do 021 o que não foi construído e ao achar o defeito das provisões; 042 a 044
+na quarta. (Classe A = o que já estava certificado e
 não gerou pendência.)
 
 ## 4. Pendências corrigidas nesta branch
@@ -70,6 +80,10 @@ não gerou pendência.)
 | 021 | S-1200 de aprendiz (103), intermitente (111, dias ligados às convocações) e estagiário (901); grau de exposição | terceira rodada |
 | 023 | Lançamentos contábeis da folha | 868abea |
 | 035 | Provisões aceitam licenças, convocação, férias do intermitente e recesso; intermitente não acumula provisão | terceira rodada |
+| 036 | S-2231 (empresa pagando), S-2298 e S-2306 validados no XSD oficial | quarta rodada |
+| 037 | S-2210 (CAT inicial), S-2220 e S-2240 validados no XSD oficial | quarta rodada |
+| 038 | Leitura e conciliação de S-5001, S-5002, S-5003, S-5011 e S-5013 com a folha fechada | quarta rodada |
+| 044 | Formulários eSocial do Portal acessíveis no seletor de eventos | quarta rodada |
 | 031 | Painel da planilha segue a sequência real | planilha nova |
 
 O snapshot certificado de 2026 (`nfcore.payroll/2026.1`) continua idêntico byte a byte.
@@ -87,6 +101,10 @@ O snapshot certificado de 2026 (`nfcore.payroll/2026.1`) continua idêntico byte
   recuperação previdenciária para 2025.
 - Terceira rodada: `application/esocial_dp_events.py` (S-1005, S-1298, S-2190, S-2205,
   S-2300, S-2399), categorias e `infoInterm` no S-1200, formulários no Portal para cada evento.
+- Quarta rodada: S-2231, S-2298 e S-2306 em `application/esocial_dp_events.py`;
+  `application/esocial_sst_events.py` (SST); `application/esocial_totalizers.py` e a rota
+  `POST /payroll/esocial/totalizers/reconcile`; `xml/esocial_schema.py` passa a compilar também
+  os totalizadores (`TOTALIZERS`, só leitura, nunca emitidos); telas no Portal.
 
 ## 6. Regras normativas verificadas
 
@@ -101,6 +119,9 @@ Segunda rodada: Lei 11.788/2008 arts. 12–13 (recesso), CLT art. 452-A §§6–
 Terceira rodada: leiaute S-1.3 conferido direto no XSD oficial (categorias 103, 111 e 901,
 `infoInterm`, `infoEstagiario`, `grauExp` da Tabela 02 enumerada no XSD). Os códigos das
 Tabelas 01 e 18 que não estão no XSD não foram usados (040, 041).
+Quarta rodada: regras condicionais de S-2231, S-2298, S-2306, S-2210, S-2220, S-2240 e dos
+totalizadores lidas na documentação do próprio XSD oficial (por exemplo, `respRemun` do S-2231,
+`tpCR` 108201 no S-5001 e 056107 no S-5002). Nenhum código de tabela foi inferido.
 
 ## 7. Testes executados
 
@@ -108,19 +129,27 @@ Tabelas 01 e 18 que não estão no XSD não foram usados (040, 041).
 |---|---|---|---|---|
 | T23–T33 + R1-FOLHA (segunda rodada) | 404 | 0 | 0 | — |
 | eSocial e R1-FOLHA novos com o XSD oficial (terceira rodada) | 71 | 0 | 0 | — |
+| Suíte completa do repositório (quarta rodada, com o XSD oficial, segunda execução) | 9.552 | 0 | 4 | — |
+| eSocial e R1-FOLHA da quarta rodada com o XSD oficial (7 arquivos) | 92 | 0 | 0 | — |
 | Suíte completa do repositório (terceira rodada, com o XSD oficial) | 9.525 | 0 | 4 | — |
 | Suíte completa do repositório (primeira rodada) | 9.404 | 1 | 4 | — |
 | Suíte completa do repositório (segunda rodada, DSN TCP) | 9.499 | 0 | 4 | — |
 | Os 13 itens que dependiam de PostgreSQL por TCP, reexecutados com DSN 127.0.0.1 | 29 (arquivos inteiros) | 0 | 0 | — |
 | Ruff (`ruff check .`) | ok | — | — | — |
-| Mypy (587 arquivos de `src`) | ok | — | — | — |
+| Mypy (589 arquivos de `src`, quarta rodada) | ok | — | — | — |
 | Frontend `node --test` | 32 | 0 | 0 | — |
 | Build do Portal | ok | — | — | — |
 | ESLint e tsc | ok | — | — | — |
 | Validação XSD eSocial (ramo com o arquivo oficial) | sim, terceira rodada | 0 | — | — |
 | Playwright | — | — | — | sim (030) |
 
-A falha e os 12 erros da suíte completa vieram do DSN por socket (`host=/tmp`), que alguns
+Quarta rodada: a primeira execução da suíte completa achou 1 falha e 52 erros em
+`test_t28_esocial_schema.py`, causados pela própria rodada: o leitor de esquemas passou a exigir
+os XSD dos totalizadores e o pacote sintético do teste só tinha os eventos emitidos. O pacote
+sintético passou a incluir os totalizadores (o leitor continua exigindo todos) e entrou um teste
+que confirma a recusa quando falta o XSD de um totalizador. A suíte foi executada de novo.
+
+A falha e os 12 erros da primeira rodada vieram do DSN por socket (`host=/tmp`), que alguns
 testes de runtime recusam por desenho; com DSN TCP local todos passaram. Os 4 pulados:
 2 exigem `opentelemetry.sdk` (não listado na instalação feita), 1 exige composição de produção
 e 1 exige a base V0073. Nenhum teste foi desativado.
@@ -141,25 +170,28 @@ autorização, mas o download do navegador foi recusado pela rede. Os eventos no
 convocação e férias do intermitente, recesso) entram pelo lote de eventos em JSON revisado,
 o mesmo caminho dos eventos certificados; o teste do intermitente emite o recibo pela API do
 Portal. A contabilização da folha ainda não tem tela própria. Terceira rodada: cada evento
-eSocial novo tem formulário na tela eSocial do Portal, ligado às revisões do cadastro.
+eSocial novo tem formulário na tela eSocial do Portal, ligado às revisões do cadastro. Quarta
+rodada: formulários de S-2231, S-2298, S-2306, S-2210, S-2220 e S-2240, tela de conciliação dos
+totalizadores (colar o XML devolvido) e correção do seletor, que não listava os formulários
+novos (044).
 
 ## 9. Cobertura por categoria
 
 CLT completa no cálculo e no eSocial construído; aprendiz completo exceto rescisão
 antecipada/acordo (022); intermitente com convocação, férias e S-1200 com os dias trabalhados,
-rescisão pela média bloqueada (034); estagiário com bolsa, recesso, S-2300, S-1200 e S-2399
-(alteração S-2306 pendente, 036); pró-labore e RPA no cálculo mensal, S-1200 bloqueado pela
+rescisão pela média bloqueada (034); estagiário com bolsa, recesso, S-2300, S-2306, S-1200 e
+S-2399; pró-labore e RPA no cálculo mensal, S-1200 bloqueado pela
 Tabela 01 (041); doméstico inexistente (019, decisão sua).
 
-## 10. Pendências internas remanescentes (3) e bloqueios normativos (5)
+## 10. Pendência interna remanescente (1) e bloqueios normativos (6)
 
-Pendentes internos: 036 S-2231, S-2298 e S-2306 (o NFCore não tem cadastro de cessão,
-reintegração nem alteração de estágio) · 037 SST S-2210, S-2220 e S-2240 (sem domínio de SST)
-· 038 leitura e conciliação dos totalizadores S-5001, S-5002, S-5003, S-5011 e S-5013.
+Pendente interno: 042 cessão em que o cessionário paga (respRemun N). Hoje o S-2231 recusa
+esse caso; falta o registro da cessão que impeça o S-1200 do trabalhador cedido no período.
 
 Bloqueados: 032 IRRF sobre o terço do abono · 033 licença-adotante (quem paga e FGTS) · 034
 rescisão do intermitente (quais meses entram na média) · 040 códigos da Tabela 18 para o S-2230
-das licenças novas · 041 categorias 7XX (pró-labore e RPA) da Tabela 01.
+das licenças novas · 041 categorias 7XX (pró-labore e RPA) da Tabela 01 · 043 efeitos da
+reintegração sobre as verbas rescisórias já pagas e o FGTS.
 
 ## 11. Homologações externas (8)
 
@@ -171,7 +203,11 @@ que exige o número do recibo do governo.
 
 - Até cadastrar BR-2027.01, toda competência de 2027 é recusada (por desenho). A tabela deve
   entrar antes do fechamento de janeiro/2027.
-- Eventos eSocial ainda ausentes (036–038, 040, 041) precisam ser feitos fora do sistema.
+- Ainda feitos fora do sistema: cessão em que o cessionário paga (042), S-2230 das licenças
+  novas (040), S-1200 de pró-labore e RPA (041), CAT de reabertura ou óbito (exige recibo da
+  CAT original) e eventos do vínculo depois de uma reintegração (043).
+- A conciliação dos totalizadores não confere a cadeia de confiança da assinatura do governo
+  (validação externa) e só compara valores mensais comuns.
 - A validação no XSD confirma o leiaute, não a regra de negócio nem a aceitação pelo governo.
 - As rotinas novas foram testadas com dados sintéticos e regras lidas na fonte oficial, mas
   não foram conferidas por um contador ou advogado trabalhista.
@@ -197,29 +233,36 @@ Código: `tax/payroll_parameters.py`, `tax/worker_deductions.py` e `tax/payroll_
 `application/esocial_reviewed.py`, `application/esocial_projection.py`,
 `xml/esocial_schema.py` (só a lista de eventos; integridade inalterada), `web/portal_api.py`,
 `tax/payroll_provisions.py`, `portal/app.js`, testes `test_r1_folha_esocial_dp.py` e
-`test_r1_folha_provision_events.py`, e ajustes em 5 testes eSocial existentes.
+`test_r1_folha_provision_events.py`, e ajustes em 5 testes eSocial existentes. Quarta rodada:
+`application/esocial_sst_events.py` e `application/esocial_totalizers.py` (novos),
+`application/esocial_dp_events.py`, `application/esocial_payroll.py`,
+`application/esocial_reviewed.py`, `xml/esocial_schema.py` (eventos e totalizadores; integridade
+inalterada), `web/portal_api.py`, `portal/app.js`, testes `test_r1_folha_esocial_sst.py`,
+`test_r1_folha_esocial_totalizers.py`, `test_r1_folha_portal_event_menu.py`,
+`test_r1_folha_esocial_dp.py`, e ajustes em `test_t28_portal.py` e
+`test_t28_reviewed_events.py`.
 
 ## 15. Situação na Master v4.2
 
 Bloco I 51/51 preservado; R1 11/11 construído e não ativado, intocado; R1-FOLHA inserido entre R1
-e R2, em execução com 3 pendências internas (eSocial) e 5 bloqueios. Master e Ledger não foram editados nesta branch
+e R2, em execução com 1 pendência interna (042) e 6 bloqueios. Master e Ledger não foram editados nesta branch
 para não conflitar com #705/#706; o texto pronto está no checkpoint. Planilha nova com a aba
 `R1_FOLHA_Pendencias`, próxima tarefa pela sequência real e sete indicadores separados.
 
 ## 16. Respostas
 
-1. **A engenharia interna da folha está completa para a V1?** Não. Faltam 3 itens internos do
-   eSocial (036, 037, 038) e 5 regras aguardam validação ou tabela oficial.
-2. **O contador opera tudo pelo Portal sem programação?** O cálculo e os eventos eSocial
-   construídos, sim. Os eventos ainda ausentes e a contabilização (sem tela) exigem trabalho
-   fora do Portal.
+1. **A engenharia interna da folha está completa para a V1?** Não. Falta 1 item interno (042,
+   cessão em que o cessionário paga) e 6 regras aguardam validação ou tabela oficial.
+2. **O contador opera tudo pelo Portal sem programação?** O cálculo, os eventos eSocial
+   construídos e a conciliação dos totalizadores, sim. Os casos da seção 10 e a contabilização
+   (sem tela) exigem trabalho fora do Portal.
 3. **O motor está preparado para novos exercícios sem reescrita?** Sim. Novo exercício é uma nova
    versão de parâmetros com fonte oficial e testes; nenhum módulo precisa mudar.
-4. **O que ainda exige construção?** Os 3 itens da seção 10, e as 5 regras bloqueadas depois de
-   validadas.
+4. **O que ainda exige construção?** O item 042, e as 6 regras bloqueadas depois de validadas.
 5. **O que depende só de homologação externa?** Os 8 itens da seção 11.
-6. **Alguma limitação impede substituir um sistema profissional?** Sim, hoje: SST, cessão,
-   reintegração e a conciliação dos totalizadores ainda faltam, e escritórios com essas rotinas
-   não conseguem substituir o sistema atual até que sejam construídas.
+6. **Alguma limitação impede substituir um sistema profissional?** Sim, para escritórios que
+   usam cessão com ônus do cessionário, reintegração com eventos posteriores, licenças da
+   Tabela 18 no S-2230 ou S-1200 de pró-labore e RPA. Nos demais casos da V1 o motor cobre a
+   rotina, ainda sem conferência de um contador ou advogado trabalhista.
 
 Veredito: **NO-GO INTERNO**.

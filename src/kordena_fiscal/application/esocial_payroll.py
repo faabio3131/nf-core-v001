@@ -202,12 +202,18 @@ def personnel_sources(
 
 
 def _person(
-    store: Payroll, req: Personal, issuer: Cnpj
+    store: Payroll,
+    req: Personal,
+    issuer: Cnpj,
+    kinds: tuple[EngagementKind, ...] | None = None,
+    admission: bool | None = None,
 ) -> tuple[Contract, Worker, Event | None, dict[str, Any]]:
     if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
         raise RuntimeError("Missing payroll partition")
-    kinds = tuple(CATEGORY) if isinstance(req, PayReview) else (EngagementKind.CLT,)
-    if isinstance(req, (Admission, PayReview)):
+    if kinds is None:
+        kinds = tuple(CATEGORY) if isinstance(req, PayReview) else (EngagementKind.CLT,)
+    # R1-FOLHA-038: the totalizer reconciliation binds a worker like S-1200 does.
+    if admission if admission is not None else isinstance(req, (Admission, PayReview)):
         for source in personnel_sources(store, tuple(str(k) for k in kinds)):
             if (
                 source["kind"] == "admission"
@@ -791,3 +797,8 @@ def payroll_xml(
         else:
             _personal(event, req, contract, worker, facts, receipt, today)
     return etree.tostring(root, encoding="utf-8", xml_declaration=True), source
+
+
+# R1-FOLHA-036: the same T25 receipt binding, reused for S-2298 (other kinds).
+receipt_person = _person
+month_close = _month

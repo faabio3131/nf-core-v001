@@ -13,6 +13,7 @@ from kordena_fiscal.application.collective_payroll import historical
 from kordena_fiscal.application.esocial_dp_events import DP_REVIEWS, DpReview, dp_xml
 from kordena_fiscal.application.esocial_payroll import PayrollReview, Review, payroll_xml
 from kordena_fiscal.application.esocial_projection import preview_envelope, preview_node
+from kordena_fiscal.application.esocial_sst_events import SST_REVIEWS, SstReview, sst_xml
 from kordena_fiscal.application.monthly_payroll import digest
 from kordena_fiscal.application.payroll import Conflict, Ref
 from kordena_fiscal.domain.identifiers import Cnpj, Cpf
@@ -63,10 +64,10 @@ class LeaveReview(Review):
 
 
 ReviewedEvent = Annotated[
-    EmployerReview | LotationReview | LeaveReview | PayrollReview | DpReview,
+    EmployerReview | LotationReview | LeaveReview | PayrollReview | DpReview | SstReview,
     Field(discriminator="event"),
 ]
-# mypy cannot spell a 14-member Annotated union as type[...]; runtime is unchanged.
+# mypy cannot spell a many-member Annotated union as type[...]; runtime is unchanged.
 REVIEW_ADAPTER: TypeAdapter[ReviewedEvent] = TypeAdapter(ReviewedEvent)  # type: ignore[arg-type]
 
 
@@ -213,6 +214,8 @@ def reviewed_xml(
         raise Conflict("STALE_PAYROLL_REFERENCE")
     if isinstance(request, DP_REVIEWS):
         return dp_xml(store, request, issuer, now, profile)
+    if isinstance(request, SST_REVIEWS):
+        return sst_xml(store, request, issuer, now, profile)
     if not isinstance(request, (EmployerReview, LotationReview, LeaveReview)):
         return payroll_xml(store, request, issuer, now, profile)
     facts = None

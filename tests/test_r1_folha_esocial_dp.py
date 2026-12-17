@@ -13,7 +13,7 @@ from test_r1_folha_intermittent import CALL
 from test_t23_department import ITEM, LINK, WORKER, send
 from test_t23_department import database as db_fixture
 from test_t24_payroll import action, command
-from test_t25_events import call, issue
+from test_t25_events import TERM, call, issue
 from test_t27_provisions import close
 from test_t28_portal import ISSUER, URL, client_for, scope, synthetic_a1
 from test_t28_reviewed_events import EMPLOYER, NOW, PREVIEW, body
@@ -315,3 +315,137 @@ def test_s1298_reopens_a_closed_period(database, tmp_path):
     with pytest.raises(Conflict):
         project(database, req | dict(period="2026-12"))
     schema_ok(c, req)
+
+
+# R1-FOLHA-036: cessão (S-2231), reintegração (S-2298) e alteração de estágio (S-2306).
+
+
+def test_s2231_cession_start_and_end(database, tmp_path):
+    c = portal(database, tmp_path, WORKER, LINK)
+    view = c.get(URL).json()
+    (src,) = view["cession_sources"]
+    start = body(
+        view["profile_sha256"],
+        "S-2231",
+        **identity(src),
+        phase="start",
+        start="2026-03-01",
+        cessionary_cnpj="11222333000181",
+        employer_keeps_paying=True,
+    )
+    xml = project(database, start)
+    assert text(xml, "dtIniCessao") == ["2026-03-01"]
+    assert text(xml, "cnpjCess") == ["11222333000181"]
+    assert text(xml, "respRemun") == ["S"]
+    assert text(xml, "matricula") == ["C"] and text(xml, "cpfTrab") == [CPF]
+    for bad in (
+        dict(cessionary_cnpj="12345678000276"),  # same root as the employer
+        dict(start="2025-12-31"),  # before the admission
+        dict(start="2026-12-17"),  # after today
+        dict(employer_keeps_paying=None),
+        dict(end="2026-04-01"),
+        dict(receipt_sha256="0" * 64),
+    ):
+        with pytest.raises(Conflict):
+            project(database, start | bad)
+    with pytest.raises(ValueError):  # respRemun N is not supported (R1-FOLHA-042)
+        project(database, start | dict(employer_keeps_paying=False))
+    schema_ok(c, start)
+    end = {k: v for k, v in start.items() if k not in ("cessionary_cnpj", "employer_keeps_paying")}
+    end |= dict(phase="end", end="2026-09-30")
+    xml = project(database, end)
+    assert text(xml, "dtTermCessao") == ["2026-09-30"]
+    assert not text(xml, "dtIniCessao")
+    for bad in (dict(end="2026-02-28"), dict(end="2026-12-17"), dict(end=None)):
+        with pytest.raises(Conflict):
+            project(database, end | bad)
+    schema_ok(c, end)
+    # A contract with an end date is not active: no cession source.
+    assert send(c, dict(LINK, end="2026-11-30"), revision=1).status_code == 200
+    assert not c.get(URL).json()["cession_sources"]
+    with pytest.raises(Conflict):
+        project(database, end)
+
+
+def test_s2298_reinstatement_after_a_reverted_termination(database, tmp_path):
+    c = portal(database, tmp_path, WORKER, LINK)
+    assert not c.get(URL).json()["reinstatement_sources"]
+    termination = issue(TERM, key="exit")
+    assert call(c, termination).status_code == 200
+    # T25 wrote the end date; the termination stands while the contract has it.
+    assert not c.get(URL).json()["reinstatement_sources"]
+    assert send(c, LINK, revision=2).status_code == 200  # DP reverts the end date
+    view = c.get(URL).json()
+    (src,) = view["reinstatement_sources"]
+    assert "cpf" not in src and src["event_key"] == "exit"
+    req = body(
+        view["profile_sha256"],
+        "S-2298",
+        **identity(src),
+        type="1",
+        court_case="0" * 19 + "1",
+        returned="2026-11-03",
+        effective="2026-11-03",
+    )
+    xml = project(database, req)
+    assert text(xml, "tpReint") == ["1"] and text(xml, "nrProcJud") == ["0" * 19 + "1"]
+    assert text(xml, "dtEfetRetorno") == ["2026-11-03"] and text(xml, "dtEfeito") == ["2026-11-03"]
+    assert not text(xml, "nrLeiAnistia")
+    for bad in (
+        dict(court_case=None),
+        dict(type="9"),  # the court case is exclusive to type 1
+        dict(type="2", court_case=None),  # the amnesty law is mandatory for type 2
+        dict(effective="2026-06-15"),  # not after the termination
+        dict(effective="2026-11-04"),  # after the effective return
+        dict(returned="2027-01-16", effective="2027-01-16"),  # beyond today + 30 days
+        dict(cpf="11144477735"),
+        dict(contract_revision=2),
+    ):
+        with pytest.raises(Conflict):
+            project(database, req | bad)
+    schema_ok(c, req)
+    amnesty = req | dict(type="2", court_case=None, amnesty_law="L8878de1994")
+    assert text(project(database, amnesty), "nrLeiAnistia") == ["L8878de1994"]
+    schema_ok(c, amnesty)
+    other = req | dict(type="9", court_case=None)
+    schema_ok(c, other)
+    for public in ("3", "4", "5", "6"):  # public administration only
+        with pytest.raises(ValueError):
+            project(database, other | dict(type=public))
+
+
+def test_s2306_intern_contract_change(database, tmp_path):
+    intern = dict(LINK, kind="intern", start="2026-02-02")
+    c = portal(database, tmp_path, WORKER, intern)
+    assert not c.get(URL).json()["intern_change_sources"]
+    assert send(c, dict(intern, name="Estágio revisado"), revision=1).status_code == 200
+    view = c.get(URL).json()
+    (src,) = view["intern_change_sources"]
+    req = body(
+        view["profile_sha256"],
+        "S-2306",
+        **identity(src),
+        effective="2026-08-01",
+        mandatory="O",
+        level="3",
+        expected_end="2027-07-31",
+        school_cnpj="11222333000181",
+        supervisor_cpf="11144477735",
+    )
+    xml = project(database, req)
+    assert text(xml, "dtAlteracao") == ["2026-08-01"]
+    assert text(xml, "natEstagio") == ["O"] and text(xml, "nivEstagio") == ["3"]
+    assert text(xml, "cpfSupervisor") == ["11144477735"]
+    for bad in (
+        dict(effective="2026-02-01"),
+        dict(effective="2026-12-17"),
+        dict(expected_end="2026-08-01"),
+        dict(contract_revision=1),
+    ):
+        with pytest.raises(Conflict):
+            project(database, req | bad)
+    with pytest.raises((Conflict, ValueError)):
+        project(database, req | dict(school_cnpj="11222333000180"))
+    schema_ok(c, req)
+    # A CLT contract never takes the 901 change, even after revisions.
+    assert all(s["contract"] == "C" for s in view["intern_change_sources"])

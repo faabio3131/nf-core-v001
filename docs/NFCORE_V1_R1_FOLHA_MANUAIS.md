@@ -68,6 +68,27 @@ transmitido.
 | S-1298 | Reabertura de um período já fechado | AAAA-MM do mês fechado (ou AAAA para o 13º); o período precisa estar fechado e no passado |
 | S-1200 | Remuneração mensal | categoria (101, 103, 111 ou 901), grau de exposição 1 a 4 para empregados e, no intermitente, os dias trabalhados das convocações da competência |
 
+Quarta rodada:
+
+| Evento | Quando usar | O que o formulário pede |
+|---|---|---|
+| S-2231 | Cessão em que a empresa continua pagando | vínculo ativo, fase (início ou término), datas, CNPJ do cessionário e confirmação de que a empresa paga |
+| S-2298 | Reintegração depois de desligamento revertido no cadastro | tipo (judicial, anistia, outros), processo ou lei, retorno efetivo e início dos efeitos financeiros |
+| S-2306 | Alteração do contrato de estágio | estágio com contrato revisado, data, obrigatório ou não, nível, término previsto e instituição de ensino |
+| S-2220 | ASO | tipo do exame, data, resultado, exames (Tabela 27), médico emitente e coordenador do PCMSO |
+| S-2240 | Condições ambientais | início, setor, estabelecimento, atividades, agentes nocivos (Tabela 24) e responsáveis |
+| S-2210 | CAT inicial | acidente, local, parte do corpo, agente causador, lesão, CID e atestado (Tabelas 13 a 17) |
+
+Os códigos das tabelas de SST e o CID vêm do médico ou do técnico responsável; o NFCore confere
+só o formato exigido pelo XSD.
+
+**Conciliação dos totalizadores.** Depois que o eSocial devolver S-5001, S-5002 e S-5003 (por
+trabalhador) ou S-5011 e S-5013 (empregador), cole o XML na tela "Totalizadores devolvidos",
+escolha a competência fechada e, no caso do trabalhador, o vínculo e o CPF. O resultado mostra
+cada valor como "confere", "diverge" (com os dois valores em centavos) ou "fora do escopo"
+(13º, rescisão, períodos anteriores). Nada é corrigido nem gravado; divergência vai para a
+revisão do contador.
+
 Se a prévia for recusada, confira se o cadastro tem a revisão exigida e se a competência já foi
 fechada (T24) e provisionada (T27) quando o evento depende disso.
 
@@ -89,10 +110,10 @@ fechada (T24) e provisionada (T27) quando o evento depende disso.
 
 Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Nesta data:
 
-- **Pendentes internos (3):** S-2231, S-2298 e S-2306 (036), eventos de SST S-2210, S-2220 e
-  S-2240 (037) e leitura dos totalizadores S-5001 a S-5013 (038). Até serem construídos,
-  esses eventos são feitos fora do sistema.
-- **Bloqueados (5):** 032, 033 (licença-adotante), 034 (rescisão do intermitente pela média),
-  040 (código do S-2230 das licenças novas, Tabela 18) e 041 (S-1200 de pró-labore e RPA,
-  Tabela 01). Precisam de validação competente ou da tabela oficial antes de calcular.
+- **Pendente interno (1):** cessão em que o cessionário paga (042). Até ser construída, esse
+  S-2231 é feito fora do sistema.
+- **Bloqueados (6):** 032, 033 (licença-adotante), 034 (rescisão do intermitente pela média),
+  040 (código do S-2230 das licenças novas, Tabela 18), 041 (S-1200 de pró-labore e RPA,
+  Tabela 01) e 043 (eventos depois de uma reintegração). Precisam de validação competente ou da
+  tabela oficial antes de calcular.
 - **Dependências externas (8)** e **decisões do proprietário (2)** seguem no registro.
