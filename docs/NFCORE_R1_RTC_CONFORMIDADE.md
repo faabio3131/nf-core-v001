@@ -96,14 +96,14 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | C5 | Central de Economia no Portal mostra benefícios que mudam e próxima providência | Prompt §4C | — | — | Parcial | — | — | — | L | — | Eng |
 | C6 | Comparação com calculadoras oficiais | Prompt §4C | — | — | Não feita | — | — | — | L | — | Eng |
 | E1 | Ruff e Mypy limpos | CI do projeto | — | — | — | — | — | `ruff check .`, `mypy` | D | — | — |
-| E2 | Regressão integral com PostgreSQL 16 isolado | CI do projeto | — | — | — | — | — | ver §7 | ver §7 | — | Eng |
+| E2 | Regressão integral com PostgreSQL 16 isolado | CI do projeto | — | — | — | — | — | ver §7 | D | CI do GitHub não rodou (branch não publicada) | Fábio |
 | E3 | XSD oficial, build e Playwright | CI do projeto | — | — | — | — | — | não executados | L | — | Eng |
 | D1 | Ledger, cronogramas e Master atualizados | Prompt §6 | — | — | — | Entradas prontas no §9 | — | `check_nfcore_plan.py` | B | Conflito com #705/#706 abertas | Fábio |
 
 ### Cobertura
 
 - **Denominador:** 40 requisitos internos aplicáveis ao recorte (nenhum pendente foi retirado da contagem).
-- **Numerador (D + D\*):** ver §7 para E2. Sem E2: **23/40**. Com E2 aprovado: **24/40**.
+- **Numerador (D + D\*):** **24/40** (60%).
 - **Lacunas internas (L):** 12 — A5, A6, A8, A9, A10, A15, B9, C1, C3, C5, C6, E3.
 - **Bloqueios (B):** 4 — A13, A14 e C2 (normativos) e D1 (operacional).
 
@@ -146,8 +146,9 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 | `pytest` completo sem PostgreSQL | `4d18723` | 8169 aprovados, 1257 pulados (a maioria por falta de `NFCORE_TEST_POSTGRES_DSN`), 0 falhas |
 | `pytest` direcionado R1-RTC (achados com A10, Fundo, serviço, linha do tempo) | HEAD | 42 + 24 + 5 + 7 aprovados |
 | `pytest` PostgreSQL do Fundo e do esquema T08 | HEAD | 2 aprovados |
-| `pytest` completo com PostgreSQL 16 | `c025fb3` | PREENCHER_RESULTADO_PG |
-| `python3 scripts/check_nfcore_plan.py` | HEAD | PREENCHER_RESULTADO_PLAN |
+| `pytest` completo com PostgreSQL 16 | `c025fb3` | **9459 aprovados, 4 pulados, 0 falhas** em 19min54s. Mesmos 4 pulos da linha abaixo |
+| `pytest` completo com PostgreSQL 16 | `77855b3` (com A10) | **9470 aprovados, 4 pulados, 0 falhas** em 19min02s. Pulos: 2 por falta do pacote `opentelemetry.sdk` no ambiente; 1 por banco V0073 não montado (`test_rtc_group_indicators`); 1 porque a composição de produção em `test_p02_t02_fiscal_surfaces` pede configuração de PostgreSQL além do DSN de teste. Nenhum pulo envolve código R1-RTC |
+| `python3 scripts/check_nfcore_plan.py` | HEAD | OK: 59 tarefas, plano em execução (ledger e Master não alterados) |
 | XSD oficial, build do Portal, Playwright | — | **Não executados** (E3) |
 
 **CI:** nenhuma execução de CI no GitHub, porque a branch não foi publicada. Nenhum sucesso de CI é declarado.
