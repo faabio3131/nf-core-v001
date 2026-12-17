@@ -16,8 +16,8 @@ from pydantic import Field, model_validator
 
 from kordena_fiscal.tax.historical_audit import Cents, Day, Digest, Id, Strict, closed_months
 from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, INDIVIDUAL
-from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
 from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, select
+from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
 from kordena_fiscal.tax.tax_recovery import (
     DECEMBER_VERSION,
     TABLE_VERSION,
