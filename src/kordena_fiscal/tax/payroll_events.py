@@ -15,6 +15,7 @@ from pydantic import BeforeValidator, Field
 
 from kordena_fiscal.application.payroll import Contract, Label, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
+from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.tax.monthly_payroll import Amount, Person, employee_inss, withholding
 from kordena_fiscal.tax.payroll_parameters import PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
@@ -167,6 +168,14 @@ class Statement:
         )
 
 
+APPRENTICE_TERMINATIONS = frozenset({"expiry", "resignation", "cause"})
+
+
+def fund_rate(p: PayrollParameters, kind: EngagementKind) -> int:
+    """R1-FOLHA-007: FGTS 2% for apprentices (Lei 8.036, art. 15 §7), 8% otherwise."""
+    return p.apprentice_fgts_bps if kind == EngagementKind.APPRENTICE else p.fgts_bps
+
+
 def vacation(
     e: Vacation, base: int, c: Contract, person: Person, prior: list[Vacation]
 ) -> Statement:
@@ -221,7 +230,7 @@ def vacation(
         "INSS provisório": social,
         "IRRF férias": withholding(taxable + ratio(cash, 1, 3), social, person, p)["irrf"],
     }
-    s.fund = percentage(taxable + s.credits["Licença remunerada"], p.fgts_bps)
+    s.fund = percentage(taxable + s.credits["Licença remunerada"], fund_rate(p, c.kind))
     s.info = {
         "Fim": end.isoformat(),
         "Limite para pagamento": (e.start - 2 * ONE).isoformat(),
@@ -239,7 +248,13 @@ def vacation(
 
 
 def bonus(
-    s: Statement, base: int, months: int, advance: int, person: Person, p: PayrollParameters
+    s: Statement,
+    base: int,
+    months: int,
+    advance: int,
+    person: Person,
+    p: PayrollParameters,
+    rate: int,
 ) -> None:
     due = ratio(base, months, 12)
     social = employee_inss(person.prior_social_base + due, p) - employee_inss(
@@ -254,7 +269,7 @@ def bonus(
         }
     )
     s.info["Avos de 13º"] = months
-    s.fund += max(0, percentage(due, p.fgts_bps) - percentage(advance, p.fgts_bps))
+    s.fund += max(0, percentage(due, rate) - percentage(advance, rate))
 
 
 def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int) -> Statement:
@@ -267,7 +282,7 @@ def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int
         count = annual_months(c.start, until, e.excluded_months)
         ensure(count > 0)
         s.credits["1ª parcela 13º"] = ratio(base, count, 24)
-        s.fund = percentage(sum(s.credits.values()), p.fgts_bps)
+        s.fund = percentage(sum(s.credits.values()), fund_rate(p, c.kind))
         s.info["Avos considerados"] = count
         s.info["Prazo"] = f"{year}-11-30"
     else:
@@ -277,12 +292,14 @@ def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int
         count = annual_months(
             c.start, min(c.end or date.max, date(year, 12, 31)), e.excluded_months
         )
-        bonus(s, base, count, advance, person, p)
+        bonus(s, base, count, advance, person, p, fund_rate(p, c.kind))
         s.info["Prazo"] = f"{year}-12-20"
     return s
 
 
-def leave(e: Leave, base: int, previous: int) -> Statement:
+def leave(
+    e: Leave, base: int, previous: int, kind: EngagementKind = EngagementKind.CLT
+) -> Statement:
     s = Statement()
     p = select(e.start)
     paid = min(e.days, max(0, 15 - previous))
@@ -294,7 +311,9 @@ def leave(e: Leave, base: int, previous: int) -> Statement:
         "Dias prévios vinculados": previous,
         "Benefício": "Depende da decisão do INSS",
     }
-    s.fund = percentage(ratio(base, e.days if e.kind == "accident" else paid, 30), p.fgts_bps)
+    s.fund = percentage(
+        ratio(base, e.days if e.kind == "accident" else paid, 30), fund_rate(p, kind)
+    )
     return s
 
 
@@ -310,6 +329,9 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
         "expiry": {"none"},
     }
     ensure(e.notice in allowed[e.kind])
+    # Apprentice early termination (CLT art. 433) and agreement need a reviewed legal
+    # basis that the engine does not infer; only term, resignation and cause run here.
+    ensure(c.kind != EngagementKind.APPRENTICE or e.kind in APPRENTICE_TERMINATIONS)
     years = (
         e.start.year
         - c.start.year
@@ -342,16 +364,17 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
         "Aviso não cumprido": base if e.notice == "unserved" else 0,
         "Adiantamentos": e.advances,
     }
-    s.fund = percentage(balance + notice, p.fgts_bps)
+    rate = fund_rate(p, c.kind)
+    s.fund = percentage(balance + notice, rate)
     if e.kind != "cause":
         count = annual_months(c.start, min(projected, date(year, 12, 31)), e.excluded_months)
-        bonus(s, base, count, advance, person, p)
+        bonus(s, base, count, advance, person, p, rate)
         if projected.year > year:
             next_count = annual_months(date(year + 1, 1, 1), projected, [])
             if next_count:
                 extra = ratio(base, next_count, 12)
                 s.credits["13º projetado no ano seguinte"] = extra
-                s.fund += percentage(extra, p.fgts_bps)
+                s.fund += percentage(extra, rate)
     elif advance:
         s.debits["Adiantamento 13º"] = advance
     s.fine = percentage(

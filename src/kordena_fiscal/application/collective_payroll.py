@@ -169,7 +169,7 @@ def simulate(store: Payroll, a: Agreement) -> Row:
         changed = selected.intersection(contracts)
         for code in changed:
             c = contracts[code]
-            ensure(c.kind == EngagementKind.CLT)
+            ensure(c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE))
             workers.add(c.worker)
         covered.update(changed)
         pay = [revise(p, a) if p.contract in changed else p for p in request.pay]

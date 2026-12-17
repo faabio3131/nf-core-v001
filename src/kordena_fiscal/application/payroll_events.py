@@ -22,6 +22,7 @@ from kordena_fiscal.tax.payroll_events import (
     Vacation,
     christmas,
     ensure,
+    fund_rate,
     leave,
     shifted,
     termination,
@@ -61,7 +62,10 @@ def interval(e: Leave | Vacation) -> date:
 
 def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, Any]:
     e = f.event
-    ensure(c.kind == EngagementKind.CLT and c.worker == f.person.worker and f.contract == c.code)
+    ensure(
+        c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE)
+        and c.worker == f.person.worker and f.contract == c.code
+    )
     ensure(e.start >= c.start and (not c.end or e.start <= c.end))
     if isinstance(e, (Leave, Vacation)):
         ensure(not c.end or interval(e) <= c.end)
@@ -115,14 +119,14 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     if isinstance(e, Vacation):
         s = vacation(e, base, c, f.person, holidays)
     elif isinstance(e, Leave):
-        s = leave(e, base, previous)
+        s = leave(e, base, previous, c.kind)
     elif isinstance(e, Christmas):
         s = christmas(e, base, c, f.person, advance)
     else:
         s = termination(e, base, c, f.person, advance if settled is None else 0)
         if settled is not None:
             ensure(not e.external_advance and s.credits.get("13º salário") == settled)
-            s.fund -= percentage(settled, select(e.start).fgts_bps)
+            s.fund -= percentage(settled, fund_rate(select(e.start), c.kind))
             del s.credits["13º salário"]
             for key in ("Adiantamento 13º", "INSS 13º", "IRRF 13º"):
                 del s.debits[key]

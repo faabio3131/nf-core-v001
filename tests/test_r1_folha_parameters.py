@@ -21,6 +21,7 @@ from kordena_fiscal.application.monthly_payroll import (
     month_of,
 )
 from kordena_fiscal.application.payroll import Conflict
+from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.tax import payroll_parameters as pp
 from kordena_fiscal.tax.monthly_payroll import Person, employee_inss, withholding
 from kordena_fiscal.tax.payroll_events import Christmas, Termination, christmas, termination
@@ -193,7 +194,7 @@ def test_close_contract_fails_closed_for_uncovered_exercise():
 def test_christmas_deadlines_follow_the_event_year():
     from types import SimpleNamespace
 
-    c = SimpleNamespace(start=date(2024, 3, 1), end=None)
+    c = SimpleNamespace(start=date(2024, 3, 1), end=None, kind=EngagementKind.CLT)
     first = Christmas.model_validate(dict(kind="first", start="2025-07-10", excluded_months=[]))
     s = christmas(first, 300000, c, W, 0)  # type: ignore[arg-type]
     assert s.info["Prazo"] == "2025-11-30"
@@ -217,7 +218,7 @@ def test_christmas_deadlines_follow_the_event_year():
 def test_termination_projects_into_the_following_year():
     from types import SimpleNamespace
 
-    c = SimpleNamespace(start=date(2020, 3, 1), end=None)
+    c = SimpleNamespace(start=date(2020, 3, 1), end=None, kind=EngagementKind.CLT)
     e = Termination.model_validate(
         dict(
             kind="dismissal",
@@ -298,3 +299,46 @@ def test_portal_closes_2025_and_2026_with_their_own_versions(database, tmp_path)
     assert new.json()["version"] == "nfcore.payroll/2026.1"
     assert "parameters" not in new.json()
     assert _action(c, _command("2027-01-01")).status_code == 422
+
+
+# --- R1-FOLHA-007: apprentice events --------------------------------------------
+
+
+def _termination(kind: str, notice: str) -> Termination:
+    return Termination.model_validate(
+        dict(
+            kind=kind,
+            start="2026-06-30",
+            notice=notice,
+            notice_date="2026-06-30",
+            vacation_cycle="2026-01-01",
+            balance_days=30,
+            earned_days=0,
+            overdue_days=0,
+            absences=0,
+            excluded_months=[],
+            cause_code="03",
+            fund_statement="fgts-statement",
+            category_code="103",
+            union="Sindicato sintético",
+            fgts_termination_base=0,
+        )
+    )
+
+
+def test_apprentice_events_use_two_percent_fgts_and_reviewed_terminations():
+    from types import SimpleNamespace
+
+    apprentice = SimpleNamespace(start=date(2026, 1, 1), end=None, kind=EngagementKind.APPRENTICE)
+    clt = SimpleNamespace(start=date(2026, 1, 1), end=None, kind=EngagementKind.CLT)
+    first = Christmas.model_validate(dict(kind="first", start="2026-07-10", excluded_months=[]))
+    # 6/12 of R$ 1.518,00 / 2 = R$ 379,50; FGTS 2% = R$ 7,59 versus 8% = R$ 30,36.
+    assert christmas(first, 151800, apprentice, W, 0).fund == 759  # type: ignore[arg-type]
+    assert christmas(first, 151800, clt, W, 0).fund == 3036  # type: ignore[arg-type]
+    end = termination(_termination("expiry", "none"), 151800, apprentice, W, 0)  # type: ignore[arg-type]
+    # Saldo R$ 1.518,00 + 13º 6/12 R$ 759,00 -> FGTS 2% = R$ 30,36 + R$ 15,18.
+    assert end.credits["50 Saldo salarial"] == 151800
+    assert end.fund == 3036 + 1518
+    assert end.fine == 0
+    with pytest.raises(ValueError):
+        termination(_termination("dismissal", "indemnified"), 151800, apprentice, W, 0)  # type: ignore[arg-type]
