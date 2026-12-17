@@ -1,0 +1,14 @@
+# OPT-IN (NFCore V1 R1): nao e ativado por Git, deploy.sh ou install.sh.
+# Ativar exige autorizacao especifica do proprietario. Ver
+# docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md (secao "Ativacao").
+[Unit]
+Description=NFCore R1: sonda operacional a cada 5 minutos
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=nfcore-ops-probe.service
+
+[Install]
+WantedBy=timers.target
