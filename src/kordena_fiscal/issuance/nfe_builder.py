@@ -121,6 +121,14 @@ def build_nfe_sale(
         )
     if document.scope.environment is not FiscalEnvironment.HOMOLOGATION:
         raise FiscalValidationError("production fiscal preparation is not activated")
+    if any(line.tax_decision.fact_kind.value != "new_fact" for line in document.items):
+        # R1-RTC (A5/C1): a return, reversal or prior-period adjustment needs its
+        # own document purpose and reference to the original key; this builder only
+        # issues normal sales (finNFe 1), so it refuses instead of mislabelling.
+        raise FiscalValidationError(
+            "devolução, estorno ou ajuste de período anterior ainda não é emitido "
+            "por este construtor (finNFe 1); use o fluxo revisado de devolução"
+        )
     if (recipient is None and not nfce) or (
         recipient is not None and recipient.address.jurisdiction.country_code != "BR"
     ):

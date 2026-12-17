@@ -89,3 +89,20 @@ def test_unreduced_icms_in_2030_never_reaches_the_xml(mapping):
 
     with pytest.raises(FiscalValidationError, match="ADCT art. 128|difere"):
         map_bling_document(order(), **mapping)
+
+
+def test_return_decision_is_refused_by_the_normal_sale_builder(mapping):
+    from kordena_fiscal.tax import TaxFactKind
+
+    document = sale_document(mapping, normal=True)
+    line = document.items[0]
+    returned = replace(line, tax_decision=replace(
+        line.tax_decision, fact_kind=TaxFactKind.RETURN,
+    ))
+    document = replace(document, items=(returned, *document.items[1:]))
+    issued_at = datetime(2026, 11, 9, tzinfo=UTC)
+    key = build_access_key(AccessKeyInput(
+        "35", issued_at, document.issuer.cnpj, ElectronicInvoiceModel.NFE, 1, 1, 1, 12345678,
+    ))
+    with pytest.raises(FiscalValidationError, match="devolução, estorno ou ajuste"):
+        build_nfe_sale(document, key, NfeSaleOptions("VENDA", 1, 9))

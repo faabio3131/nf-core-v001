@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from kordena_fiscal.domain import FiscalDomainError, FiscalValidationError
 
-from .models import TaxDecision, TaxRule, TaxRuleContext
+from .models import TaxDecision, TaxFactKind, TaxRule, TaxRuleContext
 from .rtc_transition import adct128_reduced_rate, adct128_tag, legacy_tax_position
 
 _BRASILIA = ZoneInfo("America/Sao_Paulo")
@@ -46,14 +46,49 @@ class TaxRuleEngine:
                 f"ambiguous tax rules at rank {winner.rank}: {identities}"
             )
 
-        enforce_legacy_tax_transition(winner, context.instant)
+        # A return/reversal/adjustment is judged at the original fact's competence.
+        enforce_legacy_tax_transition(winner, context.competence_instant)
+        if context.fact_kind is TaxFactKind.NEW_FACT:
+            return TaxDecision(
+                rule_id=winner.rule_id,
+                rule_version=winner.version,
+                source_normative=winner.source_normative,
+                outcome=winner.outcome,
+                rank=winner.rank,
+            )
+        origin = context.competence_instant.astimezone(_BRASILIA).date()
+        event = context.instant.astimezone(_BRASILIA).date()
         return TaxDecision(
             rule_id=winner.rule_id,
             rule_version=winner.version,
             source_normative=winner.source_normative,
             outcome=winner.outcome,
             rank=winner.rank,
+            fact_kind=context.fact_kind,
+            origin_competence=origin,
+            event_competence=event,
+            transition_crossings=transition_crossings(origin, event),
         )
+
+
+def transition_crossings(origin: date, event: date) -> tuple[str, ...]:
+    """Legacy taxes whose legal position changed between a fact and its event.
+
+    Example: a 2026 sale returned in 2027 crosses PIS/Cofins (in force -> extinct,
+    ADCT art. 126). No reviewed source here says how the difference is settled
+    (reversal in the old regime, credit, or IBS/CBS), so the crossing is reported
+    for accounting review instead of being resolved by inference.
+    """
+    crossings: list[str] = []
+    for tax in ("PIS_COFINS", "ICMS", "ISS"):
+        before = legacy_tax_position(tax, origin)
+        after = legacy_tax_position(tax, event)
+        if (before.status, before.factor) != (after.status, after.factor):
+            crossings.append(
+                f"{tax}:{before.competence.year}={before.status}"
+                f"->{after.competence.year}={after.status}"
+            )
+    return tuple(crossings)
 
 
 def enforce_legacy_tax_transition(rule: TaxRule, instant: datetime) -> None:

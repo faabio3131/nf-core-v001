@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from kordena_fiscal.domain import (
@@ -30,6 +30,20 @@ class TaxOperationType(StrEnum):
     RETURN = "return"
     TRANSFER = "transfer"
     OTHER = "other"
+
+
+class TaxFactKind(StrEnum):
+    """R1-RTC: what an event is, so its competence is never guessed from its date.
+
+    A return, reversal or prior-period adjustment is resolved at the competence of
+    the fact it refers to (``origin_instant``), not at the event date, so a 2027
+    return of a 2026 sale cannot borrow 2027 rules or drop 2026 taxes silently.
+    """
+
+    NEW_FACT = "new_fact"
+    RETURN = "return_of_prior_fact"
+    REVERSAL = "reversal"
+    PRIOR_PERIOD_ADJUSTMENT = "prior_period_adjustment"
 
 
 class RecipientTaxProfile(StrEnum):
@@ -73,12 +87,34 @@ class TaxRuleContext:
     recipient_profile: RecipientTaxProfile
     product: FiscalProductProfile
     destination_state_code: str | None = None
+    fact_kind: TaxFactKind = TaxFactKind.NEW_FACT
+    origin_instant: datetime | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.scope, ExecutionScope):
             raise FiscalValidationError("scope must be an ExecutionScope")
         if self.instant.tzinfo is None or self.instant.utcoffset() is None:
             raise FiscalValidationError("instant must be timezone-aware")
+        if not isinstance(self.fact_kind, TaxFactKind):
+            raise FiscalValidationError("fact_kind must be a TaxFactKind")
+        if self.fact_kind is TaxFactKind.NEW_FACT:
+            if self.origin_instant is not None:
+                raise FiscalValidationError("fato novo não tem competência de origem")
+        else:
+            origin = self.origin_instant
+            if origin is None or origin.tzinfo is None or origin.utcoffset() is None:
+                raise FiscalValidationError(
+                    f"{self.fact_kind.value} exige a data do fato original com fuso"
+                )
+            if origin > self.instant:
+                raise FiscalValidationError(
+                    "fato original não pode ser posterior à devolução, estorno ou ajuste"
+                )
+        if (
+            self.fact_kind is TaxFactKind.RETURN
+            and self.operation_type is not TaxOperationType.RETURN
+        ):
+            raise FiscalValidationError("devolução exige operation_type RETURN")
         if not isinstance(self.jurisdiction, BrazilianJurisdiction):
             raise FiscalValidationError("jurisdiction must be a BrazilianJurisdiction")
         if self.destination_state_code is not None:
@@ -96,8 +132,13 @@ class TaxRuleContext:
             raise FiscalValidationError("product must be a FiscalProductProfile")
         if self.product.scope.partition_key != self.scope.partition_key:
             raise FiscalValidationError("product and tax context must share the same scope")
-        if not self.product.is_effective_at(self.instant):
+        if not self.product.is_effective_at(self.competence_instant):
             raise FiscalValidationError("product fiscal profile is not effective at instant")
+
+    @property
+    def competence_instant(self) -> datetime:
+        """Instant whose rules govern the fact: the original one for returns etc."""
+        return self.origin_instant if self.origin_instant is not None else self.instant
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,7 +390,10 @@ class TaxRule:
         return self.effective_to is None or instant < self.effective_to
 
     def matches(self, context: TaxRuleContext) -> bool:
-        return self.is_effective_at(context.instant) and self.selector.matches(context)
+        return (
+            self.is_effective_at(context.competence_instant)
+            and self.selector.matches(context)
+        )
 
     @property
     def rank(self) -> tuple[int, int, int]:
@@ -366,3 +410,15 @@ class TaxDecision:
     source_normative: str
     outcome: TaxRuleOutcome
     rank: tuple[int, int, int]
+    # R1-RTC (A5): set only for returns, reversals and prior-period adjustments.
+    fact_kind: TaxFactKind = TaxFactKind.NEW_FACT
+    origin_competence: date | None = None
+    event_competence: date | None = None
+    # Legacy taxes whose legal position differs between the original fact and the
+    # event (e.g. PIS/Cofins in force in 2026, extinct in 2027). Non-empty means
+    # the treatment of the difference has no reviewed rule yet: accounting review.
+    transition_crossings: tuple[str, ...] = ()
+
+    @property
+    def requires_transition_review(self) -> bool:
+        return bool(self.transition_crossings)

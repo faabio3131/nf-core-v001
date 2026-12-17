@@ -165,6 +165,21 @@ def _tax_decision(decision: TaxDecision) -> dict[str, Any]:
             payload["outcome"]["nfe_rates"]["ipi_rate"] = _decimal_text(rates.ipi_rate)
             payload["outcome"]["nfe_rates"]["ipi_enquiry_code"] = rates.ipi_enquiry_code
             payload["outcome"]["nfe_rates"]["ipi_calculation_mode"] = rates.ipi_calculation_mode
+    # R1-RTC (A5): only non-new facts carry these keys, so every decision made
+    # before R1-RTC keeps its fingerprint byte-for-byte.
+    if decision.fact_kind.value != "new_fact":
+        payload["fact"] = {
+            "kind": decision.fact_kind.value,
+            "origin_competence": (
+                decision.origin_competence.isoformat()
+                if decision.origin_competence is not None else None
+            ),
+            "event_competence": (
+                decision.event_competence.isoformat()
+                if decision.event_competence is not None else None
+            ),
+            "transition_crossings": list(decision.transition_crossings),
+        }
     return payload
 
 
