@@ -11,6 +11,7 @@ from kordena_fiscal.tax.federal_benefits import (
     ReviewedFederalIssuer,
     assess_federal_program,
     decode_facts,
+    decode_lc224,
     decode_policy,
 )
 from kordena_fiscal.tax.regimes import FederalIncomeTaxRegime
@@ -29,6 +30,11 @@ def policy(code="LEI_DO_BEM"):
         "required_evidence": [],
         "valid_from": "2026-01-01", "valid_until": "2027-01-01",
         "legal_citations": [],
+        # R1-RTC: reviewed LC 224/2025 framing, mandatory from 2026 (not IBS/CBS).
+        **({} if item.tax_code == "IBS_CBS" else {"lc224": {
+            "applies": True, "modality": "reducao_base",
+            "effective_from": "2026-01-01", "review_reference": "review-lc224-2026",
+        }}),
     }
 
 
@@ -66,7 +72,7 @@ def evaluate(code="LEI_DO_BEM", *, period=date(2026, 11, 1), regime=None,
         activity_cnae=cnae, operation_ncm=ncm, operation=operation,
         allowed_regimes=allowed, cnae_scope=cs, allowed_cnaes=cnaes,
         ncm_scope=ns, allowed_ncms=ncms, required_evidence=required,
-        evidence=evidence,
+        evidence=evidence, lc224=decode_lc224(rule, program, period),
     )
 
 
@@ -178,8 +184,17 @@ def test_operation_requires_matching_program_and_extra_evidence():
              "SISPROM", "IPI_EXPORTADOR", "IBS_CBS_RURAL", "IBS_CBS_RECICLAGEM"],
 )
 def test_all_registered_federal_programs_require_advisory_human_review(code):
-    result = evaluate(code, period=date(2027, 1, 1))
+    # R1-RTC: legacy PIS/Cofins and IPI programs are screened while the legacy
+    # tax is in force (2026); IBS/CBS programs only exist from 2027. Before
+    # R1-RTC this test asserted 'potential' in 2027 for REIDI/RECAP/REINTEGRA,
+    # i.e. it encoded supervision finding 1/2 instead of catching it.
+    ibs_cbs = PROGRAMS[code].tax_code == "IBS_CBS"
+    result = evaluate(code, period=date(2027, 1, 1) if ibs_cbs else date(2026, 12, 1))
     assert result["status"] == "potential"
+    if PROGRAMS[code].tax_code in {"PIS_COFINS", "IPI"}:
+        after = evaluate(code, period=date(2027, 1, 1))
+        assert after["status"] in {"not_applicable", "insufficient_basis"}
+        assert after["requires_human_approval"] is True
     assert result["requires_human_approval"] is True
     assert result["eligibility_certified"] is False
     assert result["estimated_cents"] is None

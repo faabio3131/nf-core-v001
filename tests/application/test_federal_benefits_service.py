@@ -56,6 +56,9 @@ def bundle():
                 "valid_until": "2027-01-01",
                 "review_reference": "policy-review",
             }],
+            "lc224": {"applies": True, "modality": "reducao_base",
+                      "effective_from": "2026-01-01",
+                      "review_reference": "policy-lc224-review"},
         },
     )
 
