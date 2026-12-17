@@ -7,7 +7,8 @@ Caminhos Python citados abaixo são relativos a `src/kordena_fiscal/`, exceto os
 ## Atualizações do R0 sobre a reconciliação
 
 - **NFV1-P09-T04:** a diferença de RPO foi confirmada no repositório (dump diário local, sem cópia externa do banco, sem WAL). Pela determinação 8 do proprietário, a opção "aceitar RPO de 24 h" sai da mesa: a correção de backup passa a ser engenharia obrigatória do R1 (E3), com prova de restauração no R2 (C5). Detalhe em `docs/operations/NFCORE_V1_R0_OPERATIONS_RECORD_2026-12-17.md`, seção 4.
-- **NFV1-P07-T01:** proposta de matriz em `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md`, aguardando aprovação.
+- **NFV1-P07-T01:** matriz aprovada pelo proprietário em 17/12/2026 em `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md` (NFC-e completa na expansão como prioridade 1; Cajamar na matriz inicial condicionada à homologação, sem substituição e sem PDF municipal, lacunas mantidas; Santos, Salto e Louveira preservados). Continua aberto no ledger pela regra sequencial.
+- **NFV1-P07-T02:** com NFC-e na expansão, o item E2 do R1 não é acionado; a prova real das células da matriz segue em H01.
 - **NFV1-P09-T05, NFV1-P11-T01, NFV1-P11-T04, NFV1-P07-T03:** registros D3, D4 e D5 em `docs/operations/NFCORE_V1_R0_OPERATIONS_RECORD_2026-12-17.md`.
 - **NFV1-P12-T01..T04:** matrizes D6 A–D na Master v4.2, seção 6.
 

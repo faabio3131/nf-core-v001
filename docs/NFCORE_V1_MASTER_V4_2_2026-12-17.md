@@ -1,6 +1,6 @@
 # CURRENT — Master v4.2 — cronograma único e oficial do NFCore V1 — 17/12/2026
 
-> **Estado:** ADOTADA pelo proprietário em 17/12/2026 como cronograma único e oficial. R0 (documentação) EM EXECUÇÃO na branch `docs/nfcore-v1-r0-master-v4-2`, sem merge e sem deploy. Construção interna 51/51 DONE_CERTIFIED_INTERNAL. Certificação comercial definitiva **não declarada**: R1, R2 e R3 e as homologações H01–H06 continuam obrigatórios.
+> **Estado:** ADOTADA pelo proprietário em 17/12/2026 como cronograma único e oficial. R0 (documentação) concluído na branch `docs/nfcore-v1-r0-master-v4-2`, em PR de rascunho, sem merge e sem deploy. Matriz de lançamento aprovada em 17/12/2026 (NFC-e completa na expansão como prioridade 1; Cajamar na matriz inicial com limitações registradas; Santos, Salto e Louveira preservados). R1 autorizado em 17/12/2026 para construção, sem ativação de serviços externos reais. Construção interna 51/51 DONE_CERTIFIED_INTERNAL. Certificação comercial definitiva **não declarada**: R1, R2 e R3 e as homologações H01–H06 continuam obrigatórios.
 
 ## 1. O que a v4.2 consolida
 
@@ -25,7 +25,7 @@ Regras que continuam valendo: preservar as 51 entregas; não reconstruir funcion
 | Bloco | Natureza | Conteúdo | Autorização |
 |---|---|---|---|
 | **R0** | Documentação | D1 ledger reconciliado; D2 matriz de lançamento; D3 índice de runbooks Contabo; D4 decisão de segredos e promoção; D5 política LTV; D6 matrizes de prontidão A–D | concedida em 17/12/2026 (sem merge) |
-| **R1** | Engenharia | E1 monitoramento externo sem custo e alertas fora do servidor; E3 correção de backup (RPO); E2 só se a matriz aprovada incluir célula sem transporte | pendente |
+| **R1** | Engenharia | E1 monitoramento externo sem custo e alertas fora do servidor; E3 correção de backup (RPO 15 min, cópia cifrada fora do servidor, restauração isolada). E2 não acionado (NFC-e na expansão) | construção autorizada em 17/12/2026; ativação real de serviços externos, deploy e alteração produtiva exigem autorização específica |
 | **R2** | Certificação operacional interna | C1 smoke da release atual com onboarding e Worker; C5 restauração a partir da cópia externa; C6 Go/No-Go e promoção da main atual | pendente; deploy exige autorização específica |
 | **R3** | Certificação comercial real | C2 compra controlada, claim, login OWNER e reembolso; C3 eventos de ciclo de vida Cakto; C4 conciliação contra a conta real | pendente; compra real exige autorização específica |
 | **H01–H06** | Homologação externa | inalteradas em relação à v4.1. H01 limitada às células da matriz aprovada; H05 piloto controlado; H06 virada fiscal de produção | pendente |
@@ -70,13 +70,15 @@ Contagem: A 9, B 11, C 2, D 5. Detalhe por ID com evidências: `docs/checkpoints
 
 Nenhum ID foi marcado como concluído no ledger: o validador exige ordem sequencial e o primeiro ID aberto (P05-T03) pertence ao R2. As classes e os blocos estão registrados em cada item do ledger como reconciliação R0.
 
-## 5. Escopo exato do R1 (proposta para autorização)
+## 5. Escopo exato do R1 (autorizado em 17/12/2026)
 
 | Item | Obrigatório | Entrega | Fecha |
 |---|---|---|---|
 | E1 | Sim | Monitor HTTP externo de `/health/ready` da API e do Portal na conta Better Stack já existente (plano gratuito) e heartbeat do backup e do cron de deploy (Healthchecks.io gratuito ou heartbeat Better Stack, se o plano gratuito permitir). Entrega de alertas fora do servidor a partir de `runtime/alert_rules.py` (hoje sem entrega externa) por e-mail ou webhook do serviço escolhido. Sem assinatura nova paga | NFV1-P11-T03; parte de NFV1-P12-T04 |
 | E3 | Sim (RPO confirmado no repositório) | Cópia cifrada do banco fora da VPS, alvo único de RPO registrado (recomendado 15 min com arquivamento contínuo de WAL; mínimo, dump frequente com envio externo), retenção 7 diárias + 4 semanais, teste de restauração a partir da cópia externa e alerta de falha de backup. Revisão dos runbooks de `WP_WEB_08` para Contabo | NFV1-P09-T04 (engenharia); prova no R2 |
-| E2 | Só se a matriz aprovada exigir | Transporte das células escolhidas que hoje não têm (ex.: NFC-e completa, São Paulo capital, PDF municipal) | parte de NFV1-P07-T02 |
+| E2 | Não acionado | A matriz aprovada não inclui célula sem transporte. NFC-e completa, São Paulo capital e PDF municipal ficam na expansão | NFV1-P07-T02 segue em H01 |
+
+Itens determinados pelo proprietário em 17/12/2026: monitoramento externo da API e do Portal; saúde do Worker e do banco; validade dos certificados TLS; alertas de falhas operacionais; monitoramento da execução dos backups; backup cifrado fora do servidor; RPO máximo de 15 minutos; política de retenção e recuperação; teste de restauração em ambiente isolado; documentação e procedimentos operacionais; testes automatizados aplicáveis. Serviços gratuitos e infraestrutura existente primeiro; nenhuma contratação paga sem autorização. Construção em branch própria (`feat/nfcore-v1-r1-ops-monitoring-backup`), detalhada em `docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md`.
 
 Fora do R1: compra real, eventos Cakto reais, deploy, promoção, homologação fiscal.
 
@@ -115,6 +117,12 @@ Fora do R1: compra real, eventos Cakto reais, deploy, promoção, homologação 
 | Backup e RPO | dump diário local, 7 dias | E3 + C5 |
 | Rollback | ensaio 3/3 em 06/12 (#663) | repetir na promoção (R2) |
 | Runbooks | índice D3 | revisão Contabo no R1 |
+
+### Expansão nacional — ordem
+
+1. NFC-e modelo 65 completa e contingência offline/EPEC (prioridade 1 depois do lançamento; implementação existente preservada).
+2. Lacunas de Cajamar GAP-CAJ-02 (substituição) e GAP-CAJ-03 (PDF municipal), quando o contrato municipal for comprovado.
+3. Demais itens da seção 4 de `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md`, incluindo regime normal de Santos e o canal de pessoa física de Louveira.
 
 ## 7. Verificações específicas pendentes
 
