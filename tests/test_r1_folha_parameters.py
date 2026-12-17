@@ -342,3 +342,12 @@ def test_apprentice_events_use_two_percent_fgts_and_reviewed_terminations():
     assert end.fine == 0
     with pytest.raises(ValueError):
         termination(_termination("dismissal", "indemnified"), 151800, apprentice, W, 0)  # type: ignore[arg-type]
+
+
+def test_batch_payment_date_follows_competence_across_years() -> None:
+    """R1-FOLHA-008: December payroll paid in January is a valid simulation date."""
+    from kordena_fiscal.application.payroll_batches import BatchQuery
+
+    query = BatchQuery(competence="2026-12-01", payment_date="2027-01-05")
+    assert query.payment_date == "2027-01-05"
+    assert BatchQuery(competence="2025-11-01", payment_date="2025-12-05")
