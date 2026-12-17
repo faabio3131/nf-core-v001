@@ -1,4 +1,10 @@
-"""Ordinary CLT events, amounts in cents. No submission or payment side effects."""
+"""Ordinary CLT events, amounts in cents. No submission or payment side effects.
+
+R1-FOLHA-002: the exercise is never assumed. INSS, IRRF and FGTS come from the
+parameter version valid on the event competence (``payroll_parameters.select``)
+and calendar limits (13º deadlines, December cut, next-year projection) derive
+from the event year. A competence without official parameters fails closed.
+"""
 
 from calendar import monthrange
 from datetime import date, timedelta
@@ -10,6 +16,7 @@ from pydantic import BeforeValidator, Field
 from kordena_fiscal.application.payroll import Contract, Label, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.tax.monthly_payroll import Amount, Person, employee_inss, withholding
+from kordena_fiscal.tax.payroll_parameters import PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
 
 
@@ -206,12 +213,15 @@ def vacation(
         "Licença remunerada": ratio(base, paid_leave, 30),
     }
     taxable = earnings + third
-    social = employee_inss(e.social_base_before + taxable) - employee_inss(e.social_base_before)
+    p = select(e.start)
+    social = employee_inss(e.social_base_before + taxable, p) - employee_inss(
+        e.social_base_before, p
+    )
     s.debits = {
         "INSS provisório": social,
-        "IRRF férias": withholding(taxable + ratio(cash, 1, 3), social, person)["irrf"],
+        "IRRF férias": withholding(taxable + ratio(cash, 1, 3), social, person, p)["irrf"],
     }
-    s.fund = percentage(taxable + s.credits["Licença remunerada"], 800)
+    s.fund = percentage(taxable + s.credits["Licença remunerada"], p.fgts_bps)
     s.info = {
         "Fim": end.isoformat(),
         "Limite para pagamento": (e.start - 2 * ONE).isoformat(),
@@ -228,46 +238,53 @@ def vacation(
     return s
 
 
-def bonus(s: Statement, base: int, months: int, advance: int, person: Person) -> None:
+def bonus(
+    s: Statement, base: int, months: int, advance: int, person: Person, p: PayrollParameters
+) -> None:
     due = ratio(base, months, 12)
-    social = employee_inss(person.prior_social_base + due) - employee_inss(person.prior_social_base)
+    social = employee_inss(person.prior_social_base + due, p) - employee_inss(
+        person.prior_social_base, p
+    )
     s.credits["13º salário"] = due
     s.debits.update(
         {
             "Adiantamento 13º": advance,
             "INSS 13º": social,
-            "IRRF 13º": withholding(due, social, person)["irrf"],
+            "IRRF 13º": withholding(due, social, person, p)["irrf"],
         }
     )
     s.info["Avos de 13º"] = months
-    s.fund += max(0, percentage(due, 800) - percentage(advance, 800))
+    s.fund += max(0, percentage(due, p.fgts_bps) - percentage(advance, p.fgts_bps))
 
 
 def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int) -> Statement:
     s = Statement()
+    p = select(e.start)
+    year = e.start.year
     if e.kind == "first":
         ensure(2 <= e.start.month <= 11 and not advance)
-        until = date(2026, 12, 31) if c.start.year < 2026 else e.start
+        until = date(year, 12, 31) if c.start.year < year else e.start
         count = annual_months(c.start, until, e.excluded_months)
         ensure(count > 0)
         s.credits["1ª parcela 13º"] = ratio(base, count, 24)
-        s.fund = percentage(sum(s.credits.values()), 800)
+        s.fund = percentage(sum(s.credits.values()), p.fgts_bps)
         s.info["Avos considerados"] = count
-        s.info["Prazo"] = "2026-11-30"
+        s.info["Prazo"] = f"{year}-11-30"
     else:
         ensure(
-            e.start.month == 12 and (advance > 0 or c.start.month == 12 and c.start.year == 2026)
+            e.start.month == 12 and (advance > 0 or c.start.month == 12 and c.start.year == year)
         )
         count = annual_months(
-            c.start, min(c.end or date.max, date(2026, 12, 31)), e.excluded_months
+            c.start, min(c.end or date.max, date(year, 12, 31)), e.excluded_months
         )
-        bonus(s, base, count, advance, person)
-        s.info["Prazo"] = "2026-12-20"
+        bonus(s, base, count, advance, person, p)
+        s.info["Prazo"] = f"{year}-12-20"
     return s
 
 
 def leave(e: Leave, base: int, previous: int) -> Statement:
     s = Statement()
+    p = select(e.start)
     paid = min(e.days, max(0, 15 - previous))
     s.credits["Dias a cargo do empregador"] = ratio(base, paid, 30)
     s.info = {
@@ -277,7 +294,7 @@ def leave(e: Leave, base: int, previous: int) -> Statement:
         "Dias prévios vinculados": previous,
         "Benefício": "Depende da decisão do INSS",
     }
-    s.fund = percentage(ratio(base, e.days if e.kind == "accident" else paid, 30), 800)
+    s.fund = percentage(ratio(base, e.days if e.kind == "accident" else paid, 30), p.fgts_bps)
     return s
 
 
@@ -313,24 +330,28 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
         "66 Férias adquiridas e dobra": earned,
         "68 Terço constitucional": ratio(earned + proportional, 1, 3),
     }
-    social = employee_inss(e.social_base_before + balance) - employee_inss(e.social_base_before)
-    income = withholding(e.prior_taxable + balance, social + e.prior_inss, person)["irrf"]
+    p = select(e.start)
+    year = e.start.year
+    social = employee_inss(e.social_base_before + balance, p) - employee_inss(
+        e.social_base_before, p
+    )
+    income = withholding(e.prior_taxable + balance, social + e.prior_inss, person, p)["irrf"]
     s.debits = {
         "112.1 INSS": social,
         "114.1 IRRF": max(0, income - e.prior_irrf),
         "Aviso não cumprido": base if e.notice == "unserved" else 0,
         "Adiantamentos": e.advances,
     }
-    s.fund = percentage(balance + notice, 800)
+    s.fund = percentage(balance + notice, p.fgts_bps)
     if e.kind != "cause":
-        count = annual_months(c.start, min(projected, date(2026, 12, 31)), e.excluded_months)
-        bonus(s, base, count, advance, person)
-        if projected.year > 2026:
-            next_count = annual_months(date(2027, 1, 1), projected, [])
+        count = annual_months(c.start, min(projected, date(year, 12, 31)), e.excluded_months)
+        bonus(s, base, count, advance, person, p)
+        if projected.year > year:
+            next_count = annual_months(date(year + 1, 1, 1), projected, [])
             if next_count:
                 extra = ratio(base, next_count, 12)
                 s.credits["13º projetado no ano seguinte"] = extra
-                s.fund += percentage(extra, 800)
+                s.fund += percentage(extra, p.fgts_bps)
     elif advance:
         s.debits["Adiantamento 13º"] = advance
     s.fine = percentage(

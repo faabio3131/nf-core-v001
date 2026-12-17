@@ -6,13 +6,14 @@ from datetime import date
 from hashlib import sha256
 from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from kordena_fiscal.application.payroll import Conflict, Contract, Ref, Rubric
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.annual_regime_comparison import HistoryMonth
 from kordena_fiscal.tax.monthly_payroll import Amount, Pay, Person, Terms, calculate
+from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import Quarter, simulate
 from kordena_fiscal.tax.simples_nacional import (
     Activity,
@@ -22,7 +23,10 @@ from kordena_fiscal.tax.simples_nacional import (
     next_factor_r,
 )
 
-Month = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])-01$")]
+# R1-FOLHA-001: competence is no longer locked to 2026. Any month is accepted by the
+# contract and the engine fails closed (PAYROLL_PARAMETERS_UNAVAILABLE) when no
+# official parameter version covers it.
+Month = Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])-01$")]
 
 
 class Paid(ContractModel):
@@ -41,9 +45,16 @@ class Close(ContractModel):
     fgts_paid: Paid | None = None
     cpp_paid: Paid | None = None
 
+    @model_validator(mode="after")
+    def _covered(self) -> "Close":
+        # Fail closed at the contract boundary (422) when no official version covers
+        # the competence: never calculate with an assumed or future table.
+        select(date.fromisoformat(self.competence))
+        return self
+
 
 class Prior(ContractModel):
-    competence: Annotated[str, Field(pattern=r"^2025-(0[1-9]|1[012])-01$")]
+    competence: Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])-01$")]
     revenue: Amount
     payroll: Amount
     evidence: Ref
@@ -84,6 +95,22 @@ def _facts(request: Close) -> dict[str, Any]:
     return facts
 
 
+def month_index(competence: str) -> int:
+    return int(competence[:4]) * 12 + int(competence[5:7])
+
+
+def month_of(index: int) -> str:
+    year, month = divmod(index - 1, 12)
+    return f"{year:04d}-{month + 1:02d}-01"
+
+
+def parameters(competence: str) -> PayrollParameters:
+    try:
+        return select(date.fromisoformat(competence))
+    except ParametersUnavailable as error:
+        raise Conflict("PAYROLL_PARAMETERS_UNAVAILABLE") from error
+
+
 def _bank(row: dict[str, Any], key: str) -> dict[str, int]:
     return {code: line[key] for code, line in row["result"]["lines"].items() if line.get(key)}
 
@@ -95,7 +122,7 @@ def _openings(rows: dict[str, Any], request: Close) -> dict[str, int]:
     opening = _bank(rows[previous], "bank_balance")
     if not opening:
         return {}
-    if int(previous[5:7]) + 1 != int(request.competence[5:7]):
+    if month_index(previous) + 1 != month_index(request.competence):
         raise Conflict("BANK_MONTH_GAP")
     revisions = {line["contract"]: line["revision"] for line in rows[previous]["request"]["pay"]}
     tracked = {p.contract: p.revision for p in request.pay if p.attendance}
@@ -108,6 +135,7 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     for proof in (request.cpp_paid, request.fgts_paid, request.wages_paid):
         if proof and proof.month < request.competence:
             raise Conflict("INVALID_SETTLEMENT_PERIOD")
+    params = parameters(request.competence)
     start = date.fromisoformat(request.competence)
     days = monthrange(start.year, start.month)[1]
     end = start.replace(day=days)
@@ -161,13 +189,18 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     )
     rows = history(store)
     result = calculate(
-        request.terms, request.pay, request.people, active, openings=_openings(rows, request)
+        request.terms,
+        request.pay,
+        request.people,
+        active,
+        openings=_openings(rows, request),
+        params=params,
     )
     following = min((m for m in rows if m > request.competence), default=None)
     if following:
         closing = _bank({"result": result}, "bank_balance")
         if closing != _bank(rows[following], "bank_opening") or (
-            closing and int(following[5:7]) != start.month + 1
+            closing and month_index(following) != month_index(request.competence) + 1
         ):
             raise Conflict("BANK_DEPENDENT_MONTH")
         if closing:
@@ -177,13 +210,19 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
             ):
                 raise Conflict("BANK_CONTRACT_REVIEW")
     facts = _facts(request)
-    return dict(
-        version="nfcore.payroll/2026.1",
+    label = params.engine_label
+    payload = dict(
+        version=f"nfcore.payroll/{label}",
         request=facts,
         result=result,
         source_digest=digest(sources),
-        digest=digest([store.scope.identity_material, "2026.1", facts, sources, result]),
+        digest=digest([store.scope.identity_material, label, facts, sources, result]),
     )
+    # The certified 2026 snapshot shape is preserved byte for byte; every other
+    # exercise records the exact normative version and its official sources.
+    if label != "2026.1":
+        payload["parameters"] = params.describe()
+    return payload
 
 
 def history(store: Payroll) -> dict[str, Any]:

@@ -27,6 +27,7 @@ from kordena_fiscal.tax.payroll_events import (
     termination,
     vacation,
 )
+from kordena_fiscal.tax.payroll_parameters import select
 from kordena_fiscal.tax.quarterly_simulation import percentage
 
 
@@ -61,7 +62,7 @@ def interval(e: Leave | Vacation) -> date:
 def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, Any]:
     e = f.event
     ensure(c.kind == EngagementKind.CLT and c.worker == f.person.worker and f.contract == c.code)
-    ensure(e.start.year == 2026 and e.start >= c.start and (not c.end or e.start <= c.end))
+    ensure(e.start >= c.start and (not c.end or e.start <= c.end))
     if isinstance(e, (Leave, Vacation)):
         ensure(not c.end or interval(e) <= c.end)
     if isinstance(e, Termination):
@@ -92,7 +93,13 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
             if (cursor - interval(old)).days <= 60:
                 previous += old.days
                 cursor = old.start
-        if isinstance(old, Christmas) and isinstance(e, (Christmas, Termination)):
+        if (
+            isinstance(old, Christmas)
+            and isinstance(e, (Christmas, Termination))
+            # R1-FOLHA-003: 13º is annual; a previous year's parcel never settles
+            # or advances the current year's one.
+            and old.start.year == e.start.year
+        ):
             if old.kind == "second" and isinstance(e, Termination):
                 settled = row["result"]["gross"]
                 continue
@@ -115,7 +122,7 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         s = termination(e, base, c, f.person, advance if settled is None else 0)
         if settled is not None:
             ensure(not e.external_advance and s.credits.get("13º salário") == settled)
-            s.fund -= percentage(settled, 800)
+            s.fund -= percentage(settled, select(e.start).fgts_bps)
             del s.credits["13º salário"]
             for key in ("Adiantamento 13º", "INSS 13º", "IRRF 13º"):
                 del s.debits[key]

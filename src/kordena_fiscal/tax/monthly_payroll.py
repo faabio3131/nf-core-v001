@@ -1,6 +1,14 @@
-"""T24: ordinary monthly 2026 payroll. Money in cents, time in minutes."""
+"""T24 + R1-FOLHA: ordinary monthly payroll. Money in cents, time in minutes.
+
+Tables are never embedded here: every INSS/IRRF/FGTS value comes from the
+versioned ``PayrollParameters`` selected by competence
+(``kordena_fiscal.tax.payroll_parameters``). The application layer always
+passes the version explicitly; the default only keeps the certified T24-T33
+2026 call sites and tests reproducible.
+"""
 
 from collections import defaultdict
+from datetime import date
 from fractions import Fraction
 from typing import Annotated, Literal, Self
 
@@ -10,12 +18,15 @@ from kordena_fiscal.application.payroll import Contract, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.domain.payroll import EngagementKind, PayBasis
 from kordena_fiscal.tax.attendance import Attendance, Benefits
+from kordena_fiscal.tax.payroll_parameters import PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
 
 Amount = Annotated[int, Field(ge=0, le=10**12)]
 Minutes = Annotated[int, Field(ge=0, le=44640)]
 DayCount = Annotated[int, Field(ge=0, le=31)]
-CAP = 847555
+LEGACY_2026 = select(date(2026, 1, 1))
+# Kept for backwards compatibility of imports; never used for a calculation.
+CAP = LEGACY_2026.ceiling
 EMPLOYEE = (EngagementKind.CLT, EngagementKind.INTERMITTENT, EngagementKind.APPRENTICE)
 INDIVIDUAL = (EngagementKind.PARTNER, EngagementKind.INDEPENDENT)
 
@@ -65,48 +76,53 @@ class Person(ContractModel):
     other_legal_deductions: Amount = 0
 
 
-def employee_inss(base: int) -> int:
+def employee_inss(base: int, params: PayrollParameters = LEGACY_2026) -> int:
     if type(base) is not int or base < 0:
         raise ValueError("invalid base")
     previous = total = 0
-    for limit, rate in ((162100, 750), (290284, 900), (435427, 1200), (CAP, 1400)):
+    for limit, rate in params.inss_bands:
         total += max(0, min(base, limit) - previous) * rate // 10000
         previous = limit
     return total
 
 
-def withholding(gross: int, inss: int, person: Person) -> dict[str, int]:
-    legal = inss + person.dependents * 18959 + person.other_legal_deductions
-    deduction = max(60720, legal)
+def reduction(gross: int, params: PayrollParameters) -> int:
+    r = params.reduction
+    if r is None:
+        return 0
+    if gross <= r.full_until:
+        return r.full_amount
+    if gross <= r.zero_from:
+        return max(0, r.constant - rounded(Fraction(gross) * r.factor))
+    return 0
+
+
+def withholding(
+    gross: int, inss: int, person: Person, params: PayrollParameters = LEGACY_2026
+) -> dict[str, int]:
+    legal = inss + person.dependents * params.dependent_deduction + person.other_legal_deductions
+    deduction = max(params.simplified_deduction, legal)
     base = max(0, gross - deduction)
-    rate, offset = next(
-        (r, o)
-        for threshold, r, o in (
-            (466468, 2750, 90873),
-            (375105, 2250, 67549),
-            (282665, 1500, 39416),
-            (242880, 750, 18216),
-            (-1, 0, 0),
-        )
-        if base > threshold
-    )
+    rate, offset = next((r, o) for threshold, r, o in params.irrf_bands if base > threshold)
     tax = max(0, percentage(base, rate) - offset)
-    discount = (
-        31289
-        if gross <= 500000
-        else (max(0, 97862 - rounded(Fraction(gross * 133145, 1000000))) if gross <= 735000 else 0)
-    )
+    discount = reduction(gross, params)
     due = max(0, tax - discount)
     return dict(
         ir_base=base,
         deduction=deduction,
         tax=tax,
         reduction=min(tax, discount),
-        irrf=0 if due <= 1000 else due,
+        irrf=0 if due <= params.minimum_irrf else due,
     )
 
 
-def components(p: Pay, contract: Contract, terms: Terms, opening: int = 0) -> dict[str, int]:
+def components(
+    p: Pay,
+    contract: Contract,
+    terms: Terms,
+    opening: int = 0,
+    params: PayrollParameters = LEGACY_2026,
+) -> dict[str, int]:
     employee = contract.kind in EMPLOYEE
     details: dict[str, int] = {}
     if (p.attendance or p.benefits) and not employee:
@@ -169,7 +185,8 @@ def components(p: Pay, contract: Contract, terms: Terms, opening: int = 0) -> di
     dsr = rounded(Fraction(variable * p.rest_days, p.working_days)) if p.rest_days else 0
     gross = p.fixed + p.additional + risk + variable + dsr
     insured = employee or contract.kind in INDIVIDUAL
-    fgts_rate = 200 if contract.kind == EngagementKind.APPRENTICE else 800
+    apprentice = contract.kind == EngagementKind.APPRENTICE
+    fgts_rate = params.apprentice_fgts_bps if apprentice else params.fgts_bps
     return dict(
         **details,
         fixed=p.fixed,
@@ -196,6 +213,7 @@ def calculate(
     contracts: dict[str, Contract],
     *,
     openings: dict[str, int] | None = None,
+    params: PayrollParameters = LEGACY_2026,
 ) -> dict[str, object]:
     if (
         len({p.contract for p in pay}) != len(pay)
@@ -211,7 +229,7 @@ def calculate(
     shares: dict[str, dict[str, int]] = {}
     for p in pay:
         c = contracts[p.contract]
-        line = components(p, c, terms, (openings or {}).get(p.contract, 0))
+        line = components(p, c, terms, (openings or {}).get(p.contract, 0), params)
         lines[p.contract] = line
         if p.benefits:
             share = shares.setdefault(c.worker, dict(vt=0, vr=0, va=0))
@@ -227,10 +245,12 @@ def calculate(
         key = w.worker
         before = w.prior_social_base
         after = before + wages[key]
-        insured = employee_inss(after) - employee_inss(before)
-        retained = percentage(min(independent[key], max(0, CAP - after)), 1100)
+        insured = employee_inss(after, params) - employee_inss(before, params)
+        retained = percentage(
+            min(independent[key], max(0, params.ceiling - after)), params.individual_rate_bps
+        )
         inss = insured + retained
-        ir = withholding(gross[key], inss, w)
+        ir = withholding(gross[key], inss, w, params)
         benefits = shares.get(key, {})
         net = gross[key] - inss - ir["irrf"] - sum(benefits.values())
         if benefits and net < 0:

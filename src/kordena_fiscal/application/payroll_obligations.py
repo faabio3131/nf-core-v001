@@ -60,7 +60,8 @@ class Review(ContractModel):
 
 class Annual(ContractModel):
     worker: Ref
-    year: Literal[2026]
+    # R1-FOLHA-006: informe de rendimentos for any closed calendar year.
+    year: Annotated[int, Field(ge=2025, le=2099)]
 
 
 def _require(ok: bool, code: str = MISMATCH) -> None:
@@ -325,7 +326,7 @@ def income(store: Payroll, query: Annual, cnpj: str) -> Row:
     _scope(store)
     book = _book(store)
     months = [f"{query.year}-{i:02d}-01" for i in range(1, 13)]
-    _require(set(months) == set(book), "INCOME_YEAR_INCOMPLETE")
+    _require(all(m in book for m in months), "INCOME_YEAR_INCOMPLETE")
     provisions = report(store)
     rows = history(store)
     inputs = sources(store, rows)

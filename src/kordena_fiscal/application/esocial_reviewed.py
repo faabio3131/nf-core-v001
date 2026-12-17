@@ -24,7 +24,7 @@ from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 from kordena_fiscal.xml.esocial_schema import EsocialSandboxSchemas
 
 Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
-Period = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])$")]
+Period = Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])$")]
 Classification = Literal["01", "02", "03", "99"]
 Employer = tuple[str, str, str]
 ZONE = ZoneInfo("America/Sao_Paulo")
