@@ -16,6 +16,7 @@ from kordena_fiscal.tax.payroll_events import (
     ONE,
     Absence,
     Christmas,
+    Convocation,
     Day,
     Event,
     Leave,
@@ -23,6 +24,7 @@ from kordena_fiscal.tax.payroll_events import (
     Vacation,
     absence,
     christmas,
+    convocation,
     ensure,
     fund_rate,
     leave,
@@ -65,13 +67,18 @@ def interval(e: Leave | Vacation | Absence) -> date:
 def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, Any]:
     e = f.event
     ensure(
-        c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE)
+        c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE, EngagementKind.INTERMITTENT)
         and c.worker == f.person.worker
         and f.contract == c.code
     )
+    # R1-FOLHA-013: an intermittent contract only takes convocation periods here;
+    # its vacation, 13º and termination by average are not built yet.
+    ensure((c.kind == EngagementKind.INTERMITTENT) == isinstance(e, Convocation))
     ensure(e.start >= c.start and (not c.end or e.start <= c.end))
     if isinstance(e, (Leave, Vacation, Absence)):
         ensure(not c.end or interval(e) <= c.end)
+    if isinstance(e, Convocation):
+        ensure(not c.end or e.end <= c.end)
     if isinstance(e, Termination):
         ensure(not c.end or c.end == e.start)
     base = f.salary + f.variable_average
@@ -89,6 +96,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         ):
             if interval(old) >= e.start:
                 raise Conflict("EVENT_OVERLAP")
+        if isinstance(old, Convocation) and old.end >= e.start:
+            raise Conflict("EVENT_OVERLAP")
         if isinstance(old, Vacation) and isinstance(e, Vacation):
             if old.acquisition == e.acquisition:
                 holidays.append(old)
@@ -127,6 +136,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         s = leave(e, base, previous, c.kind)
     elif isinstance(e, Absence):
         s = absence(e, base, c.kind)
+    elif isinstance(e, Convocation):
+        s = convocation(e)
     elif isinstance(e, Christmas):
         s = christmas(e, base, c, f.person, advance)
     else:

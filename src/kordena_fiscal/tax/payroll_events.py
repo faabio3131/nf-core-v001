@@ -97,6 +97,31 @@ class Absence(ContractModel):
         return self
 
 
+class Convocation(ContractModel):
+    """R1-FOLHA-013: one service period of an intermittent employee (CLT art. 452-A).
+
+    ``method_review`` is the DP/accountant validation of the proportional method
+    (1/12 of the period's pay for vacation and 13º), which neither the CLT nor
+    Portaria MTP 671/2021 spells out; without it nothing is calculated.
+    """
+
+    kind: Literal["convocation"]
+    start: Day
+    end: Day
+    remuneration: Positive
+    weekly_rest: Amount = 0
+    additions: Amount = 0
+    method_review: Ref
+    notice: Ref
+
+    @model_validator(mode="after")
+    def _period(self) -> "Convocation":
+        # Portaria MTP 671/2021, art. 32: no parcel is stipulated beyond one month.
+        if not self.start <= self.end or (self.end - self.start).days > 30:
+            raise ValueError("a convocation period lasts at most one month")
+        return self
+
+
 class Termination(ContractModel):
     kind: Literal["dismissal", "resignation", "cause", "agreement", "expiry"]
     start: Day
@@ -129,7 +154,9 @@ class Event(ContractModel):
     review: Ref
     salary: Positive
     variable_average: Amount
-    event: Vacation | Christmas | Leave | Absence | Termination = Field(discriminator="kind")
+    event: Vacation | Christmas | Leave | Absence | Convocation | Termination = Field(
+        discriminator="kind"
+    )
 
 
 def ensure(ok: bool) -> None:
@@ -384,6 +411,39 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
         s.credits["Prorrogação Empresa Cidadã (não compensável)"] = ratio(base, e.days - legal, 30)
         s.info["Empresa Cidadã"] = "Lei 11.770/2008"
     s.fund = percentage(sum(s.credits.values()), fund_rate(p, kind))
+    return s
+
+
+def convocation(e: Convocation) -> Statement:
+    """CLT art. 452-A §6º: parcels paid at the end of each service period.
+
+    INSS and FGTS are settled on the monthly payroll over the month's payments
+    (Portaria MTP 671/2021, art. 38), so this statement carries no withholding.
+    """
+    s = Statement()
+    select(e.start)  # fail closed for an exercise without official parameters
+    base = e.remuneration + e.weekly_rest + e.additions
+    vacation = ratio(base, 1, 12)
+    s.credits = {
+        "Remuneração do período": e.remuneration,
+        "Repouso semanal remunerado": e.weekly_rest,
+        "Adicionais legais": e.additions,
+        "Férias proporcionais": vacation,
+        "Terço constitucional": ratio(vacation, 1, 3),
+        "13º proporcional": ratio(base, 1, 12),
+    }
+    s.credits = {k: v for k, v in s.credits.items() if v}
+    s.info = {
+        "Fim": e.end.isoformat(),
+        "Base legal": "CLT art. 452-A, §6º",
+        "Prazo": (
+            "Ao final do período"
+            if e.end.month == e.start.month
+            else "Até o 5º dia útil do mês seguinte (Portaria MTP 671/2021, art. 32)"
+        ),
+        "INSS e FGTS": "No fechamento mensal (Portaria MTP 671/2021, art. 38)",
+        "Método proporcional": "1/12 por período, validado pelo DP",
+    }
     return s
 
 

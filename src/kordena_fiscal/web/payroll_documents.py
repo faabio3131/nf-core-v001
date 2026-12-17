@@ -20,6 +20,7 @@ TITLES = {
     "miscarriage": "Termo de repouso por aborto não criminoso",
     "paternity": "Termo de licença-paternidade",
     "unpaid": "Termo de licença não remunerada",
+    "convocation": "Recibo de período de convocação - intermitente",
     "dismissal": "TRCT - Dispensa sem justa causa",
     "cause": "TRCT - Justa causa",
     "resignation": "TRCT - Pedido de demissão",
