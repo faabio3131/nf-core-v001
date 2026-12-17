@@ -1116,3 +1116,13 @@ html[data-theme="light"] .rtc-status { color: #153453; }
 .dp-panel select, .dp-panel input { width: 100%; max-width: 100%; min-width: 0; padding: .65rem; }
 .dp-panel input[type=checkbox] { width: 1.25rem; height: 1.25rem; }
 .dp-panel button { margin: .35rem .35rem .35rem 0; }
+
+.dp-operations { display:grid; gap:.75rem; min-width:0; }
+.dp-operations details { min-width:0; border:1px solid #365476; border-radius:12px; padding:.9rem; background:#0c1b30; color:#e0edff; }
+.dp-operations summary { color:#88e5ff; cursor:pointer; font-weight:600; padding:.35rem; }
+.dp-operations details[open] summary { border-bottom:1px solid #365476; padding-bottom:.8rem; }
+.dp-panel .dp-grid { display:grid; gap:.85rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); align-items:end; }
+.dp-grid label,.dp-grid input,.dp-grid select { min-width:0; max-width:100%; }
+.dp-results { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.dp-results strong { color:#91efcf; }
+.dp-panel .dp-grid[hidden] { display:none; }

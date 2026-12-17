@@ -6787,7 +6787,7 @@ function appendPayroll(article) {
   const load = document.createElement("button");
   load.type = "button"; load.textContent = "Consultar folha";
   const content = document.createElement("div");
-  panel.append(heading, "Homologação · Sem cálculo ou transmissão ao eSocial", unit, load, status, content);
+  panel.append(heading, "Homologação · Dados sintéticos, sem transmissão ou pagamento", unit, load, status, content);
   article.append(panel);
   if (!unit.value) {
     status.textContent = "Nenhuma unidade habilitada para homologação.";
@@ -6941,19 +6941,63 @@ function appendPayroll(article) {
     const commitClock=document.createElement("button");
     commitClock.type="button";commitClock.textContent="Confirmar folha mensal";commitClock.disabled=true;
     let clockDigest="";
-    afdFile.onchange=clockFile.onchange=()=>{clockDigest="";commitClock.disabled=true;clockStatus.textContent="";};
+    const simple=control(clockGroup,"Preencher salário fixo de um único vínculo","checkbox");
+    simple.required=false;
+    const fixedForm=document.createElement("fieldset");
+    fixedForm.className="dp-grid";fixedForm.hidden=fixedForm.disabled=true;clockGroup.append(fixedForm);
+    const fixedMonth=control(fixedForm,"Mês do salário","month");
+    const fixedVersion=control(fixedForm,"Revisão da folha (0 na primeira vez)","number");
+    fixedVersion.value="0";
+    /** @param {string} category */
+    const codes=category=>data.records.filter(x=>x.record.category===category).map(x=>String(x.record.code));
+    const fixedContract=choose(fixedForm,"Vínculo com salário fixo",codes("contract"));
+    const fixedRubric=choose(fixedForm,"Rubrica salarial",codes("rubric"));
+    const salary=control(fixedForm,"Salário em centavos","number");
+    const dependents=control(fixedForm,"Dependentes para IRRF","number");
+    const socialBase=control(fixedForm,"Base previdenciária anterior em centavos","number");
+    const termsReview=control(fixedForm,"Referência da análise de encargos");
+    const cpp=control(fixedForm,"CPP em pontos-base","number"),rat=control(fixedForm,"RAT em pontos-base","number");
+    const fap=control(fixedForm,"FAP × 10.000","number"),other=control(fixedForm,"Terceiros em pontos-base","number");
+    const paidMonth=control(fixedForm,"Mês do pagamento (opcional)","month");
+    const evidence=control(fixedForm,"Comprovante sintético do pagamento (opcional)");
+    paidMonth.required=evidence.required=false;
+    function fixedRequest(){
+      /** @param {string} category @param {string} code */
+      function lookup(category,code){
+        const row=data.records.find(x=>x.record.category===category&&x.record.code===code);
+        if(!row)throw new Error("Confira os cadastros da unidade.");
+        return row;
+      }
+      const contract=lookup("contract",fixedContract.value),rubric=lookup("rubric",fixedRubric.value);
+      const person=lookup("worker",contract.record.worker);
+      if(Boolean(paidMonth.value)!==Boolean(evidence.value.trim()))throw new Error("Informe mês e comprovante juntos.");
+      return {competence:fixedMonth.value+"-01",revision:fixedVersion.valueAsNumber,
+        terms:{review:termsReview.value,cpp_bps:cpp.valueAsNumber,rat_bps:rat.valueAsNumber,
+          fap_10000:fap.valueAsNumber,third_party_bps:other.valueAsNumber},
+        pay:[{contract:fixedContract.value,revision:contract.revision,rubric:fixedRubric.value,
+          rubric_revision:rubric.revision,fixed:salary.valueAsNumber}],
+        people:[{worker:contract.record.worker,revision:person.revision,dependents:dependents.valueAsNumber,
+          prior_social_base:socialBase.valueAsNumber}],
+        ...(paidMonth.value?{wages_paid:{month:paidMonth.value+"-01",evidence:evidence.value.trim()}}:{})};
+    }
+    function resetClock(){
+      clockDigest="";commitClock.disabled=true;clockStatus.textContent="";
+      fixedForm.hidden=fixedForm.disabled=!simple.checked;
+      clockFile.disabled=afdFile.disabled=simple.checked;
+    }
+    clockGroup.oninput=clockGroup.onchange=resetClock;
     /** @param {boolean} close */
     async function clockRun(close){
-      if(!clockFile.reportValidity() || !valid() || (close&&!clockDigest))return;
+      if(!(simple.checked?Array.from(fixedForm.querySelectorAll("input,select")).every(el=>!(el instanceof HTMLInputElement||el instanceof HTMLSelectElement)||el.reportValidity()):clockFile.reportValidity()) || !valid() || (close&&!clockDigest))return;
       clockGroup.disabled=true;
       const previous=clockDigest;
       clockDigest="";commitClock.disabled=true;
       try{
-        const data=await readFile(clockFile);
+        const data=simple.checked?fixedRequest():await readFile(clockFile);
         if(!valid())return;
         const review=data.review===undefined?{}:data.review;
         delete data.review;
-        const afd=afdFile.files?.[0];
+        const afd=simple.checked?undefined:afdFile.files?.[0];
         let operation=close?"close-reviewed":"audit";
         let payload=close?{request:data,digest:previous}:{...data,review};
         if(afd){
@@ -7030,6 +7074,163 @@ function appendPayroll(article) {
     action(clockGroup,"Conferir ponto e benefícios",()=>void clockRun(false));
     commitClock.onclick=()=>void clockRun(true);
     clockGroup.append(commitClock);clock.append(clockTitle,clockNote,clockGroup,clockStatus);content.append(clock);
+    // One scoped action per preview. The server rechecks its digest on confirmation.
+    const ops = document.createElement("section");
+    ops.className="dp-operations";
+    content.insertBefore(ops,obligations);
+    const flow=document.createElement("h4");
+    flow.textContent="Fechamento e conferência";
+    const guide=document.createElement("p");
+    guide.textContent="Revise a folha antes de confirmar. Após o fechamento, consulte o Fator R e as provisões. Para conferir INSS e gerar o dossiê, acesse a Central de Economia com perfil de contador.";
+    ops.append(flow,guide,clock);
+    /** @param {string} title @param {string} note */
+    function workArea(title,note){
+      const block=document.createElement("details"), caption=document.createElement("summary");
+      const description=document.createElement("p"), area=document.createElement("fieldset");
+      const message=document.createElement("div");
+      caption.textContent=title; description.textContent=note;
+      message.setAttribute("role","status");message.className="dp-results";
+      area.className="dp-grid";
+      block.append(caption,description,area,message);ops.append(block);
+      return {area,message,block};
+    }
+    /** @param {HTMLElement} root @param {string} label @param {string} [value] */
+    function line(root,label,value=""){
+      const row=document.createElement("p"), text=document.createElement("strong");
+      text.textContent=value;row.append(label+" ",text);root.append(row);
+    }
+    /** @param {HTMLFieldSetElement} area @param {string} label @param {string[]} options */
+    function choose(area,label,options){
+      const wrap=document.createElement("label"), input=document.createElement("select");
+      input.required=true;input.add(new Option("Selecione",""));
+      for(const value of options)input.add(new Option(value,value));
+      wrap.append(label,input);area.append(wrap);return input;
+    }
+    /** @param {string} path @param {any} [body] */
+    async function payrollRequest(path,body){
+      if(!valid())throw new Error("Unidade alterada.");
+      const url="/v1/portal/payroll/"+path+"?"+new URLSearchParams({unit_id:selectedUnit});
+      return api(url,body===undefined?{isCurrent:valid}:{method:"POST",isCurrent:valid,
+        headers:{"X-CSRF-Token":csrfToken()},body:JSON.stringify(body)});
+    }
+    const contracts=codes("contract");
+    const amounts=Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+    /** @param {number} cents */
+    function brl(cents){return Number.isSafeInteger(cents)?amounts.format(cents/100):"Indisponível";}
+    /** @param {string} kind @param {string} title @param {string} note */
+    function prepare(kind,title,note){
+      const {area,message}=workArea(title,note);
+      const file=control(area,title+" · arquivo JSON","file");
+      file.accept=".json,application/json"; file.required=kind==="events"||kind==="factor";
+      /** @type {()=>Record<string,unknown>} */
+      let manual=()=>({});
+      if(kind==="collective"){
+        const type=choose(area,"Tipo de instrumento",["cct","dissidio"]);
+        const instrument=control(area,"Referência do instrumento"),category=control(area,"Categoria");
+        const union=control(area,"Sindicato"),review=control(area,"Parecer coletivo");
+        const doc=control(area,"SHA-256 do instrumento");doc.pattern="[a-f0-9]{64}";
+        const start=control(area,"Primeira competência","month"),end=control(area,"Última competência","month");
+        const settlement=control(area,"Liquidação","month"),contract=choose(area,"Vínculo reajustado",contracts);
+        const increase=control(area,"Reajuste em pontos-base (100 = 1%)","number");
+        increase.min="1";increase.max="10000";
+        manual=()=>({agreement:{kind:type.value,instrument:instrument.value,category:category.value,
+          union:union.value,review:review.value,document_sha256:doc.value,start:start.value+"-01",
+          end:end.value+"-01",settlement:settlement.value+"-01",contracts:[contract.value],
+          event_basis:"salary",increase_bps:increase.valueAsNumber,components:["fixed"]}});
+      }else if(kind==="provisions"){
+        const month=control(area,"Competência da provisão","month"),revision=control(area,"Revisão anterior","number");
+        revision.value="0";
+        const review=control(area,"Parecer da provisão"),contract=choose(area,"Vínculo do rateio",contracts);
+        const center=control(area,"Centro de custo");
+        manual=()=>({competence:month.value+"-01",revision:revision.valueAsNumber,review:review.value,
+          basis:"payroll_excludes_events_and_supplements",assignments:[{contract:contract.value,centers:{[center.value]:10000}}]});
+      }
+      const fields=Array.from(area.querySelectorAll("input,select")).filter(x=>x!==file);
+      const confirm=document.createElement("button");confirm.type="button";confirm.disabled=true;
+      confirm.textContent=kind==="events"?"Emitir documentos internos":kind==="collective"?"Fechar reajuste":"Fechar provisão";
+      /** @type {any} */
+      let pending=null;
+      function reset(){
+        pending=null;confirm.disabled=true;message.replaceChildren();
+        for(const field of fields)if(field instanceof HTMLInputElement||field instanceof HTMLSelectElement)
+          field.disabled=Boolean(file.files?.length);
+      }
+      area.oninput=area.onchange=reset;
+      /** @param {boolean} commit */
+      async function run(commit){
+        if(!valid() || (commit&&!pending))return;
+        if(!commit && ![file,...fields].every(el=>!(el instanceof HTMLInputElement||el instanceof HTMLSelectElement)||el.reportValidity()))return;
+        if(commit&&kind==="events"&&!window.confirm("Registrar os eventos revisados? Uma rescisão encerra o vínculo."))return;
+        const saved=pending;pending=null;confirm.disabled=true;area.disabled=true;message.textContent="Conferindo…";
+        try{
+          const body=commit?saved:(file.files?.length?await readFile(file):manual());
+          if(!valid())return;
+          message.replaceChildren();
+          if(kind==="events"&&commit){
+            const send=()=>fetch("/v1/portal/payroll/events/issue-reviewed?"+new URLSearchParams({unit_id:selectedUnit}),
+              {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},body:JSON.stringify(body)});
+            let res=await send();
+            if(res.status===403&&(await res.clone().json()).detail?.code==="STEP_UP_REQUIRED"&&valid()&&await requestStepUp()&&valid())res=await send();
+            if(!res.ok)throw new Error("Prévia divergente ou emissão recusada. Confira os eventos.");
+            const blob=await res.blob();
+            if(!valid())return;
+            if(!["application/pdf","application/zip"].includes(blob.type))throw new Error("Documento indisponível.");
+            saveFile(blob,blob.type==="application/pdf"?"evento.pdf":"ferias-coletivas.zip");
+            message.textContent="Emissão registrada. Consulte novamente para atualizar os vínculos.";return;
+          }
+          const path=kind==="factor"?"monthly/factor-r":kind+"/"+(commit?"close":"preview");
+          const row=await payrollRequest(path,body);
+          if(!valid())return;
+          if(kind==="factor"){
+            line(message,"Anexo",row.annex);
+            line(message,"Fator R",row.factor_r===null?"Indisponível":Number(row.factor_r).toLocaleString("pt-BR",{style:"percent",maximumFractionDigits:6}));
+            line(message,"Folha",brl(row.factor_payroll_cents));line(message,"Receita",brl(row.factor_revenue_cents));return;
+          }
+          if(kind==="events"){
+            for(const item of row.rows)line(message,item.key+" · "+item.facts.contract+" · "+item.facts.event.start,
+              "Bruto "+brl(item.result.gross)+" · Líquido "+brl(item.result.net));
+            pending={request:body,digests:row.rows.map(/** @param {any} item */item=>item.digest)};
+          }else{
+            if(kind==="collective"){
+              line(message,"Diferença bruta",brl(row.totals.gross));line(message,"Diferença líquida",brl(row.totals.net));
+              line(message,"Custo total",brl(row.totals.expense));
+            }else{
+              line(message,"Despesa",brl(row.expense));line(message,"Ajuste",brl(row.adjustment));
+              for(const [key,values] of Object.entries(/** @type {Record<string,any>} */(row.dre)))line(message,key,brl(values.expense));
+            }
+            if(row.closed){line(message,"Fechamento registrado.");return;}
+            if(commit||!row.digest)throw new Error("Fechamento sem confirmação.");
+            pending={...body,preview_digest:row.digest};
+          }
+          confirm.disabled=false;line(message,"Prévia pronta para revisão.");
+        }catch(error){
+          if(valid())message.textContent=error instanceof SyntaxError?"Arquivo JSON inválido.":errorMessage(error);
+        }finally{area.disabled=false;}
+      }
+      action(area,kind==="events"?"Conferir eventos":kind==="collective"?"Conferir reajuste":kind==="factor"?"Calcular Fator R":"Conferir provisão",()=>void run(false));
+      if(kind!=="factor"){confirm.onclick=()=>void run(true);area.append(confirm);}
+    }
+    prepare("events","Férias, 13º, afastamentos e rescisões","Importe o lote de eventos com identificações sintéticas. Revise valores antes de emitir PDF ou ZIP.");
+    prepare("collective","CCT e dissídio","Reajuste do salário fixo de um vínculo. Para múltiplos vínculos ou outras verbas, importe o JSON do acordo.");
+    prepare("provisions","Provisões e centros de custo","Distribua 100% em um centro ou importe o JSON com todos os vínculos, saldos iniciais e rateios.");
+    prepare("factor","Fator R da folha fechada","Importe o histórico de receitas revisado de um único estabelecimento. O servidor busca os pagamentos da folha.");
+    const historyArea=workArea("Histórico por competência","Consulte os fechamentos da unidade e a situação das provisões.");
+    action(historyArea.area,"Consultar competências",async()=>{
+      historyArea.area.disabled=true;historyArea.message.textContent="Consultando…";
+      try{
+        const [months,provisions]=await Promise.all([payrollRequest("monthly"),payrollRequest("provisions")]);
+        if(!valid())return;
+        historyArea.message.replaceChildren();
+        for(const key of Object.keys(months).sort().reverse()){
+          const row=months[key];
+          line(historyArea.message,key.slice(0,7)+" · Revisão "+row.revision,
+            "Líquido "+brl(row.result.totals.net)+" · Provisão "+(provisions[key]?.status==="current"?"atual":provisions[key]?"revisar":"pendente"));
+        }
+        if(!Object.keys(months).length)line(historyArea.message,"Sem competências fechadas nesta unidade.");
+      }catch(error){if(valid())historyArea.message.textContent=errorMessage(error);}
+      finally{historyArea.area.disabled=false;}
+    });
+    ops.append(obligations);
     const period=control(group,"Competência da apuração","month");
     action(group,"Baixar holerites mensais",async()=>{
       if(!period.reportValidity() || !valid())return;

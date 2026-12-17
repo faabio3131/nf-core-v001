@@ -807,16 +807,23 @@ def create_portal_router(
 
         scope, context = payroll_context(request, unit_id, write=True)
         headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
-        if operation not in ("preview", "issue"):
+        if operation not in ("preview", "issue", "issue-reviewed"):
             raise HTTPException(404, detail={"code": "UNKNOWN_EVENT_OPERATION"})
         try:
-            batch = Batch.model_validate(body)
+            reviewed = operation == "issue-reviewed"
+            if reviewed and set(body) != {"request", "digests"}:
+                raise ValueError
+            batch = Batch.model_validate(body["request"] if reviewed else body)
             resolver = getattr(executor, "payroll_employer", None)
             employer = resolver(scope) if callable(resolver) else None
             if not employer:
                 raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
             with context as store:
-                rows = process(store, batch, employer=employer, commit=operation == "issue")
+                if reviewed:
+                    preview = process(store, batch, employer=employer, commit=False)
+                    if [row["digest"] for row in preview] != body["digests"]:
+                        raise Conflict("STALE_REVISION")
+                rows = process(store, batch, employer=employer, commit=operation != "preview")
                 content, media, filename = documents(batch, rows)
                 if operation == "preview":
                     return JSONResponse({"rows": rows}, headers=headers)
