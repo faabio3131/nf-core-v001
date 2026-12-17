@@ -21,6 +21,7 @@ TITLES = {
     "paternity": "Termo de licença-paternidade",
     "unpaid": "Termo de licença não remunerada",
     "convocation": "Recibo de período de convocação - intermitente",
+    "recess": "Comunicado de recesso de estágio",
     "dismissal": "TRCT - Dispensa sem justa causa",
     "cause": "TRCT - Justa causa",
     "resignation": "TRCT - Pedido de demissão",

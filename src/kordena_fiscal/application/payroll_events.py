@@ -20,6 +20,7 @@ from kordena_fiscal.tax.payroll_events import (
     Day,
     Event,
     Leave,
+    Recess,
     Termination,
     Vacation,
     absence,
@@ -28,6 +29,7 @@ from kordena_fiscal.tax.payroll_events import (
     ensure,
     fund_rate,
     leave,
+    recess,
     shifted,
     termination,
     vacation,
@@ -60,22 +62,30 @@ class Batch(ContractModel):
     events: list[Issue] = Field(min_length=1, max_length=100)
 
 
-def interval(e: Leave | Vacation | Absence) -> date:
+def interval(e: Leave | Vacation | Absence | Recess) -> date:
     return e.start + (e.days - 1) * ONE
 
 
 def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, Any]:
     e = f.event
     ensure(
-        c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE, EngagementKind.INTERMITTENT)
+        c.kind
+        in (
+            EngagementKind.CLT,
+            EngagementKind.APPRENTICE,
+            EngagementKind.INTERMITTENT,
+            EngagementKind.INTERN,
+        )
         and c.worker == f.person.worker
         and f.contract == c.code
     )
     # R1-FOLHA-013: an intermittent contract only takes convocation periods here;
     # its vacation, 13º and termination by average are not built yet.
     ensure((c.kind == EngagementKind.INTERMITTENT) == isinstance(e, Convocation))
+    # R1-FOLHA-018: an intern only takes the recess of Lei 11.788/2008, art. 13.
+    ensure((c.kind == EngagementKind.INTERN) == isinstance(e, Recess))
     ensure(e.start >= c.start and (not c.end or e.start <= c.end))
-    if isinstance(e, (Leave, Vacation, Absence)):
+    if isinstance(e, (Leave, Vacation, Absence, Recess)):
         ensure(not c.end or interval(e) <= c.end)
     if isinstance(e, Convocation):
         ensure(not c.end or e.end <= c.end)
@@ -97,6 +107,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
             if interval(old) >= e.start:
                 raise Conflict("EVENT_OVERLAP")
         if isinstance(old, Convocation) and old.end >= e.start:
+            raise Conflict("EVENT_OVERLAP")
+        if isinstance(old, Recess) and interval(old) >= e.start:
             raise Conflict("EVENT_OVERLAP")
         if isinstance(old, Vacation) and isinstance(e, Vacation):
             if old.acquisition == e.acquisition:
@@ -138,6 +150,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         s = absence(e, base, c.kind)
     elif isinstance(e, Convocation):
         s = convocation(e)
+    elif isinstance(e, Recess):
+        s = recess(e, c)
     elif isinstance(e, Christmas):
         s = christmas(e, base, c, f.person, advance)
     else:

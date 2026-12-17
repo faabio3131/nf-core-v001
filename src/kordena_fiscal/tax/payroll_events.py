@@ -122,6 +122,22 @@ class Convocation(ContractModel):
         return self
 
 
+class Recess(ContractModel):
+    """R1-FOLHA-018: recesso do estagiário (Lei 11.788/2008, art. 13).
+
+    ``cycle`` opens the 12-month period; under one year the recess is
+    proportional (§2º), a method the law leaves open, so ``method_review``
+    records the DP validation of 2,5 days per completed month.
+    """
+
+    kind: Literal["recess"]
+    start: Day
+    days: Annotated[int, Field(ge=1, le=30)]
+    cycle: Day
+    method_review: Ref
+    commitment: Ref
+
+
 class Termination(ContractModel):
     kind: Literal["dismissal", "resignation", "cause", "agreement", "expiry"]
     start: Day
@@ -154,7 +170,7 @@ class Event(ContractModel):
     review: Ref
     salary: Positive
     variable_average: Amount
-    event: Vacation | Christmas | Leave | Absence | Convocation | Termination = Field(
+    event: Vacation | Christmas | Leave | Absence | Convocation | Recess | Termination = Field(
         discriminator="kind"
     )
 
@@ -443,6 +459,34 @@ def convocation(e: Convocation) -> Statement:
         ),
         "INSS e FGTS": "No fechamento mensal (Portaria MTP 671/2021, art. 38)",
         "Método proporcional": "1/12 por período, validado pelo DP",
+    }
+    return s
+
+
+def completed_months(start: date, end: date) -> int:
+    return (end.year - start.year) * 12 + end.month - start.month - int(end.day < start.day)
+
+
+def recess(e: Recess, c: Contract) -> Statement:
+    """Lei 11.788/2008, art. 13: 30 days after one year, proportional before it.
+
+    The bolsa keeps running during a paid recess (§1º); it is paid and taxed in
+    the monthly close, so this statement carries no credit of its own.
+    """
+    s = Statement()
+    select(e.start)
+    ensure(c.start <= e.cycle <= e.start)
+    months = completed_months(e.cycle, e.start)
+    ensure(months <= 23)  # one cycle at a time
+    entitled = 30 if months >= 12 else 30 * months // 12
+    ensure(e.days <= entitled)
+    s.info = {
+        "Fim": (e.start + (e.days - 1) * ONE).isoformat(),
+        "Base legal": "Lei 11.788/2008, art. 13",
+        "Meses completos no ciclo": str(months),
+        "Dias de direito": str(entitled),
+        "Remuneração": "Bolsa mantida no fechamento mensal (art. 13, §1º)",
+        "Método proporcional": "2,5 dias por mês completo, validado pelo DP",
     }
     return s
 
