@@ -73,6 +73,9 @@ class ReviewedIcmsBenefit:
             raise FiscalValidationError("combined deferral and desoneration not supported")
 
 
+_ADCT128_TAG = re.compile(r"adct128-20(29|3[0-2])-[6-9]/10\Z")
+
+
 @dataclass(frozen=True, slots=True)
 class NfeRateParameters:
     icms_rate: Decimal
@@ -108,8 +111,21 @@ class NfeRateParameters:
     pis_other_mode: str | None = None
     cofins_other_mode: str | None = None
     icms_benefit: ReviewedIcmsBenefit | None = None
+    # R1-RTC (EC 132/2023, ADCT art. 128): in 2029-2032 the reviewed rule states
+    # which year's reduction it applies and the rate fixed in law it started from.
+    icms_rtc_transition: str | None = None
+    icms_rtc_law_rate: Decimal | None = None
 
     def __post_init__(self) -> None:
+        if (self.icms_rtc_transition is None) != (self.icms_rtc_law_rate is None):
+            raise FiscalValidationError(
+                "redução do ADCT art. 128 exige o fator e a alíquota fixada em lei juntos"
+            )
+        if self.icms_rtc_transition is not None and (
+            not isinstance(self.icms_rtc_transition, str)
+            or _ADCT128_TAG.fullmatch(self.icms_rtc_transition) is None
+        ):
+            raise FiscalValidationError("fator do ADCT art. 128 inválido")
         if self.icms_benefit is not None and not isinstance(
             self.icms_benefit, ReviewedIcmsBenefit
         ):
@@ -131,6 +147,7 @@ class NfeRateParameters:
             self.rtc_uf_reduction_rate,
             self.rtc_municipal_reduction_rate,
             self.rtc_cbs_reduction_rate,
+            self.icms_rtc_law_rate,
         ):
             if candidate is not None:
                 rates += (candidate,)

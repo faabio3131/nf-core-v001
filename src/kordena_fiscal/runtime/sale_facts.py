@@ -124,6 +124,8 @@ def parse_sale_rule(
         "pis_other_mode",
         "cofins_other_mode",
         "icms_benefit",
+        "icms_rtc_transition",
+        "icms_rtc_law_rate",
     }:
         raise FiscalValidationError("unsupported fiscal calculation parameters")
     benefit = None
@@ -258,6 +260,12 @@ def parse_sale_rule(
                 pis_other_mode=rates.get("pis_other_mode"),
                 cofins_other_mode=rates.get("cofins_other_mode"),
                 icms_benefit=benefit,
+                icms_rtc_transition=rates.get("icms_rtc_transition"),
+                icms_rtc_law_rate=(
+                    Decimal(str(rates["icms_rtc_law_rate"]))
+                    if "icms_rtc_law_rate" in rates
+                    else None
+                ),
             ),
         ),
     )
