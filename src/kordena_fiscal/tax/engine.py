@@ -63,6 +63,8 @@ def enforce_legacy_tax_transition(rule: TaxRule, instant: datetime) -> None:
     - in 2029-2032 a positive ICMS rate must declare that year's ADCT art. 128
       reduction and be exactly the rate fixed in law times the factor, so an
       unreduced or twice-reduced rate cannot be issued;
+    - in 2029-2032 positive ST, FCP or DIFAL rates are refused, because their
+      reduction is not modelled yet (fail closed);
     - the declaration is refused before 2029.
     Rules without explicit rates are untouched (no ICMS amount is computed).
     """
@@ -93,6 +95,16 @@ def enforce_legacy_tax_transition(rule: TaxRule, instant: datetime) -> None:
                 f"regra {identity} declara redução do ADCT art. 128 antes de 2029"
             )
         return
+    st_fcp_difal = (
+        rates.fcp_rate, rates.st_rate, rates.fcp_st_rate, rates.difal_destination_rate,
+        rates.difal_interstate_rate, rates.fcp_destination_rate,
+    )
+    if any(rate is not None and rate > zero for rate in st_fcp_difal):
+        raise FiscalValidationError(
+            f"regra {identity}: em {competence.year} a redução do ADCT art. 128 sobre "
+            "ST, FCP ou DIFAL ainda não está modelada; regra bloqueada até revisão "
+            "para evitar alíquota cheia ou dupla redução"
+        )
     if rates.icms_rate == zero and rates.icms_rtc_transition is None:
         return
     expected = adct128_tag(competence.year)

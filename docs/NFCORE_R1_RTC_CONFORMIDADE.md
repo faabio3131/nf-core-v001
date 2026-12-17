@@ -31,7 +31,7 @@ Este trabalho é local. Nada foi publicado: sem push, PR, merge, deploy, migrati
 
 ## 3. Achados da supervisão: antes e depois
 
-Prova reproduzível: `docs/evidence/r1-rtc/probe_script.py.txt` (script de sondagem guardado como texto), saída em `main@10330c5` (`probe_before.txt`) e no HEAD da branch (`probe_after.txt`). Testes: `tests/tax/test_r1_rtc_supervision_findings.py` (31 casos).
+Prova reproduzível: `docs/evidence/r1-rtc/probe_script.py.txt` (script de sondagem guardado como texto), saída em `main@10330c5` (`probe_before.txt`) e no HEAD da branch (`probe_after.txt`). Testes: `tests/tax/test_r1_rtc_supervision_findings.py` (42 casos, inclusive A10).
 
 | # | Cenário | Antes (`10330c5`) | Depois (branch) |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | A7 | IPI zero a partir de 2027, salvo ZFM | ADCT 126 III | 2027+ | IPI | Sugeria | `insufficient_basis` | `federal_benefits.py` | findings F2 | D | Declaração ZFM não modelada | Eng |
 | A8 | Cesta básica e reduções de 30% e 60% | LC 214 anexos | 2027+ | IBS/CBS | Não auditado | — | — | — | L | — | Eng + Fiscal |
 | A9 | Créditos presumidos (arts. 168–171) | LC 214 | 2027+ | IBS/CBS | Não auditado | — | — | — | L | — | Eng + Fiscal |
-| A10 | ST, FCP e DIFAL com redução 2029–2032 | ADCT 128 | 2029–2032 | ICMS | Sem guarda | — | — | — | L | Dupla redução possível nesses campos | Eng |
+| A10 | ST, FCP e DIFAL com redução 2029–2032 | ADCT 128 | 2029–2032 | ICMS | Sem guarda | Regra com ST, FCP ou DIFAL positivo é recusada em 2029–2032 (bloqueio seguro) | `engine.py` | `test_a10_*` (11) | L | Bloqueado, não calculado: falta modelar a redução nesses campos | Eng + Fiscal |
 | A11 | Modalidade LC 224 sem desconto linear | LC 224 art. 4º § 4º | 2026+ | Federal | Inexistente | 7 mecanismos | `federal_benefits.py` | F6 | D | — | — |
 | A12 | Data de efeito LC 224 (art. 14) | LC 224 art. 14 | 2026 | Federal | Inexistente | Duas datas aceitas, informadas pelo revisor | `rtc_transition.py` | F6 | D\* | Escolha da data não é inferida | Fiscal |
 | A13 | Sucessor REIDI de IBS/CBS (art. 106) | LC 214 art. 106 | 2027+ | Infraestrutura | — | `review_required` | `federal_benefits.py` | F1 | B | Texto do artigo não lido | Eng (coletar) + Fiscal |
@@ -144,7 +144,7 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 | `ruff check .` | HEAD | Sem problemas |
 | `mypy` (configuração do projeto, `src/`) | HEAD | Sem problemas em 589 arquivos |
 | `pytest` completo sem PostgreSQL | `4d18723` | 8169 aprovados, 1257 pulados (a maioria por falta de `NFCORE_TEST_POSTGRES_DSN`), 0 falhas |
-| `pytest` direcionado R1-RTC (achados, Fundo, serviço, linha do tempo) | HEAD | 31 + 24 + 5 + 7 aprovados |
+| `pytest` direcionado R1-RTC (achados com A10, Fundo, serviço, linha do tempo) | HEAD | 42 + 24 + 5 + 7 aprovados |
 | `pytest` PostgreSQL do Fundo e do esquema T08 | HEAD | 2 aprovados |
 | `pytest` completo com PostgreSQL 16 | `c025fb3` | PREENCHER_RESULTADO_PG |
 | `python3 scripts/check_nfcore_plan.py` | HEAD | PREENCHER_RESULTADO_PLAN |
@@ -157,7 +157,7 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 ## 8. Riscos principais
 
 1. **Devolução e ajuste de período anterior (A5):** uma devolução em 2027 de venda feita em 2026 ainda não tem regra própria.
-2. **ST, FCP e DIFAL em 2029–2032 (A10):** a redução do ADCT 128 não está protegida nesses campos.
+2. **ST, FCP e DIFAL em 2029–2032 (A10):** o motor agora recusa essas regras nos anos de redução, o que evita alíquota cheia ou dupla redução; o cálculo correto ainda precisa ser modelado e revisado.
 3. **Sucessores federais (A13, A14):** sem o texto primário, o sistema só abre revisão; não aponta caminho.
 4. **Documentos e XML (C1, C2):** sem os artefatos oficiais com hash, nada de leiaute novo foi validado.
 5. **Fundo:** o prazo de habilitação termina em 31/12/2028. A triagem funciona, mas o cliente ainda não a vê no Portal (B9).
@@ -181,5 +181,5 @@ O ledger (`docs/NFCORE_V1_EXECUTION_LEDGER.md`), o cronograma central da Economi
 ## 10. Próximo passo
 
 1. Fábio decide se autoriza publicar a branch (push e PR em rascunho) para a CI rodar no SHA correspondente.
-2. A engenharia continua pelos itens independentes: A5, A10, B9 e a coleta de artefatos oficiais (C2).
+2. A engenharia continua pelos itens independentes: A5, a modelagem de A10, B9 e a coleta de artefatos oficiais (C2).
 3. A validação fiscal profissional revisa as listas da seção 6.

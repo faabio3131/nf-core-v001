@@ -357,6 +357,36 @@ def test_finding4_icms_free_rule_still_resolves_in_2033():
     assert decision.outcome.nfe_rates.icms_rate == Decimal("0")
 
 
+_ST = {"st_rate": Decimal("18"), "st_mva_rate": Decimal("40"), "st_base_mode": "net_mva"}
+_DIFAL = {
+    "difal_destination_rate": Decimal("18"), "difal_interstate_rate": Decimal("12"),
+    "difal_destination_share": Decimal("100"),
+}
+
+
+@pytest.mark.parametrize("extra", [
+    {"fcp_rate": Decimal("2")},
+    _ST,
+    {**_ST, "fcp_st_rate": Decimal("2")},
+    _DIFAL,
+    {**_DIFAL, "fcp_destination_rate": Decimal("2")},
+], ids=["fcp", "st", "fcp_st", "difal", "fcp_destination"])
+@pytest.mark.parametrize("year", [2029, 2032])
+def test_a10_st_fcp_difal_rates_are_blocked_in_reduction_years(extra, year):
+    """ADCT art. 128 reduction of ST/FCP/DIFAL is not modelled: fail closed."""
+    rate = adct128_reduced_rate(Decimal("18"), "ICMS", date(year, 6, 1))
+    rule = icms_rule(rate, year, law_rate=Decimal("18"), **extra)
+    with pytest.raises(FiscalValidationError, match="ST, FCP ou DIFAL"):
+        resolve_at(rule, datetime(year, 6, 1, 12, tzinfo=UTC))
+
+
+def test_a10_st_fcp_difal_rates_still_resolve_before_2029_and_zero_is_allowed():
+    before = icms_rule(Decimal("18"), 2028, fcp_rate=Decimal("2"))
+    assert resolve_at(before, datetime(2028, 6, 1, 12, tzinfo=UTC)).outcome.nfe_rates.fcp_rate
+    zero = icms_rule(Decimal("16.2"), 2029, law_rate=Decimal("18"), fcp_rate=Decimal("0"))
+    assert resolve_at(zero, datetime(2029, 6, 1, 12, tzinfo=UTC))
+
+
 # ------------------------------------------------ synthetic engine fixtures ---
 def _scope():
     return ExecutionScope(
@@ -395,7 +425,9 @@ def resolve_at(rule: TaxRule, instant: datetime):
     return TaxRuleEngine().resolve(context, [rule])
 
 
-def icms_rule(rate: Decimal, year: int, law_rate: Decimal | None = None) -> TaxRule:
+def icms_rule(
+    rate: Decimal, year: int, law_rate: Decimal | None = None, **extra: object
+) -> TaxRule:
     reduced = 2029 <= year <= 2032 and law_rate is not None
     rates = NfeRateParameters(
         icms_rate=rate.quantize(Decimal("0.0001")),
@@ -405,6 +437,10 @@ def icms_rule(rate: Decimal, year: int, law_rate: Decimal | None = None) -> TaxR
         cofins_base="net",
         icms_rtc_transition=adct128_tag(year) if reduced else None,
         icms_rtc_law_rate=law_rate.quantize(Decimal("0.0001")) if reduced else None,
+        **{
+            name: value.quantize(Decimal("0.0001")) if isinstance(value, Decimal) else value
+            for name, value in extra.items()
+        },
     )
     sao_paulo = ZoneInfo("America/Sao_Paulo")
     return TaxRule(
