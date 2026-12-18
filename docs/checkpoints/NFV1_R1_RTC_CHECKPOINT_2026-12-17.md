@@ -45,5 +45,7 @@ PR #708 aberta em rascunho. Sem merge, deploy ou monitoramento automático da CI
 - C1: NF-e de devolução (finNFe 4) com NFref, CFOP de devolução e tPag 90, válida no XSD oficial;
   devolução que atravessa a extinção do PIS/Cofins é recusada. Débito/crédito, CC-e e eventos
   de IBS/CBS dependem dos schemas oficiais (C2).
-- Cobertura 31/40. Parecer continua NO-GO interno.
+- C3 (dee6030): o guarda da IA recusa ordem de mudar competência, finalidade, redutor ou data de origem; simulações não escrevem; a devolução vinda do ERP exige a venda original e não traz tributo.
+- C5 (b75734f): rota somente leitura e aba “Linha do tempo da reforma” na Central de Economia, com jornada PostgreSQL real.
+- Cobertura 33/40. Lacunas restantes (A8, A9, A15) dependem de dados oficiais de C2. Parecer continua NO-GO interno.
 - Bloqueios e dúvidas para o supervisor: `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`.

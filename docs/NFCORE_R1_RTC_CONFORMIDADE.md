@@ -97,9 +97,9 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | B9 | Jornada do Fundo no Portal e API | Prompt §4B–C | — | — | Inexistente | Rota `economy/icms-fund` e aba na Central de Economia | `cognitive/icms_fund_api.py`, `cognitive/api.py`, `portal/app.js` | serviço (9), jornada PostgreSQL, e2e Portal | D | Playwright só roda na CI | Eng |
 | C1 | Documentos e eventos (emissão, devolução, débito/crédito, cancelamento, retificação) por modelo | NT/Ato Conjunto 12/2026; leiaute PL_010g | 2026+ | NF-e/NFC-e/NFS-e | Auditado na fase 2 | Emissão (finNFe 1), cancelamento 110111 e eventos da NFS-e já existiam; construída a NF-e de devolução (finNFe 4) com NFref, CFOP de devolução, tPag 90 e recusa da devolução que atravessa a extinção do PIS/Cofins | `issuance/nfe_builder.py` (`build_nfe_return`) | `test_r1_rtc_nfe_return.py` (13, inclusive XSD oficial e assinatura) | D\* | Notas de débito e crédito (finNFe 5/6), CC-e e eventos de IBS/CBS dependem da NT 2025.002 e dos schemas de evento oficiais, que não estão no pacote fixado (C2) | Eng |
 | C2 | cClassTrib, cCredPres, cBenef, XML e XSD oficiais | NT 2025.002; Ato Conjunto 12/2026 | 2026+ | Documentos | Parcial (RTC-04) | — | — | — | B | Artefatos oficiais sem hash coletado | Eng (coletar) |
-| C3 | ERP Universal, APIs, Sentinela e Core Cognitivo | Prompt §4C | — | — | Não auditado | — | — | — | L | — | Eng |
+| C3 | ERP Universal, APIs, Sentinela e Core Cognitivo | Prompt §4C | 2026+ | Todos | Auditado na fase 2 | A IA só produz hipótese e ação revisável; o guarda de saída passou a recusar ordem de mudar competência, finalidade, redutor, fato gerador ou data de origem e afirmação de redutor aplicado; simulações e o pipeline consultivo não importam persistência nem chamam escrita; a devolução vinda do ERP exige o registro e as linhas originais e não pode trazer alíquota, CST, cClassTrib nem valor de IBS/CBS | `cognitive/guardrails.py`, `integrations/erp_contract.py`, `integrations/erp_mapping.py` | `test_r1_rtc_c3_integrity.py` (28), `test_r1_rtc_c3_erp_return.py` (14), `tests/cognitive` (365 com C5) | D\* | O ERP é fronteira só de fatos por desenho: a devolução do ERP não vira NF-e de devolução sozinha, passa pela revisão e por `build_nfe_return` (C1). A calculadora oficial é comparada só em sombra (C6) e a Sentinela detecta mudança de norma por checksum, sem ler a norma nova | Eng |
 | C4 | Cenários 2026–2033 por empresa sem alíquota inventada | ADCT 125–129 | 2026–2033 | Regime normal | Inexistente | Linha do tempo | `rtc_company_timeline.py` | timeline (7) | D | Simples sem base | Eng |
-| C5 | Central de Economia no Portal mostra benefícios que mudam e próxima providência | Prompt §4C | — | — | Parcial | — | — | — | L | — | Eng |
+| C5 | Central de Economia no Portal mostra benefícios que mudam e próxima providência | Prompt §4C | 2026–2033 | Presumido, Real, Simples, MEI | Parcial | Rota somente leitura `economy/rtc-timeline` e aba “Linha do tempo da reforma”: por ano, IBS/CBS, PIS/Cofins, ICMS/ISS na fração do ADCT 128, janela do Fundo do ICMS e próximas providências (declaração federal ausente, opção do Simples, triagem do Fundo aberta). Regime pela declaração federal, com recuo ao CRT dito na tela; nenhum valor em reais | `cognitive/rtc_timeline_api.py`, `cognitive/api.py`, `runtime/api.py`, `portal/app.js` | `test_rtc_timeline_portal_postgres.py` (jornada PostgreSQL real, sem escrita), e2e Portal C5 | D\* | Playwright só roda na CI; sem valores porque as alíquotas de referência de 2027+ não foram publicadas; MEI e regras do Simples na RTC ficam como revisão (dúvidas no documento do supervisor) | Eng |
 | C6 | Comparação com calculadoras oficiais | Prompt §4C | — | — | Não feita | Já existia (RTC-RFB-06): comparação sombra com a calculadora oficial da RFB, versão fixada, base V0073 | `tax/rfb_regime_regular_calculator.py` | `test_rtc_official_shadow.py`, `test_rfb_live_fixtures.py` | D\* | Só sombra; a base V0073 não está montada neste ambiente | Eng |
 | E1 | Ruff e Mypy limpos | CI do projeto | — | — | — | — | — | `ruff check .`, `mypy` | D | — | — |
 | E2 | Regressão integral com PostgreSQL 16 isolado | CI do projeto | — | — | — | — | — | ver §7 | D | CI do GitHub é conferida à mão na PR #708 | Fábio |
@@ -109,8 +109,8 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 ### Cobertura
 
 - **Denominador:** 40 requisitos internos aplicáveis ao recorte (nenhum pendente foi retirado da contagem).
-- **Numerador (D + D\*):** **31/40** (77,5%). Na primeira entrega eram 24/40; entraram A5, A6, A10, B9, C1, C6 e E3.
-- **Lacunas internas (L):** 5 — A8, A9, A15, C3, C5.
+- **Numerador (D + D\*):** **33/40** (82,5%). Na primeira entrega eram 24/40; entraram A5, A6, A10, B9, C1, C3, C5, C6 e E3.
+- **Lacunas internas (L):** 3 — A8, A9, A15.
 - **Bloqueios (B):** 4 — A13, A14 e C2 (normativos) e D1 (operacional).
 
 ### Fora do escopo, com justificativa
@@ -126,7 +126,7 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | Achados da supervisão (F1–F6) | **GO interno com ressalvas** | Todos corrigidos e provados; ressalvas: sucessores federais (A13, A14) e F5 nos caminhos anuais e do Simples |
 | A. Motor e incentivos | **NO-GO** | A5, A6 e A10 entregues com ressalva; lacunas A8, A9, A15 e bloqueios A13, A14 |
 | B. Fundo de Compensação do ICMS (completo) | **GO interno com ressalvas** | B1–B9 demonstrados (Playwright do B9 só na CI); art. 388 e Portaria 635 lidos só em material oficial ou secundário |
-| C. Documentos, integrações e Portal | **NO-GO** | C4 e C6 demonstrados; C1 com ressalva (débito/crédito e eventos dependem de C2); C3 e C5 abertos; C2 bloqueado |
+| C. Documentos, integrações e Portal | **NO-GO** | C3, C4, C5 e C6 demonstrados (C3, C5 e C6 com ressalva); C1 com ressalva (débito/crédito e eventos dependem de C2); C2 bloqueado |
 | **Consolidado** | **NO-GO interno** | Requisitos internos aplicáveis ainda não demonstrados |
 
 ### Listas separadas
@@ -160,7 +160,11 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 | `pytest` A6: linha do tempo por regime (16) e comparação anual (41) | `8c389f3` | Aprovados |
 | `pytest` C1: NF-e de devolução (13, com XSD oficial PL_010g e assinatura) e 22 arquivos que usam o construtor de NF-e (600 testes, com PostgreSQL) | HEAD | Aprovados |
 | `npm run lint:frontend`, `typecheck:frontend`, `test:frontend`, `build:frontend` | `b281d60` | Aprovados |
-| Playwright (`tests/e2e/portal.spec.js`, inclusive o teste B9) | — | **Não executado aqui**: o download do navegador é bloqueado neste ambiente. Fica com a CI da PR #708 |
+| `pytest` completo com PostgreSQL 16 | `b281d60` | **9506 aprovados, 4 pulados, 0 falhas** em 19min41s. Não cobre A6, C1, C3 e C5, que vieram depois e têm as linhas próprias abaixo |
+| `pytest` C3: integridade da IA e das simulações (28), devolução do ERP (14) | `dee6030` | Aprovados |
+| `pytest` C5: `tests/cognitive` inteiro e jornada PostgreSQL da linha do tempo | `b75734f` | 365 aprovados |
+| `npm run lint:frontend`, `typecheck:frontend`, `test:frontend`, `build:frontend` com a aba C5 | `b75734f` | Aprovados |
+| Playwright (`tests/e2e/portal.spec.js`, inclusive os testes B9 e C5) | — | **Não executado aqui**: o download do navegador é bloqueado neste ambiente. Fica com a CI da PR #708 |
 
 **CI:** a branch está publicada na PR #708 (rascunho). A CI não é monitorada automaticamente; o resultado deve ser conferido à mão em https://github.com/faabio3131/nf-core-v001/pull/708 no SHA correspondente. Nenhum sucesso de CI é declarado aqui.
 
@@ -187,11 +191,11 @@ O ledger (`docs/NFCORE_V1_EXECUTION_LEDGER.md`), o cronograma central da Economi
 **Entrada para a Master (seção R1):**
 
 ```
-- R1-RTC (18/12/2026, PR #708): F1–F6 corrigidos com prova; Fundo do ICMS completo (triagem, prazos, dossiê, marcos em PostgreSQL, API e Portal); devolução/estorno/ajuste pela competência original; ICMS-ST 2029–2032 reduzido. Linha do tempo por regime (A6). NF-e de devolução finNFe 4 (C1). Cobertura 31/40. Parecer NO-GO interno: lacunas A8, A9, A15, C3, C5; bloqueios A13, A14, C2, D1. Próximo: integrações (C3), Central de Economia (C5), coleta de artefatos oficiais com hash (C2).
+- R1-RTC (18/12/2026, PR #708): F1–F6 corrigidos com prova; Fundo do ICMS completo (triagem, prazos, dossiê, marcos em PostgreSQL, API e Portal); devolução/estorno/ajuste pela competência original; ICMS-ST 2029–2032 reduzido. Linha do tempo por regime (A6). NF-e de devolução finNFe 4 (C1). IA e ERP sem decidir tributo da reforma (C3). Linha do tempo da reforma por empresa na Central de Economia (C5). Cobertura 33/40. Parecer NO-GO interno: lacunas A8, A9, A15; bloqueios A13, A14, C2, D1. Próximo: incentivos A8, A9 e A15, coleta de artefatos oficiais com hash (C2).
 ```
 
 ## 10. Próximo passo
 
 1. Fábio confere a CI à mão na PR #708, no SHA mais recente.
-2. A engenharia continua pelos itens independentes: C3 (integrações) e C5 (Central de Economia).
+2. A engenharia continua pelos itens independentes que restam: A8, A9 e A15.
 3. O supervisor pesquisa as dúvidas de `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`, e a validação fiscal profissional revisa as listas da seção 6.
