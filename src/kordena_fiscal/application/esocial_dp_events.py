@@ -31,7 +31,14 @@ from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
-from kordena_fiscal.tax.payroll_events import CessionStart, Day, Event, Termination, cession_periods
+from kordena_fiscal.tax.payroll_events import (
+    CessionStart,
+    Day,
+    Event,
+    Reintegration,
+    Termination,
+    cession_periods,
+)
 from kordena_fiscal.tax.payroll_provisions import TERMINATIONS
 
 STALE = "STALE_PAYROLL_REFERENCE"
@@ -314,17 +321,33 @@ def intern_change_sources(store: Payroll) -> list[dict[str, Any]]:
 
 
 def reinstatement_sources(store: Payroll) -> list[dict[str, Any]]:
-    """R1-FOLHA-036: last T25 receipt is a termination and the contract has no end."""
+    """R1-FOLHA-036: last T25 receipt is a termination and the contract has no end.
+
+    R1-FOLHA-043: a T25 reinstatement receipt reopens the contract and leaves the
+    termination as the last personnel source, so S-2298 refers to it.
+    """
     last: dict[str, dict[str, Any]] = {}
+    reverted: dict[str, dict[str, Any]] = {}
     for row in personnel_sources(store, tuple(str(k) for k in EMPLOYEES)):
+        code = row["contract"]
+        if row["kind"] == "reinstatement":
+            # Later events of the reopened contract do not hide the reverted termination.
+            if code in last and last[code]["kind"] in TERMINATIONS:
+                reverted[code] = last[code]
+            continue
         if row["kind"] != "admission":
-            last[row["contract"]] = row
+            last[code] = row
+            if row["kind"] in TERMINATIONS:
+                reverted.pop(code, None)
     roster = store.latest()
-    return [
-        dict(row, kind="reinstatement")
-        for code, row in sorted(last.items())
-        if row["kind"] in TERMINATIONS and not roster["contract", code][1].get("end")
-    ]
+    out = []
+    for code, row in sorted(last.items()):
+        if roster["contract", code][1].get("end"):
+            continue
+        source = row if row["kind"] in TERMINATIONS else reverted.get(code)
+        if source is not None:
+            out.append(dict(source, kind="reinstatement"))
+    return out
 
 
 def _bound(store: Payroll, purpose: str, cv: int, raw: Any, wv: int, person: Any) -> str:
@@ -499,6 +522,18 @@ def dp_xml(
             or (req.type == "2") != (req.amnesty_law is not None)
         ):
             raise Conflict(REVIEW)
+        back = _reintegration(store, contract.code)
+        if back is not None and (
+            back.termination != req.event_key
+            or (back.type, back.court_case, back.amnesty_law) != (
+                req.type,
+                req.court_case,
+                req.amnesty_law,
+            )
+            or (back.start, back.effective) != (req.returned, req.effective)
+        ):
+            # R1-FOLHA-043: S-2298 repeats the reinstatement recorded in T25.
+            raise Conflict(REVIEW)
         evidence.append(["termination", term.start.isoformat(), term.kind])
     elif isinstance(req, InternChange):
         contract, worker = _roster(store, req, intern_change_sources(store))
@@ -629,3 +664,18 @@ def _end(contract: Contract) -> date:
     if contract.end is None:
         raise Conflict(REVIEW)
     return contract.end
+
+
+def _reintegration(store: Payroll, contract: str) -> Reintegration | None:
+    """R1-FOLHA-043: last T25 reinstatement of the contract, when there is one."""
+    row = store.conn.execute(
+        "SELECT payload FROM fm_dp_events WHERE contract=%s "
+        "AND payload->'facts'->'event'->>'kind'='reinstatement' "
+        "ORDER BY sequence_no DESC LIMIT 1",
+        (contract,),
+    ).fetchone()
+    if not row:
+        return None
+    e = Event.model_validate(row[0]["facts"]).event
+    return e if isinstance(e, Reintegration) else None
+

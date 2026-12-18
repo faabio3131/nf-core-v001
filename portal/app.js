@@ -7221,7 +7221,7 @@ function appendPayroll(article) {
       action(area,kind==="events"?"Conferir eventos":kind==="collective"?"Conferir reajuste":kind==="factor"?"Calcular Fator R":"Conferir provisão",()=>void run(false));
       if(kind!=="factor"){confirm.onclick=()=>void run(true);area.append(confirm);}
     }
-    prepare("events","Férias, 13º, afastamentos e rescisões","Importe o lote de eventos com identificações sintéticas. Revise valores antes de emitir PDF ou ZIP.");
+    prepare("events","Férias, 13º, afastamentos e rescisões","Importe o lote de eventos com identificações sintéticas. Revise valores antes de emitir PDF ou ZIP. Inclui licença-adotante, licença-paternidade de 2027, reintegração e rescisão do intermitente; a rescisão do intermitente só é calculada com a política da média revisada.");
     prepare("collective","CCT e dissídio","Reajuste do salário fixo de um vínculo. Para múltiplos vínculos ou outras verbas, importe o JSON do acordo.");
     prepare("provisions","Provisões e centros de custo","Distribua 100% em um centro ou importe o JSON com todos os vínculos, saldos iniciais e rateios.");
     prepare("factor","Fator R da folha fechada","Importe o histórico de receitas revisado de um único estabelecimento. O servidor busca os pagamentos da folha.");
@@ -7597,7 +7597,7 @@ function appendPayroll(article) {
           }
           if(code==="S-2298") {
             bindRoster(data.reinstatement_sources,"Desligamento revertido no contrato");
-            add("type","Tipo (1 judicial, 2 anistia, 9 outros)"); add("court_case","Processo judicial (20 dígitos, tipo 1)","optional");
+            add("type","Tipo (1 judicial, 2 anistia, 9 outros), igual à reintegração registrada nos eventos do DP"); add("court_case","Processo judicial (20 dígitos, tipo 1)","optional");
             add("amnesty_law","Lei de anistia (tipo 2)","optional"); add("returned","Retorno efetivo","date");
             add("effective","Início dos efeitos financeiros","date");
           }

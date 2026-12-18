@@ -16,14 +16,16 @@ Data: 17/12/2026. Branch `feat/nfcore-payroll-completeness-v1`. Classes A–F co
 | Cadastro | Doméstico | inexistente | F | 019 |
 | Motor mensal | Salário, horas, extras, noturno, DSR, comissão, insalubridade/periculosidade, VT/VR/VA, múltiplos vínculos, teto único | T24 | A | — |
 | Dinheiro | Centavos inteiros e arredondamento meio-para-cima | T24 | A | — |
-| Férias | Individuais, coletivas, abono, dobra | CLT (T25) e aprendiz (007) | B | 007 |
+| Férias | Individuais, coletivas, abono, dobra | CLT (T25) e aprendiz (007); dobra e terço da dobra no IRRF (047); recibos antigos com a dobra fora do IRRF bloqueiam o fechamento automático (051) | B | 007, 047, 051 |
 | 13º | 1ª e 2ª parcela, média, prazos | prazos pelo ano do evento | B | 002, 003 |
 | Rescisões | Dispensa, acordo, pedido, justa causa, término | CLT; aprendiz só término, pedido e justa causa | B / F | 007, 022 |
 | Afastamentos | Doença e acidente | existentes | A | — |
 | Afastamentos | Maternidade (120/180), aborto não criminoso, paternidade (5/20 até 2026; 10/25 em 2027; 15/30 em 2028), não remunerada | `Absence` (novo) | B | 012 |
-| Afastamentos | Licença-adotante | bloqueada por incerteza normativa | C | 033 |
+| Afastamentos | Licença-adotante | `Absence` kind `adoption`: pago pela Previdência, FGTS, Empresa Cidadã, S-2230 motivo 20 | B | 033 |
+| Afastamentos | Paternidade do empregado de MEI e equiparação à maternidade (2027) | `paternity_inss` e `paternity_equivalent`; 2029, reembolso, 49, 50 e avulso abertos | B / C | 048 |
+| Rescisões | Reintegração do mesmo vínculo | `Reintegration` no T25, S-2298 conferido; verbas, competências passadas e 13º ou rescisão no ano bloqueados | B / C | 043, 050 |
 | Intermitente | Convocação (parcelas do §6º) e férias de um mês (§9º) | `Convocation`, `Rest` (novos) | B | 013 |
-| Intermitente | Rescisão pela média (art. 37) | bloqueada: meses da média indefinidos | C | 034 |
+| Intermitente | Rescisão pela média (art. 37) | motor com política governada, recusada sem política revisada; S-2299 do intermitente pendente | C | 034, 049 |
 | Descontos | Pensão alimentícia, consignado, assistencial | `tax/worker_deductions.py` (novo) | B | 014, 015, 017 |
 | Benefícios | Salário-família | cota e limite por vigência, compensa CPP | B | 016 |
 | Benefícios | CCT, dissídio retroativo, pisos | T26, agora entre anos | B | 004 |
@@ -72,7 +74,32 @@ dependente 189,59. A planilha de cálculo de cada competência fora de 2026 grav
 | Afastamento: 15 dias do empregador | sim | sim | sim | acidente: FGTS do período todo |
 | Pró-labore / RPA | 11% individual | não | sim | teto único entre vínculos |
 
+| Férias em dobro e terço da dobra (no curso do contrato) | sim | sim | sim | SD Cosit 1/2009 (047, oitava rodada) |
+| Salário-maternidade da adoção pago pela Previdência | não (empresa) | sim | não | natureza 9930, 033 |
+
 A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é revisada pelo DP.
+
+## 3.2 Incidências governadas por natureza (oitava rodada)
+
+`tax/rubric_incidences.py` confere a prévia do S-1010: uma rubrica com uma destas naturezas e
+incidência diferente é recusada (`ESOCIAL_RUBRIC_INCIDENCE`). Naturezas fora da lista seguem a
+revisão do DP.
+
+| Natureza | Rubrica | Desde | codIncCP | codIncIRRF | codIncFGTS |
+|---|---|---|---|---|---|
+| 4050 | Salário-maternidade pago pelo empregador | — | 21 | 11 | 11 |
+| 4051 | Salário-maternidade, 13º, pago pelo empregador | — | 22 | 12 | 12 |
+| 4052 | Salário-paternidade pago pelo empregador | 01/12/2026 | 23 | 11 | 11 |
+| 4053 | Salário-paternidade, 13º, pago pelo empregador | 01/12/2026 | 24 | 12 | 12 |
+| 9928 | Salário-paternidade pago pela Previdência | 01/12/2026 | 27 | 9 | 11 |
+| 9929 | Salário-paternidade, 13º, pago pela Previdência | 01/12/2026 | 28 | 9 | 12 |
+| 9930 | Salário-maternidade pago pela Previdência | — | 25 | 9 | 11 |
+| 9931 | Salário-maternidade, 13º, pago pela Previdência | — | 26 | 9 | 12 |
+| 1024 | Férias, dobro na vigência do contrato | — | 00 | 13 | 00 |
+
+Naturezas e vigências: Tabela 03 das Tabelas S-1.3 consolidadas até a NT 08/2026. Códigos de
+incidência: enumerados no XSD S-1.3; combinações citadas pela supervisão a partir do MOS S-1.3
+§7.1/7.2, que a rede desta máquina não deixou ler na origem (conferência pendente).
 
 ## 3.1 Regras novas desta rodada (fonte oficial lida)
 
@@ -104,10 +131,12 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | S-2210 (CAT inicial), S-2220, S-2240 (SST) | gerado com XSD (quarta rodada); códigos das Tabelas 13–17, 24, 27 e CID informados pelo profissional | B (037) |
 | S-2210 de reabertura ou óbito (tpCat 2/3) | exige o recibo da CAT original | E (039) |
 | S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura, validação no XSD e conciliação com a folha fechada (quarta rodada) | B (038) |
-| Eventos do vínculo depois da reintegração | T25 recusa (falha segura) até a regra das verbas já pagas | C bloqueado (043) |
+| Eventos do vínculo depois da reintegração | aceitos depois do evento de reintegração no T25; S-2298 só quando bate com a reintegração registrada; verbas e competências passadas fora (050) | corrigido (043) |
+| S-2299 do intermitente | depende da política da média (034) | pendente interno (049) |
 | S-3000 (exclusão) | exige número do recibo do governo | E (039) |
 | S-2230 motivos 17, 18, 19 e 21 (maternidade, prorrogação, aborto não criminoso, não remunerada) | gerado com XSD, Tabela 18 oficial por vigência (sexta rodada) | corrigido (040) |
-| S-2230 licença-paternidade | Tabela 18 códigos 46 e 47 a partir de 2027; antes disso recusado com aviso; 48 a 52 fora (048) | construído (046) |
+| S-2230 licença-paternidade | Tabela 18 códigos 46 e 47 a partir de 2027 (046); 48 (pago pela Previdência), 51 e 52 (equiparação) na oitava rodada; 49 e 50 não produzidos (048) | construído (046, 048) |
+| S-2230 licença-adotante | Tabela 18 motivo 20 (descrição por vigência, a de 01/01/2027 incluída) e 18 na prorrogação | corrigido (033) |
 | S-1200 de pró-labore (722, 723) e RPA (701) | gerado com XSD, Tabelas 01 e 03 oficiais; S-5001/S-5002 conciliados (sexta rodada) | corrigido (041) |
 | Transmissão real | fora desta etapa | E (026) |
 
@@ -115,9 +144,9 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 
 | Categoria | Mensal | Férias | 13º | Afastamento | Rescisão | eSocial |
 |---|---|---|---|---|---|---|
-| CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (S-2230 da paternidade a partir de 2027, códigos 46 e 47; 48 a 52 bloqueados, 048) |
+| CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (S-2230 da paternidade a partir de 2027, códigos 46, 47, 48, 51 e 52; 49 e 50 bloqueados, 048; adoção, motivo 20) |
 | Aprendiz | sim | sim (novo) | sim (novo) | doença/acidente (novo) | término, pedido, justa causa (novo) | prévia não (021) |
-| Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | bloqueada (034) | não (021) |
+| Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | construída e bloqueada até a política revisada (034) | S-1200 (021); S-2299 pendente (049) |
 | Estagiário | sim | recesso (novo) | n/a | n/a | não | S-2300, S-2306, S-2399 e S-1200 (020, 021, 036) |
 | Pró-labore | sim | n/a | n/a | n/a | n/a | S-1200 722/723 e conciliação (041) |
 | RPA | sim | n/a | n/a | n/a | n/a | S-1200 701 e conciliação (041) |
@@ -137,6 +166,7 @@ A natureza eSocial de cada rubrica vem do cadastro T23 (campo `nature`) e é rev
 | Mypy (`--no-incremental`) | passou |
 | PostgreSQL real isolado (16, porta local) | usado nos testes de Portal |
 | XSD eSocial | terceira rodada: pacote oficial S-1.3 de 14/12/2026 fornecido pelo proprietário, SHA-256 conferido; validação contra o XSD executada localmente (`NFCORE_REQUIRE_T33_XSD=1`), `check_t28_esocial_official.py` 10/10; sexta rodada 22/22 (045) |
+| Oitava rodada: `test_r1_folha_closure_033_048.py` (43) e T23–T29 + R1-FOLHA com XSD e PostgreSQL (485) | passaram |
 | Frontend: `node --test` (32) e build do Portal | passou |
 | ESLint e tsc | passaram (pacotes npm instalados com autorização) |
 | Playwright | não executado: o download do navegador é bloqueado nesta máquina |

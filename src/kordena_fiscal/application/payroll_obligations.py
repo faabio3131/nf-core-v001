@@ -122,6 +122,13 @@ def _event(result: Row) -> Row:
     )
 
 
+def _vacation_double_reviewed(result: Row) -> None:
+    """R1-FOLHA-047: receipts issued before the review kept the vacation dobra out of
+    IRRF (SD Cosit nº 1/2009 says it is income). They are not recalculated
+    retroactively; the automatic close of the affected month waits for review."""
+    _require(not result["credits"].get("Dobra e terço"), "VACATION_DOUBLE_IRRF_REVIEW")
+
+
 def _build(
     store: Payroll, req: Review, cnpj: str, revision: int, rows: Row, provisions: Row, inputs: Row
 ) -> Row:
@@ -180,6 +187,7 @@ def _build(
         required.add(key)
         refs.add(receipt["key"])
         result = receipt["result"]
+        _vacation_double_reviewed(result)
         part = _event(result)
         add(receipt["facts"]["person"]["worker"], part)
         credits = result["credits"]

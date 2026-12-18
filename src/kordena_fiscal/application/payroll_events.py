@@ -13,6 +13,7 @@ from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.payroll_events import (
+    INTERMITTENT_AVERAGE_POLICIES,
     ONE,
     Absence,
     CessionEnd,
@@ -21,8 +22,10 @@ from kordena_fiscal.tax.payroll_events import (
     Convocation,
     Day,
     Event,
+    IntermittentTermination,
     Leave,
     Recess,
+    Reintegration,
     Rest,
     Termination,
     Vacation,
@@ -33,8 +36,10 @@ from kordena_fiscal.tax.payroll_events import (
     convocation,
     ensure,
     fund_rate,
+    intermittent_termination,
     leave,
     recess,
+    reintegration,
     rest,
     shifted,
     termination,
@@ -72,6 +77,32 @@ def interval(e: Leave | Vacation | Absence | Recess | Rest) -> date:
     return e.start + (e.days - 1) * ONE
 
 
+def _parcels(old: Convocation, e: IntermittentTermination) -> int:
+    policy = INTERMITTENT_AVERAGE_POLICIES[e.policy]
+    return sum(
+        {
+            "remuneration": old.remuneration,
+            "weekly_rest": old.weekly_rest,
+            "additions": old.additions,
+        }[k]
+        for k in policy.parcels
+    )
+
+
+def _reinstate(e: Reintegration, c: Contract, prior: list[dict[str, Any]]) -> dict[str, Any]:
+    """R1-FOLHA-043: only right after the termination it reverts, on the same contract."""
+    ensure(c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE))
+    if not prior:
+        raise Conflict("EVENT_ORDER")
+    last = prior[-1]
+    term = Event.model_validate(last["facts"]).event
+    if not isinstance(term, Termination) or last["key"] != e.termination:
+        raise Conflict("EVENT_ORDER")
+    ensure(c.end is not None and c.end == term.start)
+    ensure(term.start < e.effective <= e.start)
+    return reintegration(e).finish()
+
+
 def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, Any]:
     e = f.event
     ensure(
@@ -85,17 +116,25 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         and c.worker == f.person.worker
         and f.contract == c.code
     )
-    # R1-FOLHA-013: an intermittent contract only takes convocation periods here;
-    # its vacation, 13º and termination by average are not built yet.
-    ensure((c.kind == EngagementKind.INTERMITTENT) == isinstance(e, (Convocation, Rest)))
+    # R1-FOLHA-013/034: an intermittent contract takes convocation periods, its rest
+    # and its termination by the reviewed average of Portaria MTP 671/2021 art. 37.
+    ensure(
+        (c.kind == EngagementKind.INTERMITTENT)
+        == isinstance(e, (Convocation, Rest, IntermittentTermination))
+    )
     # R1-FOLHA-018: an intern only takes the recess of Lei 11.788/2008, art. 13.
     ensure((c.kind == EngagementKind.INTERN) == isinstance(e, Recess))
+    if isinstance(e, Reintegration):
+        return _reinstate(e, c, prior)
+    if isinstance(e, IntermittentTermination) and e.policy not in INTERMITTENT_AVERAGE_POLICIES:
+        # R1-FOLHA-034: no reviewed art. 37 average, no rescission calculation.
+        raise Conflict("INTERMITTENT_AVERAGE_POLICY")
     ensure(e.start >= c.start and (not c.end or e.start <= c.end))
     if isinstance(e, (Leave, Vacation, Absence, Recess, Rest)):
         ensure(not c.end or interval(e) <= c.end)
     if isinstance(e, Convocation):
         ensure(not c.end or e.end <= c.end)
-    if isinstance(e, Termination):
+    if isinstance(e, (Termination, IntermittentTermination)):
         ensure(not c.end or c.end == e.start)
     if isinstance(e, (CessionStart, CessionEnd)):
         # R1-FOLHA-042: S-2231 is for employees (CLT and apprentice).
@@ -122,10 +161,29 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     cursor = e.start
     advance = 0
     settled = None
+    received: list[tuple[date, int]] = []
+    reopened = None
     for row in reversed(prior):
         old = Event.model_validate(row["facts"]).event
-        if isinstance(old, Termination) or old.start > e.start:
+        if isinstance(old, Reintegration):
+            # R1-FOLHA-043: events after a reinstatement are valid; the reverted
+            # termination below it stays in the history.
+            if old.start > e.start:
+                raise Conflict("EVENT_ORDER")
+            reopened = reopened or old
+            continue
+        if isinstance(old, (Termination, IntermittentTermination)):
+            if reopened is None:
+                raise Conflict("EVENT_ORDER")
+            if isinstance(e, (Christmas, Termination)) and old.start.year == e.start.year:
+                # The reverted termination settled this year's 13º; what the
+                # decision changes is reviewed, never netted automatically.
+                raise Conflict("REINSTATEMENT_BONUS_REVIEW")
+            continue
+        if old.start > e.start:
             raise Conflict("EVENT_ORDER")
+        if isinstance(old, Convocation) and isinstance(e, IntermittentTermination):
+            received.append((old.start, _parcels(old, e)))
         if isinstance(old, (Vacation, Leave, Absence)) and isinstance(
             e, (Vacation, Leave, Absence, Termination, CessionStart)
         ):
@@ -188,6 +246,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         s = christmas(e, base, c, f.person, advance)
     elif isinstance(e, (CessionStart, CessionEnd)):
         s = cession(e)
+    elif isinstance(e, IntermittentTermination):
+        s = intermittent_termination(e, received, c)
     else:
         s = termination(e, base, c, f.person, advance if settled is None else 0)
         if settled is not None:
@@ -288,9 +348,13 @@ def process(
         )
         receipt["digest"] = digest(["nfcore.dp.events/1", store.scope.identity_material, receipt])
         if commit:
-            if isinstance(f.event, Termination) and c.end is None:
+            if isinstance(f.event, (Termination, IntermittentTermination)) and c.end is None:
                 ended = Contract.model_validate({**c.model_dump(), "end": f.event.start})
                 store.write("contract", c.code, cv, Command(record=ended, revision=cv))
+            if isinstance(f.event, Reintegration):
+                # R1-FOLHA-043: the same matrícula is reopened; nothing is deleted.
+                back = Contract.model_validate({**c.model_dump(), "end": None})
+                store.write("contract", c.code, cv, Command(record=back, revision=cv))
             store.conn.execute(
                 """INSERT INTO fm_dp_events
             (host,tenant,unit,environment,event_key,contract,payload,actor,correlation)

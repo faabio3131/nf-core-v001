@@ -18,6 +18,7 @@ on:
       - 'tests/test_r1_folha_leave_codes.py'
       - 'tests/test_r1_folha_individual_s1200.py'
       - 'tests/test_r1_folha_paternity_2027.py'
+      - 'tests/test_r1_folha_closure_033_048.py'
 
 permissions:
   contents: read
@@ -68,7 +69,7 @@ jobs:
       - name: Exercise R1-FOLHA payroll eSocial events against the official XSD
         run: |
           set -o pipefail
-          NFCORE_REQUIRE_T33_XSD=1 NFCORE_ESOCIAL_SCHEMA_ARCHIVE="$PWD/evidence/esocial-xsd.zip" python -m pytest -q -ra tests/test_t28_esocial_schema.py tests/test_r1_folha_esocial_dp.py tests/test_r1_folha_esocial_sst.py tests/test_r1_folha_esocial_totalizers.py tests/test_r1_folha_leave_codes.py tests/test_r1_folha_individual_s1200.py tests/test_r1_folha_paternity_2027.py | tee evidence/r1-folha-validation.txt
+          NFCORE_REQUIRE_T33_XSD=1 NFCORE_ESOCIAL_SCHEMA_ARCHIVE="$PWD/evidence/esocial-xsd.zip" python -m pytest -q -ra tests/test_t28_esocial_schema.py tests/test_r1_folha_esocial_dp.py tests/test_r1_folha_esocial_sst.py tests/test_r1_folha_esocial_totalizers.py tests/test_r1_folha_leave_codes.py tests/test_r1_folha_individual_s1200.py tests/test_r1_folha_paternity_2027.py tests/test_r1_folha_closure_033_048.py | tee evidence/r1-folha-validation.txt
       - name: Preserve public artifact and validation evidence
         uses: actions/upload-artifact@v4
         with:

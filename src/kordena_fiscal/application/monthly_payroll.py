@@ -14,7 +14,13 @@ from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.annual_regime_comparison import HistoryMonth
 from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, Amount, Pay, Person, Terms, calculate
-from kordena_fiscal.tax.payroll_events import Event, cession_periods
+from kordena_fiscal.tax.payroll_events import (
+    PAID_BY_SOCIAL_SECURITY,
+    Absence,
+    Event,
+    cession_periods,
+    paternity_days,
+)
 from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import Quarter, simulate
 from kordena_fiscal.tax.simples_nacional import (
@@ -158,6 +164,7 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
             if c.start <= end and (not c.end or c.end >= start):
                 active[code] = c
     ceded = _ceded(store, active, start, end)
+    benefit = _benefit_days(store, active, start, end)
     if bool(request.no_activity_review) != (not active):
         raise Conflict("INVALID_NO_ACTIVITY")
     if not active and any((request.wages_paid, request.cpp_paid, request.fgts_paid)):
@@ -180,9 +187,9 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         first = max(start, c.start)
         last = min(end, c.end or end)
         # R1-FOLHA-042: days ceded with the cessionary paying are not paid here.
-        paid_days = [
-            d for d in range(first.day, last.day + 1) if d not in ceded.get(line.contract, ())
-        ]
+        # R1-FOLHA-033/048: nor days of a benefit the Previdência pays directly.
+        off = ceded.get(line.contract, set()) | benefit.get(line.contract, set())
+        paid_days = [d for d in range(first.day, last.day + 1) if d not in off]
         if not paid_days and any(
             value not in (0, None)
             for key, value in line.model_dump().items()
@@ -453,3 +460,33 @@ def real(rows: dict[str, Any], request: Real) -> dict[str, Any]:
         evidence=digest(inputs),
         simulation=simulate(period, after),
     )
+
+
+def _benefit_days(
+    store: Payroll, active: dict[str, Contract], start: date, end: date
+) -> dict[str, set[int]]:
+    """R1-FOLHA-033/048: days of the month inside a leave the Previdência pays directly.
+
+    Licença-adotante (Lei 8.213/1991 art. 71-A) and the salário-paternidade of a MEI's
+    employee (art. 73-D §3º): the employer pays no salary for the legal period, so a
+    pay line covering those days would pay the same days twice. The Empresa Cidadã
+    extension that follows is paid by the employer in the event statement itself.
+    """
+    if not active:
+        return {}
+    off: dict[str, set[int]] = {}
+    for code, payload in store.conn.execute(
+        "SELECT contract, payload FROM fm_dp_events WHERE contract = ANY(%s) "
+        "AND payload->'facts'->'event'->>'kind' = ANY(%s) ORDER BY sequence_no",
+        (sorted(active), list(PAID_BY_SOCIAL_SECURITY)),
+    ):
+        e = Event.model_validate(payload["facts"]).event
+        if not isinstance(e, Absence):
+            continue
+        legal = 120 if e.kind == "adoption" else paternity_days(e.start)[0]
+        day = max(start, e.start)
+        stop = min(end, e.start + timedelta(days=legal - 1))
+        while day <= stop:
+            off.setdefault(code, set()).add(day.day)
+            day += timedelta(days=1)
+    return off

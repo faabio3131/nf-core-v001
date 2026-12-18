@@ -84,7 +84,8 @@ def test_2027_salario_paternidade_paid_by_employer_and_reimbursed():
     assert s.credits == {"Salário-paternidade (reembolsável)": 100000}
     assert s.fund == 8000
     assert "73-D" in s.info["Reembolso"]
-    assert "R1-FOLHA-046" in s.info["Contribuição patronal"]
+    assert "itens 97-98" in s.info["Contribuição patronal"]
+    assert s.info["Contribuição do segurado"].startswith("Incide")
     assert s.info["Fim"] == "2027-01-14"
     # +15 dias Empresa Cidadã: 3.000 x 15/30 = 1.500,00, nunca reembolsável.
     assert ext.credits["Prorrogação Empresa Cidadã (não compensável)"] == 150000

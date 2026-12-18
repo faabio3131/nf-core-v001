@@ -7,7 +7,46 @@ movimentação financeira real, certificado real ou dado pessoal real.
 
 ## Parecer
 
-**NO-GO INTERNO.** Sétima rodada (17/12/2026, supervisão técnica da PR #707):
+**NO-GO INTERNO**, com veredito individual por regra. Oitava rodada (17/12/2026, missão
+complementar de encerramento das pendências 033, 034, 043, 047 e 048, HEAD de referência
+2aec4af):
+
+- **033 licença-adotante: classe A.** Construída: adoção ou guarda judicial com termo, 120
+  dias pagos diretamente pela Previdência (Lei 8.213 art. 71-A §1º), sem pagamento duplicado
+  pela empresa (o fechamento mensal tira os dias do benefício), FGTS sobre a remuneração do
+  período, prorrogação da Empresa Cidadã paga pela empresa, S-2230 motivo 20 (e 18 na
+  prorrogação), as três descrições oficiais do motivo 20 (a de 01/01/2027 incluída) e as
+  naturezas 9930 e 9931 com as incidências conferidas no S-1010. Ressalva: o 13º do período do
+  benefício continua informado pelo contador nos meses excluídos, como no auxílio-doença.
+- **047 dobra de férias no IRRF: classe A para recibos novos.** Dobra e terço da dobra passam a
+  compor a base do IRRF (SD Cosit 1/2009). Recibos certificados com a regra antiga não são
+  recalculados; o fechamento automático do mês afetado fica bloqueado
+  (`VACATION_DOUBLE_IRRF_REVIEW`) até revisão.
+- **048 licença-paternidade: classe A para 2027 e 2028**, pagamento direto ao empregado de MEI
+  (motivo 48), equiparação à licença-maternidade (motivos 51 e 52) e a tributação do Parecer
+  SEI 4140/2026. Os 20 dias de 2029 são classe B (só com ato oficial cadastrado no registro
+  governado, nunca presumidos) e o mecanismo de reembolso é classe B (regulamento não
+  publicado). Motivos 49 e 50 e o trabalhador avulso: classe D.
+- **043 reintegração: classe A** para reintegrar o mesmo vínculo (mesma matrícula, desligamento
+  e S-2299 preservados, contrato reaberto, eventos seguintes aceitos, S-2298 conferido com a
+  reintegração registrada). Classe C para salários do afastamento, compensação das verbas
+  rescisórias e reflexos (dependem da decisão ou do acordo de cada caso; nada é compensado
+  automaticamente) e classe D para 13º ou rescisão no mesmo ano da reintegração, que ficam
+  bloqueados (`REINSTATEMENT_BONUS_REVIEW`).
+- **034 rescisão do intermitente: classe D.** O cálculo foi construído com política da média
+  versionada e governada (período, divisor, verbas e fundamento documental), mas nenhuma
+  política está cadastrada: a rescisão é recusada (`INTERMITTENT_AVERAGE_POLICY`) até um
+  profissional revisar a fórmula. O usuário não escolhe fórmula e não há divisor universal.
+  O S-2299 do intermitente é engenharia nova (049, classe E), depende da 034.
+- **Fontes:** conferidas na origem a Lei 15.371/2026, o Parecer SEI 4140/2026/MF (itens 85, 90 e
+  97 a 103), a Portaria MTP 671/2021 art. 37, a SD Cosit 1/2009, as Tabelas S-1.3 NT 08/2026 e
+  o XSD oficial. A rede bloqueou o MOS S-1.3 consolidado até a NO 13/2026 (capítulo III,
+  S-1010 §7.1/7.2 e §24.1), o Manual Web Geral (S-2298), o Manual do FGTS Digital v1.50
+  §4.1.1.3.3 e a Lei 8.213 compilada no Planalto (arts. 71-A e 72), registrados na seção 6.
+- **Testes:** suíte inteira local com o XSD oficial e PostgreSQL: 9.638 aprovados, 0 falhas, 2 pulados (variante SQLite por desenho e base RFB V0073, que só a CI monta). Os 6 pulados da CI #4112 foram investigados (seção 7): nenhum é falha
+  escondida.
+
+Sétima rodada (17/12/2026, supervisão técnica da PR #707):
 
 - **Correção de um registro errado.** A sexta rodada registrou "Mypy ok", mas a CI #4108 a
   #4110 reprovou com dois comentários `type: ignore` sem uso (`esocial_totalizers.py:68` e
@@ -29,8 +68,8 @@ movimentação financeira real, certificado real ou dado pessoal real.
   bloqueadas 033, 034, 043, 047 e 048, cada uma com fundamento, dúvida objetiva e consequência
   na seção 10.
 
-Continua **NO-GO INTERNO**: 0 pendência interna de engenharia e 5 regras que dependem de
-parecer de contador ou advogado trabalhista, ou de regulamento ainda não publicado.
+Na sétima rodada seguia **NO-GO INTERNO**: 0 pendência interna de engenharia e 5 regras que
+dependiam de parecer de contador ou advogado trabalhista, ou de regulamento ainda não publicado.
 
 Sexta rodada (17/12/2026): com as Tabelas oficiais do eSocial S-1.3
 consolidadas até a NT 08/2026, enviadas pelo proprietário (Tabelas 01, 03 e 18 completas,
@@ -218,6 +257,22 @@ Sétima rodada (fontes lidas na publicação oficial ou em cópia integral da no
   intermitente, sem período, divisor ou lista de verbas; a Portaria MTB 349/2018 foi revogada.
 - Solução de Divergência Cosit 1/2009 e RIR/2018 art. 36: férias em dobro pagas no curso do
   contrato compõem a base do IRRF (047, sem mudança de código).
+Oitava rodada (missão complementar 033, 034, 043, 047 e 048):
+- Conferidas na origem: Lei 15.371/2026 (arts. 8º, 10, 11 e 14); Parecer SEI 4140/2026/MF
+  itens 85, 90 e 97 a 103 (salário-paternidade fora da contribuição patronal e de terceiros,
+  dentro da do segurado; prorrogação da Empresa Cidadã fora delas); Portaria MTP 671/2021 art. 37
+  (compilação de dez/2026); SD Cosit 1/2009 (DOU 06/01/2009, p. 9); Tabelas S-1.3 NT 08/2026
+  (Tabela 18 motivo 20 com três descrições e 46 a 52 a partir de 01/01/2027; Tabela 03
+  naturezas 4050 a 4053, 9928 a 9931 e 1024); XSD S-1.3 (codIncCP 21 a 28, codIncIRRF 9, 11,
+  12 e 13, codIncFGTS 11 e 12).
+- Bloqueadas pela rede nesta máquina (arquivo necessário, para envio do proprietário): MOS S-1.3
+  consolidado até a NO 13/2026, capítulo III, S-1010 §7.1/7.2 (incidências da licença-adotante,
+  inclusive o 13º) e §24.1; Manual Web Geral do eSocial, parte do S-2298; Manual do FGTS Digital
+  v1.50, §4.1.1.3.3; Lei 8.213/1991 compilada no Planalto, arts. 71-A e 72 (só cópia secundária
+  lida). As incidências da 033 seguem os códigos que a supervisão citou e o XSD enumera; a
+  leitura do MOS confirma ou corrige a matriz `tax/rubric_incidences.py`.
+- MP 808/2017 (perdeu a vigência) e Portaria MTB 349/2018 (revogada) não foram reutilizadas na
+  média do intermitente.
 
 ## 7. Testes executados
 
@@ -228,6 +283,10 @@ Sétima rodada (fontes lidas na publicação oficial ou em cópia integral da no
 | Suíte completa do repositório (sétima rodada, com o XSD oficial e a telemetria) | 9.595 | 0 | 2 | — |
 | Testes da sétima rodada (paternidade 2027/2028 e terço do abono) com o XSD oficial | 14 | 0 | 0 | — |
 | R1-FOLHA, T25, T28 e T29 com o XSD oficial (sétima rodada) | 340 | 0 | 0 | — |
+| Testes novos da oitava rodada (`test_r1_folha_closure_033_048.py`) com PostgreSQL | 43 | 0 | 0 | — |
+| T23–T29 e R1-FOLHA com o XSD oficial e PostgreSQL (oitava rodada) | 485 | 0 | 0 | — |
+| Suíte completa do repositório (oitava rodada, XSD oficial e PostgreSQL) | 9.638 | 0 | 2 (SQLite por desenho; base RFB V0073 só na CI) | — |
+| Ruff, Mypy `--no-incremental`, ESLint, tsc, testes do Portal (32) e build | ok | 0 | — | — |
 | Suíte completa do repositório (sexta rodada, com o XSD oficial) | 9.578 | 0 | 4 | — |
 | R1-FOLHA da quinta e sexta rodadas com o XSD oficial (5 arquivos) | 42 | 0 | 0 | — |
 | Suíte completa do repositório (quinta rodada, com o XSD oficial) | 9.560 | 0 | 4 | — |
@@ -272,6 +331,12 @@ workflow T28 com o pacote oficial. Com `NFCORE_REQUIRE_T33_XSD=1` (usado no T28)
 pacote faz o teste falhar em vez de pular. Na suíte local da sétima rodada, com o pacote e a
 telemetria, restam 2 pulados (a variante SQLite e a base V0073).
 Nenhum teste foi desativado.
+Os 6 pulados da CI #4112 (9.591 aprovados): 1 é a variante SQLite de
+`tests/runtime/test_p02_t02_fiscal_surfaces.py:397`, pulada por desenho (a variante PostgreSQL
+roda); 5 são os testes de `test_r1_folha_leave_codes.py:168` (4) e
+`test_r1_folha_paternity_2027.py:165` (1), que precisam do XSD oficial e rodam no workflow T28
+(#32 aprovada). Os testes novos da oitava rodada entraram no workflow T28 e falham, não pulam,
+sem o pacote.
 
 Volume: 1, 10, 100 e 500 empregados com totais calculados à mão (menos de 1 s para 500).
 Multiempresa e isolamento por tenant: testes T24/T26/T33 verdes. Bissexto: 2028 sintético.
@@ -301,31 +366,44 @@ confirmação de ausência de cadastro no S-1200 do pró-labore e do RPA.
 
 CLT completa no cálculo e no eSocial construído; aprendiz completo exceto rescisão
 antecipada/acordo (022); intermitente com convocação, férias e S-1200 com os dias trabalhados,
-rescisão pela média bloqueada (034); estagiário com bolsa, recesso, S-2300, S-2306, S-1200 e
+rescisão pela média construída e bloqueada até política revisada (034); estagiário com bolsa, recesso, S-2300, S-2306, S-1200 e
 S-2399; pró-labore (722, 723) e RPA (701) no cálculo mensal, no S-1200 e na conciliação do
 S-5001/S-5002 (041); licença-maternidade, prorrogação, aborto não criminoso e não remunerada no
 S-2230 (040); licença-paternidade de 2027 e 2028 com salário-paternidade e S-2230 46 e 47
 (046), com contribuição patronal, reembolso, 2029 e códigos 48 a 52 bloqueados (048);
-licença-adotante bloqueada (033); doméstico inexistente (019, decisão sua).
+licença-adotante com S-2230 motivo 20 (033); salário-paternidade do empregado de MEI e
+equiparação (048, motivos 48, 51 e 52); reintegração do mesmo vínculo (043); doméstico
+inexistente (019, decisão sua). Rescisão do intermitente construída e bloqueada até a revisão
+da política da média (034).
 
-## 10. Pendência interna remanescente (0) e bloqueios normativos (5)
+## 10. Encerramento das pendências 033, 034, 043, 047 e 048 (oitava rodada)
 
-Pendente interno: nenhum. A 042 foi construída na quinta rodada; 040, 041 e 045 na sexta; 032
-(por norma) e 046 na sétima.
+Pendente interno de engenharia anterior: nenhum. Nova pendência interna registrada: 049 (S-2299
+do intermitente), que depende da 034.
 
-Resolvidas sem intervenção humana na sétima rodada:
-- 032: a SC Cosit 209/2021 é vinculante e diz exatamente o que o motor já fazia.
-- 046 (2027 e 2028): a Lei 15.371/2026 fixa duração, Empresa Cidadã e quem paga.
+Classes desta missão: A implementada e validada; B parâmetro oficial futuro; C decisão judicial
+ou instrumento coletivo do caso; D interpretação jurídica pendente; E engenharia interna
+faltante; F homologação externa.
 
-Exigem parecer profissional ou regulamento (nenhuma interpretação foi inventada):
+| ID | Parte | Classe | Fundamento | Arquivos e testes | Risco residual |
+|---|---|---|---|---|---|
+| 033 | Adoção ou guarda judicial, 120 dias, pagamento direto pela Previdência, sem pagamento duplicado, FGTS, Empresa Cidadã, retorno, S-2230 motivo 20 e 18, descrição de 2027, naturezas 9930/9931 | A | Lei 8.213 art. 71-A §1º; CLT art. 392-A; Lei 11.770 art. 1º §2º; Tabelas NT 08/2026; XSD | `tax/payroll_events.py`, `application/monthly_payroll.py`, `application/esocial_reviewed.py`, `tax/rubric_incidences.py`; `test_r1_folha_closure_033_048.py` (adoção, motivo 20, matriz) | Incidências do 13º (9931: 26/9/12) seguem a supervisão e o XSD; o MOS §7.2 não foi lido na origem. O 13º do período do benefício é informado pelo contador nos meses excluídos |
+| 034 | Rescisão do intermitente pela média | D | Portaria MTP 671 art. 37 (média sem período, divisor ou lista de verbas) | `tax/payroll_events.py` (`IntermittentTermination`, `AveragePolicy`, registro governado vazio), `application/payroll_events.py`; testes de recusa e de cálculo com política sintética | Recusada (`INTERMITTENT_AVERAGE_POLICY`) até a política ser revisada por profissional e cadastrada com fundamento |
+| 049 | S-2299 do intermitente | E | Leiaute S-2299 | — | Construir depois da 034 |
+| 043 | Reintegração do mesmo vínculo, desligamento e S-2299 preservados, eventos seguintes, S-2298 conferido | A | Leiaute S-2298 (XSD), tipos 1, 2 e 9 | `tax/payroll_events.py` (`Reintegration`), `application/payroll_events.py`, `application/esocial_dp_events.py`; fluxo com PostgreSQL e XSD | — |
+| 043 e 050 | Salários do afastamento, compensação das verbas rescisórias, FGTS e multa | C | Decisão judicial, anistia ou acordo do caso | Valores só com evidência (`back_pay_evidence`, `offset_evidence`); nada é compensado automaticamente | Lançamento das competências passadas (S-1200 `infoPerAnt`, S-2500) fora do sistema |
+| 043 e 050 | 13º e rescisão no mesmo ano da reintegração | D | Sem regra geral | Bloqueio `REINSTATEMENT_BONUS_REVIEW` | Feitos fora até parecer |
+| 047 | Dobra e terço da dobra no IRRF, separados de férias, terço e abono | A | SD Cosit 1/2009; RIR/2018 art. 36 | `tax/payroll_events.py`, `application/payroll_obligations.py`; testes de IRRF, FGTS e informe | — |
+| 047 e 051 | Recibos certificados antes da revisão | D | Mesmo fundamento | Sem recálculo retroativo; `VACATION_DOUBLE_IRRF_REVIEW` bloqueia o fechamento automático do mês afetado | Retificação, se houver, decidida pelo contador |
+| 048 | 2027 (10 dias) e 2028 (15 dias), Empresa Cidadã, tributação, MEI com pagamento direto (48), equiparação (51 e 52), motivos 46 e 47 | A | Lei 15.371/2026; Parecer SEI 4140/2026 itens 85, 90 e 97 a 103; Tabelas NT 08/2026 | `tax/payroll_events.py`, `application/esocial_reviewed.py`, `application/monthly_payroll.py`, `tax/rubric_incidences.py` (4052, 4053, 9928, 9929) | — |
+| 048 | 20 dias a partir de 2029 | B | Lei 15.371 art. 11 §§1º-2º (depende da meta fiscal) | Registro governado `PATERNITY_TWENTY_DAYS_FROM` vazio; 2029 recusado até ato oficial | Não se presume o cumprimento da meta |
+| 048 | Mecanismo de reembolso | B | Art. 73-D da Lei 8.213 "nos termos de regulamento" | Recibo informa "Bloqueado: regulamento ainda não publicado" | Nenhum código ou mecanismo inventado |
+| 048 | Motivos 49 e 50 e trabalhador avulso | D | Tabela 18 sem regra de uso lida na origem; avulso não é categoria do NFCore | Não produzidos | Feitos fora até parecer |
 
-| ID | Fundamento | Dúvida objetiva | Consequência operacional hoje |
-|---|---|---|---|
-| 033 licença-adotante | Lei 8.213 art. 71-A §1º (INSS paga direto); Lei 11.770 art. 1º §2º (prorrogação da Empresa Cidadã); Tabela 18 código 20 | O empregador deposita FGTS durante os 120 dias pagos pela Previdência? Nenhuma norma oficial lida responde para a adoção, e a Tabela 03 não tem natureza para salário-maternidade pago pelo INSS | O motor recusa a adoção; o afastamento, o FGTS e o S-2230 código 20 ficam fora do sistema |
-| 034 rescisão do intermitente | Portaria MTP 671/2021 art. 37; CLT art. 452-A §6º | Quais meses entram na média (todos os do contrato, só os com convocação ou os últimos 12), qual o divisor e quais verbas entram, já que férias e 13º são pagos a cada convocação | O motor recusa a rescisão do intermitente; o cálculo é feito fora |
-| 043 reintegração | S-2298 (leiaute); não há regra geral em lei ou portaria | Como compensar as verbas rescisórias já pagas, pagar os salários do afastamento e tratar o FGTS e a multa depende de cada decisão judicial ou acordo | O motor recusa eventos depois do desligamento; a folha do reintegrado é feita fora até o parecer |
-| 047 dobra de férias no IRRF | CLT art. 137; SD Cosit 1/2009; RIR/2018 art. 36 | A dobra paga no curso do contrato tem natureza de indenização (isenta, como o motor certificado trata) ou compõe a base (como diz a SD 1/2009)? | Possível retenção a menor de IRRF e classificação errada no informe; regra certificada mantida até parecer |
-| 048 licença-paternidade (restante) | Lei 15.371/2026 art. 8º (art. 73-D da Lei 8.213, "nos termos de regulamento") e art. 11 §§1º-2º | Incidência da contribuição patronal e mecânica do reembolso sem regulamento publicado; se os 20 dias valerão em 2029; códigos 48 a 52 e empregador MEI | O motor marca a contribuição patronal como pendente, recusa início em 2029 e não aceita os códigos 48 a 52 |
+Veredito por regra: 033, 047 (recibos novos), 043 (reintegração do vínculo) e 048 (2027 e 2028)
+construídos e validados internamente. Seguem com **NO-GO INTERNO** os cenários com risco
+material: rescisão do intermitente (034 e 049), verbas da reintegração e 13º ou rescisão no ano
+da reintegração (043), recibos antigos com dobra (047), 2029, reembolso, 49, 50 e avulso (048).
 
 ## 11. Homologações externas (8)
 
@@ -337,9 +415,13 @@ que exige o número do recibo do governo.
 
 - Até cadastrar BR-2027.01, toda competência de 2027 é recusada (por desenho). A tabela deve
   entrar antes do fechamento de janeiro/2027.
-- Ainda feitos fora do sistema: licença-adotante (033), rescisão do intermitente (034), CAT de
-  reabertura ou óbito (exige recibo da CAT original), eventos do vínculo depois de uma
-  reintegração (043) e os casos de paternidade da 048.
+- Ainda feitos fora do sistema: rescisão do intermitente (034, 049), CAT de reabertura ou óbito
+  (exige recibo da CAT original), salários do afastamento e verbas da reintegração (043), 13º
+  ou rescisão no ano da reintegração (043), paternidade a partir de 2029, reembolso e motivos
+  49 e 50 (048).
+- Oitava rodada: as incidências da licença-adotante seguem a supervisão e o XSD, sem leitura do
+  MOS na origem; meses de 2026 com dobra de férias já certificados ficam bloqueados para
+  fechamento automático até revisão.
 - O registro "Mypy ok" da sexta rodada estava errado (cache local antigo). Daqui em diante o
   Mypy roda sem cache incremental antes de qualquer relatório.
 - Sócio que também é empregado com FGTS (721) e cooperado (711, 712) não são calculados pelo
@@ -392,30 +474,40 @@ Sétima rodada: `application/esocial_totalizers.py` e `application/esocial_revie
 (Mypy; códigos 46 e 47), `tax/payroll_events.py` (licença-paternidade de 2027 e 2028),
 `portal/app.js`, `.github/workflows/t28-esocial-xsd-evidence.yml`, testes novos
 `test_r1_folha_paternity_2027.py` e `test_r1_folha_vacation_abono_irrf.py` e ajuste em
-`test_r1_folha_leave_codes.py`.
+`test_r1_folha_leave_codes.py`. Oitava rodada: `tax/payroll_events.py`,
+`tax/rubric_incidences.py` (novo), `tax/payroll_provisions.py`,
+`application/payroll_events.py`, `application/monthly_payroll.py`,
+`application/payroll_obligations.py`, `application/esocial_reviewed.py`,
+`application/esocial_dp_events.py`, `application/esocial_projection.py`,
+`web/payroll_documents.py`, `portal/app.js`, `.github/workflows/t28-esocial-xsd-evidence.yml`,
+teste novo `test_r1_folha_closure_033_048.py` e ajustes em `test_r1_folha_leave_codes.py` e
+`test_r1_folha_paternity_2027.py`.
 
 ## 15. Situação na Master v4.2
 
 Bloco I 51/51 preservado; R1 11/11 construído e não ativado, intocado; R1-FOLHA inserido entre R1
-e R2, em execução com 0 pendência interna e 5 bloqueios (033, 034, 043, 047 e 048). Master e Ledger não foram editados nesta branch
+e R2, em execução; na oitava rodada 033, 043, 047 e 048 foram construídas nas partes que a norma permite, a 034 ficou construída e bloqueada, e a 049 entrou como pendência interna. Master e Ledger não foram editados nesta branch
 para não conflitar com #705/#706; o texto pronto está no checkpoint. Planilha nova com a aba
 `R1_FOLHA_Pendencias`, próxima tarefa pela sequência real e sete indicadores separados.
 
 ## 16. Respostas
 
-1. **A engenharia interna da folha está completa para a V1?** Não. Tudo o que podia ser
-   construído sem validação foi construído, mas 5 regras essenciais aguardam validação
-   de contador ou advogado trabalhista (seção 10).
+1. **A engenharia interna da folha está completa para a V1?** Não. Na oitava rodada as cinco
+   regras foram construídas no que a norma permite; seguem bloqueadas as partes que dependem de
+   parecer, de decisão do caso ou de ato oficial futuro, e a 049 (S-2299 do intermitente) foi
+   registrada (seção 10).
 2. **O contador opera tudo pelo Portal sem programação?** O cálculo, os eventos eSocial
    construídos e a conciliação dos totalizadores, sim. Os casos da seção 10 e a contabilização
    (sem tela) exigem trabalho fora do Portal.
 3. **O motor está preparado para novos exercícios sem reescrita?** Sim. Novo exercício é uma nova
    versão de parâmetros com fonte oficial e testes; nenhum módulo precisa mudar.
-4. **O que ainda exige construção?** As 5 regras bloqueadas, depois de validadas.
+4. **O que ainda exige construção?** A 049, depois da revisão da 034, e o que os pareceres e
+   atos oficiais da seção 10 pedirem.
 5. **O que depende só de homologação externa?** Os 8 itens da seção 11.
 6. **Alguma limitação impede substituir um sistema profissional?** Sim, para escritórios que
-   usam reintegração com eventos posteriores, licença-paternidade a partir de 2029 ou com os
-   códigos 48 a 52, licença-adotante, rescisão de intermitente ou sócio empregado com FGTS. Nos demais casos da V1 o motor cobre a
+   precisam de rescisão de intermitente, verbas e competências passadas da reintegração,
+   licença-paternidade a partir de 2029, motivos 49 e 50, trabalhador avulso ou sócio empregado
+   com FGTS. Nos demais casos da V1 o motor cobre a
    rotina, ainda sem conferência de um contador ou advogado trabalhista.
 
 Veredito: **NO-GO INTERNO**.

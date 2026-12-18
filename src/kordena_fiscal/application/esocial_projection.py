@@ -18,6 +18,7 @@ from kordena_fiscal.domain.identifiers import Cnpj
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.signing.esocial_xmldsig import sign_esocial_sandbox_xml
+from kordena_fiscal.tax import rubric_incidences as incidences
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 from kordena_fiscal.xml.esocial_schema import EVENTS, EsocialSandboxSchemas
 
@@ -139,6 +140,11 @@ def rubric_xml(
         or (rubric.end and rubric.end.day != monthrange(rubric.end.year, rubric.end.month)[1])
     ):
         raise Conflict("ESOCIAL_RUBRIC_REVIEW_REQUIRED")
+    if not incidences.check(
+        rubric.nature, rubric.start, request.social_security, request.income_tax, request.fgts
+    ):
+        # R1-FOLHA-033/047/048: governed natures only take their official incidences.
+        raise Conflict("ESOCIAL_RUBRIC_INCIDENCE")
     source = digest([
         store.scope.identity_material, issuer.value, revision, raw,
         request.model_dump(mode="json"),

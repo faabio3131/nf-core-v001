@@ -42,20 +42,42 @@ TABLE_18: dict[str, tuple[date, date | None]] = {
     "17": (date(2021, 7, 19), None),  # Licença-maternidade
     "18": (date(2018, 1, 1), None),  # Prorrogação por 60 dias, Lei 11.770/2008 (Empresa Cidadã)
     "19": (date(2014, 1, 1), None),  # Aborto não criminoso
+    "20": (date(2014, 1, 1), None),  # Licença-maternidade por adoção ou guarda judicial
     "21": (date(2014, 1, 1), None),  # Licença não remunerada (observação obrigatória no XSD)
     "46": (date(2027, 1, 1), None),  # Licença-paternidade (Lei 15.371/2026)
     "47": (date(2027, 1, 1), None),  # Prorrogação da licença-paternidade (Empresa Cidadã)
+    "48": (date(2027, 1, 1), None),  # Paternidade: responsável sobrevivente ou adoção/guarda
+    "49": (date(2027, 1, 1), None),  # Paternidade: antecipação/prorrogação por atestado
+    "50": (date(2027, 1, 1), None),  # Paternidade: prorrogação de 1/3 (deficiência, art. 12)
+    "51": (date(2027, 1, 1), None),  # Equiparação: ausência materna no registro civil
+    "52": (date(2027, 1, 1), None),  # Equiparação: adoção ou guarda apenas pelo pai
+}
+# R1-FOLHA-033: o código 20 tem três descrições na Tabela 18; o código é o mesmo e a
+# descrição de 01/01/2027 passa a "responsável parental sobrevivente ou decorrente de
+# adoção ou de guarda judicial de criança ou adolescente".
+TABLE_18_DESCRIPTIONS = {
+    "20": (
+        (date(2014, 1, 1), "adoção ou guarda judicial de criança, inclusive cônjuge sobrevivente"),
+        (date(2021, 7, 19), "cônjuge sobrevivente ou adoção ou guarda judicial de criança"),
+        (date(2027, 1, 1), "responsável parental sobrevivente ou adoção ou guarda judicial"),
+    )
 }
 ABSENCE_CODES = {
     "maternity": ("17", "18"),
+    "adoption": ("20", "18"),
     "miscarriage": ("19",),
     "unpaid": ("21",),
-    "paternity": ("46", "47"),
+    "paternity": ("46", "47", "48"),
+    "paternity_inss": ("46", "48"),
+    "paternity_equivalent": ("51", "52"),
 }
-# Licença-paternidade: sem código na Tabela 18 até 31/12/2026 (a data recusa 46/47).
-# Os códigos 48 a 52 (responsável sobrevivente, adoção, atestado, deficiência e
-# equiparações) exigem fatos que a licença do R1-FOLHA-012 não registra: ficam fora.
+# Licença-paternidade: sem código na Tabela 18 até 31/12/2026 (a data recusa 46 a 52).
+# R1-FOLHA-048: 48 serve à paternidade por adoção ou guarda com o período legal; o
+# responsável sobrevivente (período remanescente, art. 71-B), 49 (atestado médico) e
+# 50 (1/3 por deficiência, arredondamento não regulamentado) não têm período que o
+# motor possa determinar: ficam na Tabela 18 e são recusados para revisão.
 EXTENSIONS = {"18": "17", "47": "46"}
+LEGAL_DAYS = {"maternity": 120, "adoption": 120}
 MATERNITY_DAYS = 120
 Period = Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])$")]
 Classification = Literal["01", "02", "03", "99"]
@@ -89,7 +111,9 @@ class LeaveReview(Review):
     event_key: Ref
     receipt_sha256: Hash
     cpf: Annotated[str, Field(pattern=r"^[0-9]{11}$")]
-    reason: Literal["01", "03", "15", "17", "18", "19", "21", "46", "47"]
+    reason: Literal[
+        "01", "03", "15", "17", "18", "19", "20", "21", "46", "47", "48", "49", "50", "51", "52"
+    ]
     last_day: Day | None = None
     return_evidence: Ref | None = None
     # S-2230 {observacao}: obrigatória para o código 21 (XSD), nunca para os demais.
@@ -170,10 +194,10 @@ def _absence_period(leave: Absence, reason: str) -> tuple[date, int]:
     extension = reason in EXTENSIONS
     if reason not in ABSENCE_CODES[leave.kind] or (extension and leave.extension is None):
         raise Conflict("ESOCIAL_LEAVE_REVIEW_REQUIRED")
-    if leave.kind in ("maternity", "paternity"):
+    if leave.kind in ("maternity", "adoption", "paternity"):
         # XSD regra b: a prorrogação (18 ou 47) começa depois de encerrado o afastamento
-        # legal (17 ou 46), num S-2230 separado.
-        legal = MATERNITY_DAYS if leave.kind == "maternity" else paternity_days(leave.start)[0]
+        # legal (17, 20, 46 ou 48), num S-2230 separado.
+        legal = LEGAL_DAYS.get(leave.kind) or paternity_days(leave.start)[0]
         if not extension:
             return leave.start, legal
         return leave.start + timedelta(days=legal), leave.days - legal

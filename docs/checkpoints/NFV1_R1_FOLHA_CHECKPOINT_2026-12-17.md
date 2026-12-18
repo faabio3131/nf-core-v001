@@ -31,8 +31,14 @@ Branch `feat/nfcore-payroll-completeness-v1`, base `main` 10330c5.
   (script de evidência 22/22) e novo registro 046 (licença-paternidade de 2027, bloqueado)
 - 2243ea9 sétima rodada: Mypy da CI #4110 (dois `type: ignore` sem uso) e XSD oficial no
   workflow T28 desta branch
-- (este commit) sétima rodada: 032 resolvida pela SC Cosit 209/2021 (teste fixa a regra), 046
+- 2aec4af sétima rodada: 032 resolvida pela SC Cosit 209/2021 (teste fixa a regra), 046
   construída (Lei 15.371/2026, 2027 e 2028, S-2230 46 e 47), novos registros 047 e 048
+- (este commit) oitava rodada, missão complementar sobre o HEAD 2aec4af: 033 licença-adotante
+  (pagamento direto, FGTS, motivo 20, naturezas 9930/9931), 043 reintegração do vínculo com
+  S-2298 conferido, 047 dobra no IRRF para recibos novos com bloqueio dos antigos, 048
+  paternidade do MEI e equiparação (48, 51 e 52) e tributação do Parecer SEI 4140/2026, 034
+  motor da média com política governada e recusado até revisão; matriz de incidências do
+  S-1010; novos registros 049 (pendente interno), 050 e 051 (bloqueados)
 
 ## Texto para a Master v4.2 e o Ledger (aplicar depois do merge da PR #705)
 
@@ -41,9 +47,9 @@ edita. Ao integrar, acrescentar:
 
 **Master v4.2 — aba/ seção de blocos, entre R1 e R2:**
 > R1-FOLHA — Auditoria, completude e certificação da engenharia de folha. Referência:
-> `docs/NFCORE_V1_R1_FOLHA_BLOCO.md`. Situação: em execução; 30 correções internas na branch e
-> 1 regra resolvida por norma oficial; 0 pendência interna; 5 regras
-> bloqueadas por norma; 8 dependências externas; 2 decisões do proprietário. Não encerra a
+> `docs/NFCORE_V1_R1_FOLHA_BLOCO.md`. Situação: em execução; 33 correções internas na branch e
+> 1 regra resolvida por norma oficial; 1 pendência interna (049); 4 bloqueios por norma, ato
+> oficial futuro ou decisão do caso; 8 dependências externas; 2 decisões do proprietário. Não encerra a
 > engenharia enquanto houver pendência interna. Preserva as 51 entregas e os 11 itens do R1.
 
 **Ledger — nova entrada:**
@@ -60,14 +66,23 @@ edita. Ao integrar, acrescentar:
 > cessão em que o cessionário paga (folha sem os dias cedidos, S-2231 N); sexta rodada: S-2230
 > das licenças da Tabela 18 e S-1200 de pró-labore e RPA com as Tabelas oficiais NT 08/2026;
 > sétima rodada: Mypy da CI corrigido, XSD oficial executado na CI da branch, IRRF do terço do
-> abono confirmado pela SC Cosit 209/2021 e licença-paternidade da Lei 15.371/2026 (2027 e 2028).
-> Veredito interno: NO-GO INTERNO (5 regras bloqueadas aguardam validação competente). Sem merge,
+> abono confirmado pela SC Cosit 209/2021 e licença-paternidade da Lei 15.371/2026 (2027 e 2028);
+> oitava rodada: licença-adotante, reintegração do vínculo, dobra de férias no IRRF,
+> paternidade do MEI e equiparação construídas; média do intermitente com política governada
+> e bloqueada até revisão.
+> Veredito interno: NO-GO INTERNO (049 pendente; 034, 048, 050 e 051 aguardam revisão
+> profissional, ato oficial ou decisão do caso). Sem merge,
 > sem deploy, sem transmissão real.
 
 ## Retomada
 
-Próximo passo da engenharia: as regras bloqueadas, depois de validadas. O pacote XSD fica fora do repositório; para rodar a
+Próximo passo da engenharia: a política da média do intermitente revisada por profissional
+(034) e o S-2299 do intermitente (049); depois, o que os pareceres e atos oficiais das
+pendências 048, 050 e 051 pedirem. Arquivos a enviar para conferência na origem (a rede desta
+máquina bloqueou): MOS S-1.3 consolidado até a NO 13/2026 (capítulo III, S-1010 §7.1/7.2 e
+§24.1), Manual Web Geral (S-2298), Manual do FGTS Digital v1.50 (§4.1.1.3.3) e Lei 8.213/1991
+compilada (arts. 71-A e 72). O pacote XSD fica fora do repositório; para rodar a
 validação local, informar o arquivo em `NFCORE_ESOCIAL_SCHEMA_ARCHIVE` (hash conferido pela
-verificação existente). As regras 033, 034, 043, 047 e 048 dependem de parecer ou de
+verificação existente). As partes abertas de 034, 048, 050 e 051 dependem de parecer, decisão do caso ou
 regulamento. As Tabelas oficiais (NT 08/2026) ficam em
 `/mnt/project-files/nfcore-folha-20261217/tabelas/` fora do repositório.

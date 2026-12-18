@@ -159,6 +159,8 @@ def test_new_codes_do_not_apply_to_illness(database, tmp_path):
         (EXTENDED, "18", {}),
         (MISCARRIAGE, "19", {}),
         (UNPAID, "21", {"note": "Licença sem vencimentos a pedido"}),
+        # R1-FOLHA-033: licença-adotante, motivo 20 (pago diretamente pela Previdência).
+        (dict(MATERNITY, kind="adoption", evidence="termo-de-guarda"), "20", {}),
     ],
 )
 def test_official_xsd_accepts_the_new_codes(database, tmp_path, event, reason, extra):

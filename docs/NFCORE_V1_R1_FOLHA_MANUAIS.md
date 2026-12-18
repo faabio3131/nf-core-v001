@@ -23,6 +23,29 @@ Nenhum passo aqui transmite evento real, movimenta dinheiro ou usa certificado r
      paga em cada convocação. Parcelamento em até 3 períodos exige acordo anexado.
    - Estagiário: o recesso (`recess`) é proporcional aos meses completos do termo (30 dias a
      cada 12 meses). A bolsa continua no fechamento mensal.
+   - Licença-adotante (oitava rodada): afastamento `adoption` com o termo de adoção ou de guarda
+     judicial em `evidence`, 120 dias, ou 180 com a prorrogação da Empresa Cidadã em `extension`.
+     A Previdência paga o salário-maternidade dos 120 dias; a empresa paga só a prorrogação. No
+     fechamento mensal, não lance salário nos dias do benefício: o motor não os paga de novo. O
+     FGTS desses dias aparece no recibo. No 13º do ano, informe os meses do benefício em
+     `excluded_months`, como no auxílio-doença.
+   - Licença-paternidade a partir de 2027: `paternity` (empresa paga e é reembolsada; o recibo
+     mostra que o mecanismo de reembolso aguarda regulamento), `paternity_inss` (empregado de
+     MEI, a Previdência paga direto) e `paternity_equivalent` (120 dias quando a mãe não consta
+     no registro ou o pai adota sozinho). Início em 2029 só depois do ato oficial da meta fiscal.
+   - Reintegração (oitava rodada): evento `reinstatement` no mesmo contrato, com `termination`
+     igual à chave do desligamento revertido, `start` (retorno), `effective` (efeitos
+     financeiros), `type` (1 judicial com `court_case` de 20 dígitos, 2 anistia com
+     `amnesty_law`, 9 outros) e `decision`. O desligamento e o S-2299 continuam no histórico. Os
+     salários do afastamento e qualquer compensação entram só com a evidência da decisão
+     (`back_pay_evidence`, `offset_evidence`); nada é compensado sozinho. 13º e rescisão no
+     mesmo ano da reintegração são recusados (`REINSTATEMENT_BONUS_REVIEW`) até a revisão.
+   - Rescisão do intermitente: evento `intermittent_termination` com `policy`. Enquanto nenhuma
+     política da média revisada por profissional estiver cadastrada, o lote é recusado
+     (`INTERMITTENT_AVERAGE_POLICY`) e a rescisão é feita fora do sistema.
+   - Dobra de férias: a dobra e o terço da dobra entram no IRRF (SD Cosit 1/2009). Se um mês
+     tem recibo de férias certificado antes dessa revisão, o fechamento das obrigações daquele
+     mês é recusado (`VACATION_DOUBLE_IRRF_REVIEW`) até o contador decidir a retificação.
    - Pensão alimentícia, consignado, contribuição assistencial e salário-família entram como
      deduções revisadas no fechamento da competência, cada uma com o documento de origem.
    - Os eventos novos não têm formulário próprio no Portal: entram no lote de eventos da
@@ -106,6 +129,14 @@ a regra do art. 11 §§1º-2º da Lei 15.371/2026 ficar definida (048). Depois d
 eSocial, o S-5001 e o S-5002 do pró-labore e do RPA também são conciliados na tela de
 totalizadores.
 
+Oitava rodada: licença-adotante usa o motivo 20 (descrição pela data de início; a de 01/01/2027
+já está cadastrada) e, se houver prorrogação, um segundo S-2230 com 18. Paternidade do
+empregado de MEI usa 48 e a equiparação usa 51 (e 52 na prorrogação). O S-2298 só sai quando o
+tipo, as datas e o desligamento revertido batem com a reintegração registrada nos eventos do DP.
+Na prévia do S-1010, uma rubrica com natureza 4050 a 4053, 9928 a 9931 ou 1024 e incidência
+diferente da matriz é recusada (`ESOCIAL_RUBRIC_INCIDENCE`, matriz na seção 3.2 de
+`NFCORE_V1_R1_FOLHA_MATRIZES.md`).
+
 Se a prévia for recusada, confira se o cadastro tem a revisão exigida e se a competência já foi
 fechada (T24) e provisionada (T27) quando o evento depende disso.
 
@@ -121,21 +152,18 @@ fechada (T24) e provisionada (T27) quando o evento depende disso.
 | Lote bancário recusado | Conferir data de pagamento (mesmo mês ou seguinte) e líquidos positivos |
 | Auditoria previdenciária de 2025 | Usa a tabela de cada competência e a SELIC publicada para a data de valoração; sem SELIC publicada, o motor devolve indisponível |
 | Evento de intermitente recusado por sobreposição | Conferir datas de convocações e férias; períodos não podem se cruzar |
+| Fechamento recusado com `VACATION_DOUBLE_IRRF_REVIEW` | Recibo antigo com a dobra fora do IRRF; o contador decide a retificação; não recalcular o recibo certificado |
+| Lote recusado com `REINSTATEMENT_BONUS_REVIEW` ou `INTERMITTENT_AVERAGE_POLICY` | Caso em revisão profissional; fazer fora do sistema e registrar a decisão |
 | Banco de dados | Usar o procedimento de backup e restauração do R1 (PR #706), não um processo paralelo |
 
 ## Parte 3 — O que o NFCore ainda não faz na folha (V1)
 
 Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Nesta data:
 
-- **Pendente interno (0):** a cessão em que o cessionário paga (042) foi construída. Registre
-  o início (`cession`, com CNPJ do cessionário e quem paga) e o fim (`cession_end`) no lote de
-  eventos do DP. Enquanto o cessionário paga, a linha do cedido no fechamento mensal tem de ter
-  frequência só dos dias não cedidos e nenhum valor nos dias cedidos (recusa `CEDED_CONTRACT`),
-  e o S-2231 com "N" na tela eSocial só sai com a cessão registrada.
-- **Bloqueados (5):** 033 (FGTS na licença-adotante), 034 (rescisão do intermitente pela
-  média), 043 (eventos depois de uma reintegração), 047 (dobra de férias no IRRF) e 048
-  (contribuição patronal e reembolso do salário-paternidade, 2029 e códigos 48 a 52). Precisam
-  de parecer ou regulamento antes de calcular. 032 foi resolvida por norma oficial e 046
-  construída na sétima rodada. 040 e 041 foram
-  construídas na sexta rodada com as Tabelas oficiais.
+- **Pendente interno (1):** 049, S-2299 do intermitente, depois da revisão da 034.
+- **Bloqueados (4):** 034 (média da rescisão do intermitente: motor pronto, falta política
+  revisada), 048 (2029, reembolso, motivos 49 e 50 e avulso), 050 (salários do afastamento,
+  verbas, competências passadas e 13º ou rescisão no ano da reintegração) e 051 (recibos de
+  férias antigos com a dobra fora do IRRF). 033, 043, 047 e a parte de 2027 e 2028 da 048 foram
+  construídas na oitava rodada.
 - **Dependências externas (8)** e **decisões do proprietário (2)** seguem no registro.

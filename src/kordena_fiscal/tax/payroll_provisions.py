@@ -123,6 +123,11 @@ UNSETTLED = (
     "convocation", "intermittent_vacation", "recess",
     # R1-FOLHA-042: a cession boundary carries no amount.
     "cession", "cession_end",
+    # R1-FOLHA-033/048: leaves paid by the Previdência or reimbursed, like maternity;
+    # R1-FOLHA-043: a reinstatement records amounts without settling them;
+    # R1-FOLHA-034: the intermittent accrues nothing (parcels paid per convocation).
+    "adoption", "paternity_inss", "paternity_equivalent", "reinstatement",
+    "intermittent_termination",
 )
 TERMINATIONS = ("dismissal", "resignation", "cause", "agreement", "expiry")
 
