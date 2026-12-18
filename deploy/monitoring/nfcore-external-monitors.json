@@ -1,0 +1,74 @@
+{
+  "schema": "nfcore-r1-external-monitors/v1",
+  "provider": "betterstack-uptime",
+  "plan": "free",
+  "free_plan_limits": {
+    "monitors_and_heartbeats": 10,
+    "min_check_frequency_s": 180,
+    "verified_on": "2026-12-17",
+    "source": "https://betterstack.com/pricing"
+  },
+  "activation": "NAO ATIVADO. Criar exige autorizacao especifica do proprietario (R1).",
+  "monitors": [
+    {
+      "key": "api_ready",
+      "pronounceable_name": "NFCore API pronta",
+      "url": "https://api.nfcore.com.br/health/ready",
+      "monitor_type": "status",
+      "check_frequency": 180,
+      "request_timeout": 15,
+      "confirmation_period": 60,
+      "verify_ssl": true,
+      "ssl_expiration": 14,
+      "domain_expiration": 30,
+      "email": true
+    },
+    {
+      "key": "portal",
+      "pronounceable_name": "NFCore Portal",
+      "url": "https://app.nfcore.com.br/",
+      "monitor_type": "status",
+      "check_frequency": 180,
+      "request_timeout": 15,
+      "confirmation_period": 60,
+      "verify_ssl": true,
+      "ssl_expiration": 14,
+      "domain_expiration": 30,
+      "email": true
+    }
+  ],
+  "heartbeats": [
+    {
+      "key": "ops_probe",
+      "env": "NFCORE_HEARTBEAT_OPS_PROBE_URL",
+      "name": "NFCore sonda do host (banco, API, Worker, alertas, backups, TLS, disco)",
+      "period": 300,
+      "grace": 300,
+      "email": true
+    },
+    {
+      "key": "wal_ship",
+      "env": "NFCORE_HEARTBEAT_WAL_SHIP_URL",
+      "name": "NFCore envio de WAL cifrado (RPO 15 min)",
+      "period": 300,
+      "grace": 300,
+      "email": true
+    },
+    {
+      "key": "base_backup",
+      "env": "NFCORE_HEARTBEAT_BASE_BACKUP_URL",
+      "name": "NFCore backup diario cifrado (base, dump e retencao)",
+      "period": 86400,
+      "grace": 7200,
+      "email": true
+    },
+    {
+      "key": "restore_rehearsal",
+      "env": "NFCORE_HEARTBEAT_RESTORE_URL",
+      "name": "NFCore ensaio semanal de restauracao isolada",
+      "period": 604800,
+      "grace": 21600,
+      "email": true
+    }
+  ]
+}
