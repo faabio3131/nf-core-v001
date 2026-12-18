@@ -1,13 +1,26 @@
 # NFCore V1 — Folha de Pagamento e DP: relatório de certificação integral (T23–T33)
 
-Data: 17/12/2026, nona rodada em 18/12/2026 · Branch: `feat/nfcore-payroll-completeness-v1` · Base: `main` 10330c5
+Data: 17/12/2026, nona e décima rodadas em 18/12/2026 · Branch: `feat/nfcore-payroll-completeness-v1` · Base: `main` 10330c5
 Referência: Master v4.2 de 17/12/2026 · Bloco: R1-FOLHA (`NFCORE_V1_R1_FOLHA_BLOCO.md`)
 Escopo: auditoria e construção interna. Sem merge, deploy, produção, transmissão real,
 movimentação financeira real, certificado real ou dado pessoal real.
 
 ## Parecer
 
-**NO-GO INTERNO**, com veredito individual por regra.
+**GO DE ENGENHARIA INTERNA — 100% CONCLUÍDA** (décima rodada, 18/12/2026). Homologação externa:
+**NO-GO** (0 de 6). Comercial: **NO-GO**. Detalhe, evidências e SHA certificado na seção 18.
+
+Décima rodada (diretriz oficial do proprietário de 18/12/2026):
+
+- **051 encerrada sem registro real afetado.** A folha só abre em homologação e nenhum caminho
+  de implantação a liga; os recibos com a dobra antiga são só de teste. A trava e os testes
+  antigos ficam como evidência; recibos novos usam a regra corrigida da 047.
+- **Pendências classificadas** em engenharia interna (0), validação profissional (022, 034, 048,
+  050), regulamentação futura (010, 048), homologação externa (6 itens) e decisão do caso (025,
+  050); 019 fora do escopo da V1.
+- **Bloqueios validados:** cada operação que depende de parecer, ato oficial ou decisão do caso
+  é recusada por um controle testado (seção 18.4).
+- Os pareceres anteriores (NO-GO INTERNO das rodadas um a nove) ficam abaixo como histórico.
 
 Nona rodada (18/12/2026, autorização de continuidade com os quatro documentos oficiais
 enviados pelo proprietário; detalhe na seção 17):
@@ -527,13 +540,16 @@ da reintegração, incidências da prorrogação), `tax/rubric_incidences.py` (f
 ## 15. Situação na Master v4.2
 
 Bloco I 51/51 preservado; R1 11/11 construído e não ativado, intocado; R1-FOLHA inserido entre R1
-e R2, em execução; na oitava rodada 033, 043, 047 e 048 foram construídas nas partes que a norma permite, a 034 ficou construída e bloqueada, e a 049 entrou como pendência interna; na nona rodada a 049 foi construída e a 052 achada e corrigida, sem pendência interna restante. Master e Ledger não foram editados nesta branch
+e R2, em execução; na oitava rodada 033, 043, 047 e 048 foram construídas nas partes que a norma permite, a 034 ficou construída e bloqueada, e a 049 entrou como pendência interna; na nona rodada a 049 foi construída e a 052 achada e corrigida, sem pendência interna restante. Na décima rodada a engenharia interna
+foi certificada (seção 18). Master, Ledger e Cronograma não foram editados nesta branch
 para não conflitar com #705/#706; o texto pronto está no checkpoint. Planilha nova com a aba
 `R1_FOLHA_Pendencias`, próxima tarefa pela sequência real e sete indicadores separados.
 
 ## 16. Respostas
 
-1. **A engenharia interna da folha está completa para a V1?** Não. Na oitava rodada as cinco
+1. **A engenharia interna da folha está completa para a V1?** Sim, desde a décima rodada
+   (seção 18): 0 pendência interna, operações dependentes de parecer ou ato oficial bloqueadas
+   com controle. Resposta da nona rodada, mantida como histórico: Não. Na oitava rodada as cinco
    regras foram construídas no que a norma permite; seguem bloqueadas as partes que dependem de
    parecer, de decisão do caso ou de ato oficial futuro. Na nona rodada a 049 foi construída e a
    052 corrigida: não resta pendência interna de engenharia, mas a folha não está completa
@@ -552,7 +568,7 @@ para não conflitar com #705/#706; o texto pronto está no checkpoint. Planilha 
    com FGTS. Nos demais casos da V1 o motor cobre a
    rotina, ainda sem conferência de um contador ou advogado trabalhista.
 
-Veredito: **NO-GO INTERNO**.
+Veredito da nona rodada: **NO-GO INTERNO** (substituído na seção 18).
 
 ## 17. Nona rodada: fontes oficiais, S-2299 do intermitente e revisão das pendências
 
@@ -595,4 +611,113 @@ sem política, duração do aviso, Tabela 19, CLT sem dias) e `test_r1_folha_s22
 no workflow T28, que roda com o pacote oficial e falha, não pula, sem ele. Nenhum teste foi
 desativado. Testes verdes não são certificação jurídica nem homologação externa.
 
-Veredito: **NO-GO INTERNO**.
+Veredito da nona rodada: **NO-GO INTERNO** (substituído na seção 18).
+
+## 18. Décima rodada: encerramento integral e certificação final
+
+Diretriz oficial do proprietário de 18/12/2026: o NFCore V1 está em construção e não tem
+clientes ativos; a ausência de regulamentação futura ou de parecer profissional não impede a
+certificação da engenharia concluída, desde que a operação afetada fique bloqueada com controle
+e revisão. Testes verdes não são certificação jurídica, contábil ou homologação externa.
+
+### 18.1 CURRENT da PR #707
+
+PR #707 aberta em rascunho, base `main` 10330c5, sem conflito com a base (estado `clean`).
+Head antes desta rodada: 7190467, com as cinco verificações da CI verdes (FM NFCORE V1 CI #4118
+com Ruff, Mypy, Pytest e E2E Playwright; T28 #34 com o XSD oficial; Plan Governance #3518;
+PR Block Completeness #2005 e #2006). PRs #705, #706 e #708 não foram tocadas.
+
+### 18.2 Dobra de férias e IRRF (047 e 051)
+
+- **Recibos anteriores afetados são só de teste.** Conferido no código, não só na declaração:
+  `PostgresFiscalDatabase.payroll` recusa qualquer ambiente diferente de homologação; o esquema
+  da folha é opt-in (`initialize_payroll`, nunca na inicialização da API) e nenhum script de
+  `deploy/`, `scripts/` ou `.github/` cria o esquema ou liga o papel `NFCORE_PAYROLL_RUNTIME_ROLE`;
+  o repositório não tem dados de recibo, só fixtures sintéticas. Não existe registro fiscal real
+  com a linha antiga “Dobra e terço”.
+- **051 encerrada** (`ENCERRADO SEM REGISTRO REAL AFETADO`): não há retificação operacional a
+  fazer. A trava `VACATION_DOUBLE_IRRF_REVIEW` e os testes antigos ficam como evidência histórica
+  e como proteção para recibos antigos de homologação.
+- **Recibos novos usam a regra corrigida** (047, SD Cosit nº 1/2009): dobra e terço da dobra na
+  base do IRRF, separados de férias, terço e abono; a linha antiga não é mais gerada.
+- `tests/test_r1_folha_051_closure.py` mantém as três condições do encerramento (recusa fora de
+  homologação, nenhum caminho de implantação liga a folha, recibo novo sem a linha antiga). Se
+  alguma deixar de valer, a 051 é reaberta.
+- Atenção para o merge: `main` ainda tem a regra antiga da dobra; ela só sai com o merge desta PR.
+
+### 18.3 Classificação formal das pendências (diretriz de 18/12/2026)
+
+| Categoria | Itens | Situação |
+|---|---|---|
+| Engenharia interna | 39 itens só de engenharia e a parte de engenharia de 010, 022, 034, 048 e 050 | **0 pendente.** Tudo construído, testado ou bloqueado com controle |
+| Validação profissional contábil ou trabalhista | 034 (média e aviso do intermitente), 022 (rescisão antecipada do aprendiz e por acordo), 048 (motivos 49 e 50 e avulso), 050 (INSS e IRRF do 13º e das férias depois da reversão) | Bloqueadas com controle até parecer |
+| Regulamentação oficial futura | 010 (tabelas de 2027), 048 (20 dias em 2029 e reembolso do salário-paternidade) | Bloqueadas com controle até o ato oficial |
+| Homologação externa | 024 (extrato do FGTS), 026 (transmissão eSocial), 027 (DCTFWeb e FGTS Digital), 028 (remessa bancária), 029 (REP e AFD), 039 (S-3000) | Não executadas; não autorizadas nesta missão |
+| Decisão de cada cliente ou processo | 050 (decisão judicial ou acordo da reintegração), 025 (benefício concedido pelo INSS) | Valores só com evidência do caso |
+| Fora do escopo da V1 | 019 (empregado doméstico) | Categoria inexistente no motor; entra só por decisão do proprietário, como engenharia nova |
+
+### 18.4 Controles de bloqueio validados
+
+| Operação | Controle | Teste |
+|---|---|---|
+| Rescisão e S-2299 do intermitente sem política revisada (034, 049) | `INTERMITTENT_AVERAGE_POLICY` | `test_intermittent_termination_is_refused_without_a_reviewed_policy`, `test_s2299_intermittent_stays_blocked_without_the_reviewed_policy` |
+| Licença-paternidade de 20 dias em 2029 sem ato oficial (048) | `paternity_days` recusa sem evidência governada | `test_twenty_days_in_2029_only_from_a_governed_official_act` |
+| Motivos 49 e 50 (048) | nenhum evento os produz | `test_new_reasons_46_to_52_and_refused_ones` |
+| 13º e rescisão no ano da reintegração (050) | `REINSTATEMENT_BONUS_REVIEW` | `test_reinstated_worker_has_a_regular_payroll` |
+| Fechamento com recibo antigo da dobra (051) | `VACATION_DOUBLE_IRRF_REVIEW` | `test_certified_receipts_with_the_old_dobra_block_the_automatic_close` |
+| Exercício sem tabela oficial (010) | `PAYROLL_PARAMETERS_UNAVAILABLE` | `test_r1_folha_parameters.py`, `test_2027_without_official_parameters_fails_closed` |
+| Rescisão antecipada do aprendiz (022) | `APPRENTICE_TERMINATIONS` | `test_apprentice_events_use_two_percent_fgts_and_reviewed_terminations` |
+| Folha fora de homologação (051) | `Payroll unavailable` | `test_payroll_store_refuses_every_environment_but_homologation` |
+
+### 18.5 Revisão dos achados das nove rodadas
+
+Os 52 itens do registro foram relidos. Todo arquivo de código e de teste citado como evidência
+existe na branch (conferência automática, 0 referência faltando). Nenhum achado reabriu, nenhum
+teste foi desativado, nenhuma regressão foi encontrada. O snapshot certificado
+`nfcore.payroll/2026.1` segue reproduzido (`test_r1_folha_parameters.py`).
+
+### 18.6 Resultado dos testes
+
+Execução local em 18/12/2026, sobre a árvore da décima rodada (7190467 mais o teste novo da
+051), com PostgreSQL 16 isolado e o pacote XSD oficial S-1.3 com hash conferido
+(`NFCORE_REQUIRE_T33_XSD=1`), sem cache (`-p no:cacheprovider`):
+
+| Verificação | Resultado |
+|---|---|
+| Suíte completa `pytest tests` | **9667 passed, 2 skipped**, 0 falha, 976 s (log `pytest_suite_completa_rodada10.log`) |
+| Os 2 skips | `test_p02_t02_fiscal_surfaces.py:397` (composição de produção do runtime) e `test_rtc_group_indicators.py:40` (banco V0073 não montado); os mesmos da nona rodada, fora da folha |
+| Teste novo da 051 (`tests/test_r1_folha_051_closure.py`) | 3 passed |
+| Ruff `src tests` | sem achados |
+| Mypy (`--no-incremental`) | sem achados em 592 arquivos |
+| Portal (lint, typecheck, testes, build) | sem alteração nesta rodada; verde na CI #4118 do 7190467, incluindo o E2E crítico |
+| XSD oficial na CI | passo do R1-FOLHA verde no workflow T28 #34 do 7190467 |
+
+Nenhum teste foi desativado ou marcado para pular nesta rodada.
+
+### 18.7 SHA certificado e CI
+
+CI do HEAD anterior (7190467), conferida uma vez em 18/12/2026, toda verde:
+- FM NFCORE V1 CI #4118 (Ruff, Mypy, Pytest com PostgreSQL, E2E crítico): https://github.com/faabio3131/nf-core-v001/actions/runs/50200500397
+- T28 eSocial official XSD evidence #34: https://github.com/faabio3131/nf-core-v001/actions/runs/50200500222
+- PR Block Completeness #2005 e #2006: https://github.com/faabio3131/nf-core-v001/actions/runs/50200500205 e https://github.com/faabio3131/nf-core-v001/actions/runs/50200503116
+- NFCore Plan Governance #3518: https://github.com/faabio3131/nf-core-v001/actions/runs/50200500170
+
+SHA certificado da décima rodada e CI correspondente: registrados no commit seguinte, só de documentação.
+
+### 18.8 Percentuais separados
+
+| Indicador | Concluído | % |
+|---|---|---|
+| Engenharia interna da folha (R1-FOLHA) | 52 de 52 itens sem pendência interna | **100%** |
+| Homologação externa da folha | 0 de 6 (024, 026, 027, 028, 029, 039) | **0%** |
+
+### 18.9 Pareceres
+
+- **Engenharia interna: GO — ENGENHARIA INTERNA 100% CONCLUÍDA.** Zero pendência interna; as
+  operações que dependem de parecer, de ato oficial ou da decisão do caso estão bloqueadas com
+  controle testado; regressão integral, XSD oficial e CI verdes. Vale para o escopo da V1
+  (sem empregado doméstico).
+- **Homologação externa: NO-GO.** Nenhuma das seis homologações foi executada; transmissão,
+  certificado e banco reais não foram autorizados.
+- **Comercial: NO-GO.** Depende da homologação externa, da validação profissional de 022, 034,
+  048 e 050, do merge e do deploy, que são decisões do proprietário.

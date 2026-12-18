@@ -50,7 +50,8 @@ Nenhum passo aqui transmite evento real, movimenta dinheiro ou usa certificado r
      posteriores e as férias indenizadas. Nada disso é lançado sozinho: o contador decide.
    - Dobra de férias: a dobra e o terço da dobra entram no IRRF (SD Cosit 1/2009). Se um mês
      tem recibo de férias certificado antes dessa revisão, o fechamento das obrigações daquele
-     mês é recusado (`VACATION_DOUBLE_IRRF_REVIEW`) até o contador decidir a retificação.
+     mês é recusado (`VACATION_DOUBLE_IRRF_REVIEW`). Em 18/12/2026 esses recibos são só de
+     homologação (a folha não roda em produção): não há retificação a fazer (051 encerrada).
    - Pensão alimentícia, consignado, contribuição assistencial e salário-família entram como
      deduções revisadas no fechamento da competência, cada uma com o documento de origem.
    - Os eventos novos não têm formulário próprio no Portal: entram no lote de eventos da
@@ -165,7 +166,7 @@ fechada (T24) e provisionada (T27) quando o evento depende disso.
 | Lote bancário recusado | Conferir data de pagamento (mesmo mês ou seguinte) e líquidos positivos |
 | Auditoria previdenciária de 2025 | Usa a tabela de cada competência e a SELIC publicada para a data de valoração; sem SELIC publicada, o motor devolve indisponível |
 | Evento de intermitente recusado por sobreposição | Conferir datas de convocações e férias; períodos não podem se cruzar |
-| Fechamento recusado com `VACATION_DOUBLE_IRRF_REVIEW` | Recibo antigo com a dobra fora do IRRF; o contador decide a retificação; não recalcular o recibo certificado |
+| Fechamento recusado com `VACATION_DOUBLE_IRRF_REVIEW` | Recibo antigo de homologação com a dobra fora do IRRF; não recalcular o recibo certificado; recibos novos já saem pela regra atual |
 | Lote recusado com `REINSTATEMENT_BONUS_REVIEW` ou `INTERMITTENT_AVERAGE_POLICY` | Caso em revisão profissional; fazer fora do sistema e registrar a decisão |
 | Banco de dados | Usar o procedimento de backup e restauração do R1 (PR #706), não um processo paralelo |
 

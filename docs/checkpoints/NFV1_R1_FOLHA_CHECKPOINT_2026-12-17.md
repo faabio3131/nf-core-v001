@@ -1,4 +1,4 @@
-# Checkpoint R1-FOLHA — 17/12/2026
+# Checkpoint R1-FOLHA — 17/12/2026 (atualizado em 18/12/2026)
 
 Branch `feat/nfcore-payroll-completeness-v1`, base `main` 10330c5.
 
@@ -45,6 +45,12 @@ Branch `feat/nfcore-payroll-completeness-v1`, base `main` 10330c5.
   S-1010 itens 7.1 e 7.2; incidências da prorrogação da Empresa Cidadã (motivo 18) no recibo;
   orientação oficial do MOS S-2298 item 4 e do FGTS Digital v1.70 no recibo da reintegração;
   052 (achado novo): S-2299 do celetista passa a informar {pensAlim}, obrigatório no XSD
+- 7190467 nona rodada (commit acima)
+- (este commit) décima rodada, diretriz do proprietário de 18/12/2026 (V1 sem clientes ativos):
+  051 encerrada sem registro real afetado (a folha só abre em homologação, o módulo é opt-in e
+  nenhum script de implantação o liga; `tests/test_r1_folha_051_closure.py` mantém as três
+  condições); pendências classificadas em cinco categorias; travas de bloqueio conferidas;
+  veredito GO DE ENGENHARIA INTERNA — 100% CONCLUÍDA, NO-GO de homologação externa e comercial
 
 ## Texto para a Master v4.2 e o Ledger (aplicar depois do merge da PR #705)
 
@@ -53,10 +59,11 @@ edita. Ao integrar, acrescentar:
 
 **Master v4.2 — aba/ seção de blocos, entre R1 e R2:**
 > R1-FOLHA — Auditoria, completude e certificação da engenharia de folha. Referência:
-> `docs/NFCORE_V1_R1_FOLHA_BLOCO.md`. Situação: em execução; 35 correções internas na branch e
-> 1 regra resolvida por norma oficial; 0 pendência interna; 4 bloqueios por norma, ato
-> oficial futuro ou decisão do caso; 8 dependências externas; 2 decisões do proprietário. Não encerra a
-> engenharia enquanto houver pendência interna. Preserva as 51 entregas e os 11 itens do R1.
+> `docs/NFCORE_V1_R1_FOLHA_BLOCO.md` e `docs/NFCORE_V1_FOLHA_CERTIFICACAO_INTEGRAL.md` (seção 18).
+> Situação em 18/12/2026: engenharia interna 100% concluída (52/52 itens com engenharia
+> encerrada ou fora do escopo); homologação externa 0/6. Três operações ficam bloqueadas com
+> controle até parecer profissional, ato oficial ou decisão do caso (034/049, 048 em parte,
+> 050). Preserva as 51 entregas e os 11 itens do R1. Próximo bloco: R2.
 
 **Ledger — nova entrada:**
 > 2026-12-17 · R1-FOLHA · branch `feat/nfcore-payroll-completeness-v1` · auditoria da folha
@@ -77,18 +84,33 @@ edita. Ao integrar, acrescentar:
 > paternidade do MEI e equiparação construídas; média do intermitente com política governada
 > e bloqueada até revisão; nona rodada: S-2299 do intermitente construído e fontes oficiais do
 > MOS, do Manual Web Geral, do FGTS Digital v1.70 e da Lei 8.213 conferidas na origem.
-> Veredito interno: NO-GO INTERNO (034, 048, 050 e 051 aguardam revisão profissional, ato
-> oficial ou decisão do caso). Sem merge,
-> sem deploy, sem transmissão real.
+> décima rodada (18/12/2026): diretriz do proprietário (V1 sem clientes ativos); 051 encerrada
+> sem registro real afetado; pendências classificadas em engenharia interna, validação
+> profissional, regulamentação futura, homologação externa e decisão do caso.
+> Veredito: GO DE ENGENHARIA INTERNA — 100% CONCLUÍDA; NO-GO de homologação externa (0/6) e
+> NO-GO comercial. Sem merge, sem deploy, sem transmissão real.
+
+**Cronograma Master (planilha) — linha do bloco R1-FOLHA:**
+> Status "ENGENHARIA INTERNA 100% CONCLUÍDA"; indicador 3 (engenharia interna da folha) 52/52;
+> indicador 3b (homologação externa da folha) 0/6; próxima tarefa: R2, com a validação
+> profissional da 034 e da 050 em paralelo. A planilha atualizada fica em
+> `/mnt/project-files/nfcore-folha-20261217/NFCore_Cronograma_Master_v4_2_R1-FOLHA_2026-12-17.xlsx`.
 
 ## Retomada
 
-Próximo passo da engenharia: nenhuma pendência interna. Falta a política da média do
-intermitente revisada por profissional, com a duração do aviso (034); depois, o que os
-pareceres e atos oficiais das pendências 048, 050 e 051 pedirem. Os quatro documentos oficiais
-da nona rodada ficam em `/mnt/project-files/nfcore-folha-20261217/fontes/`, fora do
-repositório, com o SHA-256 de cada um no relatório (seção 17). O pacote XSD fica fora do repositório; para rodar a
-validação local, informar o arquivo em `NFCORE_ESOCIAL_SCHEMA_ARCHIVE` (hash conferido pela
-verificação existente). As partes abertas de 034, 048, 050 e 051 dependem de parecer, decisão do caso ou
-regulamento. As Tabelas oficiais (NT 08/2026) ficam em
+Engenharia interna da folha encerrada em 18/12/2026. O que resta não é engenharia:
+- validação profissional: política da média do intermitente com a duração do aviso (034, que
+  libera a 049), contrato do aprendiz (022) e parte da 048 e da 050;
+- regulamentação futura: tabelas oficiais de 2027 em diante (010) e o ato da paternidade de 2029 (048);
+- homologação externa: 024, 026, 027, 028, 029 e 039;
+- decisão do caso: abono da reintegração por decisão judicial (025, 050).
+Cada operação dependente segue recusada pelo código até a entrada correspondente.
+A regra antiga da dobra continua em `main` até o merge desta PR; se a folha for ligada fora
+de homologação antes disso, a 051 tem de ser reaberta.
+
+Os quatro documentos oficiais da nona rodada ficam em
+`/mnt/project-files/nfcore-folha-20261217/fontes/`, fora do repositório, com o SHA-256 de cada um
+no relatório (seção 17). O pacote XSD fica fora do repositório; para rodar a validação local,
+informar o arquivo em `NFCORE_ESOCIAL_SCHEMA_ARCHIVE` (hash conferido pela verificação
+existente). As Tabelas oficiais (NT 08/2026) ficam em
 `/mnt/project-files/nfcore-folha-20261217/tabelas/` fora do repositório.
