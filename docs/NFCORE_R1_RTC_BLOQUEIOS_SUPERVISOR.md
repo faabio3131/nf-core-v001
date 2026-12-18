@@ -62,9 +62,17 @@ Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, incis
 - **Pergunta:** há Nota Técnica publicada ou prevista que altere a enumeração do campo `pICMSInter` (hoje só aceita 4.00, 7.00 ou 12.00 no schema PL_010g)? Se a resposta de A10 (b) for "sim, reduz", o leiaute atual não comporta 10,80.
 - **Comportamento atual:** o teste `test_official_schema_only_accepts_the_three_senate_interstate_rates` fixa a lista fechada do schema oficial (4.00, 7.00, 12.00). Se um pacote novo trouxer outro valor, o teste falha e o bloqueio do DIFAL no motor é revisto antes de ser liberado.
 
+### A6 · Simples Nacional e MEI na transição
+
+- **Já feito:** Presumido e Real seguem o regime regular (LC 214, art. 41, § 1º). No Simples, 2026 fica sem efeito; a partir de 2027 o motor exige a prova da opção (unificado no DAS ou IBS/CBS por fora). MEI nunca é presumido.
+- **Pergunta 1:** como fica a partilha do ICMS e do ISS dentro do DAS em 2029–2032? A LC 123 terá anexos novos que apliquem as proporções do art. 128 do ADCT, ou a parcela segue a tabela atual?
+- **Pergunta 2:** qual é o tratamento do MEI (valor fixo do SIMEI) quanto ao IBS e à CBS a partir de 2027?
+- **Pergunta 3:** qual é a extensão exata do crédito do adquirente quando o fornecedor do Simples recolhe pelo DAS (LC 214, art. 47, § 9º, II)? O texto lido ficou cortado nesse ponto.
+- **Pergunta 4:** os optantes do Simples recolhem ou destacam as alíquotas de teste de 2026 (arts. 343 a 348 da LC 214)? A cópia lida da lei não alcançou esses artigos.
+- **Comportamento atual:** a linha do tempo marca esses pontos como revisão obrigatória e não mostra alíquota.
+
 ## Parte 3 · O que a engenharia segue fazendo sem depender destas respostas
 
-- A6: matriz por regime (Simples, MEI, Presumido e Real) com o que é conhecido e o que fica bloqueado.
 - C1: auditoria de documentos e eventos por modelo.
 - C3 e C5: integrações e Central de Economia.
 

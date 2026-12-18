@@ -55,7 +55,8 @@ Prova reproduzível: `docs/evidence/r1-rtc/probe_script.py.txt` (script de sonda
   - **A5 — natureza do fato:** `TaxFactKind` separa fato novo, devolução, estorno e ajuste de período anterior. `TaxRuleContext` e `TaxDecision` guardam a origem e a competência do fato original; uma devolução em 2027 de venda de 2026 é calculada pelas regras de 2026 e a passagem de regime aparece em `transition_crossings`. `build_nfe_sale` recusa qualquer coisa que não seja fato novo, para não emitir devolução como venda.
   - **A10 — ICMS-ST em 2029–2032:** a regra informa a alíquota da lei (`st_rtc_law_rate`) e o motor exige que a alíquota de ST aplicada seja exatamente a da lei × fator do ADCT 128 do ano. FCP e DIFAL com alíquota positiva continuam recusados nesses anos, porque a aplicação do art. 128 a eles não foi confirmada em fonte primária (dúvidas na seção 6).
   - **B9 — jornada do Fundo:** `POST /v1/portal/cognitive/economy/icms-fund` com as ações `list`, `view`, `triage` e `milestone`, escopo da unidade autorizada e corpo exato. Triagem e marcos exigem contador designado, MFA disponível e confirmação recente de identidade (step-up). A aba "Fundo de Compensação do ICMS" na Central de Economia lista os registros, mostra situação, prazo, motivos, marcos e histórico, e tem os formulários de triagem e de próximo marco. Nada é transmitido e nenhum valor é estimado.
-- **`tax/rtc_company_timeline.py`:** linha do tempo 2026–2033 por empresa, apenas com alíquotas constitucionais (IBS 0,1% e CBS 0,9% em 2026; IBS 0,05% + 0,05% em 2027–2028); o resto aparece como não publicado. Simples Nacional retorna `insufficient_basis`.
+  - **A6 — regimes:** a linha do tempo ganhou o bloco `ibs_cbs_regime` por ano. Presumido e Real ficam no regime regular (LC 214, art. 41, § 1º). No Simples, 2026 sai sem efeito; de 2027 em diante o motor exige a prova da opção (`SimplesIbsCbsMode`: unificado no DAS ou regular separado) e, no unificado, registra que o optante não se credita (art. 47, § 9º, I). MEI nunca é presumido. A parcela de ICMS/ISS dentro do DAS em 2029–2032 sai como revisão obrigatória. A comparação anual recusa anos após 2026 com mensagem clara, em vez de erro de formato.
+- **`tax/rtc_company_timeline.py`:** linha do tempo 2026–2033 por empresa, apenas com alíquotas constitucionais (IBS 0,1% e CBS 0,9% em 2026; IBS 0,05% + 0,05% em 2027–2028); o resto aparece como não publicado. Na primeira entrega o Simples retornava `insufficient_basis`; na fase 2 passou a ter a linha própria (A6).
 
 ## 5. Matriz de requisitos
 
@@ -74,7 +75,7 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | A3 | Benefício municipal (ISS) reduzido e extinto | ADCT 128–129 | 2029+ | ISS | Orientativo | `review_required`/`not_applicable` | `opportunity_radar.py` | findings | D | — | — |
 | A4 | Motor sem cálculo de ICMS indevido | ADCT 128–129 | 2029+ | NF-e | 18% em 2033 | Recusa com motivo | `engine.py`, `nfe_calculation.py` | findings | D | — | — |
 | A5 | Separar fato novo de devolução, estorno e ajuste de período anterior | Prompt §4A | 2027+ | Todos | Não separado | `TaxFactKind`; regra pela competência do fato original; cruzamento de regime registrado | `tax/models.py`, `tax/engine.py`, `nfe_calculation.py` | `test_r1_rtc_fact_kinds.py` (9) | D\* | Liquidação de PIS/Cofins da devolução em 2027 não confirmada (dúvida A5) | Fiscal |
-| A6 | Reauditar Simples, MEI, Presumido e Real | LC 214; LC 123 | 2027+ | Todos os regimes | Parcial (RTC-04) | Timeline recusa Simples | `rtc_company_timeline.py` | timeline | L | Matriz por regime incompleta | Eng |
+| A6 | Reauditar Simples, MEI, Presumido e Real | LC 214 art. 41 e 47 §9; LC 123 | 2026–2033 | Todos os regimes | Feito na fase 2 | Timeline por regime: Presumido e Real no regime regular; Simples exige prova da opção (unificado ou regular separado) a partir de 2027; MEI nunca presumido | `tax/rtc_company_timeline.py`, `tax/annual_regime_comparison.py` | `test_rtc_company_timeline.py` (16), `test_annual_regime_comparison.py` (41) | D\* | Partilha do DAS em 2029–2032, regras do MEI e extensão do crédito do adquirente (art. 47 §9 II) sob revisão | Eng/Supervisor |
 | A7 | IPI zero a partir de 2027, salvo ZFM | ADCT 126 III | 2027+ | IPI | Sugeria | `insufficient_basis` | `federal_benefits.py` | findings F2 | D | Declaração ZFM não modelada | Eng |
 | A8 | Cesta básica e reduções de 30% e 60% | LC 214 anexos | 2027+ | IBS/CBS | Não auditado | Auditado: CST 200 com gRed por esfera exige as três reduções positivas e calcula alíquota × (100 − redução)/100 | `nfe_calculation.py`, `rtc_group_indicators.py` | `test_rtc_group_indicators.py` | L | Falta a correspondência NCM → anexo, que depende das tabelas oficiais (C2) | Eng + Fiscal |
 | A9 | Créditos presumidos (arts. 168–171) | LC 214 | 2027+ | IBS/CBS | Não auditado | Auditado: classificações que exigem gCredPresOper ou gEstornoCred são recusadas (falha segura) | `rtc_group_indicators.py` | `test_rtc_group_indicators.py` | L | Não há cálculo; precisa de construção e da tabela cCredPres (C2) | Eng + Fiscal |
@@ -107,8 +108,8 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 ### Cobertura
 
 - **Denominador:** 40 requisitos internos aplicáveis ao recorte (nenhum pendente foi retirado da contagem).
-- **Numerador (D + D\*):** **29/40** (72,5%). Na primeira entrega eram 24/40; entraram A5, A10, B9, C6 e E3.
-- **Lacunas internas (L):** 7 — A6, A8, A9, A15, C1, C3, C5.
+- **Numerador (D + D\*):** **30/40** (75%). Na primeira entrega eram 24/40; entraram A5, A6, A10, B9, C6 e E3.
+- **Lacunas internas (L):** 6 — A8, A9, A15, C1, C3, C5.
 - **Bloqueios (B):** 4 — A13, A14 e C2 (normativos) e D1 (operacional).
 
 ### Fora do escopo, com justificativa
@@ -122,7 +123,7 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | Módulo | Parecer | Motivo |
 |---|---|---|
 | Achados da supervisão (F1–F6) | **GO interno com ressalvas** | Todos corrigidos e provados; ressalvas: sucessores federais (A13, A14) e F5 nos caminhos anuais e do Simples |
-| A. Motor e incentivos | **NO-GO** | A5 e A10 entregues com ressalva; lacunas A6, A8, A9, A15 e bloqueios A13, A14 |
+| A. Motor e incentivos | **NO-GO** | A5, A6 e A10 entregues com ressalva; lacunas A8, A9, A15 e bloqueios A13, A14 |
 | B. Fundo de Compensação do ICMS (completo) | **GO interno com ressalvas** | B1–B9 demonstrados (Playwright do B9 só na CI); art. 388 e Portaria 635 lidos só em material oficial ou secundário |
 | C. Documentos, integrações e Portal | **NO-GO** | C4 e C6 demonstrados; C1, C3 e C5 abertos; C2 bloqueado |
 | **Consolidado** | **NO-GO interno** | Requisitos internos aplicáveis ainda não demonstrados |
@@ -155,6 +156,7 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 | `python3 scripts/check_nfcore_plan.py` | HEAD | OK: 59 tarefas, plano em execução (ledger e Master não alterados) |
 | `pytest` fase 2: A5 (9), A10 (14), XSD oficial PL_010g (9), achados (42), serviço do Fundo (9), calculadora oficial RFB (19 + 2 pulados) | `b281d60` | Aprovados |
 | `pytest` PostgreSQL do Fundo e da jornada do Portal (`test_icms_fund_portal_postgres.py`) | `b281d60` | Aprovados |
+| `pytest` A6: linha do tempo por regime (16) e comparação anual (41) | `8c389f3` | Aprovados |
 | `npm run lint:frontend`, `typecheck:frontend`, `test:frontend`, `build:frontend` | `b281d60` | Aprovados |
 | Playwright (`tests/e2e/portal.spec.js`, inclusive o teste B9) | — | **Não executado aqui**: o download do navegador é bloqueado neste ambiente. Fica com a CI da PR #708 |
 
@@ -183,11 +185,11 @@ O ledger (`docs/NFCORE_V1_EXECUTION_LEDGER.md`), o cronograma central da Economi
 **Entrada para a Master (seção R1):**
 
 ```
-- R1-RTC (18/12/2026, PR #708): F1–F6 corrigidos com prova; Fundo do ICMS completo (triagem, prazos, dossiê, marcos em PostgreSQL, API e Portal); devolução/estorno/ajuste pela competência original; ICMS-ST 2029–2032 reduzido. Cobertura 29/40. Parecer NO-GO interno: lacunas A6, A8, A9, A15, C1, C3, C5; bloqueios A13, A14, C2, D1. Próximo: matriz por regime (A6), documentos e eventos (C1), coleta de artefatos oficiais com hash (C2).
+- R1-RTC (18/12/2026, PR #708): F1–F6 corrigidos com prova; Fundo do ICMS completo (triagem, prazos, dossiê, marcos em PostgreSQL, API e Portal); devolução/estorno/ajuste pela competência original; ICMS-ST 2029–2032 reduzido. Linha do tempo por regime (A6). Cobertura 30/40. Parecer NO-GO interno: lacunas A8, A9, A15, C1, C3, C5; bloqueios A13, A14, C2, D1. Próximo: documentos e eventos (C1), coleta de artefatos oficiais com hash (C2).
 ```
 
 ## 10. Próximo passo
 
 1. Fábio confere a CI à mão na PR #708, no SHA mais recente.
-2. A engenharia continua pelos itens independentes: A6 (matriz por regime), C1 (documentos e eventos), C3 (integrações) e C5 (Central de Economia).
+2. A engenharia continua pelos itens independentes: C1 (documentos e eventos), C3 (integrações) e C5 (Central de Economia).
 3. O supervisor pesquisa as dúvidas de `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`, e a validação fiscal profissional revisa as listas da seção 6.

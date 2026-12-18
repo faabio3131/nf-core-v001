@@ -39,5 +39,8 @@ PR #708 aberta em rascunho. Sem merge, deploy ou monitoramento automático da CI
 - A8, A9 e A15 auditados: mecanismo de redução existe; crédito presumido, monofásico, IS e ZFM
   são recusados na emissão (falha segura).
 - E3: XSD oficial PL_010g e build do Portal executados localmente; Playwright fica com a CI.
-- Cobertura 29/40. Parecer continua NO-GO interno.
+- A6: linha do tempo por regime. Presumido e Real no regime regular (LC 214 art. 41 §1); Simples
+  em 2026 sem efeito, a partir de 2027 exige prova da opção (unificado ou regular separado); MEI
+  nunca presumido. Comparação anual recusa anos após 2026 com mensagem clara.
+- Cobertura 30/40. Parecer continua NO-GO interno.
 - Bloqueios e dúvidas para o supervisor: `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`.
