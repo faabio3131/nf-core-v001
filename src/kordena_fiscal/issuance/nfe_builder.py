@@ -17,6 +17,8 @@ from kordena_fiscal.tax.rtc_group_indicators import (
     require_representable_classification,
     rtc_cst_requires_gibscbs,
 )
+from kordena_fiscal.tax.rtc_reductions import compute_effective_rate
+from kordena_fiscal.tax.rtc_special_regimes import validate_nfe_rtc_special_regime
 from kordena_fiscal.xml import NfeAccessKey
 
 NS = "http://www.portalfiscal.inf.br/nfe"
@@ -756,6 +758,13 @@ def _taxes(parent: etree._Element, outcome: object, origin: int, tax: NfeCalcula
             _element(uf, "vFCPUFDest", _money(tax.fcp_destination_amount))
         _element(uf, "vICMSUFDest", _money(tax.difal_amount))
         _element(uf, "vICMSUFRemet", "0.00")
+    if rates.rtc_special_regime is not None:
+        validate_nfe_rtc_special_regime(
+            special_regime=rates.rtc_special_regime,
+            operation_date=rates.rtc_operation_date,
+            suframa_evidence=rates.rtc_suframa_evidence,
+            for_xml_emission=True,
+        )
     if outcome.ibs_cbs_cst_code is not None:
         with_group = rtc_cst_requires_gibscbs(outcome.ibs_cbs_cst_code)
         if outcome.ibs_cbs_classification_code is not None:
@@ -794,12 +803,7 @@ def _taxes(parent: etree._Element, outcome: object, origin: int, tax: NfeCalcula
                 _element(
                     reduction_node,
                     "pAliqEfet",
-                    format(
-                        (rtc_rate * (100 - reduction) / 100).quantize(
-                            Decimal("0.0001"), rounding="ROUND_HALF_UP"
-                        ),
-                        ".4f",
-                    ),
+                    format(compute_effective_rate(rtc_rate, reduction), ".4f"),
                 )
             _element(part, value_tag, _money(rtc_value))
         _element(rtc_group, "vIBS", _money(tax.rtc_ibs_uf_amount + tax.rtc_ibs_municipal_amount))
@@ -813,9 +817,7 @@ def _taxes(parent: etree._Element, outcome: object, origin: int, tax: NfeCalcula
                 reduction_node,
                 "pAliqEfet",
                 format(
-                    (rates.rtc_cbs_rate * (100 - rates.rtc_cbs_reduction_rate) / 100).quantize(
-                        Decimal("0.0001"), rounding="ROUND_HALF_UP"
-                    ),
+                    compute_effective_rate(rates.rtc_cbs_rate, rates.rtc_cbs_reduction_rate),
                     ".4f",
                 ),
             )

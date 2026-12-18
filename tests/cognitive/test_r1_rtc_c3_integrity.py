@@ -141,4 +141,3 @@ def test_simulations_never_write(relative: str) -> None:
         if name in _WRITE_METHODS or name.startswith("record_")
     }
     assert writes == set(), f"{relative} calls {sorted(writes)}"
-

@@ -2,17 +2,26 @@
 
 import json
 from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
+from fractions import Fraction
 from hashlib import sha256
 from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from kordena_fiscal.application.payroll import Conflict, Contract, Ref, Rubric
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.annual_regime_comparison import HistoryMonth
-from kordena_fiscal.tax.monthly_payroll import Amount, Pay, Person, Terms, calculate
+from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, Amount, Pay, Person, Terms, calculate
+from kordena_fiscal.tax.payroll_events import (
+    PAID_BY_SOCIAL_SECURITY,
+    Absence,
+    Event,
+    cession_periods,
+    paternity_days,
+)
+from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, PayrollParameters, select
 from kordena_fiscal.tax.quarterly_simulation import Quarter, simulate
 from kordena_fiscal.tax.simples_nacional import (
     Activity,
@@ -21,8 +30,12 @@ from kordena_fiscal.tax.simples_nacional import (
     calculate_simples,
     next_factor_r,
 )
+from kordena_fiscal.tax.worker_deductions import Obligations
 
-Month = Annotated[str, Field(pattern=r"^2026-(0[1-9]|1[012])-01$")]
+# R1-FOLHA-001: competence is no longer locked to 2026. Any month is accepted by the
+# contract and the engine fails closed (PAYROLL_PARAMETERS_UNAVAILABLE) when no
+# official parameter version covers it.
+Month = Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])-01$")]
 
 
 class Paid(ContractModel):
@@ -40,10 +53,23 @@ class Close(ContractModel):
     wages_paid: Paid | None = None
     fgts_paid: Paid | None = None
     cpp_paid: Paid | None = None
+    # R1-FOLHA-014/015/016/017: pensão, consignado, salário-família, assistencial.
+    obligations: list[Obligations] = Field(default_factory=list, max_length=2000)
+
+    @model_validator(mode="after")
+    def _covered(self) -> "Close":
+        if len({o.worker for o in self.obligations}) != len(self.obligations) or not {
+            o.worker for o in self.obligations
+        } <= {w.worker for w in self.people}:
+            raise ValueError("obligations must name distinct workers of the close")
+        # Fail closed at the contract boundary (422) when no official version covers
+        # the competence: never calculate with an assumed or future table.
+        select(date.fromisoformat(self.competence))
+        return self
 
 
 class Prior(ContractModel):
-    competence: Annotated[str, Field(pattern=r"^2025-(0[1-9]|1[012])-01$")]
+    competence: Annotated[str, Field(pattern=r"^20[2-9][0-9]-(0[1-9]|1[012])-01$")]
     revenue: Amount
     payroll: Amount
     evidence: Ref
@@ -77,11 +103,29 @@ def digest(value: object) -> str:
 def _facts(request: Close) -> dict[str, Any]:
     # Preserve exact pre-T30 request digests, including legacy nullable payment fields.
     facts = request.model_dump(mode="json")
+    if not facts["obligations"]:
+        del facts["obligations"]
     for line in facts["pay"]:
         for key in ("attendance", "benefits"):
             if line[key] is None:
                 del line[key]
     return facts
+
+
+def month_index(competence: str) -> int:
+    return int(competence[:4]) * 12 + int(competence[5:7])
+
+
+def month_of(index: int) -> str:
+    year, month = divmod(index - 1, 12)
+    return f"{year:04d}-{month + 1:02d}-01"
+
+
+def parameters(competence: str) -> PayrollParameters:
+    try:
+        return select(date.fromisoformat(competence))
+    except ParametersUnavailable as error:
+        raise Conflict("PAYROLL_PARAMETERS_UNAVAILABLE") from error
 
 
 def _bank(row: dict[str, Any], key: str) -> dict[str, int]:
@@ -95,7 +139,7 @@ def _openings(rows: dict[str, Any], request: Close) -> dict[str, int]:
     opening = _bank(rows[previous], "bank_balance")
     if not opening:
         return {}
-    if int(previous[5:7]) + 1 != int(request.competence[5:7]):
+    if month_index(previous) + 1 != month_index(request.competence):
         raise Conflict("BANK_MONTH_GAP")
     revisions = {line["contract"]: line["revision"] for line in rows[previous]["request"]["pay"]}
     tracked = {p.contract: p.revision for p in request.pay if p.attendance}
@@ -108,6 +152,7 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     for proof in (request.cpp_paid, request.fgts_paid, request.wages_paid):
         if proof and proof.month < request.competence:
             raise Conflict("INVALID_SETTLEMENT_PERIOD")
+    params = parameters(request.competence)
     start = date.fromisoformat(request.competence)
     days = monthrange(start.year, start.month)[1]
     end = start.replace(day=days)
@@ -118,6 +163,8 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
             c = Contract.model_validate(data)
             if c.start <= end and (not c.end or c.end >= start):
                 active[code] = c
+    ceded = _ceded(store, active, start, end)
+    benefit = _benefit_days(store, active, start, end)
     if bool(request.no_activity_review) != (not active):
         raise Conflict("INVALID_NO_ACTIVITY")
     if not active and any((request.wages_paid, request.cpp_paid, request.fgts_paid)):
@@ -139,14 +186,24 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
         c = active[line.contract]
         first = max(start, c.start)
         last = min(end, c.end or end)
-        if line.attendance and [d.day for d in line.attendance.days] != list(
-            range(first.day, last.day + 1)
+        # R1-FOLHA-042: days ceded with the cessionary paying are not paid here.
+        # R1-FOLHA-033/048: nor days of a benefit the Previdência pays directly.
+        off = ceded.get(line.contract, set()) | benefit.get(line.contract, set())
+        paid_days = [d for d in range(first.day, last.day + 1) if d not in off]
+        if not paid_days and any(
+            value not in (0, None)
+            for key, value in line.model_dump().items()
+            if key not in ("contract", "revision", "rubric", "rubric_revision")
+            and not key.endswith("_bps")
         ):
+            # The engine needs one line per active contract: here it pays nothing.
+            raise Conflict("CEDED_CONTRACT")
+        if line.attendance and [d.day for d in line.attendance.days] != paid_days:
             raise ValueError("attendance must cover every active day exactly once")
         if (
             rubric.start > first
             or (rubric.end and rubric.end < last)
-            or line.working_days + line.rest_days > (last - first).days + 1
+            or line.working_days + line.rest_days > len(paid_days)
         ):
             raise Conflict("INVALID_INTERVAL")
     used = (
@@ -161,13 +218,20 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
     )
     rows = history(store)
     result = calculate(
-        request.terms, request.pay, request.people, active, openings=_openings(rows, request)
+        request.terms,
+        request.pay,
+        request.people,
+        active,
+        openings=_openings(rows, request),
+        params=params,
+        obligations={o.worker: o for o in request.obligations},
+        active=_active_share(active, start, end, ceded),
     )
     following = min((m for m in rows if m > request.competence), default=None)
     if following:
         closing = _bank({"result": result}, "bank_balance")
         if closing != _bank(rows[following], "bank_opening") or (
-            closing and int(following[5:7]) != start.month + 1
+            closing and month_index(following) != month_index(request.competence) + 1
         ):
             raise Conflict("BANK_DEPENDENT_MONTH")
         if closing:
@@ -177,13 +241,69 @@ def snapshot(store: Payroll, request: Close) -> dict[str, Any]:
             ):
                 raise Conflict("BANK_CONTRACT_REVIEW")
     facts = _facts(request)
-    return dict(
-        version="nfcore.payroll/2026.1",
+    label = params.engine_label
+    payload = dict(
+        version=f"nfcore.payroll/{label}",
         request=facts,
         result=result,
         source_digest=digest(sources),
-        digest=digest([store.scope.identity_material, "2026.1", facts, sources, result]),
+        digest=digest([store.scope.identity_material, label, facts, sources, result]),
     )
+    # The certified 2026 snapshot shape is preserved byte for byte; every other
+    # exercise records the exact normative version and its official sources.
+    if label != "2026.1":
+        payload["parameters"] = params.describe()
+    return payload
+
+
+def _active_share(
+    active: dict[str, Contract],
+    start: date,
+    end: date,
+    ceded: dict[str, set[int]] | None = None,
+) -> dict[str, Fraction]:
+    """Share of the month each worker had an employment contract (salário-família).
+
+    R1-FOLHA-042: days ceded with the cessionary paying the remuneration are left
+    out, because this employer pays no salary with which to pay the quota.
+    """
+    days: dict[str, set[int]] = {}
+    for code, c in active.items():
+        if c.kind in EMPLOYEE:
+            first = max(start, c.start).day
+            last = min(end, c.end or end).day
+            off = (ceded or {}).get(code, set())
+            days.setdefault(c.worker, set()).update(
+                d for d in range(first, last + 1) if d not in off
+            )
+    return {worker: Fraction(len(d), end.day) for worker, d in days.items()}
+
+
+def _ceded(
+    store: Payroll, active: dict[str, Contract], start: date, end: date
+) -> dict[str, set[int]]:
+    """R1-FOLHA-042: days of the month ceded with the cessionary paying (T25 receipts)."""
+    if not active:
+        return {}
+    events: dict[str, list[object]] = {}
+    for code, payload in store.conn.execute(
+        "SELECT contract, payload FROM fm_dp_events WHERE contract = ANY(%s) "
+        "AND payload->'facts'->'event'->>'kind' IN ('cession','cession_end') "
+        "ORDER BY sequence_no",
+        (sorted(active),),
+    ):
+        events.setdefault(code, []).append(Event.model_validate(payload["facts"]).event)
+    ceded: dict[str, set[int]] = {}
+    for code, items in events.items():
+        for opened, last in cession_periods(items):
+            if opened.payer != "cessionary":
+                continue
+            day = max(start, opened.start)
+            stop = min(end, last or end)
+            while day <= stop:
+                ceded.setdefault(code, set()).add(day.day)
+                day += timedelta(days=1)
+    return ceded
 
 
 def history(store: Payroll) -> dict[str, Any]:
@@ -340,3 +460,33 @@ def real(rows: dict[str, Any], request: Real) -> dict[str, Any]:
         evidence=digest(inputs),
         simulation=simulate(period, after),
     )
+
+
+def _benefit_days(
+    store: Payroll, active: dict[str, Contract], start: date, end: date
+) -> dict[str, set[int]]:
+    """R1-FOLHA-033/048: days of the month inside a leave the Previdência pays directly.
+
+    Licença-adotante (Lei 8.213/1991 art. 71-A) and the salário-paternidade of a MEI's
+    employee (art. 73-D §3º): the employer pays no salary for the legal period, so a
+    pay line covering those days would pay the same days twice. The Empresa Cidadã
+    extension that follows is paid by the employer in the event statement itself.
+    """
+    if not active:
+        return {}
+    off: dict[str, set[int]] = {}
+    for code, payload in store.conn.execute(
+        "SELECT contract, payload FROM fm_dp_events WHERE contract = ANY(%s) "
+        "AND payload->'facts'->'event'->>'kind' = ANY(%s) ORDER BY sequence_no",
+        (sorted(active), list(PAID_BY_SOCIAL_SECURITY)),
+    ):
+        e = Event.model_validate(payload["facts"]).event
+        if not isinstance(e, Absence):
+            continue
+        legal = 120 if e.kind == "adoption" else paternity_days(e.start)[0]
+        day = max(start, e.start)
+        stop = min(end, e.start + timedelta(days=legal - 1))
+        while day <= stop:
+            off.setdefault(code, set()).add(day.day)
+            day += timedelta(days=1)
+    return off

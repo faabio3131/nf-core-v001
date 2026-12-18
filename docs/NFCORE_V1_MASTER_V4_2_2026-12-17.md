@@ -1,0 +1,137 @@
+# CURRENT — Master v4.2 — cronograma único e oficial do NFCore V1 — 17/12/2026
+
+> **Estado:** ADOTADA pelo proprietário em 17/12/2026 como cronograma único e oficial. R0 (documentação) concluído na branch `docs/nfcore-v1-r0-master-v4-2`, em PR de rascunho, sem merge e sem deploy. Matriz de lançamento aprovada em 17/12/2026 (NFC-e completa na expansão como prioridade 1; Cajamar na matriz inicial com limitações registradas; Santos, Salto e Louveira preservados). R1 autorizado em 17/12/2026 para construção, sem ativação de serviços externos reais. Construção interna 51/51 DONE_CERTIFIED_INTERNAL. Certificação comercial definitiva **não declarada**: R1, R2 e R3 e as homologações H01–H06 continuam obrigatórios.
+
+## 1. O que a v4.2 consolida
+
+A v4.2 une, sem apagar histórico, dois cronogramas que corriam em paralelo:
+
+| Cronograma anterior | Papel até 16/12/2026 | Papel na v4.2 |
+|---|---|---|
+| Master v4.1 (51 entregas internas T01–T33 + ERP-01–18, H01–H06), texto em `docs/NFCORE_CENTRAL_ECONOMIA_FISCAL_EXECUTION_SCHEDULE.md` e XLSX na Biblioteca do proprietário | construção interna | bloco **I** (fechado, 51/51) e blocos **H01–H06** (inalterados) |
+| Plano histórico de 59 IDs: `docs/NFCORE_V1_COMPLETION_MASTER_EXECUTION_SCHEDULE_2026-10-05.md` (autoridade de escopo) e `docs/NFCORE_V1_EXECUTION_LEDGER.md` (estado e prova) | lançamento V1 | 32 IDs aceitos preservados; os 27 restantes distribuídos em R0–R3 e H01/H05 sem duplicação |
+| Plano BUILD (`docs/NFCORE_V1_BUILD_INTEGRATION_EXECUTION_2026-10-18.md` + ledger BUILD) | integração | preservado como histórico; não há tarefa nova nele |
+
+Regra de autoridade: daqui em diante o estado do NFCore V1 é lido neste documento. O ledger de 59 IDs continua sendo o registro de prova por ID e continua validado por `scripts/check_nfcore_plan.py`, sem alteração do validador. O XLSX da v4.1 na Biblioteca do proprietário ainda precisa ser reconciliado com a v4.2; isso fica como pendência documental do proprietário, fora do repositório.
+
+## 2. Bloco I — construção interna (fechado)
+
+51/51 DONE_CERTIFIED_INTERNAL. Última entrega: **T33** (Folha e DP no Portal, jornada da admissão ao dossiê). [PR #704](https://github.com/faabio3131/nf-core-v001/pull/704) integrada em 17/12/2026 01:10 UTC; candidata `e6b0dfa97d3012fc82ce615fd31de55515c9ab44` → main `10330c57b6c79394facbc438c8f7e11c73cfd436`, mesma árvore `ecb699c4e43c32ab9bb762baf9efb239a16eb55c`. Na candidata: [CI #4094](https://github.com/faabio3131/nf-core-v001/actions/runs/49935381772), governança #3495, PR Block Completeness #1976 e evidência XSD T28 #18 aprovadas. Na main: [CI pós-merge #4095](https://github.com/faabio3131/nf-core-v001/actions/runs/49948159257) e [governança #3496](https://github.com/faabio3131/nf-core-v001/actions/runs/49948159705) aprovadas. Auditoria independente de 17/12/2026 sem achado crítico.
+
+Regras que continuam valendo: preservar as 51 entregas; não reconstruir funcionalidade existente; não duplicar autoridades ou serviços; não reiniciar fases comprovadas; ausência documental não é ausência de implementação; implementação existente não é homologação comprovada.
+
+## 3. Blocos de lançamento
+
+| Bloco | Natureza | Conteúdo | Autorização |
+|---|---|---|---|
+| **R0** | Documentação | D1 ledger reconciliado; D2 matriz de lançamento; D3 índice de runbooks Contabo; D4 decisão de segredos e promoção; D5 política LTV; D6 matrizes de prontidão A–D | concedida em 17/12/2026 (sem merge) |
+| **R1** | Engenharia | E1 monitoramento externo sem custo e alertas fora do servidor; E3 correção de backup (RPO 15 min, cópia cifrada fora do servidor, restauração isolada). E2 não acionado (NFC-e na expansão) | construção autorizada em 17/12/2026; ativação real de serviços externos, deploy e alteração produtiva exigem autorização específica |
+| **R2** | Certificação operacional interna | C1 smoke da release atual com onboarding e Worker; C5 restauração a partir da cópia externa; C6 Go/No-Go e promoção da main atual | pendente; deploy exige autorização específica |
+| **R3** | Certificação comercial real | C2 compra controlada, claim, login OWNER e reembolso; C3 eventos de ciclo de vida Cakto; C4 conciliação contra a conta real | pendente; compra real exige autorização específica |
+| **H01–H06** | Homologação externa | inalteradas em relação à v4.1. H01 limitada às células da matriz aprovada; H05 piloto controlado; H06 virada fiscal de produção | pendente |
+
+Ordem: R0 → R1 → R2 → R3 → H01–H06. R1, R2 e R3 são obrigatórios (determinação 6). Pela regra do proprietário, homologação externa não bloqueia certificação interna.
+
+Contexto operacional: o NFCore ainda não tem clientes ativos. A atualização da produção (branch `production` em `a489cfb090f52ac40ecaa0a8da47ed697c6db8ff`, 06/12/2026, 355 commits atrás da main) será planejada depois do R0, aproveitando a janela pré-comercial, sem transição de versões para clientes ativos e preservando configurações, certificados, integrações, dados, backup e rollback. Deploy e alterações produtivas exigem autorização específica.
+
+## 4. Distribuição dos 27 IDs sem aceite
+
+| ID | Classe | Bloco v4.2 | O que fecha o ID |
+|---|---|---|---|
+| NFV1-P05-T03 | B | R2 (C1) | smoke da release atual com onboarding e Worker |
+| NFV1-P05-T04 | B | R3 (C2) + H01 | fecha com a compra controlada e com a homologação |
+| NFV1-P05-T05 | A | R0 | registro do ensaio de rollback de 06/12 (#663, 3/3) |
+| NFV1-P07-T01 | B | R0 (D2) | aprovação da matriz de lançamento |
+| NFV1-P07-T02 | B | R1 (E2, condicional) + H01 | engenharia só para células sem transporte escolhidas |
+| NFV1-P07-T03 | A | R0 (D5) | política LTV aprovada |
+| NFV1-P07-T04 | A | R0 | registro dos testes de contrato existentes |
+| NFV1-P08-T01 | A | R0 | registro do provedor Cakto ativo (decisão de 09/11) |
+| NFV1-P08-T02 | B | R3 (C2) | compra real controlada com reembolso |
+| NFV1-P08-T03 | B | R3 (C3) | eventos de ciclo de vida Cakto |
+| NFV1-P08-T04 | B | R3 (C4) | conciliação contra a conta real |
+| NFV1-P09-T04 | B | R1 (E3) + R2 (C5) | correção de backup e prova de restauração |
+| NFV1-P09-T05 | A | R0 (D3) | índice de runbooks Contabo |
+| NFV1-P10-T01 | D | H01 | credenciais oficiais |
+| NFV1-P10-T02 | D | H01 | homologação oficial |
+| NFV1-P10-T03 | D | H01 | evidências oficiais por célula |
+| NFV1-P10-T04 | D | H05 | piloto controlado |
+| NFV1-P11-T01 | A | R0 (D4) | decisão de segredos sem GSM |
+| NFV1-P11-T02 | A | R0 | registro de DNS/TLS vigentes (health 4/4 em 06/12) |
+| NFV1-P11-T03 | C | R1 (E1) | monitor externo e alertas fora do servidor |
+| NFV1-P11-T04 | A | R0 (D4) | promoção pelo runbook P0 |
+| NFV1-P12-T01 | B | R0 (D6-A) + H01 | matriz A; parte real em H01 |
+| NFV1-P12-T02 | B | R0 (D6-B) + R3 | matriz B; fecha com P08 |
+| NFV1-P12-T03 | A | R0 (D6-C) | matriz C |
+| NFV1-P12-T04 | C | R1 + R2 (D6-D) | fecha com P11-T03, P09-T04 e matriz D |
+| NFV1-P12-T05 | D | H05 | prontidão comercial com piloto |
+| NFV1-P12-T06 | B | R2 (C6) | Go/No-Go humano e promoção da main atual |
+
+Contagem: A 9, B 11, C 2, D 5. Detalhe por ID com evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
+
+Nenhum ID foi marcado como concluído no ledger: o validador exige ordem sequencial e o primeiro ID aberto (P05-T03) pertence ao R2. As classes e os blocos estão registrados em cada item do ledger como reconciliação R0.
+
+## 5. Escopo exato do R1 (autorizado em 17/12/2026)
+
+| Item | Obrigatório | Entrega | Fecha |
+|---|---|---|---|
+| E1 | Sim | Monitor HTTP externo de `/health/ready` da API e do Portal na conta Better Stack já existente (plano gratuito) e heartbeat do backup e do cron de deploy (Healthchecks.io gratuito ou heartbeat Better Stack, se o plano gratuito permitir). Entrega de alertas fora do servidor a partir de `runtime/alert_rules.py` (hoje sem entrega externa) por e-mail ou webhook do serviço escolhido. Sem assinatura nova paga | NFV1-P11-T03; parte de NFV1-P12-T04 |
+| E3 | Sim (RPO confirmado no repositório) | Cópia cifrada do banco fora da VPS, alvo único de RPO registrado (recomendado 15 min com arquivamento contínuo de WAL; mínimo, dump frequente com envio externo), retenção 7 diárias + 4 semanais, teste de restauração a partir da cópia externa e alerta de falha de backup. Revisão dos runbooks de `WP_WEB_08` para Contabo | NFV1-P09-T04 (engenharia); prova no R2 |
+| E2 | Não acionado | A matriz aprovada não inclui célula sem transporte. NFC-e completa, São Paulo capital e PDF municipal ficam na expansão | NFV1-P07-T02 segue em H01 |
+
+Itens determinados pelo proprietário em 17/12/2026: monitoramento externo da API e do Portal; saúde do Worker e do banco; validade dos certificados TLS; alertas de falhas operacionais; monitoramento da execução dos backups; backup cifrado fora do servidor; RPO máximo de 15 minutos; política de retenção e recuperação; teste de restauração em ambiente isolado; documentação e procedimentos operacionais; testes automatizados aplicáveis. Serviços gratuitos e infraestrutura existente primeiro; nenhuma contratação paga sem autorização. Construção em branch própria (`feat/nfcore-v1-r1-ops-monitoring-backup`), detalhada em `docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md`.
+
+Fora do R1: compra real, eventos Cakto reais, deploy, promoção, homologação fiscal.
+
+## 6. D6 — Matrizes de prontidão A–D
+
+### Matriz A — funcional (NFV1-P12-T01)
+
+| Critério | Evidência interna | Pendência real |
+|---|---|---|
+| Emissão, consulta, cancelamento por célula do lançamento | testes de runtime e E2E citados na reconciliação de 19/11; CI #4094/#4095 | respostas oficiais em H01 |
+| Portal único, RBAC, tenant | P01-T03, P02-T04 aceitos | nenhuma |
+| Central de Economia Fiscal, Folha/DP, Hub ERP | bloco I 51/51 | integrações reais em H01–H06 |
+
+### Matriz B — comercial (NFV1-P12-T02)
+
+| Critério | Evidência interna | Pendência real |
+|---|---|---|
+| Aquisição, trial, claim, lifecycle | P03-T01..T05 aceitos; `application/commercial_claim.py`, `application/commercial_fulfillment.py` | compra controlada (R3) |
+| Provedor de pagamento | Cakto ativo desde 09/11 (AGENTS.md) | KYC, webhook e eventos reais (R3, verificação Cakto) |
+| Faturamento via FM Command | ingresso S2S existente | vínculo S2S real (verificação Command) |
+
+### Matriz C — técnica de produção (NFV1-P12-T03)
+
+| Critério | Evidência | Pendência real |
+|---|---|---|
+| HEAD final com CI verde | main `10330c57`, CI #4095 e governança #3496 | nova CI na data da promoção (R2) |
+| Migrations governadas | `scripts/ci/migration_guard.py`; schema v1–23 no runbook P0 | conferência de schema da produção no plano de atualização |
+| Imagens e compose | `deploy/contabo/compose.prod.yml`, digests e label OCI em `deploy/contabo/deploy.sh` | nenhuma documental |
+
+### Matriz D — operacional (NFV1-P12-T04)
+
+| Critério | Evidência | Pendência real |
+|---|---|---|
+| Disponibilidade monitorada de fora | nenhuma (Better Stack sem monitor do NFCore) | E1 |
+| Alertas fora do servidor | `runtime/alert_rules.py` sem entrega externa | E1 |
+| Backup e RPO | dump diário local, 7 dias | E3 + C5 |
+| Rollback | ensaio 3/3 em 06/12 (#663) | repetir na promoção (R2) |
+| Runbooks | índice D3 | revisão Contabo no R1 |
+
+### Expansão nacional — ordem
+
+1. NFC-e modelo 65 completa e contingência offline/EPEC (prioridade 1 depois do lançamento; implementação existente preservada).
+2. Lacunas de Cajamar GAP-CAJ-02 (substituição) e GAP-CAJ-03 (PDF municipal), quando o contrato municipal for comprovado.
+3. Demais itens da seção 4 de `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md`, incluindo regime normal de Santos e o canal de pessoa física de Louveira.
+
+## 7. Verificações específicas pendentes
+
+Contabo, Cakto e FM Command, todas somente leitura e feitas pelo proprietário. Lista exata em `docs/operations/NFCORE_V1_R0_OPERATIONS_RECORD_2026-12-17.md`, seção 6.
+
+## 8. Documentos do R0
+
+- Este documento (Master v4.2).
+- `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md` (D2).
+- `docs/operations/NFCORE_V1_R0_OPERATIONS_RECORD_2026-12-17.md` (D3, D4, D5, RPO, monitoramento, verificações).
+- `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md` (D1, reconciliação por ID).
+- Banners CURRENT em `AGENTS.md`, `docs/NFCORE_V1_EXECUTION_LEDGER.md`, `docs/NFCORE_V1_COMPLETION_MASTER_EXECUTION_SCHEDULE_2026-10-05.md` e `docs/NFCORE_CENTRAL_ECONOMIA_FISCAL_EXECUTION_SCHEDULE.md`.

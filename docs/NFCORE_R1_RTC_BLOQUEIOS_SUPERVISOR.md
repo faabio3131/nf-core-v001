@@ -81,3 +81,31 @@ Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, incis
   - **A15:** as alíquotas do Imposto Seletivo e as alíquotas específicas do regime monofásico, se já publicadas, e a tabela de benefícios da ZFM e das ALC.
 
 O parecer continua **NO-GO interno** até a certificação efetiva.
+
+## Reconciliacao V3 de Bloqueios Externos (2026-12-18)
+
+| Item | Estado em 2026-12-18 | Evidencia / Motivo Tecnico |
+| --- | --- | --- |
+| Resolucao CGIBS n. 6/2026 | Baixado e verificado (SHA-256 real) | `9ed7032ef9c25bbee51bdb5e90f60e1ad01a2bf56cb41a28221c3db7f61d419a` (`2.896.452` bytes); aguarda homologacao para emissao |
+| PL_010i_v1.02.zip (SVRS) | Baixado e verificado (SHA-256 real, XSDs compilados) | `47816c411efac8b585e98d2f7526e9ccf30c96aa4824599f3684270adaf5f25b` (`74.509` bytes, 29 entradas); migracao do snapshot embarcado aguarda homologacao SEFAZ |
+| Tabela cCredPres NF-e | **Bloqueado externamente (fail-closed)** | Portal `nfe.fazenda.gov.br` retornou HTTP 503 em 2026-12-18 |
+| IS / Monofasico / ZFM XML | **Bloqueado em fail-closed** | Regulamentacao de aliquotas IS (2027+) e grupos XSD `gIBSCBSMono`/ZFM pendentes de homologacao |
+| Gates remotos (PostgreSQL RLS / Playwright E2E) | **Pendente no GitHub Actions** | Ambiente sandbox sem instancia PostgreSQL nem browser Playwright; testes unitarios/estaticos validados localmente |
+
+### Revisão da candidata V3 (18/12/2026)
+
+- **C2:** o ZIP oficial 010i verificado foi preservado junto ao manifesto na árvore
+  de schemas e incluído no pacote Python. Compilação em CI sem troca do schema de
+  emissão. PDF CGIBS verificado contra SHA-256 nos bytes do Drive; o PDF não é
+  insumo executável nem se presume incorporado ao motor. A origem da tabela
+  cCredPres respondeu HTTP 503; a consulta pública da SVRS não substitui o
+  original versionado com hash. Não liberar apropriação ou transmissão real.
+- **A8/A15:** um digest público prova consistência, não autenticidade. Tipos de
+  cálculo internos não são autorização. Não expor seus construtores em DTO,
+  Portal ou API, e não habilitar o novo recorte sem vínculo revisado ao perfil,
+  NCM, CST, cClassTrib, operação, vigência e escopo fiscal. Não inferir SUFRAMA de
+  dado do cliente. Mantidos os bloqueios de IS, monofásico e emissão ZFM/ALC.
+- **A9:** candidato usa versões imutáveis do EconomyStore e não abre nova rota
+  pública nem emite evento. Integração fiscal governada e prova da concorrência,
+  RLS, recuperação e idempotência de ponta a ponta não são certificadas pela
+  suíte unitária. Ausência do cCredPres não é substituída por fixtures.

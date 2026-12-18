@@ -40,6 +40,30 @@ EVENTS = MappingProxyType({
     "S-1200": "evtRemun",
     "S-1210": "evtPgtos",
     "S-1299": "evtFechaEvPer",
+    # R1-FOLHA-020: same pinned package, no new download or fallback.
+    "S-1005": "evtTabEstab",
+    "S-2190": "evtAdmPrelim",
+    "S-2205": "evtAltCadastral",
+    "S-2300": "evtTSVInicio",
+    "S-2399": "evtTSVTermino",
+    "S-1298": "evtReabreEvPer",
+    # R1-FOLHA-036: same pinned package.
+    "S-2231": "evtCessao",
+    "S-2298": "evtReintegr",
+    "S-2306": "evtTSVAltContr",
+    # R1-FOLHA-037: same pinned package.
+    "S-2210": "evtCAT",
+    "S-2220": "evtMonit",
+    "S-2240": "evtExpRisco",
+})
+# R1-FOLHA-038: totalizers returned by eSocial. They are read and reconciled,
+# never emitted, signed or transmitted by NFCore, so they stay out of EVENTS.
+TOTALIZERS = MappingProxyType({
+    "S-5001": "evtBasesTrab",
+    "S-5002": "evtIrrfBenef",
+    "S-5003": "evtBasesFGTS",
+    "S-5011": "evtCS",
+    "S-5013": "evtFGTS",
 })
 _XS = "http://www.w3.org/2001/XMLSchema"
 _DS = "http://www.w3.org/2000/09/xmldsig#"
@@ -127,15 +151,16 @@ def _resources(archive: bytes, expected_sha256: str) -> tuple[SchemaResource, ..
 
 
 def inspect_sandbox_event(
-    code: str, xml: bytes, *, employer: tuple[str, str],
+    code: str, xml: bytes, *, employer: tuple[str, str], returned: bool = False,
 ) -> etree._Element:
     """Inspect the trusted employer binding before any cryptographic operation."""
-    if code not in EVENTS or not xml or len(xml) > 2_097_152:
+    names = TOTALIZERS if returned else EVENTS
+    if code not in names or not xml or len(xml) > 2_097_152:
         raise XmlSchemaValidationError("Unsupported or oversized eSocial event")
-    namespace = _namespace(EVENTS[code])
+    namespace = _namespace(names[code])
     root = _parse(xml)
     ns = {"e": namespace}
-    events = root.findall(f"e:{EVENTS[code]}", ns)
+    events = root.findall(f"e:{names[code]}", ns)
     if root.tag != f"{{{namespace}}}eSocial" or len(events) != 1:
         raise XmlSchemaValidationError("Unexpected eSocial event root")
     event = events[0]
@@ -153,7 +178,8 @@ def inspect_sandbox_event(
         or sum(node.get("Id") == identifier for node in root.iter()) != 1
     ):
         raise XmlSchemaValidationError("Invalid eSocial event identity")
-    if [node.text for node in event.findall("e:ideEvento/e:tpAmb", ns)] != ["2"]:
+    # Totalizers carry no tpAmb: they are the government's answer, not a submission.
+    if not returned and [node.text for node in event.findall("e:ideEvento/e:tpAmb", ns)] != ["2"]:
         raise XmlSchemaValidationError("eSocial sandbox requires tpAmb=2")
     types = [node.text for node in event.findall("e:ideEmpregador/e:tpInsc", ns)]
     numbers = [node.text for node in event.findall("e:ideEmpregador/e:nrInsc", ns)]
@@ -168,7 +194,7 @@ def inspect_sandbox_event(
 
 
 class EsocialSandboxSchemas:
-    """Compile the ten Master events from a separately approved, hash-pinned ZIP.
+    """Compile Master events and returned totalizers from a hash-pinned ZIP.
 
     The release composition owns the archive and expected digest, never the browser.
     Schema validation alone does not certify business rules, signatures or submission.
@@ -185,7 +211,7 @@ class EsocialSandboxSchemas:
             ):
                 roots.setdefault(namespace, []).append(resource.name)
         self._validators: dict[str, XmlSchemaValidator] = {}
-        for code, name in EVENTS.items():
+        for code, name in (*EVENTS.items(), *TOTALIZERS.items()):
             candidates = roots.get(_namespace(name), [])
             if len(candidates) != 1:
                 raise SchemaIntegrityError("Missing or ambiguous eSocial event schema")
@@ -205,7 +231,7 @@ class EsocialSandboxSchemas:
         self, code: str, xml: bytes, *, employer: tuple[str, str],
     ) -> XmlValidationResult:
         """Validate XML for the employer resolved by the existing scoped authority."""
-        validator = self._validators.get(code)
+        validator = self._validators.get(code) if code in EVENTS else None
         if validator is None or not xml or len(xml) > 2_097_152:
             raise XmlSchemaValidationError("Unsupported or oversized eSocial event")
         inspect_sandbox_event(code, xml, employer=employer)
@@ -215,6 +241,23 @@ class EsocialSandboxSchemas:
             # Validation diagnostics may contain personal or payroll information.
             raise XmlSchemaValidationError("eSocial XML does not satisfy the pinned XSD") from None
 
+
+    def validate_totalizer(
+        self, code: str, xml: bytes, *, employer: tuple[str, str],
+    ) -> XmlValidationResult:
+        """R1-FOLHA-038: XSD check of a totalizer returned by eSocial.
+
+        The government's signature is only checked for presence and shape by the
+        XSD; its trust chain is an external validation and is not claimed here.
+        """
+        validator = self._validators.get(code) if code in TOTALIZERS else None
+        if validator is None or not xml or len(xml) > 2_097_152:
+            raise XmlSchemaValidationError("Unsupported or oversized eSocial totalizer")
+        inspect_sandbox_event(code, xml, employer=employer, returned=True)
+        try:
+            return validator.validate_document(xml)
+        except XmlSchemaValidationError:
+            raise XmlSchemaValidationError("eSocial XML does not satisfy the pinned XSD") from None
 
 @lru_cache(maxsize=2)
 def _load_pinned_archive(path: str) -> EsocialSandboxSchemas:

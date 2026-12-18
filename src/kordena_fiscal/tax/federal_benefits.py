@@ -153,21 +153,56 @@ _LC214_URL = (
     "https://www2.camara.leg.br/legin/fed/leicom/2025/"
     "leicomplementar-214-16-janeiro-2025-796905-normaatualizada-pl.html"
 )
+_CGIBS_RES6_URL = (
+    "https://www.cgibs.gov.br/upload/arquivos/202604/"
+    "30084927-res-cgibs-n-6-30-abr-2026-regulamenta-o-ibs.pdf"
+)
 _PIS_COFINS_AFTER_2026: dict[str, tuple[str, dict[str, Any]]] = {
     "REIDI": ("reidi_pis_cofins_suspension_extinct_successor_review", {
-        "legal_act": "LC 214/2025, art. 106", "source": _LC214_URL,
-        "automatic_migration": False, "status": "review_required",
-        "note": "regime de IBS/CBS distinto; nova habilitação e requisitos próprios",
+        "legal_act": "LC 214/2025, art. 106",
+        "regulation_reference": (
+            "Decreto 12.955/2026, art. 187 (CBS); Resolução CGIBS nº 6/2026, art. 187 (IBS)"
+        ),
+        "source": _LC214_URL,
+        "regulation_source": _CGIBS_RES6_URL,
+        "rtc_cst": "550",
+        "rtc_cclasstrib": "550016",
+        "automatic_migration": False,
+        "status": "review_required",
+        "note": (
+            "suspensão de IBS/CBS em regime próprio (CST 550 / cClassTrib 550016); "
+            "exige nova habilitação e verificação normativa, sem migração automática"
+        ),
     }),
     "RECAP": ("recap_successor_not_established_in_primary_source", {
-        "legal_act": None, "source": None,
-        "automatic_migration": False, "status": "not_established",
-        "note": "sucessor não confirmado em fonte primária; não inferir",
+        "legal_act": (
+            "Lei 11.196/2005, arts. 12 a 16 "
+            "(base PIS/Cofins extinta pela EC 132/2023, ADCT art. 126)"
+        ),
+        "source": None,
+        "automatic_migration": False,
+        "status": "not_established",
+        "note": (
+            "sucessor em IBS/CBS não confirmado em fonte primária localizada; "
+            "ausência de fonte não implica afirmação de inexistência de regra "
+            "transitória — manter fail-closed"
+        ),
     }),
     "REINTEGRA": ("reintegra_pis_cofins_credit_basis_extinct", {
-        "legal_act": None, "source": None,
-        "automatic_migration": False, "status": "not_established",
-        "note": "crédito calculado sobre PIS/Cofins sem base a partir de 2027",
+        "legal_act": (
+            "Lei 13.043/2014 (base PIS/Cofins extinta em 01/01/2027 pela EC 132/2023, "
+            "ADCT art. 126, e LC 214/2025; ressalvada revisão humana de saldos "
+            "credores/disposições transitórias anteriores a 2027)"
+        ),
+        "source": _LC214_URL,
+        "automatic_migration": False,
+        "status": "not_established",
+        "transition_disposition": "extinct_new_accrual_from_2027_review_transitional_balances",
+        "note": (
+            "novas apurações sobre PIS/Cofins sem base a partir de 01/01/2027 com a "
+            "entrada da CBS; saldos credores apurados até 31/12/2026 exigem revisão "
+            "humana de transição, sem migração automática"
+        ),
     }),
 }
 

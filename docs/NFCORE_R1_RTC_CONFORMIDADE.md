@@ -200,3 +200,15 @@ O ledger (`docs/NFCORE_V1_EXECUTION_LEDGER.md`), o cronograma central da Economi
 1. Fábio confere a CI à mão na PR #708, no SHA mais recente.
 2. A engenharia continua pelos itens independentes que restam: A8, A9 e A15.
 3. O supervisor pesquisa as dúvidas de `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`, e a validação fiscal profissional revisa as listas da seção 6.
+
+## Atualizacao V3 — Consolidacao e Certificacao Tecnica Interna (2026-12-18)
+
+- **A13/A14 (Beneficios Federais):** `src/kordena_fiscal/tax/federal_benefits.py` preservou contratos existentes (`legal_act` do REIDI e `status` do REINTEGRA) adicionando referencias regulatorias (Decreto 12.955/2026 e Resolucao CGIBS n. 6/2026) e disposicao transitoria sem migracao automatica (`automatic_migration: false`).
+- **C2 (Artefatos Oficiais — `src/kordena_fiscal/tax/rtc_official_artifacts.py`):**
+  - `Resolucao_CGIBS_06_2026.pdf`: baixado e verificado em 2026-12-18 (`2.896.452` bytes, SHA-256 `9ed7032ef9c25bbee51bdb5e90f60e1ad01a2bf56cb41a28221c3db7f61d419a`).
+  - `PL_010i_v1.02.zip` (SVRS): baixado e verificado em 2026-12-18 (`74.509` bytes, 29 entradas, `NFe/nfe_v4.00.xsd` e 20 XSDs de eventos RTC compilados em `lxml.etree.XMLSchema`, SHA-256 `47816c411efac8b585e98d2f7526e9ccf30c96aa4824599f3684270adaf5f25b`).
+  - `Tabela cCredPres NF-e`: mantida em **fail-closed** (`external_unavailable`) devido a HTTP 503 no Portal Nacional NF-e em 2026-12-18.
+- **A8 (Cesta Basica 100% e Reducoes 30%/60% — `src/kordena_fiscal/tax/rtc_reductions.py`):** elegibilidade selada no backend via `ReviewedRtcReductionAuthority` (SHA-256 `authority_seal`, eliminando booleano autodeclaravel) e integrada verticalmente a `nfe_calculation.py` e `nfe_builder.py`.
+- **A9 (Creditos Presumidos IBS/CBS):** eliminado qualquer SQLite paralelo (`sqlite3.connect` removido). Dominio puro em `src/kordena_fiscal/tax/rtc_presumed_credits.py` e persistencia canonica em `src/kordena_fiscal/application/rtc_presumed_credit_service.py` sobre `EconomyStore` (`fm_economy_snapshots`, PostgreSQL RLS por `host_namespace, tenant_id, unit_id, environment`, versoes imutaveis, unicidade de apropriacao e controle cumulativo de estorno).
+- **A15 (IS, Monofasico e ZFM/ALC — `src/kordena_fiscal/tax/rtc_special_regimes.py`):** integrado verticalmente a `nfe_calculation.py` e `nfe_builder.py`; ZFM/ALC exige `VerifiedSuframaStatus` emitido por autoridade de backend com validade ativa; IS, Monofasico e emissao XML ZFM/ALC permanecem em **fail-closed** ate regulamentacao/homologacao XSD.
+- **Status de GO:** **PENDENTE DE CI REMOTA (PostgreSQL RLS + Playwright E2E) E CAPTURA OFICIAL DA TABELA cCredPres.** Nenhum GO interno prematuro declarado.
