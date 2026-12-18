@@ -118,11 +118,16 @@ NFCORE_RESTORE_EXPECT_SQL="select string_agg(v, ',' order by id) from r1_sentine
 NFCORE_RESTORE_EXPECT_VALUE="base,after-base" bash "$R" >"$OUT" 2>&1 || { cat "$OUT"; fail "restore"; }
 grep -q "RESTORE_PITR_OK tabelas=2 producao=2 migracoes=3" "$OUT" || { cat "$OUT"; fail "saida restore"; }
 
-# 4. Restauracao para um ponto no tempo anterior a linha "after-base".
+# 4. Com duas bases, o alvo entre elas deve usar a antiga.
+bash "$B" base >"$OUT" 2>&1 || { cat "$OUT"; fail "segunda base"; }
 NFCORE_RESTORE_EXPECT_SQL="select string_agg(v, ',' order by id) from r1_sentinel" \
 NFCORE_RESTORE_EXPECT_VALUE="base" bash "$R" --target-time "$T1" >"$OUT" 2>&1 ||
   { cat "$OUT"; fail "restore ponto no tempo"; }
 grep -q "producao=nao_comparado_ponto_no_tempo" "$OUT" || fail "saida PITR"
+
+NFCORE_RESTORE_EXPECT_VALUE="base" bash "$R" --target-time "2000-01-01 00:00:00+00" \
+  >"$T/out-old-target.log" 2>&1 && fail "aceitou alvo sem base elegivel"
+grep -q "base_anterior_ao_alvo_nao_confirmada" "$T/out-old-target.log" || fail "saida alvo sem base"
 
 # 5. Falha de envio gera heartbeat /fail; nenhuma saida contem segredo ou caminho do repositorio.
 NFCORE_R1_WAL_SPOOL="$T/vazio" bash "$B" wal-ship >"$T/out-fail.log" 2>&1 && fail "wal-ship sem spool"

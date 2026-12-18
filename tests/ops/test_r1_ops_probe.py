@@ -250,3 +250,252 @@ def test_config_from_env_defaults_and_overrides() -> None:
         {"NFCORE_R1_WAL_ENABLED": "1", "NFCORE_WORKER_CONTAINERS": "", "NFCORE_TLS_HOSTS": "a.b"}
     )
     assert cfg.wal_enabled and cfg.worker_containers == () and cfg.tls_hosts == ("a.b",)
+
+
+def test_future_backup_stamp_flags_clock_skew(tmp_path: Path) -> None:
+    cfg = _config(tmp_path, wal_enabled=True)
+    _fresh_files(cfg)
+    (Path(cfg.state_dir) / "last-wal-ship-ok").write_text(str(int(NOW + 900)), encoding="utf-8")
+    codes = _codes(_probe(cfg, FakeHost()).check_backups())
+    assert codes["wal_ship_clock_skew"] == "warning"
+
+
+def test_heartbeat_failure_reports_failed_and_dedup_fingerprint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = _config(tmp_path)
+    _fresh_files(cfg)
+    secret = "https://uptime.betterstack.com/api/v1/heartbeat/SEGREDO_FALHA"
+    rc = probe_mod.main(
+        [],
+        env={"NFCORE_HEARTBEAT_OPS_PROBE_URL": secret},
+        probe=_probe(cfg, FakeHost()),
+        sender=lambda _url: False,
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "SEGREDO_FALHA" not in out
+    payload = json.loads(out.strip().splitlines()[-1])
+    assert payload["heartbeat"] == "failed"
+    assert payload["alert_fingerprint"] == "ok"
+
+
+def test_run_all_isolates_unexpected_check_exception(tmp_path: Path) -> None:
+    cfg = _config(tmp_path)
+    _fresh_files(cfg)
+
+    def boom(_path: str) -> tuple[int, int, int]:
+        raise RuntimeError("disk probe boom")
+
+    probe = probe_mod.Probe(
+        cfg,
+        runner=FakeHost(),
+        tls_probe=lambda _h: NOW + 60 * 86400,
+        now=lambda: NOW,
+        disk_usage=boom,
+    )
+    codes = _codes(probe.run_all())
+    assert codes["probe_error_check_disk"] == "warning"
+    assert codes["db_ready"] == "ok"
+
+
+def test_disk_used_thresholds_valid_rejected_and_classification(tmp_path: Path) -> None:
+    # Ocupacao 80% warning / 90% critical -> aceito (equivale a 20% / 10% livre)
+    cfg = probe_mod.ProbeConfig.from_env(
+        {"NFCORE_DISK_WARNING_PCT": "80", "NFCORE_DISK_CRITICAL_PCT": "90"}
+    )
+    assert cfg.disk_warning_pct == 20.0 and cfg.disk_critical_pct == 10.0
+
+    # Classificacao com 80%/90% ocupacao (25% livre=ok, 15% livre=warning, 5% livre=critical)
+    base = _config(
+        tmp_path,
+        disk_warning_pct=cfg.disk_warning_pct,
+        disk_critical_pct=cfg.disk_critical_pct,
+    )
+    assert _probe(base, FakeHost(), free_pct=25).check_disk()[0].severity == "ok"
+    assert _probe(base, FakeHost(), free_pct=15).check_disk()[0].severity == "warning"
+    assert _probe(base, FakeHost(), free_pct=5).check_disk()[0].severity == "critical"
+
+    # Ocupacao invertida (90% warning, 80% critical) ou igual (80%/80%) -> rejeitada
+    with pytest.raises(ValueError, match="estritamente superior"):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_DISK_WARNING_PCT": "90", "NFCORE_DISK_CRITICAL_PCT": "80"}
+        )
+    with pytest.raises(ValueError, match="estritamente superior"):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_DISK_USED_WARNING_PCT": "80", "NFCORE_DISK_USED_CRITICAL_PCT": "80"}
+        )
+
+    # Espaco livre explicito (15% warning, 5% critical -> aceito; 5%/15% -> rejeitado)
+    cfg_free = probe_mod.ProbeConfig.from_env(
+        {"NFCORE_DISK_FREE_WARNING_PCT": "15", "NFCORE_DISK_FREE_CRITICAL_PCT": "5"}
+    )
+    assert cfg_free.disk_warning_pct == 15.0 and cfg_free.disk_critical_pct == 5.0
+    with pytest.raises(ValueError, match="estritamente menor"):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_DISK_FREE_WARNING_PCT": "5", "NFCORE_DISK_FREE_CRITICAL_PCT": "15"}
+        )
+
+    # Misturar USED e FREE -> rejeitado
+    with pytest.raises(ValueError, match="nao misture"):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_DISK_USED_WARNING_PCT": "80", "NFCORE_DISK_FREE_CRITICAL_PCT": "5"}
+        )
+
+
+@pytest.mark.parametrize("bad", ["-1", "101", "nan", "inf", "-inf", "abc"])
+def test_disk_invalid_numeric_values_are_rejected(bad: str) -> None:
+    with pytest.raises(ValueError):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_DISK_WARNING_PCT": bad, "NFCORE_DISK_CRITICAL_PCT": "90"}
+        )
+
+
+def test_tls_threshold_invariants_are_validated() -> None:
+    cfg = probe_mod.ProbeConfig.from_env(
+        {"NFCORE_TLS_WARNING_DAYS": "30", "NFCORE_TLS_CRITICAL_DAYS": "7"}
+    )
+    assert cfg.tls_warning_days == 30 and cfg.tls_critical_days == 7
+    with pytest.raises(ValueError, match="estritamente menor"):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_TLS_WARNING_DAYS": "7", "NFCORE_TLS_CRITICAL_DAYS": "30"}
+        )
+    with pytest.raises(ValueError, match="estritamente menor"):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_TLS_WARNING_DAYS": "7", "NFCORE_TLS_CRITICAL_DAYS": "7"}
+        )
+    with pytest.raises(ValueError, match="negativo"):
+        probe_mod.ProbeConfig.from_env(
+            {"NFCORE_TLS_WARNING_DAYS": "30", "NFCORE_TLS_CRITICAL_DAYS": "-1"}
+        )
+
+
+def test_v3_operational_alert_dedup_transitions_and_recovery(tmp_path, capsys):
+    """V3: new -> ongoing_deduped -> window_expired (new) -> recovered -> ok."""
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    dump_dir = tmp_path / "dumps"
+    dump_dir.mkdir()
+    dump_file = dump_dir / "nfcore-2026-12-18.dump"
+    dump_file.write_bytes(b"ok")
+
+    clock = [float(int(dump_file.stat().st_mtime)) + 60.0]
+
+    def fake_runner(argv, _timeout):
+        if "pg_isready" in argv:
+            return 0, ""
+        if "inspect" in argv:
+            return 0, "running healthy"
+        if any("/health/ready" in a for a in argv):
+            return 0, "200\n"
+        return 0, "[]"
+
+    sent_urls: list[str] = []
+
+    def fake_sender(url: str) -> bool:
+        sent_urls.append(url)
+        return True
+
+    def run_once(free_bytes: int) -> dict:
+        cfg = probe_mod.ProbeConfig(
+            dump_dir=str(dump_dir),
+            state_dir=str(state_dir),
+            disk_paths=("/",),
+            tls_hosts=("api.nfcore.com.br",),
+            alert_dedup_window_seconds=3600,
+        )
+        probe = probe_mod.Probe(
+            cfg,
+            runner=fake_runner,
+            tls_probe=lambda _h: clock[0] + 60 * probe_mod.DAY,
+            now=lambda: clock[0],
+            disk_usage=lambda _p: (1000, 1000 - free_bytes, free_bytes),
+        )
+        probe_mod.main(
+            [],
+            env={
+                "NFCORE_HEARTBEAT_OPS_PROBE_URL": "https://uptime.betterstack.com/api/v1/hb/test"
+            },
+            probe=probe,
+            sender=fake_sender,
+        )
+        return json.loads(capsys.readouterr().out)
+
+    r1 = run_once(10)
+    assert r1["status"] == "critical"
+    assert r1["alert_state"] == "new"
+    assert r1["suppress_duplicate_alert"] is False
+    assert r1["heartbeat"] == "sent"
+    assert len(sent_urls) == 1 and sent_urls[-1].endswith("/fail")
+
+    clock[0] += 300
+    r2 = run_once(10)
+    assert r2["alert_state"] == "ongoing_deduped"
+    assert r2["suppress_duplicate_alert"] is True
+    assert r2["heartbeat"] == "suppressed_dedup"
+    assert len(sent_urls) == 1
+
+    clock[0] += 3600
+    r3 = run_once(10)
+    assert r3["alert_state"] == "new"
+    assert r3["suppress_duplicate_alert"] is False
+    assert r3["heartbeat"] == "sent"
+    assert len(sent_urls) == 2
+
+    clock[0] += 300
+    r4 = run_once(500)
+    assert r4["status"] == "ok"
+    assert r4["alert_state"] == "recovered"
+    assert r4["suppress_duplicate_alert"] is False
+    assert r4["heartbeat"] == "sent"
+    assert len(sent_urls) == 3 and not sent_urls[-1].endswith("/fail")
+
+    clock[0] += 300
+    r5 = run_once(500)
+    assert r5["alert_state"] == "ok"
+    assert r5["heartbeat"] == "sent"
+    assert len(sent_urls) == 4
+
+
+@pytest.mark.parametrize("first_attempt", ["failed", "no-heartbeat", "invalid-url", "legacy"])
+def test_v3_dedup_retries_without_confirmed_delivery(tmp_path, capsys, first_attempt):
+    cfg = _config(tmp_path)
+    state = Path(cfg.state_dir) / "last-ops-alert-state.json"
+    sent = []
+    base = "https://example.invalid/heartbeat"
+
+    def run_once(url, *, enabled=True, success=True):
+        def sender(target):
+            sent.append(target)
+            return success
+
+        probe_mod.main(
+            [] if enabled else ["--no-heartbeat"],
+            env={"NFCORE_HEARTBEAT_OPS_PROBE_URL": url},
+            probe=_probe(cfg, FakeHost(), free_pct=1),
+            sender=sender,
+        )
+        return json.loads(capsys.readouterr().out)
+
+    first = run_once(
+        "http://example.invalid" if first_attempt == "invalid-url" else base,
+        enabled=first_attempt != "no-heartbeat",
+        success=first_attempt == "legacy",
+    )
+    if first_attempt == "legacy":
+        state.write_text(json.dumps({
+            "status": first["status"], "fingerprint": first["alert_fingerprint"],
+            "first_seen": first["checked_at"],
+        }), encoding="utf-8")
+    delivered = run_once(base)
+    assert delivered["heartbeat"] == "sent"
+    assert run_once(base)["heartbeat"] == "suppressed_dedup"
+    assert run_once(base + "-new")["heartbeat"] == "sent"
+    assert sent[-1] == base + "-new/fail"
+
+
+def test_v3_dedup_missing_state_dir_degrades_gracefully(tmp_path):
+    missing = str(tmp_path / "does-not-exist")
+    state, suppress = probe_mod.evaluate_alert_dedup(missing, "critical", "abc123", 1000, 3600)
+    assert state == "new"
+    assert suppress is False

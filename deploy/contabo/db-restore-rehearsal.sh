@@ -2,7 +2,7 @@
 # NFCore V1 R1: ensaio de restauracao PITR em ambiente isolado, a partir do repositorio cifrado.
 #
 # Uso: db-restore-rehearsal.sh [--target-time "AAAA-MM-DD HH:MM:SS+00"]
-# 1. baixa do restic a base mais recente (tag nfcore-db-base) e o WAL (tag nfcore-db-wal);
+# 1. baixa a base mais recente elegivel (anterior ao alvo explicito) e o WAL do restic;
 # 2. confere o sha256 da base e sobe um PostgreSQL descartavel SEM REDE, que reaplica o WAL;
 # 3. compara com producao somente por SELECT de contagem e mede o tempo total (RTO do ensaio).
 # Runtime: NFCORE_RESTORE_RUNTIME=docker (padrao no servidor, --network none) ou native (testes/CI).
@@ -58,7 +58,15 @@ rehearse() {
   TMP="$(mktemp -d "$WORK/nfcore-pitr.XXXXXXXX")"
   chmod 0700 "$TMP"
 
-  r1_restic restore_base --retry-lock 5m restore latest --host "$RHOST" --tag nfcore-db-base \
+  local base_snapshot=latest
+  if [[ -n "$TARGET_TIME" ]]; then
+    # O timestamp do snapshot e posterior ao pg_basebackup; nao usar o nome da base.
+    base_snapshot="$(
+      restic --retry-lock 5m snapshots --host "$RHOST" --tag nfcore-db-base --json 2>/dev/null |
+        python3 "$HERE/select-pitr-base.py" "$TARGET_TIME"
+    )" || { r1_fail "base_anterior_ao_alvo_nao_confirmada"; return 1; }
+  fi
+  r1_restic restore_base --retry-lock 5m restore "$base_snapshot" --host "$RHOST" --tag nfcore-db-base \
     --target "$TMP/r-base"
   base="$(find "$TMP/r-base" -type f -name 'nfcore-base-*.tar.gz' | sort | tail -n 1)"
   [[ -n "$base" ]] || r1_fail "base_nao_encontrada_no_repositorio" || return 1

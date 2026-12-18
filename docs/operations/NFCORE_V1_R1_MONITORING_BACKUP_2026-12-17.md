@@ -100,3 +100,31 @@ Usa o `restore-test.sh`/`deploy-lib.sh` existentes com um dump restaurado de `nf
 8. Instalar as unidades `*.example` do systemd, rodar `daily` e um ensaio manual, e registrar o RTO.
 
 Antes do passo 7, `python scripts/ops/betterstack_monitors.py plan` mostra o que será criado sem usar rede.
+
+---
+
+## Hardening V2 Pré-CI (18/12/2026)
+
+- **Limites de disco e TLS (`deploy/contabo/ops-probe.py`):**
+  - **Disco (ocupação %):** `NFCORE_DISK_USED_WARNING_PCT` / `NFCORE_DISK_USED_CRITICAL_PCT` (e alias `NFCORE_DISK_WARNING_PCT` / `NFCORE_DISK_CRITICAL_PCT`) exigem `critical > warning` (ex.: warning `80%`, critical `90%`) e convertem deterministicamente para espaço livre (`100 - used`), preservando o default interno da sonda (`15%` livre = `85%` ocupação; `5%` livre = `95%` ocupação).
+  - **Disco (espaço livre %):** `NFCORE_DISK_FREE_WARNING_PCT` / `NFCORE_DISK_FREE_CRITICAL_PCT` exigem `critical < warning` (ex.: `15%` / `5%`). Misturar variáveis de ocupação e espaço livre, bem como limites iguais, negativos, `> 100`, `NaN`, `Inf` ou não numéricos, falha fechado (`ValueError`).
+  - **TLS (dias restantes):** `NFCORE_TLS_WARNING_DAYS` / `NFCORE_TLS_CRITICAL_DAYS` exigem `0 <= critical < warning` (ex.: warning `30` dias, critical `7` dias).
+- **Entrega externa e deduplicação:** a arquitetura canônica externa da PR `#706` utiliza Better Stack (`deploy/monitoring/nfcore-external-monitors.json` + `scripts/ops/betterstack_monitors.py`, com 2 monitores HTTP + 4 heartbeats `/fail` e `confirmation_period: 60s`). `ops-probe.py` agora inclui retry controlado (3 tentativas) em `default_heartbeat_sender`, detecção de `clock_skew` em carimbos futuros (`age < -300s`) e `alert_fingerprint` determinístico no relatório JSON para correlação/deduplicação e detecção de recuperação.
+- **Ativação externa:** permanece opt-in (`NFCORE_R1_EXTERNAL_ACTIVATION_APPROVED=yes`) sem alteração em produção.
+
+## Hardening V3 — Deduplicacao Operacional de Alertas (2026-12-18)
+
+- `ops-probe.py` persiste estado atomico em `<NFCORE_R1_STATE_DIR>/last-ops-alert-state.json` (com degradacao segura caso o diretorio nao exista ou seja somente leitura).
+- Transicoes emitidas no JSON: `alert_state` em `ok | new | ongoing_deduped | recovered`, com `suppress_duplicate_alert` suprimindo envios repetidos de `/fail` dentro de `NFCORE_ALERT_DEDUP_WINDOW_SECONDS` (padrao `3600`s) e disparando ping de recuperacao ao retornar a `ok`.
+
+A supressão só começa após o endpoint atual aceitar o envio. Falha, heartbeat
+desligado, URL inválida, troca de destino ou estado antigo sem confirmação não
+impedem nova tentativa. O estado armazena o hash do destino, nunca a URL.
+Aceite HTTP não comprova a entrega final ao destinatário do Better Stack.
+
+**Alvo PITR histórico:** com `--target-time`, só é elegível uma base cujo
+envio ao Restic começou estritamente antes do alvo, depois de concluído o
+`pg_basebackup`. Este é um limite conservador; sem base elegível o ensaio
+falha. Sem alvo permanece `latest`. O PostgreSQL ainda precisa reaplicar WAL
+contínuo até o alvo; o carimbo de envio não é prova de recuperabilidade.
+O ensaio local/candidato não substitui a validação externa em R2/C5.

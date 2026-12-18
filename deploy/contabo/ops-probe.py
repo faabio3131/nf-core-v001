@@ -17,7 +17,9 @@ arquivo de ambiente 0600 e nunca e impressa. Nada aqui altera containers, banco 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -25,6 +27,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from collections.abc import Callable, Sequence
@@ -91,6 +94,7 @@ class ProbeConfig:
     disk_paths: tuple[str, ...] = ("/", "/opt/fm/backups")
     disk_warning_pct: float = 15.0
     disk_critical_pct: float = 5.0
+    alert_dedup_window_seconds: int = 3600
 
     @classmethod
     def from_env(cls, env: dict[str, str]) -> ProbeConfig:
@@ -100,6 +104,87 @@ class ProbeConfig:
                 return default
             return tuple(part.strip() for part in raw.split(",") if part.strip())
 
+        def parse_int(name: str, default: int) -> int:
+            raw = env.get(name)
+            if raw is None or not str(raw).strip():
+                return default
+            try:
+                value = int(str(raw).strip())
+            except ValueError as exc:
+                raise ValueError(f"{name} deve ser inteiro valido") from exc
+            if value < 0:
+                raise ValueError(f"{name} nao pode ser negativo")
+            return value
+
+        def parse_pct(name: str, default: float) -> float:
+            raw = env.get(name)
+            if raw is None or not str(raw).strip():
+                return default
+            try:
+                value = float(str(raw).strip())
+            except ValueError as exc:
+                raise ValueError(f"{name} deve ser percentual numerico valido") from exc
+            if not math.isfinite(value) or value < 0.0 or value > 100.0:
+                raise ValueError(f"{name} deve ser finito e estar entre 0 e 100")
+            return value
+
+        # TLS: dias restantes — quanto MENOR, maior a gravidade (ex.: warning=30, critical=7).
+        tls_warn = parse_int("NFCORE_TLS_WARNING_DAYS", cls.tls_warning_days)
+        tls_crit = parse_int("NFCORE_TLS_CRITICAL_DAYS", cls.tls_critical_days)
+        if tls_crit >= tls_warn:
+            raise ValueError(
+                "NFCORE_TLS_CRITICAL_DAYS deve ser estritamente menor que NFCORE_TLS_WARNING_DAYS"
+            )
+
+        # Disco: o motor interno mede espaco LIVRE (disk_warning_pct=15.0, disk_critical_pct=5.0).
+        # Aceita overrides explicitos de OCUPACAO (NFCORE_DISK_USED_*, ou legado NFCORE_DISK_*_PCT
+        # como ocupacao quando informados: warning=80, critical=90 -> critical > warning) OU de
+        # ESPACO LIVRE (NFCORE_DISK_FREE_*: warning=15, critical=5 -> critical < warning).
+        used_keys = (
+            "NFCORE_DISK_USED_WARNING_PCT",
+            "NFCORE_DISK_USED_CRITICAL_PCT",
+            "NFCORE_DISK_WARNING_PCT",
+            "NFCORE_DISK_CRITICAL_PCT",
+        )
+        free_keys = ("NFCORE_DISK_FREE_WARNING_PCT", "NFCORE_DISK_FREE_CRITICAL_PCT")
+        has_used = any(k in env for k in used_keys)
+        has_free = any(k in env for k in free_keys)
+        if has_used and has_free:
+            raise ValueError(
+                "nao misture NFCORE_DISK_USED_*/NFCORE_DISK_*_PCT com NFCORE_DISK_FREE_*"
+            )
+
+        if has_used:
+            warn_key = (
+                "NFCORE_DISK_USED_WARNING_PCT"
+                if "NFCORE_DISK_USED_WARNING_PCT" in env
+                else "NFCORE_DISK_WARNING_PCT"
+            )
+            crit_key = (
+                "NFCORE_DISK_USED_CRITICAL_PCT"
+                if "NFCORE_DISK_USED_CRITICAL_PCT" in env
+                else "NFCORE_DISK_CRITICAL_PCT"
+            )
+            used_warn = parse_pct(warn_key, 100.0 - cls.disk_warning_pct)
+            used_crit = parse_pct(crit_key, 100.0 - cls.disk_critical_pct)
+            if used_crit <= used_warn:
+                raise ValueError(
+                    f"{crit_key} deve ser estritamente superior a {warn_key} (ocupacao %)"
+                )
+            disk_warn = round(100.0 - used_warn, 6)
+            disk_crit = round(100.0 - used_crit, 6)
+        elif has_free:
+            disk_warn = parse_pct("NFCORE_DISK_FREE_WARNING_PCT", cls.disk_warning_pct)
+            disk_crit = parse_pct("NFCORE_DISK_FREE_CRITICAL_PCT", cls.disk_critical_pct)
+            if disk_crit >= disk_warn:
+                raise ValueError(
+                    "NFCORE_DISK_FREE_CRITICAL_PCT deve ser estritamente menor que "
+                    "NFCORE_DISK_FREE_WARNING_PCT (espaco livre %)"
+                )
+        else:
+            disk_warn = cls.disk_warning_pct
+            disk_crit = cls.disk_critical_pct
+
         return cls(
             db_container=env.get("NFCORE_DBCONT", cls.db_container),
             db_name=env.get("NFCORE_DBNAME", cls.db_name),
@@ -108,13 +193,18 @@ class ProbeConfig:
             portal_container=env.get("NFCORE_PORTAL_CONTAINER", cls.portal_container),
             worker_containers=items("NFCORE_WORKER_CONTAINERS", cls.worker_containers),
             tls_hosts=items("NFCORE_TLS_HOSTS", cls.tls_hosts),
-            tls_warning_days=int(env.get("NFCORE_TLS_WARNING_DAYS", cls.tls_warning_days)),
-            tls_critical_days=int(env.get("NFCORE_TLS_CRITICAL_DAYS", cls.tls_critical_days)),
+            tls_warning_days=tls_warn,
+            tls_critical_days=tls_crit,
             dump_dir=env.get("NFCORE_BACKUP_DIR", cls.dump_dir),
             state_dir=env.get("NFCORE_R1_STATE_DIR", cls.state_dir),
             wal_enabled=env.get("NFCORE_R1_WAL_ENABLED", "0") == "1",
             offsite_enabled=env.get("NFCORE_R1_OFFSITE_ENABLED", "0") == "1",
             disk_paths=items("NFCORE_DISK_PATHS", cls.disk_paths),
+            disk_warning_pct=disk_warn,
+            disk_critical_pct=disk_crit,
+            alert_dedup_window_seconds=parse_int(
+                "NFCORE_ALERT_DEDUP_WINDOW_SECONDS", cls.alert_dedup_window_seconds
+            ),
         )
 
 
@@ -139,12 +229,17 @@ def default_tls_probe(host: str) -> float:
     return ssl.cert_time_to_seconds(str(cert["notAfter"]))
 
 
-def default_heartbeat_sender(url: str) -> bool:
-    try:
-        with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310 - https validado
-            return 200 <= response.status < 300
-    except OSError:
-        return False
+def default_heartbeat_sender(url: str, *, retries: int = 3, delay_s: float = 0.5) -> bool:
+    for attempt in range(max(1, retries)):
+        try:
+            with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310 - https validado
+                if 200 <= response.status < 300:
+                    return True
+        except OSError:
+            pass
+        if attempt + 1 < retries and delay_s > 0:
+            time.sleep(delay_s)
+    return False
 
 
 class Probe:
@@ -275,6 +370,8 @@ class Probe:
     def _freshness(code: str, age: float | None, limit: float, severity: str) -> Finding:
         if age is None:
             return Finding(f"{code}_missing", severity)
+        if age < -300:
+            return Finding(f"{code}_clock_skew", "warning", f"adiantado_s={abs(age):.0f}")
         if age > limit:
             return Finding(f"{code}_stale", severity, f"idade_h={age / HOUR:.1f}")
         return Finding(f"{code}_fresh", "ok")
@@ -369,6 +466,63 @@ def heartbeat_url(base: str, status: str) -> str | None:
     return base if status == "ok" else base.rstrip("/") + "/fail"
 
 
+
+def _read_alert_state(state_file: Path) -> dict[str, object]:
+    try:
+        loaded = json.loads(state_file.read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def evaluate_alert_dedup(
+    state_dir: str,
+    status: str,
+    fingerprint: str,
+    now_ts: int,
+    dedup_window_seconds: int,
+    *,
+    destination: str | None = None,
+) -> tuple[str, bool]:
+    """Deduplica somente sinais aceitos pelo destinatario atual."""
+    prev = _read_alert_state(Path(state_dir) / "last-ops-alert-state.json")
+    if status == "ok":
+        return ("recovered" if prev.get("status", "ok") != "ok" else "ok"), False
+    sent = prev.get("delivered_at")
+    if (
+        destination is not None
+        and prev.get("destination") == destination
+        and prev.get("status") == status
+        and prev.get("fingerprint") == fingerprint
+        and isinstance(sent, int)
+        and not isinstance(sent, bool)
+        and 0 <= now_ts - sent < dedup_window_seconds
+    ):
+        return "ongoing_deduped", True
+    return "new", False
+
+
+def _write_alert_state(state_file: Path, state: dict[str, object]) -> None:
+    tmp: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=state_file.parent, delete=False
+        ) as out:
+            tmp = Path(out.name)
+            json.dump(state, out, ensure_ascii=False, sort_keys=True)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(tmp, state_file)
+    except OSError:
+        pass  # Nao suprime um novo envio pela ausencia do comprovante local.
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -383,16 +537,55 @@ def main(
     probe = probe or Probe(ProbeConfig.from_env(environment))
     findings = probe.run_all()
     status = overall_status(findings)
+    active_alerts = sorted(
+        f"{f.severity}:{f.code}" for f in findings if SEVERITY_ORDER.get(f.severity, 2) > 0
+    )
+    alert_fingerprint = (
+        hashlib.sha256("|".join(active_alerts).encode("utf-8")).hexdigest()[:16]
+        if active_alerts
+        else "ok"
+    )
+    now_ts = int(probe.now())
+    hb = environment.get("NFCORE_HEARTBEAT_OPS_PROBE_URL", "")
+    url = heartbeat_url(hb, status) if hb and not args.no_heartbeat else None
+    destination = hashlib.sha256(url.encode("utf-8")).hexdigest() if url else None
+    alert_state, suppress_duplicate = evaluate_alert_dedup(
+        probe.config.state_dir,
+        status,
+        alert_fingerprint,
+        now_ts,
+        probe.config.alert_dedup_window_seconds,
+        destination=destination,
+    )
     report: dict[str, object] = {
         "status": status,
-        "checked_at": int(probe.now()),
+        "alert_fingerprint": alert_fingerprint,
+        "alert_state": alert_state,
+        "suppress_duplicate_alert": suppress_duplicate,
+        "checked_at": now_ts,
         "findings": [asdict(f) for f in findings],
     }
-    hb = environment.get("NFCORE_HEARTBEAT_OPS_PROBE_URL", "")
+    delivered = False
     if hb and not args.no_heartbeat:
-        url = heartbeat_url(hb, status)
-        report["heartbeat"] = "ignored_not_https" if url is None else (
-            "sent" if sender(url) else "failed"
+        if url is None:
+            report["heartbeat"] = "ignored_not_https"
+        elif suppress_duplicate:
+            report["heartbeat"] = "suppressed_dedup"
+        else:
+            try:
+                delivered = sender(url)
+            except (OSError, ValueError):
+                delivered = False
+            report["heartbeat"] = "sent" if delivered else "failed"
+    if not suppress_duplicate:
+        _write_alert_state(
+            Path(probe.config.state_dir) / "last-ops-alert-state.json",
+            {
+                "status": status,
+                "fingerprint": alert_fingerprint,
+                "destination": destination,
+                "delivered_at": now_ts if delivered else None,
+            },
         )
     print(json.dumps(report, ensure_ascii=False, sort_keys=True))
     return SEVERITY_ORDER[status]

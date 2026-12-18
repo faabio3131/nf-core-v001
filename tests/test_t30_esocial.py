@@ -57,7 +57,7 @@ def test_t30_reviewed_discounts(database, tmp_path):
         **common,
         lotation="L1",
         table="DP",
-        income_assessment=0,
+        income_assessment=0, exposure=1,
         inss_rubric="D",
         component_rubrics={"overtime": "H"},
     )

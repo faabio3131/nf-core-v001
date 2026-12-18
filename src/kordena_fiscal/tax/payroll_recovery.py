@@ -1,4 +1,9 @@
-"""T32. Reviewed 2026 employer-only differences, exact cents and historical valuation."""
+"""T32. Reviewed employer-only differences, exact cents and historical valuation.
+
+R1-FOLHA-011: any competence covered by the versioned payroll parameters
+(BR-2025.x, BR-2026.x) is reviewable; SELIC comes from the pinned Sicalc
+tables and an uncovered valuation stays ``selic_unavailable``.
+"""
 
 import hashlib
 import json
@@ -11,8 +16,14 @@ from pydantic import Field, model_validator
 
 from kordena_fiscal.tax.historical_audit import Cents, Day, Digest, Id, Strict, closed_months
 from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, INDIVIDUAL
+from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, select
 from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
-from kordena_fiscal.tax.tax_recovery import DECEMBER_VERSION, federal_interest, selic_reference
+from kordena_fiscal.tax.tax_recovery import (
+    DECEMBER_VERSION,
+    TABLE_VERSION,
+    federal_interest,
+    selic_reference,
+)
 
 
 class Exclusion(Strict):
@@ -74,8 +85,12 @@ def evaluate(
         raise ValueError("canonical dates required")
     rule = audit.policy
     last_day = period.replace(day=monthrange(period.year, period.month)[1])
+    try:
+        select(period)
+    except ParametersUnavailable as error:
+        raise ValueError("review scope or dates") from error
     if (
-        period.year != 2026
+        period.year < 2025
         or end > today
         or date.fromisoformat(rule.effective_from) > period
         or date.fromisoformat(rule.effective_to) < last_day
@@ -157,7 +172,14 @@ def evaluate(
     result.update(principal_cents=principal, status="no_excess", paid_cents=payment.employer_cents)
     if not principal:
         return result
-    valuation = federal_interest(principal, paid_on, end, version=DECEMBER_VERSION)
+    # 2026 keeps the certified December table. Earlier competences use the
+    # December table first and the November table (from Oct/2021) otherwise.
+    versions = (DECEMBER_VERSION,) if period.year == 2026 else (DECEMBER_VERSION, TABLE_VERSION)
+    valuation = version = None
+    for version in versions:
+        valuation = federal_interest(principal, paid_on, end, version=version)
+        if valuation is not None:
+            break
     if valuation is None:
         return dict(result, status="selic_unavailable")
     interest, memory = valuation
@@ -167,5 +189,5 @@ def evaluate(
         adjustment_cents=interest,
         estimated_cents=principal + interest,
         rate_memory=memory,
-        selic=selic_reference(version=DECEMBER_VERSION),
+        selic=selic_reference(version=version),
     )

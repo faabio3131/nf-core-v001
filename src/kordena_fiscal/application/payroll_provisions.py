@@ -7,9 +7,17 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from kordena_fiscal.application.collective_payroll import historical
-from kordena_fiscal.application.monthly_payroll import Close, Month, digest, history
+from kordena_fiscal.application.monthly_payroll import (
+    Close,
+    Month,
+    digest,
+    history,
+    month_index,
+    month_of,
+)
 from kordena_fiscal.application.payroll import Conflict, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
+from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.payroll_events import ensure
 from kordena_fiscal.tax.payroll_provisions import (
@@ -100,9 +108,17 @@ def sources(store: Payroll, rows: Row) -> Row:
 
 
 def prior(book: Row, inputs: Row, month: str) -> Row:
+    """Walk the provision chain from its first January up to ``month`` (exclusive).
+
+    R1-FOLHA-005: the chain is continuous across exercises (vacation balances
+    carry over from December to January); it always starts in a January, as the
+    certified 2026 ledger did.
+    """
     previous: Row = {}
-    for i in range(1, int(month[5:7])):
-        m = f"2026-{i:02d}-01"
+    first = min(book, default=month)
+    start = month_index(first[:4] + "-01-01")
+    for i in range(start, month_index(month)):
+        m = month_of(i)
         old = book.get(m)
         if (
             not old
@@ -150,7 +166,9 @@ def statement(store: Payroll, req: Statement, monthly: Row, source: Row, previou
         ensure(sum(a.centers.values()) == 10000)
         line = lines.get(code, {})
         wages = sum(line.get(k, 0) for k in ("gross", "fgts", "cpp", "rat", "third_party"))
-        actual = settlement(events.get(code, []), close.terms)
+        held = contracts.get(code)
+        apprentice = held is not None and held.kind == EngagementKind.APPRENTICE
+        actual = settlement(events.get(code, []), close.terms, 200 if apprentice else 800)
         actual["vacation"] += source["leave_delta"].get(code, 0)
         posted = allocate(
             dict(
@@ -248,7 +266,7 @@ def integrate(store: Payroll, rows: Row, period: str) -> Row:
     end = int(period[5:7]) + 2
     ensure(end in (3, 6, 9, 12))
     inputs = sources(store, rows)
-    prior(book, inputs, f"2026-{end + 1:02d}-01")
+    prior(book, inputs, month_of(month_index(period) + 3))
     return {m: {**r, "provisions": book.get(m)} for m, r in rows.items()}
 
 
@@ -264,7 +282,7 @@ def report(store: Payroll) -> Row:
     result: Row = {}
     for m, v in book.items():
         try:
-            prior(book, inputs, f"2026-{int(m[5:7]) + 1:02d}-01")
+            prior(book, inputs, month_of(month_index(m) + 1))
             status = "current"
         except Conflict:
             status = "reconcile"
