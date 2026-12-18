@@ -1,0 +1,19 @@
+# OPT-IN (NFCore V1 R1): nao e ativado por Git, deploy.sh ou install.sh.
+# Ativar exige autorizacao especifica do proprietario. Ver
+# docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md (secao "Ativacao").
+[Unit]
+Description=NFCore R1: ensaio semanal de restauracao PITR isolada (sem rede)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+EnvironmentFile=/etc/nfcore/db-r1-backup.env
+EnvironmentFile=-/etc/nfcore/r1-heartbeats.env
+ExecStart=/opt/fm/nfcore/src/deploy/contabo/db-restore-rehearsal.sh
+TimeoutStartSec=2h
+NoNewPrivileges=true
+PrivateTmp=true

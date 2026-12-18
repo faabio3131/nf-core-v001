@@ -1,0 +1,13 @@
+# OPT-IN (NFCore V1 R1): nao e ativado por Git, deploy.sh ou install.sh.
+# Ativar exige autorizacao especifica do proprietario. Ver
+# docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md (secao "Ativacao").
+[Unit]
+Description=NFCore R1: backup cifrado diario (depois do dump das 03:45)
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+Unit=nfcore-db-r1-daily.service
+
+[Install]
+WantedBy=timers.target

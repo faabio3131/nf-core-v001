@@ -1,5 +1,4 @@
-"""R1-RTC A9 em PostgreSQL real: créditos presumidos na Central de Economia Fiscal
-(`fm_economy_snapshots`), isolados por tenant via RLS e imutáveis."""
+"""A9: mecânica do ledger PostgreSQL com dados sintéticos, sem prova de elegibilidade fiscal."""
 
 from __future__ import annotations
 
@@ -63,8 +62,8 @@ def test_real_postgres_presumed_credit_rls_and_immutability(
                 item_number=1,
                 tax_code="CBS",
                 c_cred_pres="02",
-                table_version="RFB-2026.1",
-                normative_reference="LC 214/2025 art. 168",
+                table_version="fixture-ledger-v1",
+                normative_reference="fixture sintética: sem enquadramento fiscal",
                 base_amount=Decimal("500.00"),
                 credit_rate_pct=Decimal("4.0000"),
                 reviewed_by="auditor@fmtec",
@@ -95,6 +94,9 @@ def test_real_postgres_presumed_credit_rls_and_immutability(
                 bal = get_presumed_credit_balance(store, ISSUER, created["record_id"])
                 assert bal["version"] == 2
                 assert bal["balance_cents"] == 1500
+                persisted = store.record("fm_economy_snapshots", created["record_id"])
+                assert persisted is not None
+                assert persisted["content"]["transmission_authorized"] is False
         finally:
             admin.execute(
                 sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema_name))
