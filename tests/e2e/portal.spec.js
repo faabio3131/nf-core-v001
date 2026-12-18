@@ -1008,7 +1008,11 @@ test("T21 central shares scope and operates the verified recovery and archive co
   await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
   await page.getByLabel("Competência da Central").fill("2026-01");
   const tabs=page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
-  await expect(tabs.getByRole("button")).toHaveCount(6);
+  await expect(tabs.getByRole("button")).toHaveText([
+    "Radar de oportunidades", "Recuperação e ledger", "Comparador de regimes",
+    "Governança contábil", "Dossiês contábeis", "Fundo de Compensação do ICMS",
+    "Linha do tempo da reforma",
+  ]);
   await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
   await expect(page.getByText("Federal — consultado")).toBeVisible();
   await tabs.getByRole("button",{name:"Recuperação e ledger"}).click();
@@ -1159,7 +1163,11 @@ test("R1-RTC B9 ICMS fund tab records triage and milestones with step-up and nev
   await page.locator("#step-up-code").fill("123456");
   await page.locator("#step-up-form").evaluate(form => form.requestSubmit());
   await expect(page.getByText("Triagem registrada. Revisão humana obrigatória.")).toBeVisible();
-  await expect(page.getByText("Indício de enquadramento (revisão humana obrigatória)")).toBeVisible();
+  const indication = "Indício de enquadramento (revisão humana obrigatória)";
+  await expect(page.getByText(indication, {exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{
+    name:`Decreto sintético 1/2020 · SP · ${indication} · Triagem registrada`, exact:true,
+  })).toBeVisible();
   const next = page.getByRole("form",{name:"Registrar próximo marco do Fundo"});
   await expect(next.getByText("Próximo marco: Habilitação requerida")).toBeVisible();
   await next.getByLabel("Data do marco").fill("2027-02-01");
@@ -1171,6 +1179,7 @@ test("R1-RTC B9 ICMS fund tab records triage and milestones with step-up and nev
 });
 
 test("R1-RTC C5 reform timeline tab shows the company's years and next steps without values", async ({page, context}) => {
+  await page.clock.setFixedTime(new Date("2026-12-18T12:00:00-03:00"));
   await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
     tenant_id:"tenant-e2e", unit_ids:["unit-a"], role:"owner",
     permissions:["portal.read","audit.read"], supported_documents:["nfe"],
@@ -1179,7 +1188,7 @@ test("R1-RTC C5 reform timeline tab shows the company's years and next steps wit
   }}));
   await context.addCookies([{name:"nfcore_csrf",value:"csrf-e2e",domain:"127.0.0.1",path:"/"}]);
   await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
-  const scope = {unit_id:"unit-a", environment:"homologation", competence:"2026-12-01"};
+  const scope = {unit_id:"unit-a", environment:"homologation", competence:"2026-11-01"};
   const pending = {state:null, municipal:null, status:"reference_rate_not_published"};
   const years = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033].map(year => ({
     year,
@@ -1193,14 +1202,16 @@ test("R1-RTC C5 reform timeline tab shows the company's years and next steps wit
       (11 - (year - 2028)) - 1 + "/10_of_rate_fixed_in_law",
     icms_fund: year <= 2028 ? "habilitation_window" : year <= 2032 ? "compensation_period" : null,
   }));
+  let timelineRequests = 0;
   await page.route("**/v1/portal/cognitive/economy/rtc-timeline", route => {
+    timelineRequests += 1;
     expect(route.request().headers()["x-csrf-token"]).toBe("csrf-e2e");
     expect(route.request().postDataJSON()).toEqual(scope);
     return route.fulfill({json:{engine_version:"nfcore.rtc-company-timeline/2026-12-18-v2",
       schedule_version:"s", status:"informative", reason_codes:[], regime:"LUCRO_PRESUMIDO",
       years, source:"https://www.planalto.gov.br/ccivil_03/constituicao/Emendas/Emc/Emc132.htm",
       estimated_cents:null, realized_cents:null, human_review_required:true,
-      inputs:{competence:"2026-12-01", regime_source:"federal_regime_declaration",
+      inputs:{competence:scope.competence, regime_source:"federal_regime_declaration",
         taxes:["ICMS","PIS_COFINS"], taxes_source:"profile_registrations", icms_fund_records:1,
         simples_election:null},
       next_steps:[{code:"icms_fund_triage_open",
@@ -1209,12 +1220,19 @@ test("R1-RTC C5 reform timeline tab shows the company's years and next steps wit
   });
   await page.goto("/");
   await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
-  await page.getByLabel("Competência da Central").fill("2026-12");
+  const month = page.getByLabel("Competência da Central");
+  await expect(month).toHaveAttribute("max", "2026-11");
+  await month.fill("2026-11");
+  // Dezembro continua aberto na data fixa: a Central deve preservar novembro.
+  await month.fill("2026-12");
+  await expect(month).toHaveValue("2026-11");
+  expect(timelineRequests).toBe(0);
   const tabs = page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
   await tabs.getByRole("button",{name:"Linha do tempo da reforma"}).click();
   await expect(page.getByText(/nenhum valor é estimado/)).toBeVisible();
   await page.getByRole("button",{name:"Ver a linha do tempo da empresa"}).click();
   await expect(page.getByText("Regime: Lucro Presumido · fonte: declaração do regime federal")).toBeVisible();
+  expect(timelineRequests).toBe(1);
   const table = page.getByRole("table",{name:"Linha do tempo da reforma por ano"});
   await expect(table.getByRole("row")).toHaveCount(9);
   await expect(table.getByRole("row",{name:/^2029 /})).toContainText("9/10 da alíquota da lei");
