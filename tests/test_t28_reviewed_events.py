@@ -269,7 +269,8 @@ def test_personnel_and_monthly_projections(database, tmp_path):
     month = dict(competence=JAN, payroll_digest=row["digest"])
     pay = dict(**person, **month, statement="M1", ordinary_clt_101_single_contract=True)
     earnings = body(
-        profile, "S-1200", **pay, lotation="L1", table="DP", income_assessment=0, inss_rubric="D"
+        profile, "S-1200", **pay, lotation="L1", table="DP", income_assessment=0, exposure=1,
+        inss_rubric="D",
     )
     preview(earnings, "vrRubr", "2000.00")
     payment = body(profile, "S-1210", **pay, paid_on="2026-02-05", settlement_evidence="bank")
@@ -315,12 +316,18 @@ def test_personnel_and_monthly_projections(database, tmp_path):
     termination = issue(TERM, key="exit")
     termination["facts"]["contract_revision"] = 2
     assert call(c, termination).status_code == 200
-    preview(body(profile, "S-2299", **bound("exit"), reason="02"), "dtDeslig", "2026-06-15")
+    preview(
+        body(profile, "S-2299", **bound("exit"), reason="02", alimony="0"), "dtDeslig", "2026-06-15"
+    )
 
     if os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
         from kordena_fiscal.xml.esocial_schema import EVENTS
 
-        assert set(simulated) == set(EVENTS)
+        # R1-FOLHA-020 events have their own journey in test_r1_folha_esocial_dp.py.
+        assert set(simulated) == set(EVENTS) - {
+            "S-1005", "S-1298", "S-2190", "S-2205", "S-2300", "S-2399",
+            "S-2231", "S-2298", "S-2306", "S-2210", "S-2220", "S-2240",
+        }
         assert len(c.get(URL).json()["history"]) == 20
 
 
@@ -459,7 +466,7 @@ def test_t23_admission_without_prior_receipt_and_variable_components(database, t
             payroll_digest=row["digest"],
             lotation="L1",
             table="DP",
-            income_assessment=0,
+            income_assessment=0, exposure=1,
             inss_rubric="D",
         )
         for mapping in ({}, {"additional": "R"}, {"hourly": "A"}, {"additional": "missing"}):
@@ -543,7 +550,7 @@ def test_scoped_statements(database, tmp_path, basis):
         payroll_digest=row.json()["digest"],
         lotation="L1",
         table="DP",
-        income_assessment=0,
+        income_assessment=0, exposure=1,
         inss_rubric="D",
     )
     if basis == "multi":

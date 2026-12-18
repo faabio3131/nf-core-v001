@@ -60,7 +60,8 @@ class Review(ContractModel):
 
 class Annual(ContractModel):
     worker: Ref
-    year: Literal[2026]
+    # R1-FOLHA-006: informe de rendimentos for any closed calendar year.
+    year: Annotated[int, Field(ge=2025, le=2099)]
 
 
 def _require(ok: bool, code: str = MISMATCH) -> None:
@@ -121,6 +122,13 @@ def _event(result: Row) -> Row:
     )
 
 
+def _vacation_double_reviewed(result: Row) -> None:
+    """R1-FOLHA-047: receipts issued before the review kept the vacation dobra out of
+    IRRF (SD Cosit nº 1/2009 says it is income). They are not recalculated
+    retroactively; the automatic close of the affected month waits for review."""
+    _require(not result["credits"].get("Dobra e terço"), "VACATION_DOUBLE_IRRF_REVIEW")
+
+
 def _build(
     store: Payroll, req: Review, cnpj: str, revision: int, rows: Row, provisions: Row, inputs: Row
 ) -> Row:
@@ -179,6 +187,7 @@ def _build(
         required.add(key)
         refs.add(receipt["key"])
         result = receipt["result"]
+        _vacation_double_reviewed(result)
         part = _event(result)
         add(receipt["facts"]["person"]["worker"], part)
         credits = result["credits"]
@@ -325,7 +334,7 @@ def income(store: Payroll, query: Annual, cnpj: str) -> Row:
     _scope(store)
     book = _book(store)
     months = [f"{query.year}-{i:02d}-01" for i in range(1, 13)]
-    _require(set(months) == set(book), "INCOME_YEAR_INCOMPLETE")
+    _require(all(m in book for m in months), "INCOME_YEAR_INCOMPLETE")
     provisions = report(store)
     rows = history(store)
     inputs = sources(store, rows)

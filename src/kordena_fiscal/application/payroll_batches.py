@@ -14,7 +14,8 @@ from kordena_fiscal.application.payroll_obligations import Payslips
 
 
 class BatchQuery(Payslips):
-    payment_date: Annotated[str, Field(pattern=r"^202[67]-[0-9]{2}-[0-9]{2}$")]
+    # R1-FOLHA-008: payment year follows the competence (same or next month), not 2026/27.
+    payment_date: Annotated[str, Field(pattern=r"^20[2-9][0-9]-[0-9]{2}-[0-9]{2}$")]
 
 
 def _num(value: int, width: int) -> str:

@@ -854,6 +854,29 @@ def create_portal_router(
                 result["profile_sha256"] = profile_reference(store, employer) if employer else None
                 result["leave_sources"] = leave_sources(store)
                 result["personnel_sources"] = personnel_sources(store)
+                # R1-FOLHA-020/021: references only (no CPF or names), additive keys.
+                from kordena_fiscal.application.esocial_dp_events import (
+                    cession_sources,
+                    intern_change_sources,
+                    registry_sources,
+                    reinstatement_sources,
+                    tsv_end_sources,
+                )
+                from kordena_fiscal.application.esocial_payroll import KINDS
+
+                result["category_sources"] = personnel_sources(
+                    store, tuple(str(k) for k in KINDS)
+                )
+                result["tsv_end_sources"] = tsv_end_sources(store)
+                result["registry_sources"] = registry_sources(store)
+                # R1-FOLHA-036: cessão, reintegração e alteração de estágio.
+                result["cession_sources"] = cession_sources(store)
+                result["reinstatement_sources"] = reinstatement_sources(store)
+                result["intern_change_sources"] = intern_change_sources(store)
+                # R1-FOLHA-037: SST (S-2210, S-2220, S-2240) on active employee contracts.
+                from kordena_fiscal.application.esocial_sst_events import sst_sources
+
+                result["sst_sources"] = sst_sources(store)
                 result["simulation_available"] = esocial_synthetic_plan is not None
                 if esocial_synthetic_plan is not None:
                     result["history"] = esocial_synthetic_plan.history(store)
@@ -1041,6 +1064,45 @@ def create_portal_router(
             raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
         except (ValueError, FiscalValidationError, XmlSchemaValidationError):
             raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/totalizers/reconcile")
+    def esocial_totalizers_reconcile(
+        request: Request, unit_id: str, body: dict[str, Any], response: Response,
+    ) -> dict[str, Any]:
+        """R1-FOLHA-038: read returned totalizers; no signing, dispatch or storage."""
+        from kordena_fiscal.application.esocial_reviewed import profile_reference
+        from kordena_fiscal.application.esocial_totalizers import (
+            TOTALIZER_ADAPTER,
+            reconcile_totalizers,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            review = TOTALIZER_ADAPTER.validate_python(body)
+            schemas = configured_esocial_schemas()
+            with context as store:
+                store.lock()
+                return reconcile_totalizers(
+                    store, review, employer=employer,
+                    profile=profile_reference(store, employer),
+                    schemas=schemas, now=datetime.now(UTC),
+                )
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except SchemaIntegrityError:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+        except ValueError:
+            raise HTTPException(422, detail={"code": "INVALID_TOTALIZER_REVIEW"}) from None
         except Exception:
             raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
 

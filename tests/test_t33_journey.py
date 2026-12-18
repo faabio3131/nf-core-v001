@@ -89,7 +89,10 @@ def test_payroll_to_recovery(economy_database, mapping, monkeypatch, tmp_path):
         competence=JAN,
         payroll_digest=closed["digest"],
     )
-    validate("S-1200", **common, lotation="L1", table="DP", income_assessment=0, inss_rubric="D")
+    validate(
+        "S-1200", **common, lotation="L1", table="DP", income_assessment=0, exposure=1,
+        inss_rubric="D",
+    )
     validate("S-1210", **common, paid_on="2026-01-30", settlement_evidence="bank")
     factor = action(owner, controls["factor_r"], "factor-r").json()
     assert factor["factor_r"] == preview["audit"]["factor_r"]["current"] == "0.2"

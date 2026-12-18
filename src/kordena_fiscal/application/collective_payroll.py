@@ -5,7 +5,15 @@ from typing import Annotated, Any, Literal
 from psycopg.types.json import Jsonb
 from pydantic import Field
 
-from kordena_fiscal.application.monthly_payroll import Close, Month, digest, history
+from kordena_fiscal.application.monthly_payroll import (
+    Close,
+    Month,
+    digest,
+    history,
+    month_index,
+    month_of,
+    parameters,
+)
 from kordena_fiscal.application.payroll import Conflict, Contract, Ref
 from kordena_fiscal.application.payroll_events import adjusted_bonus, evaluate
 from kordena_fiscal.cognitive.economy_contract import ContractModel
@@ -146,8 +154,12 @@ def simulate(store: Payroll, a: Agreement) -> Row:
     months = []
     covered = set()
     workers = set()
-    for number in range(int(a.start[5:7]), int(a.end[5:7]) + 1):
-        month = f"2026-{number:02d}-01"
+    # R1-FOLHA-004: an agreement may span exercises (e.g. data-base in November with
+    # differences through February); each month is recalculated with its own
+    # parameter version.
+    for index in range(month_index(a.start), month_index(a.end) + 1):
+        month = month_of(index)
+        params = parameters(month)
         if month not in rows:
             raise Conflict("CCT_MISSING_MONTH")
         source = rows[month]
@@ -157,7 +169,7 @@ def simulate(store: Payroll, a: Agreement) -> Row:
         changed = selected.intersection(contracts)
         for code in changed:
             c = contracts[code]
-            ensure(c.kind == EngagementKind.CLT)
+            ensure(c.kind in (EngagementKind.CLT, EngagementKind.APPRENTICE))
             workers.add(c.worker)
         covered.update(changed)
         pay = [revise(p, a) if p.contract in changed else p for p in request.pay]
@@ -169,10 +181,10 @@ def simulate(store: Payroll, a: Agreement) -> Row:
             openings={
                 k: line.get("bank_opening", 0) for k, line in source["result"]["lines"].items()
             },
+            params=params,
         )
         before = source["result"]
-        months.append(
-            dict(
+        entry: Row = dict(
                 competence=month,
                 revision=source["revision"],
                 source=source["digest"],
@@ -185,7 +197,9 @@ def simulate(store: Payroll, a: Agreement) -> Row:
                     for k in sorted({contracts[x].worker for x in changed})
                 },
             )
-        )
+        if params.engine_label != "2026.1":
+            entry["parameters"] = params.version
+        months.append(entry)
     ensure(covered == selected)
     events = reflections(store, a, terms)
     totals = {
