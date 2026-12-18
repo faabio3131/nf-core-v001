@@ -218,6 +218,20 @@ jobs:
             exit 1
           fi
 
+      - name: R1 encrypted backup and isolated PITR rehearsal (local only)
+        run: |
+          for f in r1-lib.sh db-r1-backup.sh db-restore-rehearsal.sh test-db-pitr-r1.sh; do
+            bash -n "deploy/contabo/$f"
+          done
+          if ! command -v restic >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq restic
+          fi
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-16
+          fi
+          bash deploy/contabo/test-db-pitr-r1.sh
+          python scripts/ops/betterstack_monitors.py plan
+
       - name: Build runtime images
         run: |
           docker build -f Dockerfile.api -t nfcore-api:test .

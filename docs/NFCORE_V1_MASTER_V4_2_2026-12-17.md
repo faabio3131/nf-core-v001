@@ -1,6 +1,6 @@
 # CURRENT — Master v4.2 — cronograma único e oficial do NFCore V1 — 17/12/2026
 
-> **Estado:** ADOTADA pelo proprietário em 17/12/2026 como cronograma único e oficial. R0 (documentação) concluído na branch `docs/nfcore-v1-r0-master-v4-2`, em PR de rascunho, sem merge e sem deploy. Matriz de lançamento aprovada em 17/12/2026 (NFC-e completa na expansão como prioridade 1; Cajamar na matriz inicial com limitações registradas; Santos, Salto e Louveira preservados). R1 autorizado em 17/12/2026 para construção, sem ativação de serviços externos reais. Construção interna 51/51 DONE_CERTIFIED_INTERNAL. Certificação comercial definitiva **não declarada**: R1, R2 e R3 e as homologações H01–H06 continuam obrigatórios.
+> **Estado:** ADOTADA pelo proprietário em 17/12/2026 como cronograma único e oficial. R0 (documentação) concluído na branch `docs/nfcore-v1-r0-master-v4-2`, em PR de rascunho, sem merge e sem deploy. Matriz de lançamento aprovada em 17/12/2026 (NFC-e completa na expansão como prioridade 1; Cajamar na matriz inicial com limitações registradas; Santos, Salto e Louveira preservados). R1 construído em branch em 17/12/2026 e não ativado (sem serviços externos reais). Construção interna 51/51 DONE_CERTIFIED_INTERNAL. Certificação comercial definitiva **não declarada**: R1, R2 e R3 e as homologações H01–H06 continuam obrigatórios.
 
 ## 1. O que a v4.2 consolida
 
@@ -25,7 +25,7 @@ Regras que continuam valendo: preservar as 51 entregas; não reconstruir funcion
 | Bloco | Natureza | Conteúdo | Autorização |
 |---|---|---|---|
 | **R0** | Documentação | D1 ledger reconciliado; D2 matriz de lançamento; D3 índice de runbooks Contabo; D4 decisão de segredos e promoção; D5 política LTV; D6 matrizes de prontidão A–D | concedida em 17/12/2026 (sem merge) |
-| **R1** | Engenharia | E1 monitoramento externo sem custo e alertas fora do servidor; E3 correção de backup (RPO 15 min, cópia cifrada fora do servidor, restauração isolada). E2 não acionado (NFC-e na expansão) | construção autorizada em 17/12/2026; ativação real de serviços externos, deploy e alteração produtiva exigem autorização específica |
+| **R1** | Engenharia | E1 monitoramento externo sem custo e alertas fora do servidor; E3 correção de backup (RPO 15 min, cópia cifrada fora do servidor, restauração isolada). E2 não acionado (NFC-e na expansão) | construído em branch em 17/12/2026 (`feat/nfcore-v1-r1-ops-monitoring-backup`), testado localmente, **não ativado**; ativação real de serviços externos, deploy e alteração produtiva exigem autorização específica |
 | **R2** | Certificação operacional interna | C1 smoke da release atual com onboarding e Worker; C5 restauração a partir da cópia externa; C6 Go/No-Go e promoção da main atual | pendente; deploy exige autorização específica |
 | **R3** | Certificação comercial real | C2 compra controlada, claim, login OWNER e reembolso; C3 eventos de ciclo de vida Cakto; C4 conciliação contra a conta real | pendente; compra real exige autorização específica |
 | **H01–H06** | Homologação externa | inalteradas em relação à v4.1. H01 limitada às células da matriz aprovada; H05 piloto controlado; H06 virada fiscal de produção | pendente |

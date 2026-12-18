@@ -1,0 +1,13 @@
+# OPT-IN (NFCore V1 R1): nao e ativado por Git, deploy.sh ou install.sh.
+# Ativar exige autorizacao especifica do proprietario. Ver
+# docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md (secao "Ativacao").
+[Unit]
+Description=NFCore R1: ensaio de restauracao aos domingos
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+Persistent=true
+Unit=nfcore-db-restore-rehearsal.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,33 @@
+# NFCore V1 R1 — arquivamento continuo de WAL do nfcore-db (RPO <= 15 min). OPT-IN.
+# Nao e ativado pelo Git, deploy.sh ou install.sh. Ativar exige autorizacao do proprietario,
+# porque recria o nfcore-db uma vez (reinicio curto do banco). Procedimento completo em
+# docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md (secao "Ativacao").
+#
+# Pre-requisito no host (uma vez), com o mesmo UID do postgres da imagem alpine (70):
+#   install -d -o 70 -g 70 -m 0700 /opt/fm/backups/nfcore-wal-spool
+# O WAL e comprimido no proprio container; db-r1-backup.sh wal-ship envia o spool ao restic.
+# archive_timeout=300 fecha um segmento a cada 5 minutos com atividade; com o envio a cada
+# 5 minutos, a perda maxima esperada fica perto de 10 minutos.
+services:
+  nfcore-db:
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=300
+      - -c
+      - >-
+        archive_command=if [ -f /var/lib/postgresql/wal-archive/%f.gz ];
+        then gunzip -c /var/lib/postgresql/wal-archive/%f.gz | cmp -s - %p;
+        else gzip -c %p > /var/lib/postgresql/wal-archive/%f.gz.tmp
+        && mv /var/lib/postgresql/wal-archive/%f.gz.tmp /var/lib/postgresql/wal-archive/%f.gz;
+        fi
+    volumes:
+      - type: bind
+        source: /opt/fm/backups/nfcore-wal-spool
+        target: /var/lib/postgresql/wal-archive
+        bind:
+          create_host_path: false
