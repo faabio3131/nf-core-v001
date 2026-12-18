@@ -1,6 +1,6 @@
 # CURRENT — Master v4.2 — cronograma único e oficial do NFCore V1 — 17/12/2026
 
-> **Estado:** ADOTADA pelo proprietário em 17/12/2026 como cronograma único e oficial. R0 (documentação) concluído na branch `docs/nfcore-v1-r0-master-v4-2`, em PR de rascunho, sem merge e sem deploy. Matriz de lançamento aprovada em 17/12/2026 (NFC-e completa na expansão como prioridade 1; Cajamar na matriz inicial com limitações registradas; Santos, Salto e Louveira preservados). R1 autorizado em 17/12/2026 para construção, sem ativação de serviços externos reais. Construção interna 51/51 DONE_CERTIFIED_INTERNAL. Certificação comercial definitiva **não declarada**: R1, R2 e R3 e as homologações H01–H06 continuam obrigatórios.
+> **Estado:** ADOTADA pelo proprietário em 17/12/2026 como cronograma único e oficial. R0 (documentação) integrado à main na [PR #705](https://github.com/faabio3131/nf-core-v001/pull/705), commit `3f2023973fdfdb95f369a6c6d461deccfc1a6cf8`, sem deploy. Matriz de lançamento aprovada em 17/12/2026 (NFC-e completa na expansão como prioridade 1; Cajamar na matriz inicial com limitações registradas; Santos, Salto e Louveira preservados). R1 autorizado em 17/12/2026 para construção, sem ativação de serviços externos reais. Construção interna 51/51 DONE_CERTIFIED_INTERNAL. Certificação comercial definitiva **não declarada**: R1, R2 e R3 e as homologações H01–H06 continuam obrigatórios.
 
 ## 1. O que a v4.2 consolida
 
@@ -135,3 +135,18 @@ Contabo, Cakto e FM Command, todas somente leitura e feitas pelo proprietário. 
 - `docs/operations/NFCORE_V1_R0_OPERATIONS_RECORD_2026-12-17.md` (D3, D4, D5, RPO, monitoramento, verificações).
 - `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md` (D1, reconciliação por ID).
 - Banners CURRENT em `AGENTS.md`, `docs/NFCORE_V1_EXECUTION_LEDGER.md`, `docs/NFCORE_V1_COMPLETION_MASTER_EXECUTION_SCHEDULE_2026-10-05.md` e `docs/NFCORE_CENTRAL_ECONOMIA_FISCAL_EXECUTION_SCHEDULE.md`.
+
+---
+
+## 8. Certificação Pós-Merge PR #707 (Folha de Pagamento) e Reconciliação V3 (18/12/2026)
+
+- **Folha de Pagamento — [PR #707](https://github.com/faabio3131/nf-core-v001/pull/707):** integrada na `main` no SHA `b65753a414ff3b316141c74c6db19e694ca2015a` com **52/52 requisitos internos**, XSD oficial eSocial aprovado, governança aprovada, T2 efetiva aprovada e CI pós-merge aprovada ([run 50306406330](https://github.com/faabio3131/nf-core-v001/actions/runs/50306406330) e [run 50306406282](https://github.com/faabio3131/nf-core-v001/actions/runs/50306406282)). **Status:** `DONE_CERTIFIED_INTERNAL`.
+- **Santos (`3548500`) e 9 Municípios SP (Decisão R0 `28f4a98c`):** auditados contra `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md` e `docs/coverage/NFCORE_SP22_OPERATION_READINESS_2026-11-12.json`. Em `NFCORE_SP22_OPERATION_READINESS_2026-11-12.json`, Santos consta com `municipal_contract_verified: false` e `approved_transport_endpoint: null` (sem endpoint municipal aprovado nessa matriz); pela decisão expressa do proprietário em R0 (`28f4a98cbbf4e7fbc974895e48aa115a5a7ae402`), Santos, Salto e Louveira estão preservados no lançamento em **L1 (NFS-e Nacional)** para MEI/ME/EPP elegíveis (`gateway/municipal_sp_routing.py`), enquanto o canal municipal próprio/regime normal de Santos permanece formalmente na **Expansão** (sem descarte de trabalho existente nem expansão fora da matriz).
+- **Cajamar (`GAP-CAJ-01`, `GAP-CAJ-02`, `GAP-CAJ-03`) — Demonstração Técnica:** as evidências abaixo estão na `main` (`5430c180`, `c3c80feb`, `b129fe6e`, `b52ab1eb`, `0cdd034a`, `2c4a6d6b`):
+  - `GAP-CAJ-01` (confirmação final de cancelamento incerto): `intent` durável, códigos incertos fail-closed e `ConsultaNfse` por nota original já conectados a Portal e arquivo; depende de contrato/prova autenticada do retorno municipal na homologação `H01`.
+  - `GAP-CAJ-02` (substituição): revisão humana arquivada em `application/cajamar_substitution_review.py`; não há operação SOAP `SubstituirNfse` comprovada pela prefeitura (Expansão).
+  - `GAP-CAJ-03` (PDF municipal oficial): indisponibilidade oficial em homologação documentada no Portal e recusa fail-closed em `_printable_authorized_xml` para não fabricar PDF fictício (Expansão).
+- **27 IDs Históricos:** integralmente classificados na Seção 4 (9 Classe A, 11 Classe B, 2 Classe C: `NFV1-P11-T03` e `NFV1-P12-T04`, 5 Classe D), preservando `scripts/check_nfcore_plan.py` (`OK: 59 tarefa(s)`).
+
+- **Santos R3.2 (expansão municipal):** o checkpoint não consta na main auditada nem foi localizado nas branches remotas por nome de Santos. Não confundir essa frente com o R3 comercial da seção 3 nem com a célula L1. Aceite da expansão depende do SHA e das evidências de consulta por faixa, por serviço prestado e Portal, incluindo PostgreSQL e Playwright. Não há aceite municipal novo nesta PR.
+- **V3 (RTC e operações):** #708 e #706 são candidatas separadas. Não reclassificar IDs ou ativar operações com base nas CIs anteriores. O aceite depende dos gates no HEAD publicado de cada candidata e da prova operacional separada de restauração.
