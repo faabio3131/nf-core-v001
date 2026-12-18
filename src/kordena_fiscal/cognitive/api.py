@@ -49,6 +49,8 @@ from .contracts import AdviceRequest, AdviceResult, AdviceStatus, Capability, Ev
 from .economy_contract import CAPABILITIES, EconomyAdvice, project_economy
 from .federal_benefits_api import FederalBenefitRunner, FederalBenefitSearchRunner
 from .historical_audit_api import HistoricalAuditRunner
+from .icms_fund_api import ACTIONS as ICMS_FUND_ACTIONS
+from .icms_fund_api import IcmsFundRunner
 from .opportunity_radar_api import OpportunityRunner
 from .service import CognitiveAdviceService
 from .simples_diagnostic_api import DiagnosticRunner
@@ -150,6 +152,7 @@ def create_cognitive_router(
     historical_audit_runner: HistoricalAuditRunner | None = None,
     dossier_service: AccountingDossierService | None = None,
     recovery_service: RecoveryCaseService | None = None,
+    icms_fund_runner: IcmsFundRunner | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal/cognitive", tags=["cognitive-advisory"])
 
@@ -675,6 +678,34 @@ def create_cognitive_router(
             raise _bad("ACCOUNTING_REVIEW_UNAVAILABLE", "Accounting review unavailable", 503)
         return await run_in_threadpool(
             accounting_review_runner, auth, unit, environment, month, target, command, before,
+        )
+
+    @router.post("/economy/icms-fund")
+    async def icms_fund(
+        request: Request, body: Annotated[dict[str, Any], Body()],
+    ) -> dict[str, Any]:
+        """R1-RTC B9: Fundo de Compensação do ICMS (EC 132/2023, art. 12)."""
+        _reject_browser_authority(body)
+        context = {"unit_id", "environment", "competence"}
+        action = body.get("action")
+        extra = {
+            "list": set(), "view": {"record_id"}, "triage": {"facts"},
+            "milestone": {"record_id", "milestone"},
+        }.get(action) if isinstance(action, str) and action in ICMS_FUND_ACTIONS else None
+        if extra is None or set(body) != context | {"action"} | extra:
+            raise _bad("INVALID_ICMS_FUND_REQUEST", "Invalid ICMS fund request")
+        if "record_id" in body and (
+            not isinstance(body["record_id"], str) or not 1 <= len(body["record_id"]) <= 80
+        ):
+            raise _bad("INVALID_ICMS_FUND_REQUEST", "Invalid ICMS fund record")
+        auth, unit, environment, month = authorized_month(
+            request, {key: body[key] for key in context},
+        )
+        if icms_fund_runner is None:
+            raise _bad("ICMS_FUND_UNAVAILABLE", "ICMS fund unavailable", 503)
+        payload = {key: body[key] for key in extra}
+        return await run_in_threadpool(
+            icms_fund_runner, auth, unit, environment, month, str(action), payload,
         )
 
     @router.get("/economy/schema")

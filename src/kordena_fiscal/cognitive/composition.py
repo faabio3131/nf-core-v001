@@ -28,6 +28,7 @@ from .economy_reader import EconomyReader
 from .federal_benefits_api import FederalBenefitRunner, FederalBenefitSearchRunner
 from .governance import DEFAULT_PILOT_DAILY_LIMIT, InMemoryUsageLedger, pilot_entitlement
 from .historical_audit_api import HistoricalAuditRunner
+from .icms_fund_api import IcmsFundRunner
 from .knowledge.official import OfficialTablesError, cached_official_catalog
 from .normative_radar_api import build_normative_reader
 from .opportunity_radar_api import OpportunityRunner
@@ -75,6 +76,7 @@ def build_cognitive_routers(
     historical_audit_runner: HistoricalAuditRunner | None = None,
     dossier_service: AccountingDossierService | None = None,
     recovery_service: RecoveryCaseService | None = None,
+    icms_fund_runner: IcmsFundRunner | None = None,
 ) -> list[APIRouter]:
     """Portal advisory route (opt-in) plus the Command read-only metrics route (always mounted).
 
@@ -163,6 +165,7 @@ def build_cognitive_routers(
             historical_audit_runner=historical_audit_runner,
             dossier_service=dossier_service,
             recovery_service=recovery_service,
+            icms_fund_runner=icms_fund_runner,
         ),
         create_command_metrics_router(aggregates, environ, ai_enabled=model is not None),
     ]
@@ -192,6 +195,7 @@ def build_cognitive_router(
     historical_audit_runner: HistoricalAuditRunner | None = None,
     dossier_service: AccountingDossierService | None = None,
     recovery_service: RecoveryCaseService | None = None,
+    icms_fund_runner: IcmsFundRunner | None = None,
 ) -> APIRouter | None:
     """One router mounting the Portal advisory route and the Command metrics route."""
     routers = build_cognitive_routers(
@@ -215,6 +219,7 @@ def build_cognitive_router(
         historical_audit_runner=historical_audit_runner,
         dossier_service=dossier_service,
         recovery_service=recovery_service,
+        icms_fund_runner=icms_fund_runner,
     )
     if not routers:
         return None

@@ -40,6 +40,21 @@ class FundStore(Protocol):
     ) -> dict[str, Any] | None: ...
 
 
+class FundListingStore(FundStore, Protocol):
+    def fund_triage_ids(self, issuer: Cnpj, *, limit: int) -> list[str]: ...
+
+
+HISTORY_LIMIT = 50
+STAGE_LABELS = {
+    "triage": "Triagem registrada",
+    "habilitation_requested": "Habilitação requerida",
+    "habilitation_decided": "Habilitação decidida",
+    "right_recognized": "Direito reconhecido",
+    "amount_received": "Valor recebido",
+    "reconciled": "Conciliado",
+}
+
+
 def fund_record_id(issuer: Cnpj, benefit_reference: str) -> str:
     return RECORD_PREFIX + stable_hash({
         "issuer": issuer.value, "benefit": " ".join(benefit_reference.casefold().split()),
@@ -135,4 +150,81 @@ def record_fund_milestone(
         "record_id": record_id, "version": version, "digest": digest, "stage": stage,
         "amount_cents": amount_cents,
         "stages": ["triage", *(row["stage"] for row in content["milestones"])],
+    }
+
+
+def _next_stage(content: dict[str, Any]) -> str | None:
+    milestones = content.get("milestones", [])
+    if content["result"]["status"] == "not_applicable":
+        return None
+    if any(row.get("decision") == "denied" for row in milestones):
+        return None
+    return STAGES[len(milestones)] if len(milestones) < len(STAGES) else None
+
+
+def _summary(row: dict[str, Any]) -> dict[str, Any]:
+    content = row["content"]
+    milestones = content.get("milestones", [])
+    return {
+        "record_id": row["record_id"], "version": row["version"], "digest": row["digest"],
+        "competence": content["competence"],
+        "benefit_reference": content["result"]["benefit_reference"],
+        "uf": content["result"]["uf"],
+        "status": content["result"]["status"],
+        "stage": milestones[-1]["stage"] if milestones else "triage",
+        "next_stage": _next_stage(content),
+    }
+
+
+def _fund_row(store: FundStore, issuer: Cnpj, record_id: str,
+              version: int | None = None) -> dict[str, Any]:
+    if not isinstance(record_id, str) or not record_id.startswith(RECORD_PREFIX):
+        raise FiscalValidationError("fundo ICMS: registro inválido")
+    row = store.record("fm_economy_snapshots", record_id, version)
+    if (row is None or row.get("issuer_cnpj") != issuer.value
+            or row["content"].get("kind") != "icms_compensation_fund_triage"):
+        raise FiscalValidationError("fundo ICMS: triagem não encontrada para este emitente")
+    return row
+
+
+def list_fund_records(
+    store: FundListingStore, issuer: Cnpj, *, limit: int = 50,
+) -> dict[str, Any]:
+    """Fund records of the issuer with their current stage; read only."""
+    if not isinstance(issuer, Cnpj) or type(limit) is not int or not 1 <= limit <= 99:
+        raise FiscalValidationError("fundo ICMS: listagem inválida")
+    ids = store.fund_triage_ids(issuer, limit=limit + 1)
+    rows = [_summary(_fund_row(store, issuer, rid)) for rid in ids[:limit]]
+    return {"records": rows, "truncated": len(ids) > limit,
+            "transmission_authorized": False, "estimated_cents": None}
+
+
+def view_fund_record(store: FundStore, issuer: Cnpj, record_id: str) -> dict[str, Any]:
+    """One fund record: current triage, milestones and every stored version."""
+    latest = _fund_row(store, issuer, record_id)
+    history = []
+    first = max(1, int(latest["version"]) - HISTORY_LIMIT + 1)
+    for version in range(int(latest["version"]), first - 1, -1):
+        row = latest if version == latest["version"] else _fund_row(
+            store, issuer, record_id, version)
+        content = row["content"]
+        milestones = content.get("milestones", [])
+        history.append({
+            "version": row["version"], "digest": row["digest"],
+            "stage": milestones[-1]["stage"] if milestones else "triage",
+            "assessed_on": content["assessed_on"],
+            "status": content["result"]["status"],
+        })
+    content = latest["content"]
+    return {
+        **_summary(latest),
+        "result": content["result"],
+        "facts": content["facts"],
+        "assessed_on": content["assessed_on"],
+        "engine_version": content["engine_version"],
+        "milestones": content.get("milestones", []),
+        "history": history,
+        "history_truncated": first > 1,
+        "stage_labels": STAGE_LABELS,
+        "transmission_authorized": False,
     }

@@ -404,6 +404,20 @@ class EconomyStore:
         ).fetchall()
         return [(str(row[0]), row[1].isoformat()) for row in rows]
 
+    def fund_triage_ids(self, issuer: Cnpj, *, limit: int) -> list[str]:
+        """R1-RTC B9: ICMS compensation fund records of one issuer, newest first."""
+        self._require_active()
+        if not isinstance(issuer, Cnpj) or type(limit) is not int or not 1 <= limit <= 100:
+            raise FiscalValidationError("invalid ICMS fund listing")
+        rows = self._conn.execute(
+            """SELECT record_id FROM fm_economy_snapshots
+               WHERE host_namespace=%s AND tenant_id=%s AND unit_id=%s
+                 AND environment=%s AND issuer_cnpj=%s AND record_id LIKE %s
+               GROUP BY record_id ORDER BY max(created_at) DESC, record_id LIMIT %s""",
+            (*self._scope.identity_material, issuer.value, "icms-fund-%", limit),
+        ).fetchall()
+        return [str(row[0]) for row in rows]
+
     def unique_monthly_snapshot(
         self, issuer: str, competence: date, schema: str,
     ) -> dict[str, Any] | None:

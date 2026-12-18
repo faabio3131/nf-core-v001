@@ -10,8 +10,10 @@ import pytest
 from psycopg import sql
 
 from kordena_fiscal.application.icms_compensation_fund_service import (
+    list_fund_records,
     record_fund_milestone,
     record_fund_triage,
+    view_fund_record,
 )
 from kordena_fiscal.domain import Cnpj, ExecutionScope, FiscalEnvironment
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
@@ -62,11 +64,18 @@ def test_real_postgres_fund_triage_and_milestones(monkeypatch):
                 )
             with database.economy(_scope("tenant-b")) as other:
                 assert other.record("fm_economy_snapshots", first["record_id"]) is None
+                assert list_fund_records(other, ISSUER)["records"] == []
             with database.economy(_scope("tenant-a")) as store:
                 row = store.record("fm_economy_snapshots", first["record_id"])
                 assert row is not None and row["version"] == 2
                 assert row["content"]["result"]["transmission_authorized"] is False
                 assert row["content"]["milestones"][0]["stage"] == "habilitation_requested"
+                listing = list_fund_records(store, ISSUER)
+                assert [r["record_id"] for r in listing["records"]] == [first["record_id"]]
+                assert listing["records"][0]["next_stage"] == "habilitation_decided"
+                view = view_fund_record(store, ISSUER, first["record_id"])
+                assert [h["version"] for h in view["history"]] == [2, 1]
+                assert list_fund_records(store, Cnpj("11222333000181"))["records"] == []
                 with pytest.raises(psycopg.Error):
                     store._conn.execute(
                         "UPDATE fm_economy_snapshots SET digest=digest WHERE record_id=%s",

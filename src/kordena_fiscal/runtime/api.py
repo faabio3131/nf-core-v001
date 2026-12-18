@@ -31,6 +31,7 @@ from kordena_fiscal.cognitive.federal_benefits_api import (
     build_federal_benefit_search_runner,
 )
 from kordena_fiscal.cognitive.historical_audit_api import build_historical_audit_runner
+from kordena_fiscal.cognitive.icms_fund_api import build_icms_fund_runner
 from kordena_fiscal.cognitive.normative_radar_api import build_normative_reader
 from kordena_fiscal.cognitive.opportunity_radar_api import build_opportunity_runner
 from kordena_fiscal.cognitive.quarterly_simulation_api import build_simulation_runner
@@ -1376,6 +1377,15 @@ def create_runtime_app(
                 recovery_service=recovery_service,
                 accounting_review_runner=(
                     build_accounting_review_runner(
+                        portal_executor, runtime.database.economy, runtime.database,
+                        composition.human_mfa.has_recent_step_up
+                        if composition is not None and composition.human_mfa is not None else None,
+                    )
+                    if runtime.database is not None and portal_executor is not None
+                    and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None
+                ),
+                icms_fund_runner=(
+                    build_icms_fund_runner(
                         portal_executor, runtime.database.economy, runtime.database,
                         composition.human_mfa.has_recent_step_up
                         if composition is not None and composition.human_mfa is not None else None,
