@@ -702,7 +702,15 @@ CI do HEAD anterior (7190467), conferida uma vez em 18/12/2026, toda verde:
 - PR Block Completeness #2005 e #2006: https://github.com/faabio3131/nf-core-v001/actions/runs/50200500205 e https://github.com/faabio3131/nf-core-v001/actions/runs/50200503116
 - NFCore Plan Governance #3518: https://github.com/faabio3131/nf-core-v001/actions/runs/50200500170
 
-SHA certificado da décima rodada e CI correspondente: registrados no commit seguinte, só de documentação.
+SHA certificado da décima rodada: **06a28213ed1d35f4fc65528e826e1acf189277c3** (código e testes;
+o commit seguinte só registra este SHA e a CI na documentação). CI do 06a2821, conferida uma vez
+em 18/12/2026 às 04:12 UTC, sem monitoramento:
+- T28 eSocial official XSD evidence #35: aprovado. https://github.com/faabio3131/nf-core-v001/actions/runs/50218932952
+- FM NFCORE V1 CI #4119: Ruff, Mypy, Pytest com PostgreSQL, auditorias de dependência, lint, typecheck, testes e build do frontend aprovados; o E2E crítico ainda rodava na conferência. https://github.com/faabio3131/nf-core-v001/actions/runs/50218932889
+- PR Block Completeness #2007: aprovado. https://github.com/faabio3131/nf-core-v001/actions/runs/50218933174
+- NFCore Plan Governance #3519: aprovado. https://github.com/faabio3131/nf-core-v001/actions/runs/50218932892
+
+O resultado final do E2E crítico da #4119 fica para conferência manual no link acima.
 
 ### 18.8 Percentuais separados
 
