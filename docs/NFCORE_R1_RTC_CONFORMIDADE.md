@@ -161,6 +161,7 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 | `pytest` C1: NF-e de devolução (13, com XSD oficial PL_010g e assinatura) e 22 arquivos que usam o construtor de NF-e (600 testes, com PostgreSQL) | HEAD | Aprovados |
 | `npm run lint:frontend`, `typecheck:frontend`, `test:frontend`, `build:frontend` | `b281d60` | Aprovados |
 | `pytest` completo com PostgreSQL 16 | `b281d60` | **9506 aprovados, 4 pulados, 0 falhas** em 19min41s. Não cobre A6, C1, C3 e C5, que vieram depois e têm as linhas próprias abaixo |
+| `pytest` completo com PostgreSQL 16 | `3dcc258` (com A6, C1, C3 e C5) | **9573 aprovados, 4 pulados, 0 falhas** em 20min22s. Mesmos 4 pulos já explicados |
 | `pytest` C3: integridade da IA e das simulações (28), devolução do ERP (14) | `dee6030` | Aprovados |
 | `pytest` C5: `tests/cognitive` inteiro e jornada PostgreSQL da linha do tempo | `b75734f` | 365 aprovados |
 | `npm run lint:frontend`, `typecheck:frontend`, `test:frontend`, `build:frontend` com a aba C5 | `b75734f` | Aprovados |
