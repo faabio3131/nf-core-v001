@@ -364,19 +364,19 @@ _DIFAL = {
 }
 
 
-@pytest.mark.parametrize("extra", [
-    {"fcp_rate": Decimal("2")},
-    _ST,
-    {**_ST, "fcp_st_rate": Decimal("2")},
-    _DIFAL,
-    {**_DIFAL, "fcp_destination_rate": Decimal("2")},
-], ids=["fcp", "st", "fcp_st", "difal", "fcp_destination"])
+@pytest.mark.parametrize(("extra", "match"), [
+    ({"fcp_rate": Decimal("2")}, "FCP"),
+    (_ST, "ICMS-ST deve declarar"),
+    ({**_ST, "fcp_st_rate": Decimal("2")}, "FCP"),
+    (_DIFAL, "DIFAL fica bloqueado"),
+    ({**_DIFAL, "fcp_destination_rate": Decimal("2")}, "FCP"),
+], ids=["fcp", "st_unreduced", "fcp_st", "difal", "fcp_destination"])
 @pytest.mark.parametrize("year", [2029, 2032])
-def test_a10_st_fcp_difal_rates_are_blocked_in_reduction_years(extra, year):
-    """ADCT art. 128 reduction of ST/FCP/DIFAL is not modelled: fail closed."""
+def test_a10_st_fcp_difal_rates_are_blocked_in_reduction_years(extra, match, year):
+    """FCP and DIFAL stay fail-closed; ST without the year's reduction is refused."""
     rate = adct128_reduced_rate(Decimal("18"), "ICMS", date(year, 6, 1))
     rule = icms_rule(rate, year, law_rate=Decimal("18"), **extra)
-    with pytest.raises(FiscalValidationError, match="ST, FCP ou DIFAL"):
+    with pytest.raises(FiscalValidationError, match=match):
         resolve_at(rule, datetime(year, 6, 1, 12, tzinfo=UTC))
 
 

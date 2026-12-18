@@ -98,8 +98,11 @@ def enforce_legacy_tax_transition(rule: TaxRule, instant: datetime) -> None:
     - in 2029-2032 a positive ICMS rate must declare that year's ADCT art. 128
       reduction and be exactly the rate fixed in law times the factor, so an
       unreduced or twice-reduced rate cannot be issued;
-    - in 2029-2032 positive ST, FCP or DIFAL rates are refused, because their
-      reduction is not modelled yet (fail closed);
+    - in 2029-2032 a positive ICMS-ST rate must declare the same reduction and be
+      the ST rate fixed in law times the factor (A10);
+    - in 2029-2032 positive FCP and DIFAL rates stay refused: no reviewed source
+      says whether the FCP surcharge or the Senate's interstate rate is reduced,
+      and the official layout only takes pICMSInter 4, 7 or 12 (fail closed);
     - the declaration is refused before 2029.
     Rules without explicit rates are untouched (no ICMS amount is computed).
     """
@@ -130,19 +133,40 @@ def enforce_legacy_tax_transition(rule: TaxRule, instant: datetime) -> None:
                 f"regra {identity} declara redução do ADCT art. 128 antes de 2029"
             )
         return
-    st_fcp_difal = (
-        rates.fcp_rate, rates.st_rate, rates.fcp_st_rate, rates.difal_destination_rate,
-        rates.difal_interstate_rate, rates.fcp_destination_rate,
-    )
-    if any(rate is not None and rate > zero for rate in st_fcp_difal):
-        raise FiscalValidationError(
-            f"regra {identity}: em {competence.year} a redução do ADCT art. 128 sobre "
-            "ST, FCP ou DIFAL ainda não está modelada; regra bloqueada até revisão "
-            "para evitar alíquota cheia ou dupla redução"
-        )
-    if rates.icms_rate == zero and rates.icms_rtc_transition is None:
-        return
     expected = adct128_tag(competence.year)
+    fcp_family = (rates.fcp_rate, rates.fcp_st_rate, rates.fcp_destination_rate)
+    if any(rate is not None and rate > zero for rate in fcp_family):
+        raise FiscalValidationError(
+            f"regra {identity}: em {competence.year} o FCP (ADCT art. 82) não tem "
+            "redução definida no ADCT art. 128 por fonte revisada; ST, FCP ou DIFAL com "
+            "FCP ficam bloqueados até a resposta normativa"
+        )
+    difal = (rates.difal_destination_rate, rates.difal_interstate_rate)
+    if any(rate is not None and rate > zero for rate in difal):
+        raise FiscalValidationError(
+            f"regra {identity}: em {competence.year} o DIFAL fica bloqueado: o ADCT art. "
+            "128 não diz se a alíquota interestadual (Resolução do Senado) é reduzida e o "
+            "leiaute oficial só aceita pICMSInter 4, 7 ou 12; ST, FCP ou DIFAL aguardam norma"
+        )
+    if rates.st_rate is not None and rates.st_rate > zero:
+        if rates.icms_rtc_transition != expected or rates.st_rtc_law_rate is None:
+            raise FiscalValidationError(
+                f"regra {identity}: em {competence.year} a alíquota de ICMS-ST deve declarar "
+                f"a redução {expected} do ADCT art. 128 sobre a alíquota fixada em lei"
+            )
+        st_reduced = adct128_reduced_rate(rates.st_rtc_law_rate, "ICMS", competence)
+        if rates.st_rate != st_reduced:
+            raise FiscalValidationError(
+                f"regra {identity}: alíquota de ICMS-ST {rates.st_rate} difere de "
+                f"{st_reduced} (fixada em lei {rates.st_rtc_law_rate} × {expected}); "
+                "possível ST sem redução ou com dupla redução"
+            )
+    elif rates.st_rtc_law_rate is not None:
+        raise FiscalValidationError(
+            f"regra {identity}: alíquota de ST fixada em lei sem alíquota de ST positiva"
+        )
+    if rates.icms_rate == zero and rates.icms_rtc_law_rate is None:
+        return
     if rates.icms_rtc_transition != expected or rates.icms_rtc_law_rate is None:
         raise FiscalValidationError(
             f"em {competence.year} a alíquota de ICMS da regra {identity} deve declarar "

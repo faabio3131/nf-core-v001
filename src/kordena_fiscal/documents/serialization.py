@@ -144,7 +144,7 @@ def _tax_decision(decision: TaxDecision) -> dict[str, Any]:
             reviewed = asdict(rates)
             # R1-RTC fields join the fingerprint only when a rule sets them, so
             # decisions reviewed before R1-RTC keep their bytes.
-            for key in ("icms_rtc_transition", "icms_rtc_law_rate"):
+            for key in ("icms_rtc_transition", "icms_rtc_law_rate", "st_rtc_law_rate"):
                 if reviewed[key] is None:
                     del reviewed[key]
             payload["outcome"]["reviewed_rate_parameters"] = json.loads(
@@ -154,11 +154,12 @@ def _tax_decision(decision: TaxDecision) -> dict[str, Any]:
                 payload["outcome"]["nfe_rates"]["icms_reduction_rate"] = _decimal_text(
                     rates.icms_reduction_rate
                 )
-        if rates.icms_rtc_transition is not None and rates.icms_rtc_law_rate is not None:
+        if rates.icms_rtc_transition is not None:
             payload["outcome"]["nfe_rates"]["icms_rtc_transition"] = rates.icms_rtc_transition
-            payload["outcome"]["nfe_rates"]["icms_rtc_law_rate"] = _decimal_text(
-                rates.icms_rtc_law_rate
-            )
+            for key in ("icms_rtc_law_rate", "st_rtc_law_rate"):
+                value = getattr(rates, key)
+                if value is not None:
+                    payload["outcome"]["nfe_rates"][key] = _decimal_text(value)
         if rates.fcp_rate is not None:
             payload["outcome"]["nfe_rates"]["fcp_rate"] = _decimal_text(rates.fcp_rate)
         if rates.ipi_rate is not None:

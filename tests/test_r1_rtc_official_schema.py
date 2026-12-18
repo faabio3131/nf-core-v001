@@ -106,3 +106,58 @@ def test_return_decision_is_refused_by_the_normal_sale_builder(mapping):
     ))
     with pytest.raises(FiscalValidationError, match="devolução, estorno ou ajuste"):
         build_nfe_sale(document, key, NfeSaleOptions("VENDA", 1, 9))
+
+
+def test_adct128_reduced_icms_st_nfe_passes_official_schema(mapping, signing_material):
+    """A10: ICMS-ST in 2030 uses the ST rate fixed in law times 8/10 and is XSD-valid."""
+    from test_bling_canonical import order
+
+    from kordena_fiscal.connectors.bling_canonical import map_bling_document
+    from kordena_fiscal.documents import FiscalPaymentSnapshot, PaymentMethodKind
+    from kordena_fiscal.domain import Money
+
+    issued_at = datetime(2030, 6, 1, 15, tzinfo=UTC)
+    sale_document(mapping, normal=True)
+    mapping["issued_at"] = issued_at
+    rule = mapping["rules"][0]
+    rates = NfeRateParameters(
+        Decimal("14.4"), Decimal(0), Decimal(0), "net_less_icms", "net_less_icms",
+        st_rate=Decimal("21.6"), st_mva_rate=Decimal("40"), st_base_mode="net_mva",
+        icms_rtc_transition="adct128-2030-8/10",
+        icms_rtc_law_rate=Decimal("18"), st_rtc_law_rate=Decimal("27"),
+    )
+    mapping["rules"] = (
+        replace(rule, outcome=replace(rule.outcome, icms_code="10", nfe_rates=rates)),
+    )
+    # own ICMS 1.00*14.4% = 0.14; ST 1.40*21.6% = 0.30 less 0.14 -> 0.16; vNF 1.16
+    mapping["payments"] = (FiscalPaymentSnapshot(PaymentMethodKind.PIX, Money(Decimal("1.16"))),)
+    raw = order()
+    raw["total"] = "1.16"
+    document = map_bling_document(raw, **mapping)
+    signed = _signed(document, signing_material, issued_at)
+    OfficialNfeEnvelopeValidator()(signed)
+    root = etree.fromstring(signed)
+    assert root.xpath("string(//n:ICMS10/n:pICMSST)", namespaces=NS) == "21.6000"
+    assert root.xpath("string(//n:ICMS10/n:vICMSST)", namespaces=NS) == "0.16"
+    assert root.xpath("string(//n:ICMS10/n:pICMS)", namespaces=NS) == "14.4000"
+
+
+def test_unreduced_icms_st_in_2030_never_reaches_the_xml(mapping):
+    from test_bling_canonical import order
+
+    from kordena_fiscal.connectors.bling_canonical import map_bling_document
+
+    sale_document(mapping, normal=True)
+    mapping["issued_at"] = datetime(2030, 6, 1, 15, tzinfo=UTC)
+    rule = mapping["rules"][0]
+    rates = NfeRateParameters(
+        Decimal("14.4"), Decimal(0), Decimal(0), "net_less_icms", "net_less_icms",
+        st_rate=Decimal("27"), st_mva_rate=Decimal("40"), st_base_mode="net_mva",
+        icms_rtc_transition="adct128-2030-8/10",
+        icms_rtc_law_rate=Decimal("18"), st_rtc_law_rate=Decimal("27"),
+    )
+    mapping["rules"] = (
+        replace(rule, outcome=replace(rule.outcome, icms_code="10", nfe_rates=rates)),
+    )
+    with pytest.raises(FiscalValidationError, match="ICMS-ST"):
+        map_bling_document(order(), **mapping)
