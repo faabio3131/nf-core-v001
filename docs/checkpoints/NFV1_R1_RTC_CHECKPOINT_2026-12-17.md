@@ -24,3 +24,20 @@ Matriz, cobertura, lacunas, bloqueios e listas separadas em `docs/NFCORE_R1_RTC_
 Sem push, PR, merge, deploy, migration produtiva, transmissão ou credencial real.
 Ledger, cronograma central e Master não editados por conflito com #705/#706 abertas;
 entradas prontas na seção 9 do relatório de conformidade.
+
+## Fase 2 (17–18/12/2026)
+
+Autorização do Fábio em 17/12/2026: publicar a branch e abrir a PR em rascunho para a CI,
+continuar as lacunas internas por prioridade e separar os bloqueios para o supervisor.
+PR #708 aberta em rascunho. Sem merge, deploy ou monitoramento automático da CI.
+
+- A5: devolução, estorno e ajuste de período anterior usam a competência do fato original.
+- A10: ICMS-ST em 2029–2032 = alíquota da lei × fator do ADCT 128; FCP e DIFAL seguem recusados.
+- B9: jornada do Fundo de Compensação do ICMS na API (`economy/icms-fund`) e na Central de
+  Economia do Portal, com contador designado, MFA e step-up para gravar.
+- C6 reclassificado: a comparação sombra com a calculadora oficial da RFB já existia (RTC-RFB-06).
+- A8, A9 e A15 auditados: mecanismo de redução existe; crédito presumido, monofásico, IS e ZFM
+  são recusados na emissão (falha segura).
+- E3: XSD oficial PL_010g e build do Portal executados localmente; Playwright fica com a CI.
+- Cobertura 29/40. Parecer continua NO-GO interno.
+- Bloqueios e dúvidas para o supervisor: `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`.

@@ -141,8 +141,8 @@ A reconciliação tem uma única autoridade documental: [cronograma central da E
 
 ## R1-RTC — adequação à reforma tributária (17/12/2026)
 
-- **Base:** `main@10330c57`; branch local `feat/nfcore-r1-rtc-adequacao`, não publicada. Frente ligada a RTC-05 (coexistência e transição) e à Central de Economia Fiscal; não renumera RTC-00..12.
-- **Entregue:** achados F1–F6 corrigidos com prova; cronograma versionado ADCT 125–129 (`tax/rtc_transition.py`); guardas no motor (ICMS recusado sem a redução do ano 2029–2032 e a partir de 2033); Fundo de Compensação do ICMS (triagem, prazos, dossiê, marcos persistidos); linha do tempo 2026–2033 sem alíquota inventada.
-- **Estado:** IMPLEMENTED_LOCAL_NOT_CI_CERTIFIED. Parecer consolidado **NO-GO interno**; RTC-05 continua IMPLEMENTED_PARTIAL.
-- **Pendências internas:** devolução/ajuste de período anterior, reauditoria por regime, cesta básica e reduções 30/60%, créditos presumidos, ST/FCP/DIFAL 2029–2032, Portal do Fundo, documentos/XML/XSD, integrações.
+- **Base:** `main@10330c57`; branch `feat/nfcore-r1-rtc-adequacao`, PR #708 em rascunho. Frente ligada a RTC-05 (coexistência e transição) e à Central de Economia Fiscal; não renumera RTC-00..12.
+- **Entregue:** achados F1–F6 corrigidos com prova; cronograma versionado ADCT 125–129 (`tax/rtc_transition.py`); guardas no motor (ICMS recusado sem a redução do ano 2029–2032 e a partir de 2033); Fundo de Compensação do ICMS (triagem, prazos, dossiê, marcos persistidos); linha do tempo 2026–2033 sem alíquota inventada. Fase 2 (18/12/2026): devolução/estorno/ajuste pela competência original (A5); ICMS-ST 2029–2032 reduzido pelo fator do ano (A10, FCP e DIFAL seguem recusados); jornada do Fundo na API e no Portal (B9). Cobertura 29/40.
+- **Estado:** IMPLEMENTED_NOT_CI_CERTIFIED (CI conferida à mão na PR #708). Parecer consolidado **NO-GO interno**; RTC-05 continua IMPLEMENTED_PARTIAL.
+- **Pendências internas:** reauditoria por regime (A6), cesta básica e reduções 30/60% (A8), créditos presumidos (A9), IS/monofásico/ZFM (A15), documentos e eventos (C1), integrações (C3), Central de Economia (C5). Bloqueios para o supervisor em `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`.
 - **Evidência:** `docs/NFCORE_R1_RTC_CONFORMIDADE.md` e `docs/checkpoints/NFV1_R1_RTC_CHECKPOINT_2026-12-17.md`.

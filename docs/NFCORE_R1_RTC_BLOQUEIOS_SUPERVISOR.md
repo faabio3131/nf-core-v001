@@ -1,0 +1,71 @@
+# NFCore V1 · R1-RTC · Bloqueios e dúvidas normativas para o supervisor
+
+**Data:** 18/12/2026 · **PR:** #708 (rascunho) · **Relatório principal:** `docs/NFCORE_R1_RTC_CONFORMIDADE.md`
+
+Este documento separa o que a engenharia **não pode resolver sozinha**. Cada item tem uma pergunta objetiva, a fonte primária que a responderia e o que o sistema faz enquanto a resposta não chega. Em todos os casos o comportamento atual é de falha segura: o NFCore recusa ou abre revisão humana, nunca escolhe uma interpretação por inferência.
+
+Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, inciso), a URL oficial e a data de leitura. Uma resposta sem fonte primária não destrava o item.
+
+## Parte 1 · Os quatro bloqueios
+
+### A13 · Sucessor do REIDI para IBS e CBS
+
+- **Pergunta:** o art. 106 da LC 214/2025 cria um regime de suspensão de IBS e CBS para infraestrutura que sucede o REIDI? Se sim, quais são os requisitos de habilitação, a partir de quando vale e se a habilitação no REIDI antigo é aproveitada ou exige novo pedido?
+- **Fonte esperada:** LC 214/2025, art. 106 e seguintes, texto compilado no Planalto ou na Câmara.
+- **Comportamento atual:** a partir de 2027 o REIDI aparece como `not_applicable` para PIS/Cofins e abre `review_required` do sucessor, sem migração automática.
+
+### A14 · Sucessores do RECAP e do REINTEGRA
+
+- **Pergunta:** a LC 214/2025 ou norma posterior prevê regime que substitua o RECAP (suspensão na compra de bens de capital por exportadoras) e o REINTEGRA (crédito de PIS/Cofins ao exportador) para IBS e CBS? Se sim, quais dispositivos?
+- **Fonte esperada:** LC 214/2025 (capítulos de exportação e de bens de capital) e eventual lei ou decreto de 2026.
+- **Comportamento atual:** RECAP com motivo `recap_successor_not_established_in_primary_source`; REINTEGRA com `reintegra_pis_cofins_credit_basis_extinct`. Nenhum caminho é sugerido.
+
+### C2 · Artefatos oficiais de leiaute e de tabelas
+
+- **Pergunta:** quais são as versões **vigentes em 18/12/2026**, com URL oficial de download, de:
+  1. tabela cClassTrib (o NFCore tem 170 entradas; qual a versão e a data da tabela oficial mais recente?);
+  2. tabela cCredPres;
+  3. tabela cBenef de cada UF onde o cliente opera;
+  4. pacote de schemas da NF-e/NFC-e (o NFCore valida com PL_010g v1.03; há pacote mais novo?);
+  5. Nota Técnica 2025.002 e suas revisões, e o Ato Conjunto RFB/CGIBS 12/2026.
+- **Para que serve:** com esses arquivos e seus hashes, a engenharia constrói a correspondência NCM → anexo da LC 214 (A8) e o cálculo de crédito presumido (A9), hoje recusados.
+- **Comportamento atual:** classificações que exigem grupos ainda não implementados (gCredPresOper, gEstornoCred, monofásico, Imposto Seletivo, ZFM) são recusadas na emissão.
+
+### D1 · Ledger e Master
+
+- **Natureza:** operacional, não normativa. Não precisa de pesquisa.
+- **Situação:** o ledger e a Master de conclusão são alterados pelas PRs #705 e #706, ainda abertas. Editá-los nesta PR criaria conflito certo. As entradas prontas estão na seção 9 do relatório principal.
+- **O que destrava:** a decisão do Fábio sobre #705 e #707. Depois disso as entradas são aplicadas.
+
+## Parte 2 · Dúvidas que limitam entregas já feitas
+
+### A5 · Devolução em 2027 de venda de 2026
+
+- **Já feito:** a devolução usa a regra da competência da venda original (2026) e registra que atravessou a extinção do PIS/Cofins.
+- **Pergunta:** como se liquida o PIS/Cofins de uma devolução, cancelamento ou ajuste feito a partir de 01/01/2027 sobre venda de 2026? Há crédito, estorno na EFD-Contribuições do período original, compensação com CBS ou outra regra de transição?
+- **Fonte esperada:** LC 214/2025 (disposições de transição de PIS/Cofins para CBS) e eventual IN RFB de 2026.
+- **Comportamento atual:** o cálculo segue a regra de 2026 e a decisão sai marcada para revisão fiscal.
+
+### A10 (a) · FCP em 2029–2032
+
+- **Pergunta:** o adicional do Fundo de Combate à Pobreza (ADCT art. 82) é reduzido pelas proporções do art. 128 do ADCT (9/10, 8/10, 7/10 e 6/10)? Algum convênio CONFAZ ou lei complementar trata disso?
+- **Comportamento atual:** FCP positivo é recusado em 2029–2032.
+
+### A10 (b) · Alíquota interestadual e DIFAL em 2029–2032
+
+- **Pergunta:** as alíquotas interestaduais fixadas por Resolução do Senado (4%, 7% e 12%) contam como "alíquotas fixadas nas respectivas legislações" para o art. 128 do ADCT? Em outras palavras: em 2029 a alíquota interestadual de 12% passa a 10,8%?
+- **Por que importa:** decide o DIFAL e também o ICMS próprio nas operações interestaduais.
+- **Comportamento atual:** DIFAL positivo é recusado em 2029–2032.
+
+### A10 (c) · Leiaute do campo pICMSInter
+
+- **Pergunta:** há Nota Técnica publicada ou prevista que altere a enumeração do campo `pICMSInter` (hoje só aceita 4.00, 7.00 ou 12.00 no schema PL_010g)? Se a resposta de A10 (b) for "sim, reduz", o leiaute atual não comporta 10,80.
+- **Comportamento atual:** o teste `test_official_schema_only_accepts_the_three_senate_interstate_rates` fixa a lista fechada do schema oficial (4.00, 7.00, 12.00). Se um pacote novo trouxer outro valor, o teste falha e o bloqueio do DIFAL no motor é revisto antes de ser liberado.
+
+## Parte 3 · O que a engenharia segue fazendo sem depender destas respostas
+
+- A6: matriz por regime (Simples, MEI, Presumido e Real) com o que é conhecido e o que fica bloqueado.
+- C1: auditoria de documentos e eventos por modelo.
+- C3 e C5: integrações e Central de Economia.
+
+O parecer continua **NO-GO interno** até a certificação efetiva.

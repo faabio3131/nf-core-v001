@@ -1,10 +1,10 @@
 # NFCore V1 · R1-RTC · Relatório de conformidade à reforma tributária
 
-**Data de corte da auditoria:** 17/12/2026 · **Base:** `main@10330c57b6c79394facbc438c8f7e11c73cfd436` · **Branch local:** `feat/nfcore-r1-rtc-adequacao` · **Executor:** Claude (thread R1-RTC) · **Instrução:** `docs/prompts/NFCORE_R1_RTC_CLAUDE_CODE.md` (branch `docs/nfcore-r1-rtc-prompt`).
+**Data de corte da auditoria:** 17/12/2026 · **Base:** `main@10330c57b6c79394facbc438c8f7e11c73cfd436` · **Branch:** `feat/nfcore-r1-rtc-adequacao` (PR #708 em rascunho) · **Executor:** Claude (thread R1-RTC) · **Instrução:** `docs/prompts/NFCORE_R1_RTC_CLAUDE_CODE.md` (branch `docs/nfcore-r1-rtc-prompt`).
 
-> **Parecer consolidado: NO-GO interno.** Os seis achados da supervisão estão corrigidos com prova antes/depois, e o Fundo de Compensação do ICMS tem triagem, alertas, dossiê e registro de marcos em PostgreSQL real. Ainda faltam requisitos internos aplicáveis dos blocos A e C, e há bloqueios normativos sem fonte primária lida. Este relatório **não** declara conformidade irrestrita e **não** substitui validação fiscal profissional nem homologação externa.
+> **Parecer consolidado: NO-GO interno.** Os seis achados da supervisão estão corrigidos com prova antes/depois. O Fundo de Compensação do ICMS tem triagem, alertas, dossiê e marcos em PostgreSQL real, e agora também a jornada completa na API e no Portal (B9). Devoluções e ajustes usam a competência do fato original (A5), e o ICMS-ST de 2029–2032 é reduzido pelo fator do ano (A10, parcial). Ainda faltam requisitos internos aplicáveis dos blocos A e C, e há bloqueios normativos sem fonte primária lida. Este relatório **não** declara conformidade irrestrita e **não** substitui validação fiscal profissional nem homologação externa.
 
-Este trabalho é local. Nada foi publicado: sem push, PR, merge, deploy, migration produtiva, transmissão a órgão público ou acesso a credencial real. Todos os dados de teste são sintéticos.
+Publicação: em 17/12/2026 o Fábio autorizou publicar a branch e abrir a PR em rascunho para a CI (PR #708). Não há merge, deploy, migration produtiva, transmissão a órgão público nem acesso a credencial real. Todos os dados de teste são sintéticos.
 
 ## 1. Retomada e escopo
 
@@ -51,6 +51,10 @@ Prova reproduzível: `docs/evidence/r1-rtc/probe_script.py.txt` (script de sonda
   - `application/icms_compensation_fund_service.py` registra os marcos em ordem estrita: requerimento, decisão, direito reconhecido, valor recebido e conciliação;
   - os registros são snapshots imutáveis na Central de Economia Fiscal (`fm_economy_snapshots`, com RLS).
   - Nenhum valor estimado é exibido como certo (`estimated_cents=None`), nada é transmitido e a revisão humana é obrigatória.
+- **Fase 2 (após a publicação):**
+  - **A5 — natureza do fato:** `TaxFactKind` separa fato novo, devolução, estorno e ajuste de período anterior. `TaxRuleContext` e `TaxDecision` guardam a origem e a competência do fato original; uma devolução em 2027 de venda de 2026 é calculada pelas regras de 2026 e a passagem de regime aparece em `transition_crossings`. `build_nfe_sale` recusa qualquer coisa que não seja fato novo, para não emitir devolução como venda.
+  - **A10 — ICMS-ST em 2029–2032:** a regra informa a alíquota da lei (`st_rtc_law_rate`) e o motor exige que a alíquota de ST aplicada seja exatamente a da lei × fator do ADCT 128 do ano. FCP e DIFAL com alíquota positiva continuam recusados nesses anos, porque a aplicação do art. 128 a eles não foi confirmada em fonte primária (dúvidas na seção 6).
+  - **B9 — jornada do Fundo:** `POST /v1/portal/cognitive/economy/icms-fund` com as ações `list`, `view`, `triage` e `milestone`, escopo da unidade autorizada e corpo exato. Triagem e marcos exigem contador designado, MFA disponível e confirmação recente de identidade (step-up). A aba "Fundo de Compensação do ICMS" na Central de Economia lista os registros, mostra situação, prazo, motivos, marcos e histórico, e tem os formulários de triagem e de próximo marco. Nada é transmitido e nenhum valor é estimado.
 - **`tax/rtc_company_timeline.py`:** linha do tempo 2026–2033 por empresa, apenas com alíquotas constitucionais (IBS 0,1% e CBS 0,9% em 2026; IBS 0,05% + 0,05% em 2027–2028); o resto aparece como não publicado. Simples Nacional retorna `insufficient_basis`.
 
 ## 5. Matriz de requisitos
@@ -69,17 +73,17 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | A2 | Benefício estadual reduzido em 2029–2032 | ADCT 128 §1º | 2029–2032 | ICMS | Integral | Revisão com fator do ano | `state_benefits.py` | findings | D | — | — |
 | A3 | Benefício municipal (ISS) reduzido e extinto | ADCT 128–129 | 2029+ | ISS | Orientativo | `review_required`/`not_applicable` | `opportunity_radar.py` | findings | D | — | — |
 | A4 | Motor sem cálculo de ICMS indevido | ADCT 128–129 | 2029+ | NF-e | 18% em 2033 | Recusa com motivo | `engine.py`, `nfe_calculation.py` | findings | D | — | — |
-| A5 | Separar fato novo de devolução, estorno e ajuste de período anterior | Prompt §4A | 2027+ | Todos | Não separado | — | — | — | L | Devolução de venda de 2026 em 2027 sem regra | Eng |
+| A5 | Separar fato novo de devolução, estorno e ajuste de período anterior | Prompt §4A | 2027+ | Todos | Não separado | `TaxFactKind`; regra pela competência do fato original; cruzamento de regime registrado | `tax/models.py`, `tax/engine.py`, `nfe_calculation.py` | `test_r1_rtc_fact_kinds.py` (9) | D\* | Liquidação de PIS/Cofins da devolução em 2027 não confirmada (dúvida A5) | Fiscal |
 | A6 | Reauditar Simples, MEI, Presumido e Real | LC 214; LC 123 | 2027+ | Todos os regimes | Parcial (RTC-04) | Timeline recusa Simples | `rtc_company_timeline.py` | timeline | L | Matriz por regime incompleta | Eng |
 | A7 | IPI zero a partir de 2027, salvo ZFM | ADCT 126 III | 2027+ | IPI | Sugeria | `insufficient_basis` | `federal_benefits.py` | findings F2 | D | Declaração ZFM não modelada | Eng |
-| A8 | Cesta básica e reduções de 30% e 60% | LC 214 anexos | 2027+ | IBS/CBS | Não auditado | — | — | — | L | — | Eng + Fiscal |
-| A9 | Créditos presumidos (arts. 168–171) | LC 214 | 2027+ | IBS/CBS | Não auditado | — | — | — | L | — | Eng + Fiscal |
-| A10 | ST, FCP e DIFAL com redução 2029–2032 | ADCT 128 | 2029–2032 | ICMS | Sem guarda | Regra com ST, FCP ou DIFAL positivo é recusada em 2029–2032 (bloqueio seguro) | `engine.py` | `test_a10_*` (11) | L | Bloqueado, não calculado: falta modelar a redução nesses campos | Eng + Fiscal |
+| A8 | Cesta básica e reduções de 30% e 60% | LC 214 anexos | 2027+ | IBS/CBS | Não auditado | Auditado: CST 200 com gRed por esfera exige as três reduções positivas e calcula alíquota × (100 − redução)/100 | `nfe_calculation.py`, `rtc_group_indicators.py` | `test_rtc_group_indicators.py` | L | Falta a correspondência NCM → anexo, que depende das tabelas oficiais (C2) | Eng + Fiscal |
+| A9 | Créditos presumidos (arts. 168–171) | LC 214 | 2027+ | IBS/CBS | Não auditado | Auditado: classificações que exigem gCredPresOper ou gEstornoCred são recusadas (falha segura) | `rtc_group_indicators.py` | `test_rtc_group_indicators.py` | L | Não há cálculo; precisa de construção e da tabela cCredPres (C2) | Eng + Fiscal |
+| A10 | ST, FCP e DIFAL com redução 2029–2032 | ADCT 128 | 2029–2032 | ICMS | Sem guarda | ST = alíquota da lei × fator do ano; FCP e DIFAL positivos recusados | `engine.py`, `serialization.py`, `sale_facts.py` | `test_r1_rtc_a10_st.py` (14), findings, XSD (2) | D\* | FCP, DIFAL e alíquota interestadual dependem das dúvidas A10 | Fiscal |
 | A11 | Modalidade LC 224 sem desconto linear | LC 224 art. 4º § 4º | 2026+ | Federal | Inexistente | 7 mecanismos | `federal_benefits.py` | F6 | D | — | — |
 | A12 | Data de efeito LC 224 (art. 14) | LC 224 art. 14 | 2026 | Federal | Inexistente | Duas datas aceitas, informadas pelo revisor | `rtc_transition.py` | F6 | D\* | Escolha da data não é inferida | Fiscal |
 | A13 | Sucessor REIDI de IBS/CBS (art. 106) | LC 214 art. 106 | 2027+ | Infraestrutura | — | `review_required` | `federal_benefits.py` | F1 | B | Texto do artigo não lido | Eng (coletar) + Fiscal |
 | A14 | Sucessores de RECAP e REINTEGRA | LC 214 | 2027+ | Exportação | — | `not_established` | `federal_benefits.py` | F2 | B | Fonte primária não localizada | Fiscal |
-| A15 | Imposto Seletivo, monofásico, ZFM/ALC | LC 214 | 2027+ | Setores | Não auditado | — | — | — | L | — | Eng |
+| A15 | Imposto Seletivo, monofásico, ZFM/ALC | LC 214 | 2027+ | Setores | Não auditado | Auditado: CST 620 (monofásico), IS e CST 550 (ZFM) não são emitidos; a emissão recusa | `rtc_group_indicators.py` | `test_rtc_group_indicators.py` | L | Sem cálculo; construção de setor específico | Eng |
 | B1 | Fundo só para ICMS, nunca ISS | EC 132 art. 12 | 2026–2032 | ICMS oneroso | Inexistente | `fund_covers_icms_only` | `icms_compensation_fund.py` | fund | D | — | — |
 | B2 | Janela 2026–2028 e compensação 2029–2032 | EC 132 art. 12; LC 214 art. 388 (via RFB) | 2026–2032 | ICMS | Inexistente | Fases datadas | idem | fund | D\* | Art. 388 lido só no material RFB | Fiscal |
 | B3 | Onerosidade, concessão até 31/05/2023, LC 160, §2-A, condições, migração (§10) | EC 132 art. 12 §§3–5, 10 | — | ICMS | Inexistente | Motivos com dispositivo | idem | fund | D | LC 160 art. 3º não lida | Fiscal |
@@ -88,23 +92,23 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | B6 | Revisão humana, sem valor certo, sem transmissão | Prompt §4B | — | — | — | Flags fixas | idem | fund | D | — | — |
 | B7 | Requerimento, decisão, direito, valor e conciliação separados | Prompt §4B | — | — | Inexistente | Marcos em ordem estrita | `icms_compensation_fund_service.py` | service (5) | D | — | — |
 | B8 | Persistência imutável e isolada por tenant | Padrão NFCore | — | — | — | Snapshots com RLS | idem | `test_icms_compensation_fund_postgres.py` | D | — | — |
-| B9 | Jornada do Fundo no Portal e API | Prompt §4B–C | — | — | Inexistente | — | — | — | L | Uso só por código | Eng |
+| B9 | Jornada do Fundo no Portal e API | Prompt §4B–C | — | — | Inexistente | Rota `economy/icms-fund` e aba na Central de Economia | `cognitive/icms_fund_api.py`, `cognitive/api.py`, `portal/app.js` | serviço (9), jornada PostgreSQL, e2e Portal | D | Playwright só roda na CI | Eng |
 | C1 | Documentos e eventos (emissão, devolução, débito/crédito, cancelamento, retificação) por modelo | NT/Ato Conjunto 12/2026 | 2026+ | NF-e/NFC-e/NFS-e | Não auditado nesta rodada | — | — | — | L | — | Eng |
 | C2 | cClassTrib, cCredPres, cBenef, XML e XSD oficiais | NT 2025.002; Ato Conjunto 12/2026 | 2026+ | Documentos | Parcial (RTC-04) | — | — | — | B | Artefatos oficiais sem hash coletado | Eng (coletar) |
 | C3 | ERP Universal, APIs, Sentinela e Core Cognitivo | Prompt §4C | — | — | Não auditado | — | — | — | L | — | Eng |
 | C4 | Cenários 2026–2033 por empresa sem alíquota inventada | ADCT 125–129 | 2026–2033 | Regime normal | Inexistente | Linha do tempo | `rtc_company_timeline.py` | timeline (7) | D | Simples sem base | Eng |
 | C5 | Central de Economia no Portal mostra benefícios que mudam e próxima providência | Prompt §4C | — | — | Parcial | — | — | — | L | — | Eng |
-| C6 | Comparação com calculadoras oficiais | Prompt §4C | — | — | Não feita | — | — | — | L | — | Eng |
+| C6 | Comparação com calculadoras oficiais | Prompt §4C | — | — | Não feita | Já existia (RTC-RFB-06): comparação sombra com a calculadora oficial da RFB, versão fixada, base V0073 | `tax/rfb_regime_regular_calculator.py` | `test_rtc_official_shadow.py`, `test_rfb_live_fixtures.py` | D\* | Só sombra; a base V0073 não está montada neste ambiente | Eng |
 | E1 | Ruff e Mypy limpos | CI do projeto | — | — | — | — | — | `ruff check .`, `mypy` | D | — | — |
-| E2 | Regressão integral com PostgreSQL 16 isolado | CI do projeto | — | — | — | — | — | ver §7 | D | CI do GitHub não rodou (branch não publicada) | Fábio |
-| E3 | XSD oficial, build e Playwright | CI do projeto | — | — | — | — | — | não executados | L | — | Eng |
+| E2 | Regressão integral com PostgreSQL 16 isolado | CI do projeto | — | — | — | — | — | ver §7 | D | CI do GitHub é conferida à mão na PR #708 | Fábio |
+| E3 | XSD oficial, build e Playwright | CI do projeto | — | — | — | XSD oficial PL_010g e build do Portal executados aqui | — | `test_r1_rtc_official_schema.py` (9), `npm run build:frontend` | D\* | Playwright não roda neste ambiente; fica com a CI da PR #708 | Eng |
 | D1 | Ledger, cronogramas e Master atualizados | Prompt §6 | — | — | — | Entradas prontas no §9 | — | `check_nfcore_plan.py` | B | Conflito com #705/#706 abertas | Fábio |
 
 ### Cobertura
 
 - **Denominador:** 40 requisitos internos aplicáveis ao recorte (nenhum pendente foi retirado da contagem).
-- **Numerador (D + D\*):** **24/40** (60%).
-- **Lacunas internas (L):** 12 — A5, A6, A8, A9, A10, A15, B9, C1, C3, C5, C6, E3.
+- **Numerador (D + D\*):** **29/40** (72,5%). Na primeira entrega eram 24/40; entraram A5, A10, B9, C6 e E3.
+- **Lacunas internas (L):** 7 — A6, A8, A9, A15, C1, C3, C5.
 - **Bloqueios (B):** 4 — A13, A14 e C2 (normativos) e D1 (operacional).
 
 ### Fora do escopo, com justificativa
@@ -118,10 +122,9 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | Módulo | Parecer | Motivo |
 |---|---|---|
 | Achados da supervisão (F1–F6) | **GO interno com ressalvas** | Todos corrigidos e provados; ressalvas: sucessores federais (A13, A14) e F5 nos caminhos anuais e do Simples |
-| A. Motor e incentivos | **NO-GO** | Lacunas A5, A6, A8, A9, A10, A15 e bloqueios A13, A14 |
-| B. Fundo de Compensação do ICMS (domínio e registro) | **GO interno com ressalvas** | B1–B8 demonstrados; B9 (Portal) é lacuna; art. 388 e Portaria 635 lidos só em material oficial ou secundário |
-| B. Fundo (jornada completa) | **NO-GO** | Sem tela no Portal (B9) |
-| C. Documentos, integrações e Portal | **NO-GO** | Só C4 demonstrado; C2 bloqueado |
+| A. Motor e incentivos | **NO-GO** | A5 e A10 entregues com ressalva; lacunas A6, A8, A9, A15 e bloqueios A13, A14 |
+| B. Fundo de Compensação do ICMS (completo) | **GO interno com ressalvas** | B1–B9 demonstrados (Playwright do B9 só na CI); art. 388 e Portaria 635 lidos só em material oficial ou secundário |
+| C. Documentos, integrações e Portal | **NO-GO** | C4 e C6 demonstrados; C1, C3 e C5 abertos; C2 bloqueado |
 | **Consolidado** | **NO-GO interno** | Requisitos internos aplicáveis ainda não demonstrados |
 
 ### Listas separadas
@@ -131,6 +134,7 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
   - sucessores de REIDI, RECAP e REINTEGRA;
   - elegibilidade ao Fundo de cada ato concessivo (onerosidade, LC 160, §2-A);
   - leitura do art. 388 da LC 214 e da Portaria RFB 635/2025 no texto oficial.
+- **Bloqueios e dúvidas para o supervisor (pesquisa complementar):** ver `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`. São os quatro bloqueios (A13, A14, C2, D1) e as dúvidas de A5 e A10, cada um com uma pergunta objetiva.
 - **Homologações externas:** habilitação do Fundo no e-CAC; XML/XSD nas SEFAZ, na SVRS e na NFS-e Nacional.
 - **Expansão:** bloco C completo, Imposto Seletivo, regimes específicos e NFC-e completa.
 - **Decisão de lançamento:** é do Fábio, depois do GO interno e das validações acima.
@@ -149,19 +153,22 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 | `pytest` completo com PostgreSQL 16 | `c025fb3` | **9459 aprovados, 4 pulados, 0 falhas** em 19min54s. Mesmos 4 pulos da linha abaixo |
 | `pytest` completo com PostgreSQL 16 | `77855b3` (com A10) | **9470 aprovados, 4 pulados, 0 falhas** em 19min02s. Pulos: 2 por falta do pacote `opentelemetry.sdk` no ambiente; 1 por banco V0073 não montado (`test_rtc_group_indicators`); 1 porque a composição de produção em `test_p02_t02_fiscal_surfaces` pede configuração de PostgreSQL além do DSN de teste. Nenhum pulo envolve código R1-RTC |
 | `python3 scripts/check_nfcore_plan.py` | HEAD | OK: 59 tarefas, plano em execução (ledger e Master não alterados) |
-| XSD oficial, build do Portal, Playwright | — | **Não executados** (E3) |
+| `pytest` fase 2: A5 (9), A10 (14), XSD oficial PL_010g (9), achados (42), serviço do Fundo (9), calculadora oficial RFB (19 + 2 pulados) | `b281d60` | Aprovados |
+| `pytest` PostgreSQL do Fundo e da jornada do Portal (`test_icms_fund_portal_postgres.py`) | `b281d60` | Aprovados |
+| `npm run lint:frontend`, `typecheck:frontend`, `test:frontend`, `build:frontend` | `b281d60` | Aprovados |
+| Playwright (`tests/e2e/portal.spec.js`, inclusive o teste B9) | — | **Não executado aqui**: o download do navegador é bloqueado neste ambiente. Fica com a CI da PR #708 |
 
-**CI:** nenhuma execução de CI no GitHub, porque a branch não foi publicada. Nenhum sucesso de CI é declarado.
+**CI:** a branch está publicada na PR #708 (rascunho). A CI não é monitorada automaticamente; o resultado deve ser conferido à mão em https://github.com/faabio3131/nf-core-v001/pull/708 no SHA correspondente. Nenhum sucesso de CI é declarado aqui.
 
 **Teste existente alterado:** `tests/persistence/test_economy_schema_postgres.py` (`_certify_t08_federal`) passou a declarar o bloco `lc224` da política. Sem ele, a certificação T08 continuaria aceitando benefício federal sem enquadramento, que é justamente o achado F6. O validador não foi enfraquecido; o dado de teste foi completado.
 
 ## 8. Riscos principais
 
-1. **Devolução e ajuste de período anterior (A5):** uma devolução em 2027 de venda feita em 2026 ainda não tem regra própria.
-2. **ST, FCP e DIFAL em 2029–2032 (A10):** o motor agora recusa essas regras nos anos de redução, o que evita alíquota cheia ou dupla redução; o cálculo correto ainda precisa ser modelado e revisado.
+1. **Devolução e ajuste de período anterior (A5):** a regra agora segue a competência do fato original, mas a forma de liquidar PIS/Cofins de uma devolução em 2027 de venda de 2026 precisa de confirmação.
+2. **FCP e DIFAL em 2029–2032 (A10):** o ICMS-ST já é reduzido pelo fator do ano; FCP e DIFAL positivos continuam recusados até a dúvida normativa ser respondida.
 3. **Sucessores federais (A13, A14):** sem o texto primário, o sistema só abre revisão; não aponta caminho.
 4. **Documentos e XML (C1, C2):** sem os artefatos oficiais com hash, nada de leiaute novo foi validado.
-5. **Fundo:** o prazo de habilitação termina em 31/12/2028. A triagem funciona, mas o cliente ainda não a vê no Portal (B9).
+5. **Fundo:** o prazo de habilitação termina em 31/12/2028. A jornada está no Portal, mas o teste de navegador só roda na CI.
 
 ## 9. Registro de conflito e entradas prontas para ledger e Master
 
@@ -170,17 +177,17 @@ O ledger (`docs/NFCORE_V1_EXECUTION_LEDGER.md`), o cronograma central da Economi
 **Entrada para o ledger:**
 
 ```
-| R1-RTC | Adequação à reforma tributária (achados F1–F6, Fundo do ICMS, linha do tempo 2026–2033) | branch feat/nfcore-r1-rtc-adequacao (local, não publicada) | IMPLEMENTED_LOCAL_NOT_CI_CERTIFIED | NO-GO interno consolidado; ver docs/NFCORE_R1_RTC_CONFORMIDADE.md |
+| R1-RTC | Adequação à reforma tributária (achados F1–F6, Fundo do ICMS com Portal, devoluções, ST 2029–2032, linha do tempo 2026–2033) | PR #708 (rascunho) | IMPLEMENTED_NOT_CI_CERTIFIED | NO-GO interno consolidado; ver docs/NFCORE_R1_RTC_CONFORMIDADE.md |
 ```
 
 **Entrada para a Master (seção R1):**
 
 ```
-- R1-RTC (17/12/2026): F1–F6 corrigidos com prova; Fundo do ICMS (triagem, prazos, dossiê, marcos em PostgreSQL); linha do tempo 2026–2033. Parecer NO-GO interno: lacunas A5, A6, A8, A9, A10, A15, B9, C1, C3, C5, C6, E3; bloqueios A13, A14, C2, D1. Próximo: devolução/ajuste (A5), ST/FCP/DIFAL (A10), Portal do Fundo (B9), coleta de artefatos oficiais com hash (C2).
+- R1-RTC (18/12/2026, PR #708): F1–F6 corrigidos com prova; Fundo do ICMS completo (triagem, prazos, dossiê, marcos em PostgreSQL, API e Portal); devolução/estorno/ajuste pela competência original; ICMS-ST 2029–2032 reduzido. Cobertura 29/40. Parecer NO-GO interno: lacunas A6, A8, A9, A15, C1, C3, C5; bloqueios A13, A14, C2, D1. Próximo: matriz por regime (A6), documentos e eventos (C1), coleta de artefatos oficiais com hash (C2).
 ```
 
 ## 10. Próximo passo
 
-1. Fábio decide se autoriza publicar a branch (push e PR em rascunho) para a CI rodar no SHA correspondente.
-2. A engenharia continua pelos itens independentes: A5, a modelagem de A10, B9 e a coleta de artefatos oficiais (C2).
-3. A validação fiscal profissional revisa as listas da seção 6.
+1. Fábio confere a CI à mão na PR #708, no SHA mais recente.
+2. A engenharia continua pelos itens independentes: A6 (matriz por regime), C1 (documentos e eventos), C3 (integrações) e C5 (Central de Economia).
+3. O supervisor pesquisa as dúvidas de `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`, e a validação fiscal profissional revisa as listas da seção 6.

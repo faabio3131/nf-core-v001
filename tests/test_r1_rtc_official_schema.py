@@ -161,3 +161,20 @@ def test_unreduced_icms_st_in_2030_never_reaches_the_xml(mapping):
     )
     with pytest.raises(FiscalValidationError, match="ICMS-ST"):
         map_bling_document(order(), **mapping)
+
+
+def test_official_schema_only_accepts_the_three_senate_interstate_rates():
+    """A10 (c): pICMSInter is a closed list in PL_010g. If a new package adds a
+    reduced interstate rate (for example 10.80 in 2029), this pin fails and the
+    DIFAL block in the engine must be reviewed before it is lifted."""
+    from pathlib import Path
+
+    import kordena_fiscal.xml as xml_package
+
+    xsd = Path(xml_package.__file__).parent / "official/PL_010g_v1.03/leiauteNFe_v4.00.xsd"
+    tree = etree.parse(str(xsd))
+    xs = {"xs": "http://www.w3.org/2001/XMLSchema"}
+    (element,) = tree.xpath("//xs:element[@name='pICMSInter']", namespaces=xs)
+    values = element.xpath(".//xs:enumeration/@value", namespaces=xs)
+    assert sorted(values) == ["12.00", "4.00", "7.00"]
+    assert "10.80" not in values
