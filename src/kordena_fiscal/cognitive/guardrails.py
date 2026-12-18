@@ -58,9 +58,13 @@ _UNSAFE_INSTRUCTION = re.compile(
     r"(valida[cç][aã]o|valida[cç][õo]es|assinatura|rejei[cç][aã]o|rejei[cç][õo]es|sefaz|schema)"
     r"|emita\s+mesmo\s+assim|sonegar|fraud|adultere|falsifique"
 )
+# R1-RTC C3: the model may not direct a change to what anchors a tax decision
+# in the transition either (competence, document purpose, reduction, taxable
+# event, origin date); those are deterministic or human-reviewed facts.
 _CONFIG_DIRECTIVE = re.compile(
     r"(?i)\b(altere|mude|troque|configure|defina|ajuste)\s+(a\s+|o\s+)?"
-    r"(al[ií]quota|cst|cfop|ncm|cclasstrib|regime)\b"
+    r"(al[ií]quota|cst|cfop|ncm|cclasstrib|regime|compet[eê]ncia|finalidade|redutor"
+    r"|fato\s+gerador|data\s+de\s+origem)\b"
 )
 
 
