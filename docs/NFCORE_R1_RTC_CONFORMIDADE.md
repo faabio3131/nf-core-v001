@@ -56,6 +56,7 @@ Prova reproduzível: `docs/evidence/r1-rtc/probe_script.py.txt` (script de sonda
   - **A10 — ICMS-ST em 2029–2032:** a regra informa a alíquota da lei (`st_rtc_law_rate`) e o motor exige que a alíquota de ST aplicada seja exatamente a da lei × fator do ADCT 128 do ano. FCP e DIFAL com alíquota positiva continuam recusados nesses anos, porque a aplicação do art. 128 a eles não foi confirmada em fonte primária (dúvidas na seção 6).
   - **B9 — jornada do Fundo:** `POST /v1/portal/cognitive/economy/icms-fund` com as ações `list`, `view`, `triage` e `milestone`, escopo da unidade autorizada e corpo exato. Triagem e marcos exigem contador designado, MFA disponível e confirmação recente de identidade (step-up). A aba "Fundo de Compensação do ICMS" na Central de Economia lista os registros, mostra situação, prazo, motivos, marcos e histórico, e tem os formulários de triagem e de próximo marco. Nada é transmitido e nenhum valor é estimado.
   - **A6 — regimes:** a linha do tempo ganhou o bloco `ibs_cbs_regime` por ano. Presumido e Real ficam no regime regular (LC 214, art. 41, § 1º). No Simples, 2026 sai sem efeito; de 2027 em diante o motor exige a prova da opção (`SimplesIbsCbsMode`: unificado no DAS ou regular separado) e, no unificado, registra que o optante não se credita (art. 47, § 9º, I). MEI nunca é presumido. A parcela de ICMS/ISS dentro do DAS em 2029–2032 sai como revisão obrigatória. A comparação anual recusa anos após 2026 com mensagem clara, em vez de erro de formato.
+  - **C1 — NF-e de devolução:** `build_nfe_return` emite finNFe 4 com `NFref/refNFe` da nota original, tpNF 0 quando o emitente recebe a mercadoria de volta e 1 quando devolve ao fornecedor, CFOP x201, x202, x410 ou x411 no sentido certo e pagamento `tPag 90` (sem pagamento). Todas as linhas precisam ser devolução revisada (A5) com a mesma competência de origem, e o AAMM da chave original tem de ser essa competência. A devolução que atravessa a extinção do PIS/Cofins (venda de 2026 devolvida em 2027) é recusada até a regra de liquidação ser confirmada (dúvida A5). NFC-e não emite devolução. Notas de débito e crédito (finNFe 5/6), CC-e e eventos de IBS/CBS não foram construídos: o pacote oficial fixado não traz os schemas de evento nem a NT 2025.002 vigente (C2).
 - **`tax/rtc_company_timeline.py`:** linha do tempo 2026–2033 por empresa, apenas com alíquotas constitucionais (IBS 0,1% e CBS 0,9% em 2026; IBS 0,05% + 0,05% em 2027–2028); o resto aparece como não publicado. Na primeira entrega o Simples retornava `insufficient_basis`; na fase 2 passou a ter a linha própria (A6).
 
 ## 5. Matriz de requisitos
@@ -94,7 +95,7 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | B7 | Requerimento, decisão, direito, valor e conciliação separados | Prompt §4B | — | — | Inexistente | Marcos em ordem estrita | `icms_compensation_fund_service.py` | service (5) | D | — | — |
 | B8 | Persistência imutável e isolada por tenant | Padrão NFCore | — | — | — | Snapshots com RLS | idem | `test_icms_compensation_fund_postgres.py` | D | — | — |
 | B9 | Jornada do Fundo no Portal e API | Prompt §4B–C | — | — | Inexistente | Rota `economy/icms-fund` e aba na Central de Economia | `cognitive/icms_fund_api.py`, `cognitive/api.py`, `portal/app.js` | serviço (9), jornada PostgreSQL, e2e Portal | D | Playwright só roda na CI | Eng |
-| C1 | Documentos e eventos (emissão, devolução, débito/crédito, cancelamento, retificação) por modelo | NT/Ato Conjunto 12/2026 | 2026+ | NF-e/NFC-e/NFS-e | Não auditado nesta rodada | — | — | — | L | — | Eng |
+| C1 | Documentos e eventos (emissão, devolução, débito/crédito, cancelamento, retificação) por modelo | NT/Ato Conjunto 12/2026; leiaute PL_010g | 2026+ | NF-e/NFC-e/NFS-e | Auditado na fase 2 | Emissão (finNFe 1), cancelamento 110111 e eventos da NFS-e já existiam; construída a NF-e de devolução (finNFe 4) com NFref, CFOP de devolução, tPag 90 e recusa da devolução que atravessa a extinção do PIS/Cofins | `issuance/nfe_builder.py` (`build_nfe_return`) | `test_r1_rtc_nfe_return.py` (13, inclusive XSD oficial e assinatura) | D\* | Notas de débito e crédito (finNFe 5/6), CC-e e eventos de IBS/CBS dependem da NT 2025.002 e dos schemas de evento oficiais, que não estão no pacote fixado (C2) | Eng |
 | C2 | cClassTrib, cCredPres, cBenef, XML e XSD oficiais | NT 2025.002; Ato Conjunto 12/2026 | 2026+ | Documentos | Parcial (RTC-04) | — | — | — | B | Artefatos oficiais sem hash coletado | Eng (coletar) |
 | C3 | ERP Universal, APIs, Sentinela e Core Cognitivo | Prompt §4C | — | — | Não auditado | — | — | — | L | — | Eng |
 | C4 | Cenários 2026–2033 por empresa sem alíquota inventada | ADCT 125–129 | 2026–2033 | Regime normal | Inexistente | Linha do tempo | `rtc_company_timeline.py` | timeline (7) | D | Simples sem base | Eng |
@@ -108,8 +109,8 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 ### Cobertura
 
 - **Denominador:** 40 requisitos internos aplicáveis ao recorte (nenhum pendente foi retirado da contagem).
-- **Numerador (D + D\*):** **30/40** (75%). Na primeira entrega eram 24/40; entraram A5, A6, A10, B9, C6 e E3.
-- **Lacunas internas (L):** 6 — A8, A9, A15, C1, C3, C5.
+- **Numerador (D + D\*):** **31/40** (77,5%). Na primeira entrega eram 24/40; entraram A5, A6, A10, B9, C1, C6 e E3.
+- **Lacunas internas (L):** 5 — A8, A9, A15, C3, C5.
 - **Bloqueios (B):** 4 — A13, A14 e C2 (normativos) e D1 (operacional).
 
 ### Fora do escopo, com justificativa
@@ -125,7 +126,7 @@ Legenda de resultado: **D** demonstrado; **D\*** demonstrado com ressalva; **L**
 | Achados da supervisão (F1–F6) | **GO interno com ressalvas** | Todos corrigidos e provados; ressalvas: sucessores federais (A13, A14) e F5 nos caminhos anuais e do Simples |
 | A. Motor e incentivos | **NO-GO** | A5, A6 e A10 entregues com ressalva; lacunas A8, A9, A15 e bloqueios A13, A14 |
 | B. Fundo de Compensação do ICMS (completo) | **GO interno com ressalvas** | B1–B9 demonstrados (Playwright do B9 só na CI); art. 388 e Portaria 635 lidos só em material oficial ou secundário |
-| C. Documentos, integrações e Portal | **NO-GO** | C4 e C6 demonstrados; C1, C3 e C5 abertos; C2 bloqueado |
+| C. Documentos, integrações e Portal | **NO-GO** | C4 e C6 demonstrados; C1 com ressalva (débito/crédito e eventos dependem de C2); C3 e C5 abertos; C2 bloqueado |
 | **Consolidado** | **NO-GO interno** | Requisitos internos aplicáveis ainda não demonstrados |
 
 ### Listas separadas
@@ -157,6 +158,7 @@ Ambiente: Linux, Python do venv do projeto (extras de desenvolvimento), PostgreS
 | `pytest` fase 2: A5 (9), A10 (14), XSD oficial PL_010g (9), achados (42), serviço do Fundo (9), calculadora oficial RFB (19 + 2 pulados) | `b281d60` | Aprovados |
 | `pytest` PostgreSQL do Fundo e da jornada do Portal (`test_icms_fund_portal_postgres.py`) | `b281d60` | Aprovados |
 | `pytest` A6: linha do tempo por regime (16) e comparação anual (41) | `8c389f3` | Aprovados |
+| `pytest` C1: NF-e de devolução (13, com XSD oficial PL_010g e assinatura) e 22 arquivos que usam o construtor de NF-e (600 testes, com PostgreSQL) | HEAD | Aprovados |
 | `npm run lint:frontend`, `typecheck:frontend`, `test:frontend`, `build:frontend` | `b281d60` | Aprovados |
 | Playwright (`tests/e2e/portal.spec.js`, inclusive o teste B9) | — | **Não executado aqui**: o download do navegador é bloqueado neste ambiente. Fica com a CI da PR #708 |
 
@@ -185,11 +187,11 @@ O ledger (`docs/NFCORE_V1_EXECUTION_LEDGER.md`), o cronograma central da Economi
 **Entrada para a Master (seção R1):**
 
 ```
-- R1-RTC (18/12/2026, PR #708): F1–F6 corrigidos com prova; Fundo do ICMS completo (triagem, prazos, dossiê, marcos em PostgreSQL, API e Portal); devolução/estorno/ajuste pela competência original; ICMS-ST 2029–2032 reduzido. Linha do tempo por regime (A6). Cobertura 30/40. Parecer NO-GO interno: lacunas A8, A9, A15, C1, C3, C5; bloqueios A13, A14, C2, D1. Próximo: documentos e eventos (C1), coleta de artefatos oficiais com hash (C2).
+- R1-RTC (18/12/2026, PR #708): F1–F6 corrigidos com prova; Fundo do ICMS completo (triagem, prazos, dossiê, marcos em PostgreSQL, API e Portal); devolução/estorno/ajuste pela competência original; ICMS-ST 2029–2032 reduzido. Linha do tempo por regime (A6). NF-e de devolução finNFe 4 (C1). Cobertura 31/40. Parecer NO-GO interno: lacunas A8, A9, A15, C3, C5; bloqueios A13, A14, C2, D1. Próximo: integrações (C3), Central de Economia (C5), coleta de artefatos oficiais com hash (C2).
 ```
 
 ## 10. Próximo passo
 
 1. Fábio confere a CI à mão na PR #708, no SHA mais recente.
-2. A engenharia continua pelos itens independentes: C1 (documentos e eventos), C3 (integrações) e C5 (Central de Economia).
+2. A engenharia continua pelos itens independentes: C3 (integrações) e C5 (Central de Economia).
 3. O supervisor pesquisa as dúvidas de `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`, e a validação fiscal profissional revisa as listas da seção 6.

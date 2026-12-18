@@ -28,7 +28,8 @@ Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, incis
   3. tabela cBenef de cada UF onde o cliente opera;
   4. pacote de schemas da NF-e/NFC-e (o NFCore valida com PL_010g v1.03; há pacote mais novo?);
   5. Nota Técnica 2025.002 e suas revisões, e o Ato Conjunto RFB/CGIBS 12/2026.
-- **Para que serve:** com esses arquivos e seus hashes, a engenharia constrói a correspondência NCM → anexo da LC 214 (A8) e o cálculo de crédito presumido (A9), hoje recusados.
+  6. pacote de schemas de eventos da NF-e (Carta de Correção 110110 e os eventos de IBS/CBS), com a versão e o leiaute das notas de débito e crédito (finNFe 5 e 6, `tpNFDebito` e `tpNFCredito`).
+- **Para que serve:** com esses arquivos e seus hashes, a engenharia constrói a correspondência NCM → anexo da LC 214 (A8) o cálculo de crédito presumido (A9), hoje recusados, e as notas de débito e crédito, a CC-e e os eventos de IBS/CBS (parte restante de C1).
 - **Comportamento atual:** classificações que exigem grupos ainda não implementados (gCredPresOper, gEstornoCred, monofásico, Imposto Seletivo, ZFM) são recusadas na emissão.
 
 ### D1 · Ledger e Master
@@ -73,7 +74,6 @@ Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, incis
 
 ## Parte 3 · O que a engenharia segue fazendo sem depender destas respostas
 
-- C1: auditoria de documentos e eventos por modelo.
 - C3 e C5: integrações e Central de Economia.
 
 O parecer continua **NO-GO interno** até a certificação efetiva.

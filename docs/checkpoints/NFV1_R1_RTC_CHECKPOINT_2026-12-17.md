@@ -42,5 +42,8 @@ PR #708 aberta em rascunho. Sem merge, deploy ou monitoramento automático da CI
 - A6: linha do tempo por regime. Presumido e Real no regime regular (LC 214 art. 41 §1); Simples
   em 2026 sem efeito, a partir de 2027 exige prova da opção (unificado ou regular separado); MEI
   nunca presumido. Comparação anual recusa anos após 2026 com mensagem clara.
-- Cobertura 30/40. Parecer continua NO-GO interno.
+- C1: NF-e de devolução (finNFe 4) com NFref, CFOP de devolução e tPag 90, válida no XSD oficial;
+  devolução que atravessa a extinção do PIS/Cofins é recusada. Débito/crédito, CC-e e eventos
+  de IBS/CBS dependem dos schemas oficiais (C2).
+- Cobertura 31/40. Parecer continua NO-GO interno.
 - Bloqueios e dúvidas para o supervisor: `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`.

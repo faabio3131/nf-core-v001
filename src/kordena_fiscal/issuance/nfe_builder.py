@@ -6,6 +6,7 @@ rejects unsupported fiscal families rather than silently omitting their groups.
 
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import StrEnum
 
 from lxml import etree
 
@@ -19,6 +20,33 @@ from kordena_fiscal.tax.rtc_group_indicators import (
 from kordena_fiscal.xml import NfeAccessKey
 
 NS = "http://www.portalfiscal.inf.br/nfe"
+
+# CFOP de devolução (Ajuste SINIEF, tabela de CFOP): x201/x202 devolução de venda ou
+# de compra; x410/x411 a mesma devolução com mercadoria sujeita a ICMS-ST.
+_RETURN_CFOP_SUFFIXES = frozenset({"201", "202", "410", "411"})
+
+
+class NfeReturnDirection(StrEnum):
+    """Quem devolve a mercadoria, do ponto de vista do emitente da NF-e de devolução."""
+
+    # O emitente recebe de volta o que vendeu (entrada, tpNF 0, CFOP 1xxx/2xxx).
+    INBOUND = "inbound"
+    # O emitente devolve ao fornecedor o que comprou (saída, tpNF 1, CFOP 5xxx/6xxx).
+    OUTBOUND = "outbound"
+
+
+@dataclass(frozen=True, slots=True)
+class NfeReturnReference:
+    """R1-RTC (C1): a NF-e original que a devolução (finNFe 4) referencia."""
+
+    original_access_key: NfeAccessKey
+    direction: NfeReturnDirection
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.original_access_key, NfeAccessKey):
+            raise FiscalValidationError("devolução exige a chave de acesso da NF-e original")
+        if not isinstance(self.direction, NfeReturnDirection):
+            raise FiscalValidationError("devolução exige a direção explícita")
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +125,94 @@ def build_nfe_sale(
     access_key: NfeAccessKey,
     options: NfeSaleOptions,
 ) -> bytes:
+    """Normal sale (finNFe 1, tpNF 1)."""
+    return _build_nfe(document, access_key, options, None)
+
+
+def build_nfe_return(
+    document: CanonicalFiscalDocument,
+    access_key: NfeAccessKey,
+    options: NfeSaleOptions,
+    reference: NfeReturnReference,
+) -> bytes:
+    """R1-RTC (C1): NF-e de devolução (finNFe 4) referenciando a NF-e original.
+
+    Every line must be a reviewed return (``TaxFactKind.RETURN``) decided at the
+    competence of the original fact (A5), and the original key's AAMM must be that
+    competence. A return that crosses a legacy-tax change (e.g. a 2026 sale
+    returned in 2027, when PIS/Cofins no longer exists) is refused: no reviewed
+    source says how the difference is settled, so nothing is issued by inference.
+    No payment is reconciled: the payment group carries tPag 90 (sem pagamento).
+    """
+    if not isinstance(reference, NfeReturnReference):
+        raise FiscalValidationError("devolução exige a referência da NF-e original")
+    return _build_nfe(document, access_key, options, reference)
+
+
+def _check_return(
+    document: CanonicalFiscalDocument,
+    access_key: NfeAccessKey,
+    reference: NfeReturnReference,
+) -> None:
+    issuer, recipient = document.issuer, document.recipient
+    if document.document_kind.value != "nfe":
+        raise FiscalValidationError("devolução é emitida em NF-e modelo 55, não em NFC-e")
+    decisions = [line.tax_decision for line in document.items]
+    if any(decision.fact_kind.value != "return_of_prior_fact" for decision in decisions):
+        raise FiscalValidationError(
+            "NF-e de devolução exige que todas as linhas sejam devolução revisada"
+        )
+    crossings = sorted({c for decision in decisions for c in decision.transition_crossings})
+    if crossings:
+        raise FiscalValidationError(
+            "devolução atravessa mudança de tributo legado ("
+            + ", ".join(crossings)
+            + "); a forma de liquidar a diferença não tem regra revisada (dúvida A5)"
+        )
+    competences = {decision.origin_competence for decision in decisions}
+    if len(competences) != 1 or None in competences:
+        raise FiscalValidationError(
+            "todas as linhas da devolução precisam da mesma competência de origem"
+        )
+    (origin,) = competences
+    assert origin is not None
+    original = reference.original_access_key
+    if original.value == access_key.value:
+        raise FiscalValidationError("a devolução não pode referenciar a própria chave")
+    if original.value[2:6] != origin.strftime("%y%m"):
+        raise FiscalValidationError(
+            "o mês da NF-e original difere da competência de origem da devolução"
+        )
+    if reference.direction is NfeReturnDirection.INBOUND:
+        if original.issuer_identifier != issuer.cnpj.value:
+            raise FiscalValidationError(
+                "devolução recebida referencia uma NF-e emitida pelo próprio emitente"
+            )
+        if original.value[20:22] not in {"55", "65"}:
+            raise FiscalValidationError("NF-e original precisa ser modelo 55 ou 65")
+    else:
+        if (
+            recipient is None
+            or not isinstance(recipient.document, Cnpj)
+            or original.issuer_identifier != recipient.document.value
+        ):
+            raise FiscalValidationError(
+                "devolução ao fornecedor referencia uma NF-e emitida pelo destinatário"
+            )
+        if original.value[20:22] != "55":
+            raise FiscalValidationError("NF-e de compra original precisa ser modelo 55")
+    if document.payments or document.change_amount.amount:
+        raise FiscalValidationError(
+            "devolução não concilia pagamento; o reembolso é tratado fora da NF-e"
+        )
+
+
+def _build_nfe(
+    document: CanonicalFiscalDocument,
+    access_key: NfeAccessKey,
+    options: NfeSaleOptions,
+    reference: NfeReturnReference | None,
+) -> bytes:
     issuer, recipient = document.issuer, document.recipient
     nfce = document.document_kind.value == "nfce"
     model = "65" if nfce else "55"
@@ -121,7 +237,9 @@ def build_nfe_sale(
         )
     if document.scope.environment is not FiscalEnvironment.HOMOLOGATION:
         raise FiscalValidationError("production fiscal preparation is not activated")
-    if any(line.tax_decision.fact_kind.value != "new_fact" for line in document.items):
+    if reference is not None:
+        _check_return(document, access_key, reference)
+    elif any(line.tax_decision.fact_kind.value != "new_fact" for line in document.items):
         # R1-RTC (A5/C1): a return, reversal or prior-period adjustment needs its
         # own document purpose and reference to the original key; this builder only
         # issues normal sales (finNFe 1), so it refuses instead of mislabelling.
@@ -168,7 +286,7 @@ def build_nfe_sale(
             for tax in taxes
         ), Decimal(0)
     )
-    if (
+    if reference is None and (
         not document.payments
         or document.totals.payment_amount.amount - document.change_amount.amount != invoice_total
     ):
@@ -214,14 +332,19 @@ def build_nfe_sale(
         ("serie", str(int(access_key.value[22:25]))),
         ("nNF", str(int(access_key.value[25:34]))),
         ("dhEmi", document.issued_at.isoformat(timespec="seconds")),
-        ("tpNF", "1"),
+        (
+            "tpNF",
+            "0"
+            if reference is not None and reference.direction is NfeReturnDirection.INBOUND
+            else "1",
+        ),
         ("idDest", destination),
         ("cMunFG", municipality),
         ("tpImp", "4" if nfce else "1"),
         ("tpEmis", "1"),
         ("cDV", access_key.value[-1]),
         ("tpAmb", "2"),
-        ("finNFe", "1"),
+        ("finNFe", "1" if reference is None else "4"),
         ("indFinal", "1" if nfce or (recipient is not None and recipient.final_consumer) else "0"),
         ("indPres", options.presence),
         ("procEmi", "0"),
@@ -230,6 +353,9 @@ def build_nfe_sale(
         if key == "procEmi" and options.intermediary_indicator is not None:
             _element(ide, "indIntermed", options.intermediary_indicator)
         _element(ide, key, value)
+    if reference is not None:
+        # XSD PL_010g: NFref comes right after verProc (no contingency fields here).
+        _element(_element(ide, "NFref"), "refNFe", reference.original_access_key.value)
     emit = _element(info, "emit")
     _element(emit, "CNPJ", issuer.cnpj.value)
     _element(emit, "xNome", issuer.legal_name)
@@ -302,8 +428,17 @@ def build_nfe_sale(
             != line.gross_amount.amount
         ):
             raise FiscalValidationError("taxable unit conversion does not reconcile")
-        if line.tax_decision.outcome.cfop[0] != ("5" if destination == "1" else "6"):
+        cfop = line.tax_decision.outcome.cfop
+        if reference is not None and reference.direction is NfeReturnDirection.INBOUND:
+            expected_first = "1" if destination == "1" else "2"
+        else:
+            expected_first = "5" if destination == "1" else "6"
+        if cfop[0] != expected_first:
             raise FiscalValidationError("CFOP differs from destination jurisdiction")
+        if reference is not None and cfop[1:] not in _RETURN_CFOP_SUFFIXES:
+            raise FiscalValidationError(
+                "CFOP da devolução precisa ser x201, x202, x410 ou x411"
+            )
         det = _element(info, "det")
         det.set("nItem", str(line.line_number))
         prod = _element(det, "prod")
@@ -448,6 +583,11 @@ def build_nfe_sale(
         PaymentMethodKind.CREDIT_CARD: "03",
         PaymentMethodKind.DEBIT_CARD: "04",
     }
+    if reference is not None:
+        # finNFe 4: no payment is reconciled; tPag 90 means "sem pagamento".
+        det_pag = _element(pag, "detPag")
+        _element(det_pag, "tPag", "90")
+        _element(det_pag, "vPag", "0.00")
     for payment in document.payments:
         if payment.method not in methods:
             raise FiscalValidationError("payment requires its own reviewed integration metadata")
