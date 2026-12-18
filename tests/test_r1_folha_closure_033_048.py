@@ -61,6 +61,19 @@ def test_adoption_empresa_cidada_extension_is_paid_by_the_employer():
     r = result(dict(ADOPTION, days=180, extension="adesao-empresa-cidada"))
     assert r["credits"] == {"Prorrogação Empresa Cidadã (não compensável)": 600000}
     assert r["fgts"] == 144000 and r["details"]["Fim"] == "2026-08-08"
+    # MOS S-1010 item 7.2, motivo 18: incidências mostradas, a rubrica segue revisada.
+    assert r["details"]["Incidências da prorrogação"].startswith("codIncCP 15")
+
+
+def test_maternity_extension_shows_the_mos_incidences_and_paternity_does_not():
+    m = absence(Absence(kind="maternity", start="2026-02-10", days=180, evidence="c",
+                        extension="adesao"), 300000)
+    assert "item 7.2, motivo 18" in m.info["Incidências da prorrogação"]
+    with pp.synthetic_registry((synthetic(2027),)):
+        p = absence(Absence(kind="paternity", start="2027-01-04", days=25, evidence="c",
+                            extension="adesao"), 300000)
+    # MOS item 24.1: incidências do salário-paternidade só depois do regulamento.
+    assert "Incidências da prorrogação" not in p.info
 
 
 @pytest.mark.parametrize("days,extension", [(60, None), (150, None), (180, None), (120, "x")])
@@ -334,6 +347,7 @@ POLICY = pe.AveragePolicy(
     divisor="months_with_pay",
     basis="parecer-sintetico",
     review="revisao-sintetica",
+    notice_length="thirty_days",
 )
 
 
@@ -408,3 +422,11 @@ def test_s2230_reason_20_for_the_adoption_leave(database, tmp_path):
     assert (ext["dtIniAfast"], ext["codMotAfast"]) == ("2026-06-10", "18")
     for wrong in ("17", "46", "48"):
         refused(database, review(profile, row, wrong))
+
+
+def test_reinstatement_shows_the_official_guidance_without_applying_it():
+    s = pe.reintegration(pe.Reintegration.model_validate(REINSTATEMENT))
+    assert "item 4.1" in s.info["S-2299 revertido"]
+    assert "codIncFGTS 11" in s.info["Descontos em salários posteriores"]
+    assert "4.1.1.3.3" in s.info["Novo desligamento"]
+    assert s.credits == {} and s.debits == {}

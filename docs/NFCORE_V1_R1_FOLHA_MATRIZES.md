@@ -25,7 +25,7 @@ Data: 17/12/2026. Branch `feat/nfcore-payroll-completeness-v1`. Classes A–F co
 | Afastamentos | Paternidade do empregado de MEI e equiparação à maternidade (2027) | `paternity_inss` e `paternity_equivalent`; 2029, reembolso, 49, 50 e avulso abertos | B / C | 048 |
 | Rescisões | Reintegração do mesmo vínculo | `Reintegration` no T25, S-2298 conferido; verbas, competências passadas e 13º ou rescisão no ano bloqueados | B / C | 043, 050 |
 | Intermitente | Convocação (parcelas do §6º) e férias de um mês (§9º) | `Convocation`, `Rest` (novos) | B | 013 |
-| Intermitente | Rescisão pela média (art. 37) | motor com política governada, recusada sem política revisada; S-2299 do intermitente pendente | C | 034, 049 |
+| Intermitente | Rescisão pela média (art. 37) | motor com política governada (média e duração do aviso), recusada sem política revisada; S-2299 do intermitente construído (nona rodada) | C | 034, 049 |
 | Descontos | Pensão alimentícia, consignado, assistencial | `tax/worker_deductions.py` (novo) | B | 014, 015, 017 |
 | Benefícios | Salário-família | cota e limite por vigência, compensa CPP | B | 016 |
 | Benefícios | CCT, dissídio retroativo, pisos | T26, agora entre anos | B | 004 |
@@ -98,8 +98,12 @@ revisão do DP.
 | 1024 | Férias, dobro na vigência do contrato | — | 00 | 13 | 00 |
 
 Naturezas e vigências: Tabela 03 das Tabelas S-1.3 consolidadas até a NT 08/2026. Códigos de
-incidência: enumerados no XSD S-1.3; combinações citadas pela supervisão a partir do MOS S-1.3
-§7.1/7.2, que a rede desta máquina não deixou ler na origem (conferência pendente).
+incidência: enumerados no XSD S-1.3; combinações de 9930 e 9931 conferidas na nona rodada no
+MOS S-1.3 consolidado até a NO 13/2026 (cópia do proprietário, SHA-256 24cb3d82...7a0f), S-1010
+itens 7.1 e 7.2. O quadro do item 7.2 trata da remuneração mensal; o codIncFGTS 12 do 13º segue
+o XSD. A prorrogação da Empresa Cidadã da maternidade e da adoção (motivo 18) tem 15, 11 e 11
+no mesmo quadro e aparece no recibo; não há natureza própria na Tabela 03, então a rubrica
+segue revisada pelo DP.
 
 ## 3.1 Regras novas desta rodada (fonte oficial lida)
 
@@ -124,7 +128,7 @@ incidência: enumerados no XSD S-1.3; combinações citadas pela supervisão a p
 |---|---|---|
 | S-1000, S-1010, S-1020 | gerado com XSD | A |
 | S-1200, S-1210, S-1299 | gerado com XSD: categorias 101, 103, 111 (com `infoInterm`) e 901; `grauExp` (Tabela 02, enumerada no XSD) | A / B (021) |
-| S-2200, S-2206, S-2230 (motivos 01 e 03), S-2299 | gerado com XSD | A |
+| S-2200, S-2206, S-2230 (motivos 01 e 03), S-2299 | gerado com XSD; o S-2299 do celetista informa {pensAlim} declarado pelo revisor (052, nona rodada) | A |
 | S-1005, S-1298, S-2190, S-2205, S-2300, S-2399 | gerado com XSD (terceira rodada) | B (020) |
 | S-2231 (empresa continua pagando), S-2298, S-2306 | gerado com XSD (quarta rodada) | B (036) |
 | S-2231 em que o cessionário paga (respRemun N) | gerado só com o recibo da cessão no T25; a folha mensal não paga os dias cedidos | corrigido (042) |
@@ -132,7 +136,7 @@ incidência: enumerados no XSD S-1.3; combinações citadas pela supervisão a p
 | S-2210 de reabertura ou óbito (tpCat 2/3) | exige o recibo da CAT original | E (039) |
 | S-5001, S-5002, S-5003, S-5011, S-5013 (retorno) | leitura, validação no XSD e conciliação com a folha fechada (quarta rodada) | B (038) |
 | Eventos do vínculo depois da reintegração | aceitos depois do evento de reintegração no T25; S-2298 só quando bate com a reintegração registrada; verbas e competências passadas fora (050) | corrigido (043) |
-| S-2299 do intermitente | depende da política da média (034) | pendente interno (049) |
+| S-2299 do intermitente | gerado com XSD (nona rodada): recibo da rescisão pela média, Tabela 19 vigente, {infoInterm}/{dia} pelas convocações do mês; recusado até a política da 034 | construído (049) |
 | S-3000 (exclusão) | exige número do recibo do governo | E (039) |
 | S-2230 motivos 17, 18, 19 e 21 (maternidade, prorrogação, aborto não criminoso, não remunerada) | gerado com XSD, Tabela 18 oficial por vigência (sexta rodada) | corrigido (040) |
 | S-2230 licença-paternidade | Tabela 18 códigos 46 e 47 a partir de 2027 (046); 48 (pago pela Previdência), 51 e 52 (equiparação) na oitava rodada; 49 e 50 não produzidos (048) | construído (046, 048) |
@@ -146,7 +150,7 @@ incidência: enumerados no XSD S-1.3; combinações citadas pela supervisão a p
 |---|---|---|---|---|---|---|
 | CLT | sim | sim | sim | doença, acidente, maternidade, paternidade, não remunerada (novo) | todas | sim (S-2230 da paternidade a partir de 2027, códigos 46, 47, 48, 51 e 52; 49 e 50 bloqueados, 048; adoção, motivo 20) |
 | Aprendiz | sim | sim (novo) | sim (novo) | doença/acidente (novo) | término, pedido, justa causa (novo) | prévia não (021) |
-| Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | construída e bloqueada até a política revisada (034) | S-1200 (021); S-2299 pendente (049) |
+| Intermitente | sim | sim, um mês sem pagamento (novo) | na convocação (novo) | não | construída e bloqueada até a política revisada (034) | S-1200 (021); S-2299 (049) |
 | Estagiário | sim | recesso (novo) | n/a | n/a | não | S-2300, S-2306, S-2399 e S-1200 (020, 021, 036) |
 | Pró-labore | sim | n/a | n/a | n/a | n/a | S-1200 722/723 e conciliação (041) |
 | RPA | sim | n/a | n/a | n/a | n/a | S-1200 701 e conciliação (041) |

@@ -316,7 +316,9 @@ def test_personnel_and_monthly_projections(database, tmp_path):
     termination = issue(TERM, key="exit")
     termination["facts"]["contract_revision"] = 2
     assert call(c, termination).status_code == 200
-    preview(body(profile, "S-2299", **bound("exit"), reason="02"), "dtDeslig", "2026-06-15")
+    preview(
+        body(profile, "S-2299", **bound("exit"), reason="02", alimony="0"), "dtDeslig", "2026-06-15"
+    )
 
     if os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
         from kordena_fiscal.xml.esocial_schema import EVENTS

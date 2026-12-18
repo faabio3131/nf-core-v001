@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 from lxml import etree
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from kordena_fiscal.application.collective_payroll import historical
 from kordena_fiscal.application.esocial_projection import preview_envelope
@@ -18,7 +18,14 @@ from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
-from kordena_fiscal.tax.payroll_events import Convocation, Day, Event, Termination
+from kordena_fiscal.tax.payroll_events import (
+    INTERMITTENT_AVERAGE_POLICIES,
+    Convocation,
+    Day,
+    Event,
+    IntermittentTermination,
+    Termination,
+)
 
 Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,29}$")]
@@ -88,8 +95,36 @@ class Change(Personal):
 
 
 class Exit(Personal):
+    """S-2299 for 101 and, since R1-FOLHA-049, for the intermittent contract (111).
+
+    Table 19 code 35 (extinção do contrato intermitente) ended on 30/06/2018, so the
+    111 rescission uses the ordinary codes, all of them valid for every category.
+    Code 31 (reversão de reintegração) ended on 17/09/2024 (MOS S-2299 item 22).
+    """
+
     event: Literal["S-2299"]
     reason: Literal["01", "02", "06", "07", "33"]
+    # R1-FOLHA-052: {pensAlim} is required for every CLT contract (XSD: "obrigatório e
+    # exclusivo" when tpRegTrab = 1). It records a court-ordered alimony withheld from
+    # the FGTS, a fact of the case declared by the reviewer, never presumed:
+    # 0 none, 1 percentage, 2 amount, 3 both. Amount in cents.
+    alimony: Literal["0", "1", "2", "3"]
+    # Percentual em centésimos (1250 = 12,50%), como os valores em centavos.
+    alimony_percent: Annotated[int, Field(gt=0, le=10000)] | None = None
+    alimony_amount: Annotated[int, Field(gt=0)] | None = None
+
+    @model_validator(mode="after")
+    def _alimony(self) -> "Exit":
+        if (self.alimony in ("1", "3")) != (self.alimony_percent is not None):
+            raise ValueError("alimony_percent only with alimony 1 or 3")
+        if (self.alimony in ("2", "3")) != (self.alimony_amount is not None):
+            raise ValueError("alimony_amount only with alimony 2 or 3")
+        return self
+    # MOS S-2299 item 13.1: the days worked in the termination month, one {dia}
+    # each; [0] when none (XSD TS_dia). Only for 111 and bound to the T25 receipts.
+    worked_days: list[Annotated[int, Field(ge=0, le=31)]] | None = Field(
+        default=None, min_length=1, max_length=31
+    )
 
 
 class Monthly(Review):
@@ -235,7 +270,13 @@ def _person(
     if not store.conn.execute("SELECT 1 WHERE row_security_active('fm_dp_events')").fetchone():
         raise RuntimeError("Missing payroll partition")
     if kinds is None:
-        kinds = KINDS if isinstance(req, PayReview) else (EngagementKind.CLT,)
+        kinds = (
+            KINDS
+            if isinstance(req, PayReview)
+            else (EngagementKind.CLT, EngagementKind.INTERMITTENT)
+            if isinstance(req, Exit)
+            else (EngagementKind.CLT,)
+        )
     # R1-FOLHA-038: the totalizer reconciliation binds a worker like S-1200 does.
     if admission if admission is not None else isinstance(req, (Admission, PayReview)):
         for source in personnel_sources(store, tuple(str(k) for k in kinds)):
@@ -334,6 +375,7 @@ def _personal(
     facts: Event | None,
     receipt: dict[str, Any],
     today: date,
+    called: set[int] | None = None,
 ) -> None:
     if isinstance(req, Admission):
         if req.birth >= contract.start or len(worker.name) > 70 or contract.start > today:
@@ -389,19 +431,36 @@ def _personal(
     if facts is None:
         raise Conflict(STALE)
     term = facts.event
-    if (
-        not isinstance(term, Termination)
-        or contract.end != term.start
-        or term.start > today
-        or req.reason
-        != {
-            "dismissal": "02",
-            "cause": "01",
-            "agreement": "33",
-            "resignation": "07",
-            "expiry": "06",
-        }[term.kind]
-    ):
+    codes = {
+        "dismissal": "02",
+        "cause": "01",
+        "agreement": "33",
+        "resignation": "07",
+        "expiry": "06",
+    }
+    intermittent = contract.kind is EngagementKind.INTERMITTENT
+    if intermittent:
+        # R1-FOLHA-049: the intermittent rescission exists only for a T25 receipt
+        # computed under a reviewed average policy (R1-FOLHA-034, art. 37).
+        if not isinstance(term, IntermittentTermination):
+            raise Conflict(REVIEW)
+        if term.policy not in INTERMITTENT_AVERAGE_POLICIES:
+            raise Conflict("INTERMITTENT_AVERAGE_POLICY")
+        reason = codes[term.reason]
+        days = req.worked_days or []
+        if (
+            called is None
+            or not days
+            or len(set(days)) != len(days)
+            or (0 in days and days != [0])
+            or (days != [0] and not set(days) <= {d for d in called if d <= term.start.day})
+        ):
+            raise Conflict(REVIEW)
+    else:
+        if not isinstance(term, Termination) or req.worked_days is not None:
+            raise Conflict(REVIEW)
+        reason = codes[term.kind]
+    if contract.end != term.start or term.start > today or req.reason != reason:
         raise Conflict(REVIEW)
     data = node(event, "infoDeslig")
     _value(
@@ -414,6 +473,17 @@ def _personal(
     )
     if term.notice == "indemnified":
         node(data, "dtProjFimAPI", receipt["result"]["details"]["Projeção"])
+    node(data, "pensAlim", req.alimony)
+    if req.alimony_percent is not None:
+        node(
+            data, "percAliment", f"{req.alimony_percent // 100}.{req.alimony_percent % 100:02d}"
+        )
+    if req.alimony_amount is not None:
+        node(data, "vrAlim", f"{req.alimony_amount // 100}.{req.alimony_amount % 100:02d}")
+    if intermittent:
+        # {hrsTrab} only for classTrib 22 (S-1000), which the CNPJ issuer never is.
+        for day in sorted(req.worked_days or []):
+            node(node(data, "infoInterm"), "dia", str(day))
 
 
 def _pay(
@@ -729,7 +799,15 @@ def _intermittent(
     days = req.worked_days
     if not days or len(set(days)) != len(days) or (0 in days and days != [0]):
         raise Conflict(REVIEW)
-    month = req.competence[:7]
+    called = _called(store, codes, req.competence[:7])
+    if days != [0] and not set(days) <= called:
+        raise Conflict(REVIEW)
+    for day in sorted(days):
+        node(node(parent, "infoInterm"), "dia", str(day))
+
+
+def _called(store: Payroll, codes: list[str], month: str) -> set[int]:
+    """Days of ``month`` covered by the T25 convocation receipts of ``codes``."""
     called: set[int] = set()
     for (row,) in store.conn.execute(
         "SELECT payload FROM fm_dp_events WHERE contract = ANY(%s) ORDER BY sequence_no",
@@ -743,10 +821,7 @@ def _intermittent(
             if current.isoformat()[:7] == month:
                 called.add(current.day)
             current += timedelta(days=1)
-    if days != [0] and not set(days) <= called:
-        raise Conflict(REVIEW)
-    for day in sorted(days):
-        node(node(parent, "infoInterm"), "dia", str(day))
+    return called
 
 
 def payroll_xml(
@@ -764,7 +839,9 @@ def payroll_xml(
     if isinstance(req, PayReview) and not req.deduction_rubrics:
         review_facts.pop("deduction_rubrics", None)
     # R1-FOLHA-041 fields stay out of the certified digests when unused.
-    for key in ("birth", "cbo", "no_ret_registration"):
+    for key in (
+        "birth", "cbo", "no_ret_registration", "worked_days", "alimony_percent", "alimony_amount"
+    ):
         if review_facts.get(key, 0) is None:
             review_facts.pop(key)
     evidence: list[Any] = [profile, review_facts]
@@ -851,7 +928,14 @@ def payroll_xml(
         if isinstance(req, PayReview):
             _pay(issuer, store, event, req, contract, month, today)
         else:
-            _personal(event, req, contract, worker, facts, receipt, today)
+            called = None
+            if (
+                isinstance(req, Exit)
+                and facts is not None
+                and isinstance(facts.event, IntermittentTermination)
+            ):
+                called = _called(store, [contract.code], facts.event.start.isoformat()[:7])
+            _personal(event, req, contract, worker, facts, receipt, today, called)
     return etree.tostring(root, encoding="utf-8", xml_declaration=True), source
 
 

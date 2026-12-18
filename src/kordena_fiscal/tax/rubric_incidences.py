@@ -13,9 +13,10 @@ Sources (read at origin unless noted):
   the employer; 25/26 salário-maternidade paid by the INSS; 27/28 salário-paternidade
   paid by the INSS; 00 not a base. codIncFGTS 11 monthly, 12 13º, 00 not a base.
 - Tabela 21 (codIncIRRF): 9 not income, 11 monthly, 12 13º, 13 vacation.
-- MOS S-1.3 consolidated up to NO 13/2026, S-1010 §7.1/7.2, as quoted by the owner
-  (not readable at origin from this environment): adoption under motivo 20 uses
-  codIncCP 25/26, codIncIRRF 9, codIncFGTS 11, natures 9930/9931.
+- MOS S-1.3 consolidated up to NO 13/2026 (owner's copy of 18/12/2026, SHA-256
+  24cb3d82...7a0f), S-1010 items 7.1 and 7.2: salário-maternidade paid by the INSS
+  uses codIncCP 25 (monthly) or 26 (13º); motivo 20 (adoption) uses codIncIRRF 9
+  and codIncFGTS 11 on the monthly remuneration.
 - Parecer SEI 4140/2026/MF (PGFN), item 90: own rubric for salário-paternidade with
   the segurado's base kept and the employer's excluded from 01/01/2027.
 - SD Cosit nº 1/2009 (DOU 06/01/2009): the vacation dobra is income for IRRF.
@@ -46,10 +47,10 @@ MATRIX: dict[str, Incidence] = {
     "4053": _rule(EMPLOYER_PATERNITY, "24", "12", "12", "Tabela 03; XSD 24; Parecer 4140 it. 90"),
     "9928": _rule(EMPLOYER_PATERNITY, "27", "9", "11", "Tabela 03; XSD codIncCP 27"),
     "9929": _rule(EMPLOYER_PATERNITY, "28", "9", "12", "Tabela 03; XSD codIncCP 28"),
-    "9930": _rule(date(2014, 1, 1), "25", "9", "11", "Tabela 03; MOS S-1010 §7.1 (owner)"),
-    # 13º of the adoption benefit: FGTS 12 follows the XSD (13º base); MOS §7.2 not
-    # read at origin, recorded as residual in the certification report.
-    "9931": _rule(date(2014, 1, 1), "26", "9", "12", "Tabela 03; MOS S-1010 §7.2 (owner)"),
+    "9930": _rule(date(2014, 1, 1), "25", "9", "11", "Tabela 03; MOS S-1010 itens 7.1 e 7.2"),
+    # 13º of the adoption benefit: codIncCP 26 is in MOS item 7.1; the item 7.2 table
+    # covers the monthly remuneration, so FGTS 12 follows the XSD (13º base).
+    "9931": _rule(date(2014, 1, 1), "26", "9", "12", "Tabela 03; MOS S-1010 item 7.1; XSD"),
     "1024": _rule(date(2014, 1, 1), "00", "13", "00", "Tabela 03; SD Cosit 1/2009"),
 }
 

@@ -377,6 +377,11 @@ class AveragePolicy(ContractModel):
     divisor: Literal["months_with_pay", "contract_months"]
     basis: Ref
     review: Ref
+    # R1-FOLHA-049: the length of the indemnified notice (and so the S-2299
+    # {dtProjFimAPI}) is part of the reviewed policy, because neither art. 37 nor
+    # the MOS says whether Lei 12.506/2011 applies to the intermittent contract.
+    # Without it an indemnified notice is refused; the engine never picks one.
+    notice_length: Literal["proportional_12506", "thirty_days"] | None = None
 
 
 # Versioned and governed: empty until a professional review approves a version.
@@ -704,6 +709,8 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
                 base, e.days - legal, 30
             )
             s.info["Empresa Cidadã"] = "Lei 11.770/2008"
+            if e.kind == "adoption":
+                s.info["Incidências da prorrogação"] = MATERNITY_EXTENSION_INCIDENCES
         s.fund = percentage(benefit + sum(s.credits.values()), rate)
         if e.kind == "paternity_inss":
             s.info.update(PARECER_4140)
@@ -734,6 +741,8 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
     if e.extension is not None:
         s.credits["Prorrogação Empresa Cidadã (não compensável)"] = ratio(base, e.days - legal, 30)
         s.info["Empresa Cidadã"] = "Lei 11.770/2008"
+        if e.kind == "maternity":
+            s.info["Incidências da prorrogação"] = MATERNITY_EXTENSION_INCIDENCES
     if e.extension is not None and e.start >= PATERNITY_2027 and e.kind == "paternity":
         s.info["Prorrogação"] = PARECER_4140_EXTENSION
     s.fund = percentage(sum(s.credits.values()), rate)
@@ -840,12 +849,7 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
     # Apprentice early termination (CLT art. 433) and agreement need a reviewed legal
     # basis that the engine does not infer; only term, resignation and cause run here.
     ensure(c.kind != EngagementKind.APPRENTICE or e.kind in APPRENTICE_TERMINATIONS)
-    years = (
-        e.start.year
-        - c.start.year
-        - int((e.start.month, e.start.day) < (c.start.month, c.start.day))
-    )
-    days = min(90, 30 + 3 * years) if e.notice == "indemnified" else 0
+    days = notice_days(c.start, e.start) if e.notice == "indemnified" else 0
     projected = e.start + days * ONE
     balance = ratio(base, e.balance_days, 30)
     notice = ratio(base, days, 60 if e.kind == "agreement" else 30)
@@ -942,6 +946,15 @@ def cession_periods(events: Sequence[object]) -> list[tuple[CessionStart, date |
     return periods
 
 
+# MOS S-1.3 (cons. NO 13/2026), S-1010 item 7.2: motivo 18 (Empresa Cidadã, Lei
+# 11.770/2008) of the maternity or adoption leave. Shown on the receipt; the S-1010
+# rubric is still reviewed by the accountant.
+MATERNITY_EXTENSION_INCIDENCES = (
+    "codIncCP 15 (exclusiva do segurado), codIncIRRF 11, codIncFGTS 11 "
+    "(MOS S-1010, item 7.2, motivo 18)"
+)
+
+
 def reintegration(e: Reintegration) -> Statement:
     """R1-FOLHA-043: statement of a reinstatement; amounts are recorded, not settled."""
     s = Statement()
@@ -960,12 +973,39 @@ def reintegration(e: Reintegration) -> Statement:
             "Revisão profissional: S-1200 infoPerAnt ou S-2500, conforme a decisão"
         ),
         "FGTS Digital": "Histórico do desligamento preservado; recolhimentos por revisão",
+        # R1-FOLHA-050: guidance read in the MOS S-1.3 (cons. NO 13/2026), S-2298 item 4,
+        # and the FGTS Digital manual v1.70 §4.1.1.3.3. Shown, never applied by itself.
+        "S-2299 revertido": (
+            "Só a extinção perde efeito; a remuneração informada continua válida "
+            "(MOS S-2298, item 4.1)"
+        ),
+        "Mês do desligamento": (
+            "Se os efeitos retroagem a esse mês, S-1200 só com o complemento do que o "
+            "S-2299 informou (MOS S-2298, item 4.2)"
+        ),
+        "Descontos em salários posteriores": (
+            "Aviso prévio indenizado e 13º proporcional descontados depois usam "
+            "codIncFGTS 11, não 21 nem 12 (MOS S-2298, itens 4.3 e 4.4)"
+        ),
+        "Férias indenizadas não restituídas": (
+            "Rubricas informativas com FGTS nos meses de gozo (MOS S-2298, item 4.5)"
+        ),
+        "Novo desligamento": (
+            "Se gerar multa do FGTS, as remunerações de todo o período entram nas "
+            "remunerações para fins rescisórios (Manual FGTS Digital v1.70, 4.1.1.3.3)"
+        ),
     }
     if e.court_case:
         s.info["Processo"] = e.court_case
     if e.amnesty_law:
         s.info["Lei de anistia"] = e.amnesty_law
     return s
+
+
+def notice_days(first: date, last: date) -> int:
+    """Aviso prévio proporcional (Lei 12.506/2011): 30 days plus 3 per full year, up to 90."""
+    years = last.year - first.year - int((last.month, last.day) < (first.month, first.day))
+    return min(90, 30 + 3 * years)
 
 
 def intermittent_termination(
@@ -990,9 +1030,12 @@ def intermittent_termination(
         divisor = max(1, (e.start.year - c.start.year) * 12 + e.start.month - c.start.month + 1)
     average = rounded(Fraction(sum(v for _, v in received), divisor))
     s = Statement()
-    notice = 0
+    notice = days = 0
     if e.notice == "indemnified":
-        notice = average if e.reason == "dismissal" else ratio(average, 1, 2)
+        if policy.notice_length is None:
+            raise ValueError("the reviewed policy does not fix the notice length (R1-FOLHA-049)")
+        days = 30 if policy.notice_length == "thirty_days" else notice_days(c.start, e.start)
+        notice = ratio(average, days, 30 if e.reason == "dismissal" else 60)
     s.credits = {"Aviso prévio indenizado (média do art. 37)": notice}
     p = select(e.start)
     s.fund = percentage(notice, fund_rate(p, c.kind))
@@ -1009,4 +1052,8 @@ def intermittent_termination(
         "Férias e 13º": "Pagos a cada convocação (CLT art. 452-A, §6º)",
         "Prazo rescisório": (e.start + 10 * ONE).isoformat(),
     }
+    if days:
+        # Same projection as the CLT termination; it feeds S-2299 {dtProjFimAPI}.
+        s.info["Dias projetados"] = days
+        s.info["Projeção"] = (e.start + days * ONE).isoformat()
     return s

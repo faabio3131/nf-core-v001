@@ -7539,7 +7539,7 @@ function appendPayroll(article) {
             add("return_evidence","Referência do retorno (se confirmado)","optional");
           }
           if(["S-2200","S-2206","S-2299","S-1200","S-1210"].includes(code)) {
-            pick("Trabalhador, vínculo e comprovante",(code.startsWith("S-12")?(data.category_sources??data.personnel_sources):data.personnel_sources).filter(
+            pick("Trabalhador, vínculo e comprovante",(code.startsWith("S-12")||code==="S-2299"?(data.category_sources??data.personnel_sources):data.personnel_sources).filter(
               /** @param {{kind:string}} row */ row=>code==="S-2200" || code.startsWith("S-12") || row.kind!=="admission"),
               r=>r.worker+" · "+r.contract+" · "+(r.kind==="admission"?"Cadastro inicial":r.event_key),r=>Object.assign(body,{
                 event_key:r.event_key,receipt_sha256:r.receipt_sha256,worker_revision:r.worker_revision,
@@ -7556,7 +7556,15 @@ function appendPayroll(article) {
             add("effective","Data da alteração","date"); add("position","Cargo conforme revisão do contrato");
             add("cbo","CBO (6 dígitos)"); add("ordinary_clt_101_rgps","CLT 101, RGPS","checkbox");
           }
-          if(code==="S-2299") add("reason","Código do desligamento (01, 02, 06, 07 ou 33)");
+          if(code==="S-2299") {
+            add("reason","Código do desligamento (01, 02, 06, 07 ou 33)");
+            // R1-FOLHA-049: o servidor confere os dias com as convocações registradas.
+            add("worked_days","Dias trabalhados no mês do desligamento, só intermitente 111 (separe por vírgula; 0 se não houve)","optional");
+            // R1-FOLHA-052: pensão alimentícia descontada do FGTS, declarada pelo revisor.
+            add("alimony","Pensão alimentícia sobre o FGTS (0 não há, 1 percentual, 2 valor, 3 ambos)");
+            add("alimony_percent","Percentual da pensão em centésimos (1250 = 12,50%; só 1 ou 3)","optional");
+            add("alimony_amount","Valor da pensão em centavos (só 2 ou 3)","optional");
+          }
           // R1-FOLHA-020: admissão preliminar, alteração cadastral, estagiário e estabelecimento.
           /** @param {any[]} rows @param {string} title */
           const bindRoster=(rows,title)=>{
@@ -7748,6 +7756,8 @@ function appendPayroll(article) {
                   cep:body.addr_cep,city:body.addr_city,uf:body.addr_uf};
                 for(const key of ["street","number","district","cep","city","uf"]) delete body["addr_"+key];
               }
+              if(code==="S-2299"&&body.worked_days!==undefined)body.worked_days=String(body.worked_days).split(",").map(/** @param {string} v */ v=>Number(v.trim()));
+              if(code==="S-2299") for(const key of ["alimony_percent","alimony_amount"]) if(body[key]!==undefined)body[key]=Number(body[key]);
               if(code==="S-1200") {
                 if(body.exposure!==undefined)body.exposure=Number(body.exposure);
                 if(body.no_ret_registration!==undefined) {

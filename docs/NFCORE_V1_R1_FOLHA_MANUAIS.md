@@ -42,7 +42,12 @@ Nenhum passo aqui transmite evento real, movimenta dinheiro ou usa certificado r
      mesmo ano da reintegração são recusados (`REINSTATEMENT_BONUS_REVIEW`) até a revisão.
    - Rescisão do intermitente: evento `intermittent_termination` com `policy`. Enquanto nenhuma
      política da média revisada por profissional estiver cadastrada, o lote é recusado
-     (`INTERMITTENT_AVERAGE_POLICY`) e a rescisão é feita fora do sistema.
+     (`INTERMITTENT_AVERAGE_POLICY`) e a rescisão é feita fora do sistema. A política revisada
+     também diz a duração do aviso indenizado (`notice_length`: 30 dias ou proporcional da Lei
+     12.506/2011); sem ela, a rescisão com aviso indenizado é recusada.
+   - Reintegração: o recibo mostra a orientação oficial do MOS (S-2298, itens 4.1 a 4.5) e do
+     Manual do FGTS Digital v1.70 (4.1.1.3.3) para o mês do desligamento, os descontos
+     posteriores e as férias indenizadas. Nada disso é lançado sozinho: o contador decide.
    - Dobra de férias: a dobra e o terço da dobra entram no IRRF (SD Cosit 1/2009). Se um mês
      tem recibo de férias certificado antes dessa revisão, o fechamento das obrigações daquele
      mês é recusado (`VACATION_DOUBLE_IRRF_REVIEW`) até o contador decidir a retificação.
@@ -98,12 +103,20 @@ Quarta rodada:
 | S-2231 | Cessão em que a empresa continua pagando | vínculo ativo, fase (início ou término), datas, CNPJ do cessionário e confirmação de que a empresa paga |
 | S-2298 | Reintegração depois de desligamento revertido no cadastro | tipo (judicial, anistia, outros), processo ou lei, retorno efetivo e início dos efeitos financeiros |
 | S-2306 | Alteração do contrato de estágio | estágio com contrato revisado, data, obrigatório ou não, nível, término previsto e instituição de ensino |
+
 | S-2220 | ASO | tipo do exame, data, resultado, exames (Tabela 27), médico emitente e coordenador do PCMSO |
 | S-2240 | Condições ambientais | início, setor, estabelecimento, atividades, agentes nocivos (Tabela 24) e responsáveis |
 | S-2210 | CAT inicial | acidente, local, parte do corpo, agente causador, lesão, CID e atestado (Tabelas 13 a 17) |
 
 Os códigos das tabelas de SST e o CID vêm do médico ou do técnico responsável; o NFCore confere
 só o formato exigido pelo XSD.
+
+Nona rodada:
+
+| Evento | Quando usar | O que o formulário pede |
+|---|---|---|
+| S-2299 do intermitente (111) | Rescisão do intermitente registrada no T25 com política revisada | motivo (02, 01, 33, 07 ou 06, conforme o recibo) e os dias trabalhados no mês do desligamento, separados por vírgula; 0 se não houve trabalho no mês. Só dias de convocações registradas são aceitos |
+| S-2299 (todo celetista) | Qualquer desligamento CLT | pensão alimentícia descontada do FGTS por decisão judicial: 0 (não há), 1 (percentual), 2 (valor) ou 3 (ambos); o percentual em centésimos (1250 = 12,50%) e o valor em centavos, só quando o código pede. O revisor declara; o sistema não presume |
 
 **Conciliação dos totalizadores.** Depois que o eSocial devolver S-5001, S-5002 e S-5003 (por
 trabalhador) ou S-5011 e S-5013 (empregador), cole o XML na tela "Totalizadores devolvidos",
@@ -160,7 +173,8 @@ fechada (T24) e provisionada (T27) quando o evento depende disso.
 
 Ver o registro de pendências em `NFCORE_V1_R1_FOLHA_BLOCO.md`. Nesta data:
 
-- **Pendente interno (1):** 049, S-2299 do intermitente, depois da revisão da 034.
+- **Pendente interno (0):** o S-2299 do intermitente (049) foi construído na nona rodada; ele só
+  é gerado quando a política da 034 estiver cadastrada.
 - **Bloqueados (4):** 034 (média da rescisão do intermitente: motor pronto, falta política
   revisada), 048 (2029, reembolso, motivos 49 e 50 e avulso), 050 (salários do afastamento,
   verbas, competências passadas e 13º ou rescisão no ano da reintegração) e 051 (recibos de
