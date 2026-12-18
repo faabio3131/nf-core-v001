@@ -6355,7 +6355,7 @@ function renderEconomyCenter() {
   const entries = [
     ["radar", "Radar de oportunidades"], ["recovery", "Recuperação e ledger"],
     ["regimes", "Comparador de regimes"], ["reviews", "Governança contábil"],
-    ["dossiers", "Dossiês contábeis"],
+    ["dossiers", "Dossiês contábeis"], ["icms-fund", "Fundo de Compensação do ICMS"],
   ];
   /** @param {string} id */
   function openTab(id) {
@@ -6400,6 +6400,8 @@ function renderEconomyCenter() {
         appendAccountingDossier(section);
         appendDossierLibrary(section, scope);
       }
+    } else if (id === "icms-fund") {
+      appendIcmsFund(section, scope);
     }
     // The central filter sets all month controls. Existing individual screens
     // remain compatible; their query builders continue to use the same APIs.
@@ -6424,6 +6426,231 @@ function renderEconomyCenter() {
   });
   article.append(tabs, section);
   openTab(economyTab);
+}
+
+const ICMS_FUND_STATUS = {potential: "Indício de enquadramento (revisão humana obrigatória)",
+  insufficient_basis: "Base insuficiente: faltam fatos revisados",
+  not_applicable: "Fora do Fundo pelos fatos informados"};
+const ICMS_FUND_FLAGS = [
+  ["fixed_term", "Benefício por prazo certo"], ["conditioned", "Benefício oneroso (com condições)"],
+  ["lc160_registration_deposit", "Registro e depósito da LC 160/2017"],
+  ["lc160_art3_s2a", "Hipótese do § 2º-A do art. 3º da LC 160/2017"],
+  ["conditions_met_timely", "Condições cumpridas no prazo"], ["zfm_alc", "Zona Franca ou ALC"],
+  ["economic_repercussion_evidence", "Evidência de repercussão econômica"],
+];
+
+/** R1-RTC B9: jornada do Fundo de Compensação de Benefícios do ICMS (EC 132/2023, art. 12).
+ * @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendIcmsFund(parent, scope) {
+  const card = document.createElement("section");
+  card.className = "economy-card";
+  parent.append(card);
+  economyLine(card, "Triagem e marcos registrados pelo contador. O NFCore não requer habilitação, não transmite nada à RFB e não estima valores do Fundo.");
+  const feedback = document.createElement("p"); feedback.setAttribute("role", "status");
+  const list = document.createElement("div"), detail = document.createElement("div");
+  const load = document.createElement("button"); load.type = "button";
+  load.textContent = "Consultar registros do Fundo";
+  card.append(load, feedback, list, detail);
+  const active = () => card.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+  /** @type {Record<string,string>} */
+  let labels = {};
+  /** @param {unknown} stage */
+  const stageLabel = stage => labels[String(stage)] || "Etapa registrada: " + String(stage);
+  /** @param {Record<string,unknown>} body */
+  const call = body => economyRequest("icms-fund", {...scope, ...body}, active);
+
+  /** @param {any} data */
+  function show(data) {
+    detail.replaceChildren();
+    if (data.transmission_authorized !== false) throw new Error("Projeção do Fundo incompatível.");
+    labels = data.stage_labels || labels;
+    economyLine(detail, data.benefit_reference + " · " + data.uf, "economy-subtitle");
+    economyLine(detail, Reflect.get(ICMS_FUND_STATUS, data.status) || "Situação: " + data.status);
+    economyLine(detail, "Etapa atual: " + stageLabel(data.stage) + " · versão " + data.version +
+      " · SHA-256 " + data.digest);
+    const alert = data.result?.deadline_alert;
+    if (alert) {
+      economyLine(detail, "Prazo de habilitação até " + alert.deadline + " · " + alert.days_left +
+        " dia(s) · fonte: material oficial da RFB", alert.level === "critical" ? "form-error" : "");
+    }
+    for (const reason of data.result?.reason_codes || []) economyLine(detail, "Motivo: " + reason);
+    economyLine(detail, "Marcos", "economy-subtitle");
+    if (!data.milestones.length) economyLine(detail, "Nenhum marco registrado.", "empty-state");
+    for (const item of data.milestones) {
+      economyLine(detail, stageLabel(item.stage) + " · " + item.on + " · evidência " +
+        item.evidence_reference +
+        (item.decision ? " · " + (item.decision === "granted" ? "deferida" : "indeferida") : "") +
+        (item.amount_cents ? " · " + economyMoney(item.amount_cents) : ""));
+    }
+    const history = document.createElement("details"), summary = document.createElement("summary");
+    summary.textContent = "Histórico de versões (" + data.history.length +
+      (data.history_truncated ? ", mais recentes" : "") + ")";
+    history.append(summary);
+    for (const row of data.history) {
+      economyLine(history, "v" + row.version + " · " + stageLabel(row.stage) + " · avaliado em " +
+        row.assessed_on + " · SHA-256 " + row.digest);
+    }
+    detail.append(history);
+    if (data.can_record === true && data.next_stage) appendMilestoneForm(data);
+  }
+
+  /** @param {any} data */
+  function appendMilestoneForm(data) {
+    const form = document.createElement("form");
+    form.className = "economy-form";
+    form.setAttribute("aria-label", "Registrar próximo marco do Fundo");
+    economyLine(form, "Próximo marco: " + stageLabel(data.next_stage), "economy-subtitle");
+    const on = document.createElement("input"); on.type = "date"; on.required = true;
+    on.setAttribute("aria-label", "Data do marco");
+    const evidence = document.createElement("input"); evidence.required = true;
+    evidence.maxLength = 200; evidence.placeholder = "Referência da evidência (protocolo, despacho, extrato)";
+    evidence.setAttribute("aria-label", "Referência da evidência do marco");
+    form.append(on, evidence);
+    /** @type {HTMLSelectElement|null} */
+    let decision = null;
+    /** @type {HTMLInputElement|null} */
+    let amount = null;
+    if (data.next_stage === "habilitation_decided") {
+      decision = document.createElement("select");
+      decision.setAttribute("aria-label", "Decisão da habilitação");
+      for (const [value, text] of [["granted", "Deferida"], ["denied", "Indeferida"]]) {
+        decision.append(new Option(text, value));
+      }
+      form.append(decision);
+    }
+    if (data.next_stage === "amount_received") {
+      amount = document.createElement("input"); amount.required = true;
+      amount.inputMode = "numeric"; amount.pattern = "[1-9][0-9]{0,14}";
+      amount.placeholder = "Valor recebido em centavos";
+      amount.setAttribute("aria-label", "Valor recebido em centavos");
+      form.append(amount);
+    }
+    const submit = document.createElement("button"); submit.type = "submit";
+    submit.textContent = "Registrar marco";
+    form.append(submit);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!active() || !form.reportValidity()) return;
+      /** @type {Record<string,unknown>} */
+      const milestone = {stage: data.next_stage, on: on.value,
+        evidence_reference: evidence.value.trim()};
+      if (decision) milestone.decision = decision.value;
+      if (amount) milestone.amount_cents = Number(amount.value);
+      submit.disabled = true;
+      try {
+        const updated = await call({action: "milestone", record_id: data.record_id, milestone});
+        if (!active()) return;
+        feedback.textContent = "Marco registrado com evidência. Nada foi transmitido.";
+        show(updated); refresh();
+      } catch (error) {
+        if (active()) { feedback.textContent = errorMessage(error); submit.disabled = false; }
+      }
+    });
+    detail.append(form);
+  }
+
+  /** @param {boolean} canRecord */
+  function appendTriageForm(canRecord) {
+    if (!canRecord) return;
+    const form = document.createElement("form");
+    form.className = "economy-form";
+    form.setAttribute("aria-label", "Nova triagem do Fundo");
+    economyLine(form, "Nova triagem de benefício de ICMS", "economy-subtitle");
+    /** @param {string} label @param {HTMLElement} control */
+    const field = (label, control) => {
+      const wrap = document.createElement("label"); wrap.textContent = label;
+      wrap.append(control); form.append(wrap); return control;
+    };
+    const uf = /** @type {HTMLInputElement} */ (field("UF", document.createElement("input")));
+    uf.required = true; uf.maxLength = 2; uf.pattern = "[A-Za-z]{2}";
+    const reference = /** @type {HTMLInputElement} */ (field("Ato do benefício", document.createElement("input")));
+    reference.required = true; reference.maxLength = 200;
+    const granted = /** @type {HTMLInputElement} */ (field("Concedido em", document.createElement("input")));
+    granted.type = "date"; granted.required = true;
+    /** @param {string} label */
+    const triState = label => {
+      const select = document.createElement("select");
+      for (const [value, text] of [["", "Não informado"], ["true", "Sim"], ["false", "Não"]]) {
+        select.append(new Option(text, value));
+      }
+      return /** @type {HTMLSelectElement} */ (field(label, select));
+    };
+    /** @type {Record<string,HTMLSelectElement>} */
+    const flags = {};
+    for (const [key, label] of ICMS_FUND_FLAGS) flags[key] = triState(label);
+    /** @type {Record<string,HTMLSelectElement>} */
+    const regularity = {rfb: triState("Regularidade RFB"), cadin: triState("Regularidade CADIN"),
+      fgts: triState("Regularidade FGTS")};
+    const review = /** @type {HTMLInputElement} */ (field("Referência da revisão", document.createElement("input")));
+    review.required = true; review.maxLength = 200;
+    /** @param {HTMLSelectElement} select */
+    const value = select => select.value === "" ? null : select.value === "true";
+    const submit = document.createElement("button"); submit.type = "submit";
+    submit.textContent = "Registrar triagem";
+    form.append(submit);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!active() || !form.reportValidity()) return;
+      /** @type {Record<string,unknown>} */
+      const facts = {tax: "ICMS", uf: uf.value.toUpperCase(),
+        benefit_reference: reference.value.trim(), granted_on: granted.value,
+        review_reference: review.value.trim(),
+        regularity: {rfb: value(regularity.rfb), cadin: value(regularity.cadin),
+          fgts: value(regularity.fgts)}};
+      for (const [key] of ICMS_FUND_FLAGS) facts[key] = value(flags[key]);
+      submit.disabled = true;
+      try {
+        const saved = await call({action: "triage", facts});
+        if (!active()) return;
+        feedback.textContent = saved.created ? "Triagem registrada. Revisão humana obrigatória." :
+          "Triagem idêntica já registrada; nada mudou.";
+        show(saved); refresh();
+      } catch (error) {
+        if (active()) feedback.textContent = errorMessage(error);
+      } finally { submit.disabled = false; }
+    });
+    list.append(form);
+  }
+
+  async function refresh() {
+    try {
+      const data = await call({action: "list"});
+      if (!active()) return;
+      if (data.transmission_authorized !== false || data.estimated_cents !== null) {
+        throw new Error("Projeção do Fundo incompatível.");
+      }
+      list.replaceChildren();
+      if (!data.records.length) economyLine(list, "Nenhuma triagem registrada para este emitente.", "empty-state");
+      for (const row of data.records) {
+        const open = document.createElement("button"); open.type = "button"; open.className = "ghost";
+        open.textContent = row.benefit_reference + " · " + row.uf + " · " +
+          (Reflect.get(ICMS_FUND_STATUS, row.status) || row.status) + " · " + stageLabel(row.stage);
+        open.addEventListener("click", async () => {
+          open.disabled = true;
+          try {
+            const view = await call({action: "view", record_id: row.record_id});
+            if (active()) show(view);
+          } catch (error) {
+            if (active()) feedback.textContent = errorMessage(error);
+          } finally { open.disabled = false; }
+        });
+        list.append(open);
+      }
+      if (data.truncated) economyLine(list, "Lista limitada aos registros mais recentes.");
+      appendTriageForm(data.can_record === true);
+    } catch (error) {
+      if (active()) { list.replaceChildren(); feedback.textContent = errorMessage(error); }
+    }
+  }
+
+  load.addEventListener("click", async () => {
+    load.disabled = true; detail.replaceChildren();
+    feedback.textContent = "Consultando registros do Fundo…";
+    await refresh();
+    if (active() && feedback.textContent === "Consultando registros do Fundo…") feedback.textContent = "";
+    load.disabled = false;
+  });
 }
 
 /** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */

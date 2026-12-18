@@ -1008,7 +1008,7 @@ test("T21 central shares scope and operates the verified recovery and archive co
   await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
   await page.getByLabel("Competência da Central").fill("2026-01");
   const tabs=page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
-  await expect(tabs.getByRole("button")).toHaveCount(5);
+  await expect(tabs.getByRole("button")).toHaveCount(6);
   await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
   await expect(page.getByText("Federal — consultado")).toBeVisible();
   await tabs.getByRole("button",{name:"Recuperação e ledger"}).click();
@@ -1075,4 +1075,97 @@ test("T32 · prévia contábil e confirmação vinculada ao arquivo no Portal", 
   await post.click();
   await expect(page.getByText(/Lote registrado/)).toBeVisible();
   await expect(post).toBeDisabled();
+});
+
+test("R1-RTC B9 ICMS fund tab records triage and milestones with step-up and never transmits", async ({page, context}) => {
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"tenant-e2e", unit_ids:["unit-a"], role:"accountant",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["tax-reform","fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-e2e",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  const scope = {unit_id:"unit-a", environment:"homologation", competence:"2026-11-01"};
+  const labels = {triage:"Triagem registrada", habilitation_requested:"Habilitação requerida",
+    habilitation_decided:"Habilitação decidida", right_recognized:"Direito reconhecido",
+    amount_received:"Valor recebido", reconciled:"Conciliado"};
+  const record = {record_id:"icms-fund-abc", version:1, digest:"a".repeat(64),
+    competence:"2026-11-01", benefit_reference:"Decreto sintético 1/2020", uf:"SP",
+    status:"potential", stage:"triage", next_stage:"habilitation_requested"};
+  const view = {...record, result:{reason_codes:["revisão humana"], deadline_alert:null},
+    facts:{}, assessed_on:"2026-12-17", engine_version:"r1-rtc-fund-1", milestones:[],
+    history:[{version:1,digest:"a".repeat(64),stage:"triage",assessed_on:"2026-12-17",status:"potential"}],
+    history_truncated:false, stage_labels:labels, transmission_authorized:false, can_record:true};
+  let records = [];
+  let confirmed = false;
+  await page.route("**/v1/auth/mfa/step-up", route => {
+    confirmed = true;
+    return route.fulfill({json:{step_up_active:true}});
+  });
+  await page.route("**/v1/portal/cognitive/economy/icms-fund", route => {
+    const body = route.request().postDataJSON();
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-e2e");
+    const {action, ...rest} = body;
+    if (action === "list") {
+      expect(rest).toEqual(scope);
+      return route.fulfill({json:{records, truncated:false, transmission_authorized:false,
+        estimated_cents:null, can_record:true}});
+    }
+    if (action === "triage") {
+      expect(rest.facts).toEqual({tax:"ICMS", uf:"SP", benefit_reference:"Decreto sintético 1/2020",
+        granted_on:"2020-03-01", review_reference:"revisão sintética",
+        regularity:{rfb:true, cadin:null, fgts:null}, fixed_term:true, conditioned:true,
+        lc160_registration_deposit:true, lc160_art3_s2a:false, conditions_met_timely:true,
+        zfm_alc:false, economic_repercussion_evidence:null});
+      if (!confirmed) return route.fulfill({status:403, json:{detail:{code:"STEP_UP_REQUIRED"}}});
+      records = [record];
+      return route.fulfill({json:{...view, created:true}});
+    }
+    if (action === "view") {
+      expect(rest).toEqual({...scope, record_id:"icms-fund-abc"});
+      return route.fulfill({json:view});
+    }
+    expect(action).toBe("milestone");
+    expect(rest).toEqual({...scope, record_id:"icms-fund-abc", milestone:{
+      stage:"habilitation_requested", on:"2027-02-01", evidence_reference:"protocolo sintético"}});
+    const milestone = {stage:"habilitation_requested", on:"2027-02-01", evidence_reference:"protocolo sintético"};
+    records = [{...record, version:2, stage:"habilitation_requested", next_stage:"habilitation_decided"}];
+    return route.fulfill({json:{...view, version:2, stage:"habilitation_requested",
+      next_stage:"habilitation_decided", milestones:[milestone],
+      history:[{version:2,digest:"b".repeat(64),stage:"habilitation_requested",assessed_on:"2026-12-17",status:"potential"}, ...view.history]}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByLabel("Competência da Central").fill("2026-11");
+  const tabs = page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
+  await tabs.getByRole("button",{name:"Fundo de Compensação do ICMS"}).click();
+  await expect(page.getByText(/não transmite nada à RFB e não estima valores/)).toBeVisible();
+  await page.getByRole("button",{name:"Consultar registros do Fundo"}).click();
+  await expect(page.getByText("Nenhuma triagem registrada para este emitente.")).toBeVisible();
+  const triage = page.getByRole("form",{name:"Nova triagem do Fundo"});
+  await triage.getByLabel("UF").fill("sp");
+  await triage.getByLabel("Ato do benefício").fill("Decreto sintético 1/2020");
+  await triage.getByLabel("Concedido em").fill("2020-03-01");
+  for (const [label, value] of [["Benefício por prazo certo","true"],
+    ["Benefício oneroso (com condições)","true"], ["Registro e depósito da LC 160/2017","true"],
+    ["Hipótese do § 2º-A do art. 3º da LC 160/2017","false"], ["Condições cumpridas no prazo","true"],
+    ["Zona Franca ou ALC","false"], ["Regularidade RFB","true"]]) {
+    await triage.getByLabel(label).selectOption(value);
+  }
+  await triage.getByLabel("Referência da revisão").fill("revisão sintética");
+  await triage.getByRole("button",{name:"Registrar triagem"}).click();
+  await expect(page.locator("#step-up-dialog")).toBeVisible();
+  await page.locator("#step-up-code").fill("123456");
+  await page.locator("#step-up-form").evaluate(form => form.requestSubmit());
+  await expect(page.getByText("Triagem registrada. Revisão humana obrigatória.")).toBeVisible();
+  await expect(page.getByText("Indício de enquadramento (revisão humana obrigatória)")).toBeVisible();
+  const next = page.getByRole("form",{name:"Registrar próximo marco do Fundo"});
+  await expect(next.getByText("Próximo marco: Habilitação requerida")).toBeVisible();
+  await next.getByLabel("Data do marco").fill("2027-02-01");
+  await next.getByLabel("Referência da evidência do marco").fill("protocolo sintético");
+  await next.getByRole("button",{name:"Registrar marco"}).click();
+  await expect(page.getByText("Marco registrado com evidência. Nada foi transmitido.")).toBeVisible();
+  await expect(page.getByText(/Habilitação requerida · 2027-02-01 · evidência protocolo sintético/)).toBeVisible();
+  await expect(page.getByRole("button",{name:/Decreto sintético 1\/2020 · SP .* Habilitação requerida/})).toBeVisible();
 });
