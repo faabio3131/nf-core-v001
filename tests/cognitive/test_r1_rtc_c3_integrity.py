@@ -116,6 +116,7 @@ _SIMULATIONS = (
     "compliance/rtc_calculation_preview.py",
     "cognitive/quarterly_simulation_api.py",
     "cognitive/annual_regime_comparison_api.py",
+    "cognitive/rtc_timeline_api.py",
 )
 _WRITE_METHODS = frozenset({
     "append_snapshot", "save", "insert", "delete", "upsert", "commit",

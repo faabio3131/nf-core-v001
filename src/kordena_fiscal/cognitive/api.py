@@ -52,6 +52,7 @@ from .historical_audit_api import HistoricalAuditRunner
 from .icms_fund_api import ACTIONS as ICMS_FUND_ACTIONS
 from .icms_fund_api import IcmsFundRunner
 from .opportunity_radar_api import OpportunityRunner
+from .rtc_timeline_api import RtcTimelineRunner
 from .service import CognitiveAdviceService
 from .simples_diagnostic_api import DiagnosticRunner
 from .state_benefits_api import StateBenefitRunner, StateSearchRunner
@@ -153,6 +154,7 @@ def create_cognitive_router(
     dossier_service: AccountingDossierService | None = None,
     recovery_service: RecoveryCaseService | None = None,
     icms_fund_runner: IcmsFundRunner | None = None,
+    rtc_timeline_runner: RtcTimelineRunner | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal/cognitive", tags=["cognitive-advisory"])
 
@@ -707,6 +709,20 @@ def create_cognitive_router(
         return await run_in_threadpool(
             icms_fund_runner, auth, unit, environment, month, str(action), payload,
         )
+
+    @router.post("/economy/rtc-timeline")
+    async def rtc_timeline(
+        request: Request, body: Annotated[dict[str, Any], Body()],
+    ) -> dict[str, Any]:
+        """R1-RTC C5: linha do tempo 2026–2033 da reforma para a empresa; só leitura."""
+        _reject_browser_authority(body)
+        context = {"unit_id", "environment", "competence"}
+        if set(body) != context:
+            raise _bad("INVALID_RTC_TIMELINE_REQUEST", "Invalid RTC timeline request")
+        auth, unit, environment, month = authorized_month(request, body)
+        if rtc_timeline_runner is None:
+            raise _bad("RTC_TIMELINE_UNAVAILABLE", "RTC timeline unavailable", 503)
+        return await run_in_threadpool(rtc_timeline_runner, auth, unit, environment, month)
 
     @router.get("/economy/schema")
     async def economy_schema(request: Request) -> dict[str, Any]:

@@ -36,6 +36,7 @@ from .portal_evidence import PortalSurfaceEvidenceProvider, SurfaceReader
 from .ports import AuditSinkPort
 from .quota_model import QuotaGovernedAdvisoryClient
 from .registry import default_baselines
+from .rtc_timeline_api import RtcTimelineRunner
 from .service import CognitiveAdviceService
 from .simples_diagnostic_api import DiagnosticRunner
 from .state_benefits_api import StateBenefitRunner, StateSearchRunner
@@ -77,6 +78,7 @@ def build_cognitive_routers(
     dossier_service: AccountingDossierService | None = None,
     recovery_service: RecoveryCaseService | None = None,
     icms_fund_runner: IcmsFundRunner | None = None,
+    rtc_timeline_runner: RtcTimelineRunner | None = None,
 ) -> list[APIRouter]:
     """Portal advisory route (opt-in) plus the Command read-only metrics route (always mounted).
 
@@ -166,6 +168,7 @@ def build_cognitive_routers(
             dossier_service=dossier_service,
             recovery_service=recovery_service,
             icms_fund_runner=icms_fund_runner,
+            rtc_timeline_runner=rtc_timeline_runner,
         ),
         create_command_metrics_router(aggregates, environ, ai_enabled=model is not None),
     ]
@@ -196,6 +199,7 @@ def build_cognitive_router(
     dossier_service: AccountingDossierService | None = None,
     recovery_service: RecoveryCaseService | None = None,
     icms_fund_runner: IcmsFundRunner | None = None,
+    rtc_timeline_runner: RtcTimelineRunner | None = None,
 ) -> APIRouter | None:
     """One router mounting the Portal advisory route and the Command metrics route."""
     routers = build_cognitive_routers(
@@ -220,6 +224,7 @@ def build_cognitive_router(
         dossier_service=dossier_service,
         recovery_service=recovery_service,
         icms_fund_runner=icms_fund_runner,
+        rtc_timeline_runner=rtc_timeline_runner,
     )
     if not routers:
         return None

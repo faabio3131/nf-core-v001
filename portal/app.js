@@ -6356,6 +6356,7 @@ function renderEconomyCenter() {
     ["radar", "Radar de oportunidades"], ["recovery", "Recuperação e ledger"],
     ["regimes", "Comparador de regimes"], ["reviews", "Governança contábil"],
     ["dossiers", "Dossiês contábeis"], ["icms-fund", "Fundo de Compensação do ICMS"],
+    ["rtc-timeline", "Linha do tempo da reforma"],
   ];
   /** @param {string} id */
   function openTab(id) {
@@ -6402,6 +6403,8 @@ function renderEconomyCenter() {
       }
     } else if (id === "icms-fund") {
       appendIcmsFund(section, scope);
+    } else if (id === "rtc-timeline") {
+      appendRtcTimeline(section, scope);
     }
     // The central filter sets all month controls. Existing individual screens
     // remain compatible; their query builders continue to use the same APIs.
@@ -6650,6 +6653,103 @@ function appendIcmsFund(parent, scope) {
     await refresh();
     if (active() && feedback.textContent === "Consultando registros do Fundo…") feedback.textContent = "";
     load.disabled = false;
+  });
+}
+
+const RTC_REGIME_LABELS = {SIMPLES: "Simples Nacional", MEI: "MEI", NORMAL: "Regime normal",
+  LUCRO_PRESUMIDO: "Lucro Presumido", LUCRO_REAL: "Lucro Real"};
+const RTC_SOURCE_LABELS = {federal_regime_declaration: "declaração do regime federal",
+  profile_crt: "CRT do perfil (falta a declaração do regime federal)"};
+const RTC_CELL_LABELS = {
+  in_force: "Vigente", extinct: "Extinto", zero_rate_except_zfm: "Alíquota zero (exceto ZFM)",
+  full_rate_fixed_in_law: "Alíquota integral da lei",
+  "9/10_of_rate_fixed_in_law": "9/10 da alíquota da lei", "8/10_of_rate_fixed_in_law": "8/10 da alíquota da lei",
+  "7/10_of_rate_fixed_in_law": "7/10 da alíquota da lei", "6/10_of_rate_fixed_in_law": "6/10 da alíquota da lei",
+  das_share_transition_review_required: "Parcela no DAS: revisão do contador",
+  simples_das_share_unchanged: "Parcela no DAS sem mudança",
+  simei_fixed_amount_unchanged: "Valor fixo do SIMEI sem mudança",
+  habilitation_window: "Prazo de habilitação", compensation_period: "Período de compensação",
+  reference_rate_not_published: "Alíquota de referência ainda não publicada",
+  not_effective_in_simples_2026: "Não se aplica ao Simples em 2026",
+  mei_rules_not_modeled: "Regras do MEI ainda não modeladas",
+  test_rate: "Alíquota de teste",
+  regular: "Regime regular", election_evidence_required: "Falta a prova da opção do Simples",
+  simples_unified: "Dentro do DAS", regular_separate: "Regime regular (opção do Simples)",
+  mei_rules_not_modeled_mode: "Regras do MEI ainda não modeladas",
+};
+/** @param {unknown} value */
+const rtcCell = value => value === null || value === undefined ? "—" :
+  Reflect.get(RTC_CELL_LABELS, String(value)) || String(value);
+
+/** R1-RTC C5: linha do tempo 2026–2033 da reforma para a empresa (EC 132/2023, ADCT 125–129).
+ * @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendRtcTimeline(parent, scope) {
+  const card = document.createElement("section");
+  card.className = "economy-card";
+  parent.append(card);
+  economyLine(card, "Projeção informativa feita só com datas e fatores fixados na Constituição. Alíquotas ainda não publicadas aparecem como pendentes; nenhum valor é estimado. Revisão humana obrigatória.");
+  const feedback = document.createElement("p"); feedback.setAttribute("role", "status");
+  const result = document.createElement("div");
+  const load = document.createElement("button"); load.type = "button";
+  load.textContent = "Ver a linha do tempo da empresa";
+  card.append(load, feedback, result);
+  const active = () => card.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+
+  /** @param {any} data */
+  function show(data) {
+    result.replaceChildren();
+    if (data.estimated_cents !== null || data.realized_cents !== null ||
+        data.human_review_required !== true) throw new Error("Projeção da reforma incompatível.");
+    economyLine(result, "Regime: " + (Reflect.get(RTC_REGIME_LABELS, data.regime) || data.regime) +
+      " · fonte: " + (Reflect.get(RTC_SOURCE_LABELS, data.inputs.regime_source) || data.inputs.regime_source),
+      "economy-subtitle");
+    economyLine(result, "Tributos considerados pelo cadastro: " + data.inputs.taxes.join(", ") +
+      ". O IPI não é presumido.");
+    economyLine(result, data.status === "informative" ? "Situação: informativa." :
+      "Situação: base insuficiente para concluir; veja as próximas providências.");
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", "Linha do tempo da reforma por ano");
+    const head = table.createTHead().insertRow();
+    for (const title of ["Ano", "IBS/CBS", "IBS (UF / município)", "CBS", "PIS/Cofins", "ICMS", "ISS", "Fundo do ICMS"]) {
+      const th = document.createElement("th"); th.scope = "col"; th.textContent = title; head.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of data.years) {
+      const tr = body.insertRow();
+      const ibs = row.ibs.state || row.ibs.municipal ?
+        (row.ibs.state ? row.ibs.state + "%" : "—") + " / " + (row.ibs.municipal ? row.ibs.municipal + "%" : "—") :
+        rtcCell(row.ibs.status);
+      const cbs = row.cbs.rate ? row.cbs.rate + "% · " + rtcCell(row.cbs.status) : rtcCell(row.cbs.status);
+      const mode = row.ibs_cbs_regime.mode === "mei_rules_not_modeled" ? "mei_rules_not_modeled_mode" :
+        row.ibs_cbs_regime.mode;
+      for (const cell of [String(row.year), rtcCell(mode), ibs, cbs, rtcCell(row.pis_cofins),
+        rtcCell(row.icms), rtcCell(row.iss), rtcCell(row.icms_fund)]) {
+        tr.insertCell().textContent = cell;
+      }
+    }
+    result.append(table);
+    economyLine(result, "Próximas providências", "economy-subtitle");
+    if (!data.next_steps.length) economyLine(result, "Nenhuma providência pendente.", "empty-state");
+    const list = document.createElement("ol");
+    for (const step of data.next_steps) {
+      const item = document.createElement("li"); item.textContent = step.text; list.append(item);
+    }
+    result.append(list);
+    economyLine(result, "Fonte: " + data.source + " · versão " + data.engine_version);
+  }
+
+  load.addEventListener("click", async () => {
+    load.disabled = true; result.replaceChildren();
+    feedback.textContent = "Montando a linha do tempo…";
+    try {
+      const data = await economyRequest("rtc-timeline", {...scope}, active);
+      if (!active()) return;
+      show(data);
+      feedback.textContent = "";
+    } catch (error) {
+      if (active()) feedback.textContent = errorMessage(error);
+    } finally { load.disabled = false; }
   });
 }
 

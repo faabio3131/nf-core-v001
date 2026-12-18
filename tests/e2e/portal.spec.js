@@ -1169,3 +1169,57 @@ test("R1-RTC B9 ICMS fund tab records triage and milestones with step-up and nev
   await expect(page.getByText(/Habilitação requerida · 2027-02-01 · evidência protocolo sintético/)).toBeVisible();
   await expect(page.getByRole("button",{name:/Decreto sintético 1\/2020 · SP .* Habilitação requerida/})).toBeVisible();
 });
+
+test("R1-RTC C5 reform timeline tab shows the company's years and next steps without values", async ({page, context}) => {
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"tenant-e2e", unit_ids:["unit-a"], role:"owner",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["tax-reform","fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-e2e",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  const scope = {unit_id:"unit-a", environment:"homologation", competence:"2026-12-01"};
+  const pending = {state:null, municipal:null, status:"reference_rate_not_published"};
+  const years = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033].map(year => ({
+    year,
+    ibs_cbs_regime:{mode:"regular"},
+    ibs: year === 2026 ? {state:"0.1000", municipal:null} :
+      year < 2029 ? {state:"0.0500", municipal:"0.0500"} : pending,
+    cbs: year === 2026 ? {rate:"0.9000", status:"test_rate"} :
+      {rate:null, status:"reference_rate_not_published"},
+    pis_cofins: year < 2027 ? "in_force" : "extinct",
+    icms: year < 2029 ? "full_rate_fixed_in_law" : year === 2033 ? "extinct" :
+      (11 - (year - 2028)) - 1 + "/10_of_rate_fixed_in_law",
+    icms_fund: year <= 2028 ? "habilitation_window" : year <= 2032 ? "compensation_period" : null,
+  }));
+  await page.route("**/v1/portal/cognitive/economy/rtc-timeline", route => {
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-e2e");
+    expect(route.request().postDataJSON()).toEqual(scope);
+    return route.fulfill({json:{engine_version:"nfcore.rtc-company-timeline/2026-12-18-v2",
+      schedule_version:"s", status:"informative", reason_codes:[], regime:"LUCRO_PRESUMIDO",
+      years, source:"https://www.planalto.gov.br/ccivil_03/constituicao/Emendas/Emc/Emc132.htm",
+      estimated_cents:null, realized_cents:null, human_review_required:true,
+      inputs:{competence:"2026-12-01", regime_source:"federal_regime_declaration",
+        taxes:["ICMS","PIS_COFINS"], taxes_source:"profile_registrations", icms_fund_records:1,
+        simples_election:null},
+      next_steps:[{code:"icms_fund_triage_open",
+        text:"Concluir a triagem do Fundo de Compensação do ICMS (aba Fundo do ICMS)."},
+      {code:"ipi_not_inferred", text:"Informar ao contador se a empresa recolhe IPI; o sistema não presume."}]}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByLabel("Competência da Central").fill("2026-12");
+  const tabs = page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
+  await tabs.getByRole("button",{name:"Linha do tempo da reforma"}).click();
+  await expect(page.getByText(/nenhum valor é estimado/)).toBeVisible();
+  await page.getByRole("button",{name:"Ver a linha do tempo da empresa"}).click();
+  await expect(page.getByText("Regime: Lucro Presumido · fonte: declaração do regime federal")).toBeVisible();
+  const table = page.getByRole("table",{name:"Linha do tempo da reforma por ano"});
+  await expect(table.getByRole("row")).toHaveCount(9);
+  await expect(table.getByRole("row",{name:/^2029 /})).toContainText("9/10 da alíquota da lei");
+  await expect(table.getByRole("row",{name:/^2029 /})).toContainText("Alíquota de referência ainda não publicada");
+  await expect(table.getByRole("row",{name:/^2033 /})).toContainText("Extinto");
+  await expect(page.getByText("Concluir a triagem do Fundo de Compensação do ICMS (aba Fundo do ICMS).")).toBeVisible();
+  await expect(page.locator(".economy-section").getByText(/R\$/)).toHaveCount(0);
+});
