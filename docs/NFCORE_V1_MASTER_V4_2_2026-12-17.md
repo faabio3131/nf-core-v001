@@ -151,3 +151,10 @@ Contabo, Cakto e FM Command, todas somente leitura e feitas pelo proprietário. 
 - **Santos R3.2 (expansão municipal):** o checkpoint não consta na main auditada nem foi localizado nas branches remotas por nome de Santos. Não confundir essa frente com o R3 comercial da seção 3 nem com a célula L1. Aceite da expansão depende do SHA e das evidências de consulta por faixa, por serviço prestado e Portal, incluindo PostgreSQL e Playwright. Não há aceite municipal novo nesta PR.
 - **V3 (RTC e operações):** #706 integrada, com árvore idêntica à candidata `003a9ad8407f360d87ca9f366e995ab2781d09ff`. O ensaio de PITR local passou na CI; não comprova restauração externa, entrega real de alertas ou RPO operacional. #708 permanece em revisão: [CI integral](https://github.com/faabio3131/nf-core-v001/actions/runs/50342094077) aprovada no HEAD `66ab3f5bab80f8947fc530555fb022a7e2c42255`, mas T2 efetiva, reconciliação com a main atual e autoridade fiscal dos créditos presumidos ainda pendentes. Sem reclassificar IDs ou ativar operações.
 - **Próximo gate operacional, R2/C5:** em ambiente isolado e autorizado, medir RPO sob a cadência normal usando apenas o backup remoto, com marcadores sintéticos datados e IDs dos snapshots de base e WAL. Exigir recuperação do último marcador a até 900 segundos da perda simulada. Registrar RTO e testar separadamente a janela anunciada de sete dias e a recusa quando falta um WAL necessário. O ensaio semanal padrão é prova de recuperação básica, não de RPO medido.
+- **V4 (19/12/2026 — #708 e D1/#709):** patches conferidos nas bases publicadas
+  e reconciliados localmente. Na #708, cCredPres/cClassTrib são consulta,
+  cBenef GO é presença documental e o XSD 211122 não autoriza transmissão.
+  O Windows não obteve os cinco artefatos do Portal NF-e (HTTP 302 repetido)
+  nem os dois endereços da SEFAZ-RJ (DNS). A fonte da Portaria RFB 635/2025
+  continua com divergência de integridade. Sem promoção de status da matriz,
+  sem alteração da folha #707 ou dos estados dos 27 IDs, e sem CI desta V4.
