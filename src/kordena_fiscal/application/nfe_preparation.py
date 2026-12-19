@@ -61,6 +61,7 @@ def prepare_nfe_sale(
     certificate: EphemeralCertificateMaterial | None,
     now: datetime,
     commit_preparation: Callable[[FiscalUnitOfWork, str], None] | None = None,
+    validate_preparation_replay: Callable[[FiscalUnitOfWork, str], None] | None = None,
 ) -> str:
     """Commit a complete signed preparation, or replay its durable identity."""
     if document.document_kind not in {FiscalDocumentKind.NFE, FiscalDocumentKind.NFCE}:
@@ -98,6 +99,8 @@ def prepare_nfe_sale(
                 raise PersistenceStateError(
                     "issuance exists without an atomic preparation artifact"
                 )
+            if validate_preparation_replay is not None:
+                validate_preparation_replay(uow, persisted_id)
             if commit_preparation is not None:
                 commit_preparation(uow, persisted_id)
                 uow.commit()

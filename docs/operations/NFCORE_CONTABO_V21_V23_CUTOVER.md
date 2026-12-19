@@ -1,5 +1,7 @@
 # NFCore — transição v21 → v23 / recuperação pré-cutover
 
+> **CURRENT operacional — promoção Contabo de 04/12/2026.** A produção atingiu v23. O guard somente leitura e a restauração do dump em PostgreSQL isolado passaram. A imagem legada do Worker falhou no arranque sobre v23. [Matriz de evidências e SHAs](NFCORE_PROMOTION_MAIN_TO_PRODUCTION_P0_2026-12-04.md) · [estado vivo da promoção](https://github.com/faabio3131/nf-core-v001/pull/651).
+
 CURRENT confirmado em 18/11/2026: produção `ea4bdd3bcb9b61e6522081a14e5cc9ad1ced9599`, schema v21, restore físico básico aprovado (53 tabelas). Candidata contém v22 (numeração DPS) e v23 (delegação A1). O deploy code-only atual não aplica DDL e seu rollback de API/Portal antigos não aceita o novo schema. O worker também precisa ser tratado como parte da mesma release.
 
 ## Gate novo (CI, sem tocar a VPS)

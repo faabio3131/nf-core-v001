@@ -17,12 +17,13 @@ from typing import Protocol
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.connectors.bling_oauth import (
     BlingOAuthClient,
     BlingOAuthError,
     BlingTokenSet,
 )
-from kordena_fiscal.domain import ExecutionScope
+from kordena_fiscal.domain import ExecutionScope, FiscalValidationError
 from kordena_fiscal.integrations.bling_contracts import (
     BlingInstallationState,
     BlingInstallationView,
@@ -32,6 +33,12 @@ from kordena_fiscal.persistence.bling_installations import (
     Database,
 )
 from kordena_fiscal.persistence.ports import PersistenceConflictError
+
+from .bling_universal import require_bling_oauth_setup, require_bling_operation
+
+# Versioned opaque state, retaining 208 random bits and the 64-hex wire shape.
+# The stored SHA-256 authenticates the revision prefix together with the nonce.
+_STATE_PREFIX = "b108"
 
 
 class BlingOAuthUnavailable(RuntimeError):
@@ -128,10 +135,13 @@ class BlingOAuthService:
         self, scope: ExecutionScope, installation_id: str, *,
         actor_id: str, session_id: str,
     ) -> str:
-        self._scope(scope, installation_id)
+        current = self._scope(scope, installation_id)
+        self._require_setup_contract(scope, current)
         if not actor_id or not session_id:
             raise BlingOAuthUnavailable("Bling session required")
-        state = secrets.token_hex(32)
+        if not 1 <= current.revision <= 2_147_483_647:
+            raise BlingOAuthUnavailable("Bling installation revision unavailable")
+        state = _STATE_PREFIX + f"{current.revision:08x}" + secrets.token_hex(26)
         digest = hashlib.sha256(state.encode()).hexdigest()
         now = datetime.now(UTC)
         with self.database.connection() as connection:
@@ -149,7 +159,10 @@ class BlingOAuthService:
         self, state: str, *,
         actor_id: str, session_id: str,
     ) -> str:
-        if not state or len(state) != 64 or any(c not in "0123456789abcdef" for c in state):
+        if (
+            not state or len(state) != 64 or not state.startswith(_STATE_PREFIX)
+            or any(c not in "0123456789abcdef" for c in state)
+        ):
             raise BlingOAuthUnavailable("Bling OAuth callback state invalid")
         digest = hashlib.sha256(state.encode()).hexdigest()
         with self.database.connection() as connection:
@@ -173,10 +186,15 @@ class BlingOAuthService:
             state, actor_id=actor_id, session_id=session_id,
         )
         current = self._scope(scope, installation_id)
+        if current.revision != int(state[4:12], 16):
+            raise BlingOAuthUnavailable("Bling OAuth installation revision changed")
+        self._require_setup_contract(scope, current)
         try:
             tokens = self.client.exchange(code)
             self._validate_tokens(tokens)
+            self._require_setup_contract(scope, current)
             self.verifier(tokens.access_token, current.company_id)
+            self._require_setup_contract(scope, current)
         except Exception:
             raise BlingOAuthUnavailable("Bling OAuth connection unavailable") from None
         # Token and installation state are one canonical transaction, preventing
@@ -197,13 +215,13 @@ class BlingOAuthService:
         scope: ExecutionScope | None = None,
         expected_installation_revision: int | None = None,
     ) -> None:
+        if scope is None or expected_installation_revision is None:
+            raise PersistenceConflictError("Bling OAuth installation authority missing")
         access = self.cipher.seal(installation_id, "access", tokens.access_token)
         refresh = self.cipher.seal(installation_id, "refresh", tokens.refresh_token)
         now = datetime.now(UTC).isoformat()
         with self.database.connection() as connection:
             if expected_revision == 0:
-                if scope is None or expected_installation_revision is None:
-                    raise PersistenceConflictError("Bling OAuth installation authority missing")
                 changed = connection.execute(
                     "UPDATE fm_bling_installations SET state = ?, "
                     "revision = revision + 1, updated_at = ? "
@@ -252,12 +270,18 @@ class BlingOAuthService:
                     "scopes_json = ?, token_revision = token_revision + 1, "
                     "refresh_lease_owner = NULL, refresh_lease_until = NULL, updated_at = ? "
                     "WHERE installation_id = ? AND token_revision = ? "
-                    "AND refresh_lease_owner = ?",
+                    "AND refresh_lease_owner = ? AND EXISTS ("
+                    "SELECT 1 FROM fm_bling_installations WHERE installation_id = ? "
+                    "AND tenant_id = ? AND unit_id = ? AND environment = ? "
+                    "AND revision = ? AND state = ?)",
                     (
                         access, refresh, tokens.access_expires_at.isoformat(),
                         tokens.refresh_expires_at.isoformat(),
                         json.dumps(sorted(tokens.scopes)), now,
                         installation_id, expected_revision, lease_owner,
+                        installation_id, scope.tenant_id, scope.unit_id,
+                        scope.environment.value, expected_installation_revision,
+                        BlingInstallationState.CONNECTED.value,
                     ),
                 )
             if changed.rowcount != 1:
@@ -265,20 +289,50 @@ class BlingOAuthService:
                 raise PersistenceConflictError("Bling OAuth credential version conflict")
             connection.commit()
 
-    def _mark_reauth(self, scope: ExecutionScope, installation_id: str) -> None:
-        current = self._scope(scope, installation_id)
+    def _mark_reauth(self, scope: ExecutionScope, expected: BlingInstallationView) -> None:
+        # A stale refresh error must not undo a more recent pause or reconnect.
+        current = self.installations.get_for_scope(scope, expected.installation_id)
+        if current != expected or expected.state is not BlingInstallationState.CONNECTED:
+            return
         try:
             self.installations.transition(
-                scope, installation_id, expected_revision=current.revision,
+                scope, expected.installation_id, expected_revision=expected.revision,
                 state=BlingInstallationState.NEEDS_REAUTH,
             )
         except PersistenceConflictError:
             pass
 
+    def _require_setup_contract(
+        self, scope: ExecutionScope, current: BlingInstallationView,
+    ) -> None:
+        try:
+            require_bling_oauth_setup(
+                self.installations, FiscalApplicationService(self.database), scope, current,
+            )
+        except FiscalValidationError:
+            raise BlingOAuthUnavailable("Bling installation contract unavailable") from None
+
+    def require_operation(
+        self, scope: ExecutionScope, current: BlingInstallationView, operation: str,
+    ) -> None:
+        try:
+            require_bling_operation(
+                self.installations, FiscalApplicationService(self.database),
+                scope, current, operation,
+            )
+        except FiscalValidationError:
+            raise BlingOAuthUnavailable("Bling installation contract unavailable") from None
+
+    def _require_active_contract(
+        self, scope: ExecutionScope, current: BlingInstallationView,
+    ) -> None:
+        self.require_operation(scope, current, "verify_oauth_company")
+
     def access_token(self, scope: ExecutionScope, installation_id: str) -> str:
         current = self._scope(scope, installation_id)
         if current.state is not BlingInstallationState.CONNECTED:
             raise BlingOAuthUnavailable("Bling installation requires authorization")
+        self._require_active_contract(scope, current)
         with self.database.connection() as connection:
             row = connection.execute(
                 "SELECT access_ciphertext, refresh_ciphertext, access_expires_at, "
@@ -292,10 +346,12 @@ class BlingOAuthService:
         now = datetime.now(UTC)
         expiry = datetime.fromisoformat(str(row[2]))
         if expiry > now + timedelta(seconds=120):
-            return self.cipher.open(installation_id, "access", str(row[0]))
+            value = self.cipher.open(installation_id, "access", str(row[0]))
+            self._require_active_contract(scope, current)
+            return value
         refresh_expiry = datetime.fromisoformat(str(row[3]))
         if refresh_expiry <= now:
-            self._mark_reauth(scope, installation_id)
+            self._mark_reauth(scope, current)
             raise BlingOAuthUnavailable("Bling authorization expired")
         # The short lease is claimed transactionally BEFORE making the provider
         # call. Concurrent workers cannot use a rotating refresh token twice.
@@ -317,16 +373,21 @@ class BlingOAuthService:
             connection.commit()
         try:
             token = self.cipher.open(installation_id, "refresh", str(row[1]))
+            self._require_active_contract(scope, current)
             fresh = self.client.refresh(token)
             self._validate_tokens(fresh)
+            self._require_active_contract(scope, current)
             self.verifier(fresh.access_token, current.company_id)
+            self._require_active_contract(scope, current)
             self._replace_credentials(
                 installation_id, fresh, expected_revision=int(str(row[4])), lease_owner=owner,
+                scope=scope, expected_installation_revision=current.revision,
             )
+            self._require_active_contract(scope, current)
             return fresh.access_token
         except BlingOAuthError as exc:
             if exc.needs_reauth:
-                self._mark_reauth(scope, installation_id)
+                self._mark_reauth(scope, current)
             raise BlingOAuthUnavailable(
                 "Bling refresh unavailable", retryable=exc.retryable,
             ) from None
@@ -348,16 +409,17 @@ class BlingOAuthService:
         """
         current = self._scope(scope, installation_id)
         if current.state is not BlingInstallationState.PAUSED:
-            self.installations.transition(
+            current = self.installations.transition(
                 scope, installation_id, expected_revision=current.revision,
                 state=BlingInstallationState.PAUSED,
             )
         with self.database.connection() as connection:
             row = connection.execute(
-                "SELECT refresh_ciphertext FROM fm_bling_credentials "
+                "SELECT refresh_ciphertext, token_revision FROM fm_bling_credentials "
                 "WHERE installation_id = ?", (installation_id,),
             ).fetchone()
         if row is not None:
+            self._require_setup_contract(scope, current)
             try:
                 token = self.cipher.open(installation_id, "refresh", str(row[0]))
                 self.client.revoke(token)
@@ -366,10 +428,19 @@ class BlingOAuthService:
                     "Bling upstream revocation pending", retryable=exc.retryable,
                 ) from None
             with self.database.connection() as connection:
-                connection.execute(
-                    "DELETE FROM fm_bling_credentials WHERE installation_id = ?",
-                    (installation_id,),
+                changed = connection.execute(
+                    "DELETE FROM fm_bling_credentials WHERE installation_id = ? "
+                    "AND token_revision = ? AND EXISTS ("
+                    "SELECT 1 FROM fm_bling_installations WHERE installation_id = ? "
+                    "AND tenant_id = ? AND unit_id = ? AND environment = ? "
+                    "AND revision = ? AND state = ?)",
+                    (installation_id, int(str(row[1])), installation_id, scope.tenant_id,
+                     scope.unit_id, scope.environment.value, current.revision,
+                     BlingInstallationState.PAUSED.value),
                 )
+                if changed.rowcount != 1:
+                    connection.rollback()
+                    raise PersistenceConflictError("Bling revocation authorization changed")
                 connection.commit()
 
     def webhook_secret(self, installation_id: str) -> bytes:

@@ -22,6 +22,7 @@ from kordena_fiscal.tax import TaxRuleAmbiguityError, TaxRuleNotFoundError
 
 from .fiscal_registry_service import public_receipt, record_change, record_query
 from .fiscal_runtime import FiscalOperationHandler
+from .governed_sale_origin import build_governed_sale_receipt
 from .governed_sale_review import reference, review_material, sha256, validate_source
 from .sales_governance import (
     CONTRACT,
@@ -72,7 +73,7 @@ def build_governed_handlers(
                     assert command is not None
                     receipt = record_change(
                         registry(uow), request, actor=envelope["actor"], key=command,
-                        human=False, now=now,
+                        human=False, now=now, pack_registry=pack_registry,
                     )
                     uow.commit()
                     return public_receipt(receipt)
@@ -104,8 +105,19 @@ def build_governed_handlers(
                 if canonical(material(uow)) != canonical(payload):
                     raise PersistenceConflictError("governed preparation material changed")
 
+            def origin_receipt(
+                uow: FiscalUnitOfWork, document_id: str, source_key: str, fingerprint: str,
+            ) -> Mapping[str, object]:
+                reg = registry(uow)
+                pack = pack_registry.require_for_host(scope.host_namespace or "").descriptor
+                return build_governed_sale_receipt(
+                    reg, pack, document_id, source_key, fingerprint,
+                    source=request["source"], review=request["review"],
+                )
+
             result = build_sales_preparation_handler(
                 factory, governance_guard=guard, pack_registry=pack_registry,
+                origin_receipt_builder=origin_receipt,
             )(scope, payload, command)
             return dict(result) | {"contract_version": CONTRACT, "review": request["review"]}
         except HTTPException:

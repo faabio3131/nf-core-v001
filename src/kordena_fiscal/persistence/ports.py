@@ -217,6 +217,10 @@ class CommercialConfigurationStore(Protocol):
         self, scope: ExecutionScope, command_key: str
     ) -> Mapping[str, object] | None: ...
 
+    def configuration_command_record(
+        self, scope: ExecutionScope, command_key: str
+    ) -> tuple[str, Mapping[str, object] | None] | None: ...
+
     def list_configuration_receipts(
         self, scope: ExecutionScope, prefix: str
     ) -> tuple[Mapping[str, object], ...]: ...
@@ -408,6 +412,21 @@ class FiscalUnitOfWork(Protocol):
 
     @property
     def secret_bindings(self) -> SecretBindingStore: ...
+
+    def lock_service_preparation_authority(
+        self, scope: ExecutionScope, host: HostScope, module_id: str | None,
+    ) -> None: ...
+
+    def lock_configuration_command(self, scope: ExecutionScope, command_key: str) -> None: ...
+
+    def lock_provider_binding(
+        self, scope: ExecutionScope, document_kind: FiscalDocumentKind,
+        jurisdiction: BrazilianJurisdiction, operation: str,
+    ) -> None: ...
+
+    def lock_service_preparation_provider(
+        self, scope: ExecutionScope, jurisdiction: BrazilianJurisdiction,
+    ) -> None: ...
 
     def __enter__(self) -> Self: ...
 

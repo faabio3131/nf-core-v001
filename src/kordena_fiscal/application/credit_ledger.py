@@ -279,6 +279,10 @@ def _historical_source(
     store: EconomyStore, issuer: Cnpj, period: date, command: Command
 ) -> SourceLot:
     """Verify an exact immutable T17 source for historical replay, not new eligibility."""
+    if command.tax == "inss":
+        from kordena_fiscal.application.payroll_recovery import historical_lot
+
+        return historical_lot(store, issuer, period, command)
     row = store.record(TABLE, _source_key(issuer, period), command.recovery_version)
     if (
         row is None
@@ -698,7 +702,7 @@ def _guard_existing_lots(
         if other_period == period and initial.tax != command.tax:
             continue
         if other_period != period and (
-            current.receipt_id is None or initial.tax not in {"pis", "cofins"}
+            current.receipt_id is None or initial.tax not in {"pis", "cofins", "inss"}
         ):
             continue
         state, rows = _replay(store, issuer, other_period, key)
@@ -760,6 +764,7 @@ def _post_movement(
     as_of: date,
     unit: VerifiedCreditUnit,
     managed: bool = False,
+    payroll: bool = False,
 ) -> dict[str, Any]:
     """Internal shared journal writer. T19 calls only inside its atomic service."""
     scope = _require_scope(store)
@@ -768,6 +773,10 @@ def _post_movement(
     unit.require(scope, issuer)
     reviewed.verify(scope, issuer)
     command = reviewed.command
+    if (command.tax == "inss") != payroll or (
+        payroll and (managed or command.movement not in {"identified", "reversed"})
+    ):
+        raise FiscalValidationError("payroll lot requires dedicated review")
     period = date.fromisoformat(command.competence)
     closed_months(period, as_of)
     key = journal_id(issuer, command.finding_id)
@@ -820,7 +829,11 @@ def _post_movement(
     if history:
         last = Command.model_validate(history[-1]["content"]["reviewed"]["command"])
         prior_source = _historical_source(store, issuer, period, last)
-    if command.movement in {"identified", "reserved", "compensated", "selic_revalued"}:
+    if payroll and command.movement == "identified":
+        current = _historical_source(store, issuer, period, command)
+        if current.amount != command.amount or current.as_of != as_of.isoformat():
+            raise FiscalValidationError("payroll source differs from movement")
+    elif command.movement in {"identified", "reserved", "compensated", "selic_revalued"}:
         current, bundle = _verified_source(store, issuer, period, command, context, as_of)
         expected = command.amount if command.movement == "identified" else state.original
         amount_valid = (
@@ -939,7 +952,7 @@ def _reconcile_verified(
         state, rows = verified.journals[key, competence]
         initial = Command.model_validate(rows[0]["content"]["reviewed"]["command"])
         tax = initial.tax
-        if state.balances["reversed"] != state.original and tax in {"pis", "cofins"}:
+        if state.balances["reversed"] != state.original and tax in {"pis", "cofins", "inss"}:
             source = _historical_source(store, issuer, date.fromisoformat(competence), initial)
             for kind, value in (
                 ("receipt", source.receipt_id), ("payment", source.payment_sha256)

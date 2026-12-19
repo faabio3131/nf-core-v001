@@ -1,5 +1,7 @@
 # NFCore A1 / SISTEM — N3, persistência e recuperação (13/11/2026 UTC)
 
+> **CURRENT operacional — promoção Contabo de 04/12/2026.** O registro real da SISTEM foi recuperado de cópia cifrada, com validade e emitente verificados. A cópia externa passou no checksum, e o material de escrow permanece separado. O relato de exibição local da chave segue em tratamento. [Matriz de evidências e SHAs](../operations/NFCORE_PROMOTION_MAIN_TO_PRODUCTION_P0_2026-12-04.md) · [estado vivo da promoção](https://github.com/faabio3131/nf-core-v001/pull/651).
+
 ## Decisão N3 do proprietário
 
 Autorização explícita na conversa de 12/11/2026 (America/Sao_Paulo):

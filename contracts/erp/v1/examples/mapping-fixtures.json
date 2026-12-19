@@ -1,0 +1,703 @@
+{
+  "description": "Synthetic heterogeneous source shapes; no actual supplier compatibility claim. Approved manifest and contract pins are supplied by trusted composition in the contract tests. No commercial or fiscal calculation is performed.",
+  "cases": [
+    {
+      "manifest_index": 0,
+      "operation_id": "purchase-read",
+      "mapping_id": "synthetic-purchase-structural",
+      "revision": 1,
+      "source": {
+        "purchase": {
+          "reference": "purchase-42",
+          "version": "1",
+          "occurredAt": "2026-12-01T09:00:00-03:00",
+          "competence": "2026-12",
+          "partner": "supplier-1",
+          "currency": "BRL",
+          "entries": [
+            {
+              "ref": "p-line",
+              "sku": "OTHER-1",
+              "units": "1.250",
+              "price": "20.00",
+              "totalMinor": 2500,
+              "measure": "KG"
+            }
+          ],
+          "totals": {
+            "goods": 2500,
+            "freight": 0,
+            "discount": 0,
+            "other": 0,
+            "total": 2500
+          },
+          "paymentRefs": []
+        }
+      },
+      "rules": [
+        {
+          "source": [
+            "purchase",
+            "reference"
+          ],
+          "target": [
+            "external_id"
+          ],
+          "transform": "copy",
+          "required": true
+        },
+        {
+          "source": [
+            "purchase",
+            "version"
+          ],
+          "target": [
+            "source_version"
+          ],
+          "transform": "copy",
+          "required": true
+        },
+        {
+          "source": [
+            "purchase",
+            "occurredAt"
+          ],
+          "target": [
+            "occurred_at"
+          ],
+          "transform": "copy",
+          "required": true
+        },
+        {
+          "source": [
+            "purchase",
+            "competence"
+          ],
+          "target": [
+            "competence"
+          ],
+          "transform": "copy",
+          "required": true
+        },
+        {
+          "source": [
+            "purchase",
+            "partner"
+          ],
+          "target": [
+            "facts",
+            "partner_external_id"
+          ],
+          "transform": "copy",
+          "required": true
+        },
+        {
+          "source": [
+            "purchase",
+            "currency"
+          ],
+          "target": [
+            "facts",
+            "currency"
+          ],
+          "transform": "copy",
+          "required": true
+        },
+        {
+          "source": [
+            "purchase",
+            "entries"
+          ],
+          "target": [
+            "facts",
+            "lines"
+          ],
+          "transform": "array",
+          "required": true,
+          "rules": [
+            {
+              "source": [
+                "ref"
+              ],
+              "target": [
+                "line_id"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "sku"
+              ],
+              "target": [
+                "product_external_id"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "units"
+              ],
+              "target": [
+                "quantity"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "price"
+              ],
+              "target": [
+                "unit_price"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "totalMinor"
+              ],
+              "target": [
+                "gross_minor"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "measure"
+              ],
+              "target": [
+                "unit"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "classification"
+              ],
+              "target": [
+                "classification_hints"
+              ],
+              "transform": "object",
+              "required": false,
+              "rules": [
+                {
+                  "source": [
+                    "ncm"
+                  ],
+                  "target": [
+                    "ncm"
+                  ],
+                  "transform": "object",
+                  "required": false,
+                  "rules": [
+                    {
+                      "source": [
+                        "value"
+                      ],
+                      "target": [
+                        "value"
+                      ],
+                      "transform": "copy",
+                      "required": true
+                    },
+                    {
+                      "source": [
+                        "proof"
+                      ],
+                      "target": [
+                        "evidence"
+                      ],
+                      "transform": "object",
+                      "required": true,
+                      "rules": [
+                        {
+                          "source": [
+                            "reference"
+                          ],
+                          "target": [
+                            "reference"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        },
+                        {
+                          "source": [
+                            "sha256"
+                          ],
+                          "target": [
+                            "sha256"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        },
+                        {
+                          "source": [
+                            "media_type"
+                          ],
+                          "target": [
+                            "media_type"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        },
+                        {
+                          "source": [
+                            "size_bytes"
+                          ],
+                          "target": [
+                            "size_bytes"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "source": [
+                    "cfop"
+                  ],
+                  "target": [
+                    "cfop"
+                  ],
+                  "transform": "object",
+                  "required": false,
+                  "rules": [
+                    {
+                      "source": [
+                        "value"
+                      ],
+                      "target": [
+                        "value"
+                      ],
+                      "transform": "copy",
+                      "required": true
+                    },
+                    {
+                      "source": [
+                        "proof"
+                      ],
+                      "target": [
+                        "evidence"
+                      ],
+                      "transform": "object",
+                      "required": true,
+                      "rules": [
+                        {
+                          "source": [
+                            "reference"
+                          ],
+                          "target": [
+                            "reference"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        },
+                        {
+                          "source": [
+                            "sha256"
+                          ],
+                          "target": [
+                            "sha256"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        },
+                        {
+                          "source": [
+                            "media_type"
+                          ],
+                          "target": [
+                            "media_type"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        },
+                        {
+                          "source": [
+                            "size_bytes"
+                          ],
+                          "target": [
+                            "size_bytes"
+                          ],
+                          "transform": "copy",
+                          "required": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "source": [
+            "purchase",
+            "totals"
+          ],
+          "target": [
+            "facts",
+            "totals"
+          ],
+          "transform": "object",
+          "required": true,
+          "rules": [
+            {
+              "source": [
+                "goods"
+              ],
+              "target": [
+                "items_minor"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "freight"
+              ],
+              "target": [
+                "freight_minor"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "discount"
+              ],
+              "target": [
+                "discount_minor"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "other"
+              ],
+              "target": [
+                "other_minor"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "total"
+              ],
+              "target": [
+                "total_minor"
+              ],
+              "transform": "copy",
+              "required": true
+            }
+          ]
+        },
+        {
+          "source": [
+            "purchase",
+            "paymentRefs"
+          ],
+          "target": [
+            "facts",
+            "payment_external_ids"
+          ],
+          "transform": "scalar_array",
+          "required": true
+        }
+      ]
+    },
+    {
+      "manifest_index": 1,
+      "operation_id": "purchase-import",
+      "mapping_id": "synthetic-next-purchase-structural",
+      "revision": 1,
+      "source": {
+        "data": {
+          "header": {
+            "number": 42,
+            "revision": 3,
+            "date": "01/12/2026 09:00:00-03:00",
+            "period": "12/2026",
+            "supplier": "supplier-1",
+            "money": "brl"
+          },
+          "positions": [
+            {
+              "line": "p-line",
+              "item": "OTHER-1",
+              "count": "1,250",
+              "unitPrice": "20,00",
+              "gross": "25.00",
+              "uom": "KG"
+            }
+          ],
+          "amounts": {
+            "items": "25.00",
+            "shipping": "0.00",
+            "deduction": "0.00",
+            "extra": "0.00",
+            "payable": "25.00"
+          },
+          "payments": []
+        }
+      },
+      "rules": [
+        {
+          "source": [
+            "data",
+            "header",
+            "number"
+          ],
+          "target": [
+            "external_id"
+          ],
+          "transform": "integer_text",
+          "required": true
+        },
+        {
+          "source": [
+            "data",
+            "header",
+            "revision"
+          ],
+          "target": [
+            "source_version"
+          ],
+          "transform": "integer_text",
+          "required": true
+        },
+        {
+          "source": [
+            "data",
+            "header",
+            "date"
+          ],
+          "target": [
+            "occurred_at"
+          ],
+          "transform": "instant_dmy",
+          "required": true
+        },
+        {
+          "source": [
+            "data",
+            "header",
+            "period"
+          ],
+          "target": [
+            "competence"
+          ],
+          "transform": "month_mmyyyy",
+          "required": true
+        },
+        {
+          "source": [
+            "data",
+            "header",
+            "supplier"
+          ],
+          "target": [
+            "facts",
+            "partner_external_id"
+          ],
+          "transform": "copy",
+          "required": true
+        },
+        {
+          "source": [
+            "data",
+            "header",
+            "money"
+          ],
+          "target": [
+            "facts",
+            "currency"
+          ],
+          "transform": "currency_lower",
+          "required": true
+        },
+        {
+          "source": [
+            "data",
+            "positions"
+          ],
+          "target": [
+            "facts",
+            "lines"
+          ],
+          "transform": "array",
+          "required": true,
+          "rules": [
+            {
+              "source": [
+                "line"
+              ],
+              "target": [
+                "line_id"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "item"
+              ],
+              "target": [
+                "product_external_id"
+              ],
+              "transform": "copy",
+              "required": true
+            },
+            {
+              "source": [
+                "count"
+              ],
+              "target": [
+                "quantity"
+              ],
+              "transform": "decimal_comma",
+              "required": true
+            },
+            {
+              "source": [
+                "unitPrice"
+              ],
+              "target": [
+                "unit_price"
+              ],
+              "transform": "decimal_comma",
+              "required": true
+            },
+            {
+              "source": [
+                "gross"
+              ],
+              "target": [
+                "gross_minor"
+              ],
+              "transform": "minor_from_decimal",
+              "required": true
+            },
+            {
+              "source": [
+                "uom"
+              ],
+              "target": [
+                "unit"
+              ],
+              "transform": "copy",
+              "required": true
+            }
+          ]
+        },
+        {
+          "source": [
+            "data",
+            "amounts"
+          ],
+          "target": [
+            "facts",
+            "totals"
+          ],
+          "transform": "object",
+          "required": true,
+          "rules": [
+            {
+              "source": [
+                "items"
+              ],
+              "target": [
+                "items_minor"
+              ],
+              "transform": "minor_from_decimal",
+              "required": true
+            },
+            {
+              "source": [
+                "shipping"
+              ],
+              "target": [
+                "freight_minor"
+              ],
+              "transform": "minor_from_decimal",
+              "required": true
+            },
+            {
+              "source": [
+                "deduction"
+              ],
+              "target": [
+                "discount_minor"
+              ],
+              "transform": "minor_from_decimal",
+              "required": true
+            },
+            {
+              "source": [
+                "extra"
+              ],
+              "target": [
+                "other_minor"
+              ],
+              "transform": "minor_from_decimal",
+              "required": true
+            },
+            {
+              "source": [
+                "payable"
+              ],
+              "target": [
+                "total_minor"
+              ],
+              "transform": "minor_from_decimal",
+              "required": true
+            }
+          ]
+        },
+        {
+          "source": [
+            "data",
+            "payments"
+          ],
+          "target": [
+            "facts",
+            "payment_external_ids"
+          ],
+          "transform": "scalar_array",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "expected_facts": {
+    "partner_external_id": "supplier-1",
+    "currency": "BRL",
+    "lines": [
+      {
+        "line_id": "p-line",
+        "product_external_id": "OTHER-1",
+        "quantity": "1.250",
+        "unit_price": "20.00",
+        "gross_minor": 2500,
+        "unit": "KG"
+      }
+    ],
+    "totals": {
+      "items_minor": 2500,
+      "freight_minor": 0,
+      "discount_minor": 0,
+      "other_minor": 0,
+      "total_minor": 2500
+    },
+    "payment_external_ids": []
+  }
+}

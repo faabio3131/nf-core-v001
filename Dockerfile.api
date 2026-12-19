@@ -19,7 +19,7 @@ COPY src ./src
 COPY config/commercial/plans.json ./config/commercial/plans.json
 COPY scripts/ci/migration_guard.py ./scripts/ci/migration_guard.py
 COPY scripts/admin/provision_staging_test_account.py ./scripts/admin/provision_staging_test_account.py
-RUN python -m pip install --upgrade pip && python -m pip install ".[web,postgres,telemetry]"
+RUN python -m pip install --upgrade pip && python -m pip install ".[web,postgres,telemetry,erp]"
 
 USER 10001:10001
 EXPOSE 8080

@@ -762,6 +762,27 @@ def test_postgres_runtime_availability_and_real_http_mfa(
         assert response.status_code == 200, response.text
         _inspect(response.content)
 
+        # T22: prove the T21 recovery and archive routes are wired to the
+        # actual runtime and durable session, not just a separately mounted router.
+        bootstrap = client.get("/v1/portal/bootstrap").json()["projection"]
+        assert bootstrap["economy_center_available"] is True
+        assert bootstrap["economy_recovery_available"] is True
+        recovery_url = "/v1/portal/cognitive/economy/recovery"
+        recovered = client.post(recovery_url, json=body, headers=headers)
+        assert recovered.status_code == 200, recovered.text
+        report = recovered.json()
+        assert report["credit_recognized"] is False
+        assert report["findings_status"] == "reviewed"
+        assert any(row["finding_id"] == finding for row in report["findings"])
+        archive = client.post(prefix + "/library", json=body | {"offset": 0}, headers=headers)
+        assert archive.status_code == 200, archive.text
+        row, = archive.json()["items"]
+        assert row["digest"] == digest(response.content)
+        ref = body | {key: row[key] for key in ("dossier_id", "version", "digest")}
+        downloaded = client.post(prefix + "/library/download", json=ref, headers=headers)
+        assert downloaded.status_code == 200 and downloaded.content == response.content
+        assert client.post(recovery_url, json=body, headers=headers).json() == report
+
 
 def test_postgres_dossier_reuses_scope_proof_and_is_not_economic_candidate(
     economy_database, mapping, monkeypatch,

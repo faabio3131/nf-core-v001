@@ -1,0 +1,151 @@
+{
+  "contract_version": "nfcore.olist-v3-reviewed-subset/v1",
+  "source_kind": "reviewed_documentation_extract_not_raw_openapi",
+  "reviewed_on": "2026-12-12",
+  "provider": "olist",
+  "product": "Olist ERP",
+  "product_version": "v3",
+  "catalog_index_latest_label": "3.1.24",
+  "raw_openapi_sha256": null,
+  "api_origin": "https://api.tiny.com.br/public-api/v3",
+  "oauth": {
+    "authorization": "https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect/auth",
+    "token": "https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect/token",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "scope": "openid",
+    "access_lifetime_upper_seconds": 14400,
+    "refresh_lifetime_upper_seconds": 86400,
+    "source": "https://api-docs.erp.olist.com/documentacao/comecando/autenticacao",
+    "note": "Permission grants and tenant/account/branch identity are not inferred from openid."
+  },
+  "reads": [
+    {
+      "operation": "company",
+      "method": "GET",
+      "path": "/info",
+      "source": "https://api-docs.erp.olist.com/api-reference/dados-da-empresa/obter-informa%C3%A7%C3%B5es-da-conta-da-empresa",
+      "identity": "cpfCnpj"
+    },
+    {
+      "operation": "order",
+      "method": "GET",
+      "path": "/pedidos/{idPedido}",
+      "source": "https://api-docs.erp.olist.com/api-reference/pedidos/obter-pedido",
+      "identity": "id"
+    },
+    {
+      "operation": "orders",
+      "method": "GET",
+      "path": "/pedidos",
+      "source": "https://api-docs.erp.olist.com/api-reference/pedidos/listar-pedidos",
+      "pagination": [
+        "limit",
+        "offset"
+      ],
+      "filters_documented_not_enabled": [
+        "dataInicial",
+        "dataFinal",
+        "dataAtualizacao"
+      ]
+    },
+    {
+      "operation": "contact",
+      "method": "GET",
+      "path": "/contatos/{idContato}",
+      "source": "https://api-docs.erp.olist.com/api-reference/contatos/obter-contato",
+      "identity": "id"
+    },
+    {
+      "operation": "contacts",
+      "method": "GET",
+      "path": "/contatos",
+      "source": "https://api-docs.erp.olist.com/api-reference/contatos/listar-contatos",
+      "pagination": [
+        "limit",
+        "offset"
+      ]
+    },
+    {
+      "operation": "product",
+      "method": "GET",
+      "path": "/produtos/{idProduto}",
+      "source": "https://api-docs.erp.olist.com/api-reference/produtos/obter-produto",
+      "identity": "id"
+    },
+    {
+      "operation": "products",
+      "method": "GET",
+      "path": "/produtos",
+      "source": "https://api-docs.erp.olist.com/api-reference/produtos/listar-produtos",
+      "pagination": [
+        "limit",
+        "offset"
+      ]
+    }
+  ],
+  "pagination": {
+    "items": "itens",
+    "metadata": "paginacao",
+    "limit": "limit",
+    "offset": "offset",
+    "total": "total",
+    "internal_max_limit": 100,
+    "internal_max_offset": 2147483647,
+    "stable_incremental_order_proven": false
+  },
+  "limits": {
+    "source": "https://api-docs.erp.olist.com/documentacao/comecando/limites-de-consulta",
+    "per_account": true,
+    "headers": [
+      "X-RateLimit-Limit",
+      "X-RateLimit-Remaining",
+      "X-RateLimit-Reset"
+    ],
+    "plan_limits_verified": false
+  },
+  "blocked": {
+    "webhook": {
+      "source": "https://api-docs.erp.olist.com/documentacao/webhooks/webhooks",
+      "authentication_proven": false
+    },
+    "xml": {
+      "source": "https://api-docs.erp.olist.com/api-reference/notas/incluir-nota-fiscal-por-xml",
+      "method": "POST",
+      "path": "/notas/xml",
+      "multipart": [
+        "xml",
+        "numeroPedido",
+        "lancarContas",
+        "lancarEstoque"
+      ],
+      "response_id": "idNota",
+      "idempotency_proven": false,
+      "stock_financial_effects_proven": false
+    },
+    "fiscal_provider_issuance": false,
+    "provider_cancel": false,
+    "nfce": false,
+    "nfse": false,
+    "rtc": false
+  },
+  "gaps": {
+    "OLIST-G01": "raw OpenAPI and operation contract pin",
+    "OLIST-G02": "NCM source provenance",
+    "OLIST-G03": "CFOP source provenance",
+    "OLIST-G04": "account/company/branch authority",
+    "OLIST-G05": "webhook authentication",
+    "OLIST-G06": "event identity/order/replay",
+    "OLIST-G07": "incremental timestamp semantics",
+    "OLIST-G08": "precision and totals",
+    "OLIST-G09": "XML idempotency",
+    "OLIST-G10": "inventory and finance effects",
+    "OLIST-G11": "timeout reconciliation",
+    "OLIST-G12": "commercial and fiscal status",
+    "OLIST-G13": "OAuth refresh/revoke and errors",
+    "OLIST-G14": "sandbox and real homologation",
+    "OLIST-G15": "NFS-e and RTC"
+  }
+}

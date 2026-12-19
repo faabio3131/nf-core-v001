@@ -32,6 +32,7 @@ from kordena_fiscal.lifecycle import FiscalDocumentState
 from kordena_fiscal.persistence.ports import FiscalUnitOfWorkFactory
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 
+from .bling_universal import require_bling_declared_operation
 from .canonical_fiscal_composition import build_runtime_fiscal_handler_factory
 from .config import RuntimeConfigurationError
 from .fiscal_runtime import CanonicalFiscalOperationPath
@@ -71,6 +72,7 @@ def build_scoped_bling_handlers(
     validate_binding: Callable[[], None],
     status_mapping: Mapping[str, int] | None = None,
     vault: EncryptedA1Vault | None = None,
+    operation_guard: Callable[[str], None] | None = None,
 ) -> ScopedWorkerHandlerComposition:
     """Shared handler composition for legacy and multi-installation modes.
 
@@ -97,9 +99,17 @@ def build_scoped_bling_handlers(
             raise RuntimeConfigurationError("Bling requires a prepared NF-e")
         vault.resolve(scope=scope, issuer_cnpj=request.access_key.value[6:20])
 
+    def provider_token(operation: str) -> str:
+        if operation_guard is not None:
+            operation_guard(operation)
+        value = token()
+        if operation_guard is not None:
+            operation_guard(operation)
+        return value
+
     handler = BlingProcessingHandler(
         orders=orders,
-        fetch=lambda order_id: fetch_sales_order(order_id, token()),
+        fetch=lambda order_id: fetch_sales_order(order_id, provider_token("fetch_order")),
         fiscal_path=CanonicalFiscalOperationPath(application, handlers=handlers),
         before_issue=before_issue,
         validate_binding=validate_binding,
@@ -117,9 +127,9 @@ def build_scoped_bling_handlers(
         registered[PUBLISH_STATUS] = BlingStatusPublisher(
             orders,
             {"authorized": authorized, "rejected": rejected},
-            fetch=lambda order_id: fetch_sales_order(order_id, token()),
+            fetch=lambda order_id: fetch_sales_order(order_id, provider_token("fetch_order")),
             update=lambda order_id, status: update_sales_order_status(
-                order_id, status, token()
+                order_id, status, provider_token("set_status")
             ),
             validate_binding=validate_binding,
         )
@@ -165,13 +175,17 @@ def build_bling_worker(
         value = token()
         digest = hashlib.sha256(value.encode()).hexdigest()
         if digest != validated_token_digest:
+            require_bling_declared_operation("verify_oauth_company")
             verify_company(value, orders.company_id)
             validated_token_digest = digest
         return value
 
     def validate_binding() -> None:
         current = build_bling_orders(database, environ)
-        if current.scope.identity_partition_key != scope.identity_partition_key:
+        if (
+            current.scope.identity_partition_key != scope.identity_partition_key
+            or current.company_id != orders.company_id
+        ):
             raise RuntimeConfigurationError("Bling installation binding changed")
 
     status_mapping: dict[str, int] | None = None
@@ -184,10 +198,17 @@ def build_bling_worker(
             raise RuntimeConfigurationError("Bling status mapping is invalid") from None
         status_mapping = {"authorized": authorized, "rejected": rejected}
 
+    def legacy_operation_guard(operation: str) -> None:
+        # Historical single-company composition has no durable installation ID.
+        # Validate the same native manifest; never manufacture an active grant.
+        validate_binding()
+        require_bling_declared_operation(operation)
+
     return build_scoped_bling_handlers(
         database, orders,
         token=scoped_token,
         validate_binding=validate_binding,
         status_mapping=status_mapping,
         vault=EncryptedA1Vault.from_environ(),
+        operation_guard=legacy_operation_guard,
     )

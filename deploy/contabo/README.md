@@ -1,5 +1,7 @@
 # NFCore — deploy automático no Contabo
 
+> **CURRENT operacional — promoção Contabo de 04/12/2026.** O host usa db e o perfil worker-authorized. A execução coordenada precisa dos dois overlays de Worker e de um baseline compatível com v23. O executor antigo foi preservado e o freeze comprovado. [Matriz de evidências e SHAs](../../docs/operations/NFCORE_PROMOTION_MAIN_TO_PRODUCTION_P0_2026-12-04.md) · [estado vivo da promoção](https://github.com/faabio3131/nf-core-v001/pull/651).
+
 Configuração versionada do deploy de produção do NFCore (servidor Contabo `vmi3692211`, pasta `/opt/fm/nfcore`).
 Modelo **pull**: o servidor puxa a branch `production` a cada 5 minutos. **O merge/push em `production` é a
 autorização do deploy** (decisão do Diretor, 26/10/2026). Nenhum agente entra no servidor para publicar.
@@ -221,3 +223,19 @@ A aplicação grava `a1-audit.jsonl` dentro do diretório do cofre (`/var/lib/nf
 Para verificar a integridade da trilha no container:
 
     python -c "from kordena_fiscal.vault.a1_audit import verify_a1_audit_chain as v; print(v('/var/lib/nfcore/vault/a1-audit.jsonl'))"
+
+## R1 — monitoramento e backup cifrado (opt-in, não ativado)
+
+Construído em 17/12/2026 e **desligado por padrão**. Nenhum destes arquivos é chamado por `deploy.sh`,
+`install.sh` ou `backup.sh`, e nada é instalado sem ordem do Diretor.
+
+| Arquivo | Função |
+|---|---|
+| `db-r1-backup.sh` + `r1-lib.sh` | Backup base, envio de WAL a cada 5 min, envio do dump diário e retenção, em repositório restic remoto e cifrado |
+| `compose.db-wal-archive.opt-in.yml` | Liga o arquivamento de WAL no `nfcore-db` (RPO ≤15 min); exige recriar o banco uma vez |
+| `db-restore-rehearsal.sh` | Restaura base + WAL num PostgreSQL isolado sem rede e compara contagens com produção (só leitura) |
+| `ops-probe.py` | Sonda do host: banco, API, alertas internos, contêineres, backups, TLS e disco; avisa por heartbeat |
+| `*.service.example` / `*.timer.example` (R1) | Agendamentos opt-in: wal-ship 5 min, daily 04:30, ensaio dom 05:00, sonda 5 min |
+| `test-db-pitr-r1.sh` | Teste ponta a ponta local (roda no CI) |
+
+Política, procedimentos e a lista de ativação: [NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md](../../docs/operations/NFCORE_V1_R1_MONITORING_BACKUP_2026-12-17.md).

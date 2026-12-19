@@ -306,8 +306,20 @@ class FiscalOperationsGateway(Protocol):
 class FiscalOperationsClient:
     """Fail-closed boundary for query and event adapters."""
 
-    def __init__(self, gateway: FiscalOperationsGateway) -> None:
+    def __init__(
+        self, gateway: FiscalOperationsGateway, *, provider_id: str | None = None,
+    ) -> None:
         self._gateway = gateway
+        if provider_id is not None and (
+            not isinstance(provider_id, str) or not provider_id
+            or provider_id != provider_id.strip() or len(provider_id) > 128
+        ):
+            raise FiscalValidationError("Invalid operations provider identity")
+        self._provider_id = provider_id
+
+    @property
+    def provider_id(self) -> str | None:
+        return self._provider_id
 
     def query(self, request: FiscalQueryRequest) -> FiscalQueryResult:
         if not isinstance(request, FiscalQueryRequest):
@@ -317,6 +329,8 @@ class FiscalOperationsClient:
             raise FiscalOperationsContractError("gateway must return FiscalQueryResult")
         if result.scope != request.scope or result.access_key != request.access_key:
             raise FiscalOperationsContractError("query result does not match request identity")
+        if self.provider_id is not None and result.provider.provider_name != self.provider_id:
+            raise FiscalOperationsContractError("query provider differs from selected route")
         return result
 
     def cancel(self, request: CancellationRequest) -> CancellationResult:

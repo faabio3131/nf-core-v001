@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Literal
 
@@ -14,6 +15,16 @@ from kordena_fiscal.domain import FiscalValidationError, TaxRegimeCode
 from kordena_fiscal.tax.rtc_group_indicators import (
     SUPPORTED_RTC_CST_GROUPS,
     require_representable_classification,
+)
+from kordena_fiscal.tax.rtc_reductions import (
+    ReviewedRtcReductionAuthority,
+    compute_effective_rate,
+    validate_nfe_rtc_reduction_policy,
+)
+from kordena_fiscal.tax.rtc_special_regimes import (
+    RtcSpecialRegimeKind,
+    VerifiedSuframaStatus,
+    validate_nfe_rtc_special_regime,
 )
 
 if TYPE_CHECKING:
@@ -73,6 +84,9 @@ class ReviewedIcmsBenefit:
             raise FiscalValidationError("combined deferral and desoneration not supported")
 
 
+_ADCT128_TAG = re.compile(r"adct128-20(29|3[0-2])-[6-9]/10\Z")
+
+
 @dataclass(frozen=True, slots=True)
 class NfeRateParameters:
     icms_rate: Decimal
@@ -108,12 +122,51 @@ class NfeRateParameters:
     pis_other_mode: str | None = None
     cofins_other_mode: str | None = None
     icms_benefit: ReviewedIcmsBenefit | None = None
+    # R1-RTC (EC 132/2023, ADCT art. 128): in 2029-2032 the reviewed rule states
+    # which year's reduction it applies and the rate fixed in law it started from.
+    icms_rtc_transition: str | None = None
+    icms_rtc_law_rate: Decimal | None = None
+    # A10: the internal rate used for ICMS-ST is an ICMS rate too; in 2029-2032 the
+    # rule states the ST rate fixed in law and st_rate must be it times the factor.
+    st_rtc_law_rate: Decimal | None = None
+    rtc_reduction_authority: ReviewedRtcReductionAuthority | None = None
+    rtc_special_regime: RtcSpecialRegimeKind | None = None
+    rtc_suframa_evidence: VerifiedSuframaStatus | None = None
+    rtc_operation_date: date | None = None
 
     def __post_init__(self) -> None:
+        law_rates = (self.icms_rtc_law_rate, self.st_rtc_law_rate)
+        if (self.icms_rtc_transition is None) != all(rate is None for rate in law_rates):
+            raise FiscalValidationError(
+                "redução do ADCT art. 128 exige o fator e a alíquota fixada em lei juntos"
+            )
+        if self.st_rtc_law_rate is not None and self.st_rate is None:
+            raise FiscalValidationError(
+                "alíquota de ST fixada em lei exige o cálculo de ICMS-ST aprovado"
+            )
+        if self.icms_rtc_transition is not None and (
+            not isinstance(self.icms_rtc_transition, str)
+            or _ADCT128_TAG.fullmatch(self.icms_rtc_transition) is None
+        ):
+            raise FiscalValidationError("fator do ADCT art. 128 inválido")
         if self.icms_benefit is not None and not isinstance(
             self.icms_benefit, ReviewedIcmsBenefit
         ):
             raise FiscalValidationError("ICMS benefit must be immutable reviewed evidence")
+        if self.rtc_reduction_authority is not None and not isinstance(
+            self.rtc_reduction_authority, ReviewedRtcReductionAuthority
+        ):
+            raise FiscalValidationError("RTC reduction authority must be backend-verified")
+        if self.rtc_suframa_evidence is not None and not isinstance(
+            self.rtc_suframa_evidence, VerifiedSuframaStatus
+        ):
+            raise FiscalValidationError("SUFRAMA evidence must be backend-verified")
+        if self.rtc_special_regime is not None and self.rtc_special_regime not in {
+            "seletivo",
+            "monofasico",
+            "zfm_alc",
+        }:
+            raise FiscalValidationError("unsupported RTC special regime")
         rates: tuple[Decimal, ...] = (self.icms_rate, self.pis_rate, self.cofins_rate)
         for candidate in (
             self.fcp_rate,
@@ -131,6 +184,8 @@ class NfeRateParameters:
             self.rtc_uf_reduction_rate,
             self.rtc_municipal_reduction_rate,
             self.rtc_cbs_reduction_rate,
+            self.icms_rtc_law_rate,
+            self.st_rtc_law_rate,
         ):
             if candidate is not None:
                 rates += (candidate,)
@@ -346,12 +401,33 @@ def calculate_nfe_line(
                 raise FiscalValidationError(f"RTC CST {rtc_cst} forbids tax reductions")
         elif policy.rtc_uf_rate is None or policy.rtc_base_mode == "non_taxed":
             raise FiscalValidationError("taxed RTC requires complete approved base and rates")
-        elif rtc_cst == "200" and not all(r is not None for r in reductions):
-            raise FiscalValidationError("RTC CST 200 requires explicit reductions")
+        elif rtc_cst == "200":
+            if not all(r is not None for r in reductions):
+                raise FiscalValidationError("RTC CST 200 requires explicit reductions")
+            assert (
+                policy.rtc_uf_reduction_rate is not None
+                and policy.rtc_municipal_reduction_rate is not None
+                and policy.rtc_cbs_reduction_rate is not None
+            )
+            validate_nfe_rtc_reduction_policy(
+                rtc_cst=rtc_cst,
+                c_class_trib=classification,
+                uf_reduction=policy.rtc_uf_reduction_rate,
+                municipal_reduction=policy.rtc_municipal_reduction_rate,
+                cbs_reduction=policy.rtc_cbs_reduction_rate,
+                authority=policy.rtc_reduction_authority,
+            )
         elif rtc_cst == "000" and any(r is not None for r in reductions):
             raise FiscalValidationError("RTC CST 000 forbids reduced-rate groups")
     elif any(r is not None for r in reductions):
         raise FiscalValidationError("RTC reductions require an approved classification")
+    if policy.rtc_special_regime is not None:
+        validate_nfe_rtc_special_regime(
+            special_regime=policy.rtc_special_regime,
+            operation_date=policy.rtc_operation_date,
+            suframa_evidence=policy.rtc_suframa_evidence,
+            for_xml_emission=False,
+        )
     code = outcome.icms_code
     simple = regime in {TaxRegimeCode.SIMPLES_NACIONAL, TaxRegimeCode.MEI}
     if simple and code not in {"102", "103", "300", "400"}:
@@ -543,9 +619,8 @@ def calculate_nfe_line(
         assert policy.rtc_municipal_rate is not None and policy.rtc_cbs_rate is not None
 
         def reduced_rate(rate: Decimal, reduction: Decimal | None) -> Decimal:
-            return (rate * (100 - (reduction or 0)) / 100).quantize(
-                Decimal("0.0001"), rounding=ROUND_HALF_UP
-            )
+            red = reduction if reduction is not None else Decimal("0")
+            return compute_effective_rate(rate, red)
 
         rtc_ibs_uf = (
             rtc_base * reduced_rate(policy.rtc_uf_rate, policy.rtc_uf_reduction_rate) / 100

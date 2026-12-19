@@ -9,6 +9,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from kordena_fiscal.contract_packs import FM_PRODUCT_CONTRACT_REGISTRY, ProductContractPackRegistry
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.persistence.ports import (
     FiscalUnitOfWorkFactory,
@@ -58,6 +59,7 @@ def fiscal_registry_unit_enabled(
 def create_fiscal_registry_router(
     factory: FiscalUnitOfWorkFactory, identity: HumanIdentityService,
     mfa: HumanMfaService | None, key: bytes,
+    *, pack_registry: ProductContractPackRegistry = FM_PRODUCT_CONTRACT_REGISTRY,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal/fiscal-registry", tags=["fiscal-registry"])
 
@@ -150,7 +152,7 @@ def create_fiscal_registry_router(
                         raise FiscalValidationError("idempotency key required")
                     result = record_change(
                         reg, command, actor="human:" + auth.account.account_id, key=idempotency,
-                        human=True, now=now,
+                        human=True, now=now, pack_registry=pack_registry,
                     )
                     uow.commit()
             return JSONResponse(result, headers={"Cache-Control": "no-store"})

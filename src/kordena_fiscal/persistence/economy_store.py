@@ -404,6 +404,20 @@ class EconomyStore:
         ).fetchall()
         return [(str(row[0]), row[1].isoformat()) for row in rows]
 
+    def fund_triage_ids(self, issuer: Cnpj, *, limit: int) -> list[str]:
+        """R1-RTC B9: ICMS compensation fund records of one issuer, newest first."""
+        self._require_active()
+        if not isinstance(issuer, Cnpj) or type(limit) is not int or not 1 <= limit <= 100:
+            raise FiscalValidationError("invalid ICMS fund listing")
+        rows = self._conn.execute(
+            """SELECT record_id FROM fm_economy_snapshots
+               WHERE host_namespace=%s AND tenant_id=%s AND unit_id=%s
+                 AND environment=%s AND issuer_cnpj=%s AND record_id LIKE %s
+               GROUP BY record_id ORDER BY max(created_at) DESC, record_id LIMIT %s""",
+            (*self._scope.identity_material, issuer.value, "icms-fund-%", limit),
+        ).fetchall()
+        return [str(row[0]) for row in rows]
+
     def unique_monthly_snapshot(
         self, issuer: str, competence: date, schema: str,
     ) -> dict[str, Any] | None:
@@ -590,6 +604,17 @@ class EconomyStore:
             "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,),
         )
 
+    def lock_presumed_credit_record(self, record_id: str) -> None:
+        """Serialize one presumed-credit stream before the current-version read."""
+        self._require_active()
+        self._identity(record_id, 1)
+        key = "nfcore:rtc-presumed-credit:" + json.dumps(
+            [*self._scope.identity_material, record_id], separators=(",", ":"),
+        )
+        self._conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,),
+        )
+
     def lock_state_review_import(self, snapshot_id: str, benefit_id: str) -> None:
         """Serialize same-scope imports across PostgreSQL transactions."""
         self._require_active()
@@ -600,6 +625,33 @@ class EconomyStore:
         self._conn.execute(
             "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,),
         )
+
+    def dossier_page(
+        self, *, competence: date, issuer: Cnpj, actor: str, offset: int = 0,
+    ) -> tuple[dict[str, Any], ...]:
+        """Bounded archive listing from the same T01 scope and existing FK."""
+        self._require_active()
+        self._text(actor, "dossier actor")
+        if type(offset) is not int or not 0 <= offset <= 10000 or offset % 50:
+            raise FiscalValidationError("invalid dossier page")
+        rows = self._conn.execute(
+            """SELECT to_jsonb(d) FROM fm_economy_dossiers d
+               JOIN fm_economy_opportunities o
+                 ON (d.host_namespace,d.tenant_id,d.unit_id,d.environment,
+                     d.opportunity_id,d.opportunity_version) =
+                    (o.host_namespace,o.tenant_id,o.unit_id,o.environment,o.record_id,o.version)
+               JOIN fm_economy_snapshots s
+                 ON (o.host_namespace,o.tenant_id,o.unit_id,o.environment,
+                     o.snapshot_id,o.snapshot_version) =
+                    (s.host_namespace,s.tenant_id,s.unit_id,s.environment,s.record_id,s.version)
+               WHERE d.host_namespace=%s AND d.tenant_id=%s AND d.unit_id=%s
+                 AND d.environment=%s AND s.competence=%s AND s.issuer_cnpj=%s
+                 AND o.content->>'schema_version'='nfcore.accounting-dossier/v1'
+                 AND o.content->'basis'->>'actor_id'=%s
+               ORDER BY d.created_at DESC,d.record_id,d.version DESC LIMIT 51 OFFSET %s""",
+            (*self._scope.identity_material, competence, issuer.value, actor, offset),
+        ).fetchall()
+        return tuple(dict(row[0]) for row in rows)
 
     def records(
         self, table: str, *, limit: int = 100, schema_version: str | None = None,

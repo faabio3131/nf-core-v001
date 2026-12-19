@@ -205,7 +205,13 @@ class NfseNacionalHomologationGateway:
         if not isinstance(request, NfseAuthorizationRequest):
             raise OfficialNfseTransportError("Solicitação NFS-e inválida")
         self._environment_profile(request.document)
-        validate_sefin_dps_input(request.document)
+        try:
+            validate_sefin_dps_input(request.document)
+        except FiscalValidationError as exc:
+            # Deterministic schema refusal: no A1 access or external I/O.
+            # If the profile changed after the durable claim, the application
+            # must close that attempt locally rather than require a query.
+            raise NfsePreDispatchError(str(exc)) from None
         if self._exchange is _LIVE_EXCHANGE:
             pins = require_national_receipt_signer_pins()
             from kordena_fiscal.gateway.nfse_receipt_pki import (

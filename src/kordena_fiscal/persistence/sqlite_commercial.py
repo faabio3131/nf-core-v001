@@ -183,6 +183,30 @@ class SqliteCommercialConfigurationStore:
             raise PersistenceStateError("invalid configuration receipt")
         return result
 
+    def configuration_command_record(
+        self, scope: ExecutionScope, command_key: str
+    ) -> tuple[str, Mapping[str, object] | None] | None:
+        """Read persisted fingerprint and receipt together, without reserving or writing."""
+        row = one_row(
+            self._connection.execute(
+                """SELECT fingerprint, result_json FROM fm_configuration_commands
+            WHERE tenant_id = ? AND unit_id = ? AND environment = ? AND command_key = ?""",
+                (scope.tenant_id, scope.unit_id, scope.environment.value, command_key),
+            )
+        )
+        if row is None:
+            return None
+        fingerprint = text(row[0], "fingerprint")
+        if row[1] is None:
+            return fingerprint, None
+        try:
+            receipt = json.loads(text(row[1], "result_json"))
+        except (ValueError, TypeError) as exc:
+            raise PersistenceStateError("invalid configuration command receipt") from exc
+        if not isinstance(receipt, dict):
+            raise PersistenceStateError("invalid configuration command receipt")
+        return fingerprint, receipt
+
     def list_configuration_receipts(
         self, scope: ExecutionScope, prefix: str
     ) -> tuple[Mapping[str, object], ...]:

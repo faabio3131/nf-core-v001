@@ -26,6 +26,8 @@
 
 ## AP — pescado (Decreto 3.599/2001; legislação 2025/2026)
 
+**Checkpoint 02/12/2026:** [Ofício CGE e fontes oficiais localizadas](NFCORE_T09_AP_CGE_EVIDENCE_20261202.md). PDF integral preservado na Biblioteca privada, SHA-256 verificado; arquivos individuais e reconciliação ainda pendentes. Nenhum gate fiscal promovido.
+
 - [ ] **Decreto AP 3.599/2001 integral**, DOE **nº 2.669, de 21/11/2001**, e sua **republicação DOE nº 2.751, de 25/03/2002**, com SHA-256 e alterações até 2026.
 - [x] **AP, certificado CONFAZ 14/2018 integral**, vinculado ao Decreto 0839/2018.
 - [ ] Identificar o item 11 na planilha e reconciliar o diferimento do pescado com as alterações posteriores.

@@ -1,0 +1,41 @@
+{
+  "fixture_version": "nfcore.bling-native-v3-fixtures/v1",
+  "kind": "synthetic-contract-regression-not-external-homologation",
+  "source_contract": "contracts/integrations/bling-v3.json",
+  "source_sha256": "acadd51a045644fd8f87577f3f89cfdfaef9449c8372d93b78173f35536486bb",
+  "operations": {
+    "fetch_order": {
+      "method": "GET",
+      "path": "/pedidos/vendas/{idPedidoVenda}",
+      "success": 200
+    },
+    "set_status": {
+      "method": "PATCH",
+      "path": "/pedidos/vendas/{idPedidoVenda}/situacoes/{idSituacao}",
+      "success": 204
+    },
+    "verify_oauth_company": {
+      "method": "GET",
+      "path": "/empresas/me/dados-basicos",
+      "success": 200
+    }
+  },
+  "event": {
+    "eventId": "synthetic-erp08-event",
+    "date": "2026-11-09T04:00:00Z",
+    "version": "v1",
+    "event": "order.updated",
+    "companyId": "synthetic-company",
+    "data": {
+      "id": 9001
+    }
+  },
+  "unsupported": [
+    "import_xml",
+    "issue_nfce",
+    "issue_nfse",
+    "list_sales_orders"
+  ],
+  "provider_xml_import": false,
+  "discovery_status": "historical-B02-external-contract-gap"
+}

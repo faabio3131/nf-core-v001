@@ -1,0 +1,26 @@
+{
+  "manifest_version": "nfcore.erp-connector/v1",
+  "revision": "1.0.0",
+  "configuration_schema": "nfcore.erp-installation-selection/v1",
+  "provider": "sapb1",
+  "product": "SAP Business One",
+  "product_version": "10.0",
+  "engine": "canonical_facts_sandbox",
+  "source_contract": {
+    "reference": "sapb1-reviewed-subset",
+    "sha256": "854d028797cf387600625952a4ae67aca031fb1dbf61260cd66d19f6a3259393"
+  },
+  "configuration_profile": "sapb1.internal-sandbox",
+  "operations": [
+    {
+      "operation_id": "read-partner",
+      "capability": "facts.validation",
+      "protocol": "in_process",
+      "delivery_mode": "api",
+      "schema_ref": "nfcore.erp-facts/v1#ingress",
+      "record_kinds": [
+        "partner"
+      ]
+    }
+  ]
+}

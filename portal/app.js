@@ -1,10 +1,10 @@
 "use strict";
 
 /** @typedef {{tenant_id:string, role:string, unit_ids:string[]|null, platform_admin:boolean, permissions:string[], supported_documents:string[], projection:Record<string, unknown>}} BootstrapState */
-/** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean}} ApiOptions */
+/** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean, isCurrent?:()=>boolean}} ApiOptions */
 
 const navigation = [
-  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["tax-reform", "Reforma Tributária"]] },
+  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"]] },
   { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
   { label: "Plataforma", items: [["webhooks", "Webhooks"], ["webhook-egress", "Aprovação de saída"], ["integrations", "Integrações"], ["usage", "Uso"], ["billing", "Cobrança"], ["plans", "Planos"], ["pricing-admin", "Catálogo comercial"], ["commercial-release", "Liberação comercial"], ["checkout-admin", "Canais de venda e pagamento"], ["audit", "Auditoria"], ["support", "Suporte"], ["settings", "Configurações"]] },
 ];
@@ -25,6 +25,7 @@ const descriptions = {
   errors: "Falhas operacionais sem exposição de segredo.",
   reconciliation: "Convergência segura entre estado interno e provedor.",
   "tax-reform": "Enquadramento do emitente e estado de adequação à Reforma Tributária, lidos da fonte fiscal canônica.",
+  "fiscal-economy": "Oportunidades, recuperação, regimes, pareceres e dossiês em um único escopo fiscal autorizado.",
   onboarding: "Configuração inicial por organização e unidade.",
   companies: "Empresas visíveis no escopo autorizado da sessão.",
   units: "Unidades permitidas para o usuário autenticado.",
@@ -1966,6 +1967,17 @@ async function api(path, options = {}) {
     const messages = {
       BLING_PREPARATION_NOT_CONFIGURED: "A política fiscal da integração ainda não foi configurada.",
       BLING_PREPARATION_BLOCKED: "Preparação bloqueada. Confira destinatário, perfis fiscais, regras, pagamentos e certificado; nenhum envio foi iniciado por esta tentativa.",
+      ERP_CATALOG_UNAVAILABLE: "Não foi possível validar o catálogo de integrações.",
+      INVALID_TOTALIZER_REVIEW: "Dados da conciliação incompletos. Confira competência, vínculo, CPF e os XML colados.",
+      TOTALIZER_SCHEMA_INVALID: "O totalizador colado não confere com o XSD oficial S-1.3 ou não é deste empregador.",
+      TOTALIZER_INVALID: "O totalizador colado tem valor ilegível. Cole o XML devolvido sem alterações.",
+      TOTALIZER_PERIOD_MISMATCH: "O período do totalizador não é a competência selecionada.",
+      TOTALIZER_WORKER_MISMATCH: "O CPF do totalizador não é o do trabalhador selecionado.",
+      TOTALIZER_WORKER_NOT_IN_MONTH: "O trabalhador selecionado não consta da competência fechada.",
+      CEDED_CONTRACT: "O vínculo está cedido o mês inteiro com a remuneração paga pelo cessionário. Retire a linha de pagamento.",
+      CESSION_OPEN: "Há uma cessão aberta neste vínculo. Registre o fim da cessão antes deste evento.",
+      CESSION_NOT_OPEN: "Não há cessão aberta neste vínculo para encerrar.",
+      INVALID_CESSION: "O CNPJ do cessionário é inválido ou pertence ao próprio empregador.",
       BLING_NOT_CONFIGURED: "Integração Bling ainda não configurada para revisão.",
       BLING_REVIEW_CONFLICT: "O pedido mudou ou o documento não está preparado neste escopo. Consulte novamente antes de aprovar.",
       BLING_ORDER_NOT_FOUND: "Pedido ainda não recebido nesta instalação Bling.",
@@ -1985,6 +1997,9 @@ async function api(path, options = {}) {
       A1_CNPJ_MISMATCH: "O CNPJ do certificado é diferente do CNPJ informado.",
       CERTIFICATE_UNAVAILABLE: "Certificado A1 não localizado para o CNPJ. Acesse Configuração > Certificados.",
       PORTAL_RUNTIME_NOT_READY: "Esta capacidade ainda não está disponível no runtime. Tente novamente após a configuração governada.",
+      RECOVERY_UNAVAILABLE: "Recuperação de créditos indisponível neste ambiente.",
+      RECOVERY_SCOPE_FORBIDDEN: "Recuperação reservada ao escopo autorizado de homologação.",
+      RECOVERY_EVIDENCE_INVALID: "Evidências fiscais indisponíveis ou inconsistentes. Revise as fontes antes de prosseguir.",
       DOSSIER_UNAVAILABLE: "Dossiê indisponível neste ambiente.",
       DOSSIER_SCOPE_FORBIDDEN: "Dossiê reservado ao contador designado em homologação.",
       DOSSIER_EVIDENCE_INVALID: "Fonte desatualizada ou inválida. Atualize as fontes e consulte novamente.",
@@ -2042,12 +2057,45 @@ async function api(path, options = {}) {
       MFA_RATE_LIMITED: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
       MFA_ALREADY_ENROLLED: "O app autenticador já está ativo nesta conta.",
       MFA_ENROLLMENT_REQUIRED: "Sua conta exige o app autenticador. Ative-o para continuar.",
+      PAYROLL_UNAVAILABLE: "Cadastro de folha indisponível. Confira a configuração do módulo.",
+      ESOCIAL_UNAVAILABLE: "A prévia do eSocial está indisponível. Confira a configuração dos XSD oficiais e do certificado A1. Nenhum envio foi realizado.",
+      INVALID_ESOCIAL_REVIEW: "Revise a rubrica, sua vigência e as incidências tributárias antes de gerar a prévia do eSocial.",
+      ESOCIAL_EMPLOYER_REVIEW_REQUIRED: "Revise a classificação tributária e os dados do empregador.",
+      ESOCIAL_LOTATION_REVIEW_REQUIRED: "Revise a lotação, FPAS e código de terceiros.",
+      ESOCIAL_LEAVE_REVIEW_REQUIRED: "Revise o afastamento emitido, motivo, vínculo e evidência de retorno.",
+      ESOCIAL_LEAVE_CODE_UNAVAILABLE: "Esse motivo não existe na Tabela 18 do eSocial para a data do afastamento.",
+      STALE_REVISION: "Código já utilizado ou versão desatualizada. Recarregue os cadastros.",
+      WORKER_IN_USE: "Arquive os vínculos do trabalhador antes de arquivar o cadastro.",
+      WORKER_REQUIRED: "Selecione um trabalhador cadastrado. A titularidade do vínculo é fixa.",
+      NATURE_OUTSIDE_VALIDITY: "A natureza não cobre toda a vigência informada.",
+      UNKNOWN_PROVISIONS_OPERATION: "Escolha a prévia ou o fechamento de provisões.",
+      INVALID_PROVISIONS_PAYROLL: "Revise os saldos de abertura, os vínculos e o rateio por centro de custo.",
+      PROVISIONS_UNAVAILABLE: "As provisões estão indisponíveis. Tente novamente mais tarde.",
+      PROVISION_CCT_STALE: "Reconcilie a folha complementar com a revisão mensal.",
+      PROVISION_RECONCILE: "Feche ou revise as provisões anteriores em ordem de competência.",
+      UNKNOWN_COLLECTIVE_OPERATION: "Escolha a simulação ou o fechamento da folha complementar.",
+      INVALID_COLLECTIVE_PAYROLL: "Revise a vigência, as bases, os vínculos e a prévia do reajuste.",
+      COLLECTIVE_UNAVAILABLE: "A folha complementar está indisponível. Tente novamente mais tarde.",
+      CCT_MISSING_MONTH: "Feche todas as competências do período antes de simular o reajuste.",
+      CCT_CONFLICT: "Confira o instrumento e as competências já fechadas para esse trabalhador.",
+      CCT_TERMINATION_REVIEW: "Revise a rescisão antes de aplicar diferenças retroativas.",
+      CCT_BONUS_REVIEW: "Inclua a segunda parcela do 13º já fechada no período de revisão.",
+      STALE_CONTRACT: "Confira a versão do vínculo usada na folha.",
+      INVALID_PAYROLL_RECORD: "Revise os campos, as datas e os componentes da remuneração.",
+      INVALID_PAYROLL_EVENT: "Revise os dados do evento, as datas e as bases de cálculo.",
+      PAYROLL_EVENT_UNAVAILABLE: "O processamento de eventos da folha está indisponível. Tente novamente mais tarde.",
+      UNKNOWN_EVENT_OPERATION: "Escolha a prévia ou a emissão do evento da folha.",
       STEP_UP_REQUIRED: "Esta ação precisa do código atual do app autenticador.",
       INVALID_MFA_PAYLOAD: "Digite o código de 6 dígitos do app.",
     };
     const code = detail && typeof detail === "object" && typeof detail.code === "string" ? detail.code : "";
     if (code === "STEP_UP_REQUIRED" && !options.stepUpRetried) {
-      if (await requestStepUp()) return api(path, {...options, stepUpRetried: true});
+      if (await requestStepUp()) {
+        if (options.isCurrent && !options.isCurrent()) {
+          throw new Error("A seleção mudou. Consulte novamente antes de continuar.");
+        }
+        return api(path, {...options, stepUpRetried: true});
+      }
       if (path.endsWith("/accounting-dossier/candidates")) {
         throw Object.assign(new Error("Confirmação de segurança cancelada."), {status:403, body});
       }
@@ -4055,6 +4103,10 @@ async function renderSurface(viewId) {
     renderOverview();
     return;
   }
+  if (viewId === "fiscal-economy") {
+    renderEconomyCenter();
+    return;
+  }
   if (viewId === "webhook-egress") {
     workspace.replaceChildren();
     const egressPanel = panel(descriptions[viewId]);
@@ -4155,10 +4207,11 @@ async function renderSurface(viewId) {
         + (viewId === "webhooks" ? " Webhooks exigem aprovação vigente da plataforma." : "");
       appendCustomerConfiguration(article, viewId, rows);
       if (viewId === "certificates") appendA1UploadForm(article);
-      if (viewId === "integrations") appendBlingReview(article);
+      if (viewId === "integrations") appendErpCenter(article);
       article.append(notice);
     }
     if (viewId === "onboarding" || viewId === "units") appendOnboardingControls(article);
+    if (viewId === "units" && bootstrapState?.permissions.includes("payroll.manage")) appendPayroll(article);
     if (viewId === "documents") appendArchiveLookup(article);
     if (viewId === "users") appendUserAdministration(article, rows);
     if (viewId === "errors" || viewId === "reconciliation") appendCognitiveAdvisor(article, viewId);
@@ -4220,6 +4273,61 @@ async function renderSurface(viewId) {
   }
 }
 
+/** @param {HTMLElement} article */
+function appendErpCenter(article) {
+  const area = document.createElement("section");
+  area.className = "erp-center";
+  const title = document.createElement("h3"); title.textContent = "Central de integrações";
+  const guide = document.createElement("p");
+  guide.textContent = "Vincule a unidade fiscal, conecte a empresa e revise os status antes de sincronizar. A autorização acontece no provedor. Não cole senhas ou chaves no Portal.";
+  const status = document.createElement("p"); status.setAttribute("role", "status");
+  const filters = document.createElement("div"); filters.className = "erp-filters";
+  const cards = document.createElement("div"); cards.className = "erp-cards";
+  area.append(title, guide, status, filters, cards); article.append(area);
+  const unit = selectedFiscalUnit || authorizedFiscalUnits()[0]?.unit_id;
+  if (!unit || selectedFiscalEnvironment !== "homologation") {
+    status.textContent = "Selecione uma unidade em homologação para acessar os conectores.";
+    if (!unit && selectedFiscalEnvironment === "homologation") appendBlingReview(article);
+    return;
+  }
+  status.textContent = "Conferindo contratos de integração…";
+  void (async () => {
+    try {
+      const result = await api("/v1/portal/integrations/catalog?" + new URLSearchParams({unit_id: unit}));
+      if (!Array.isArray(result.rows) || !result.rows.length) throw new Error();
+      /** @type {Array<{name:string,version:string,kind:string,capabilities:string[]}>} */
+      const rows = result.rows;
+      /** @param {string} kind */
+      function show(kind) {
+        cards.replaceChildren();
+        for (const control of filters.querySelectorAll("button")) {
+          control.setAttribute("aria-pressed", String(control.dataset.kind === kind));
+        }
+        for (const row of rows.filter(item => item.kind === kind)) {
+          const card = document.createElement("section");
+          const heading = document.createElement("h4");
+          heading.textContent = row.name + " · " + row.version;
+          const detail = document.createElement("p"); detail.textContent = row.capabilities.join(" · ");
+          const state = document.createElement("small");
+          state.textContent = kind === "file" ? "Exige modelo aprovado e revisão contábil" : "Simulação interna · sem acesso externo";
+          card.append(heading, detail, state); cards.append(card);
+        }
+        status.textContent = "Contratos disponíveis para consulta. A lista não indica conexão ativa.";
+      }
+      for (const [key, label] of [["sandbox","Conectores em teste"],["file","Arquivos contábeis"]]) {
+        const control = document.createElement("button"); control.type = "button";
+        control.dataset.kind = key; control.textContent = label;
+        control.addEventListener("click", () => show(key)); filters.append(control);
+      }
+      show("sandbox");
+    } catch {
+      filters.replaceChildren(); cards.replaceChildren();
+      status.textContent = "Não foi possível validar o catálogo. Nenhuma conexão foi presumida.";
+    }
+  })();
+  appendBlingReview(article);
+}
+
 /**
  * Operational Bling dashboard using the authenticated portal authority.
  * @param {HTMLElement} article
@@ -4266,6 +4374,7 @@ function appendBlingOperationsPanel(article, onReview) {
   const rejectedStatus = document.createElement("input");
   rejectedStatus.type = "number"; rejectedStatus.min = "1"; rejectedStatus.step = "1";
   rejectedLabel.append(rejectedStatus);
+  const policy = document.createElement("p"); policy.setAttribute("role","status");
   const mappingSave = document.createElement("button");
   mappingSave.type = "button"; mappingSave.textContent = "Salvar mapeamento de status";
   const setupMessage = document.createElement("p"); setupMessage.setAttribute("role", "status");
@@ -4276,7 +4385,7 @@ function appendBlingOperationsPanel(article, onReview) {
     window.history.replaceState({}, "", `${location.pathname}${location.search}${location.hash}`);
   }
   setup.append(setupTitle, bindingLabel, createBinding, companyLabel, addInstallation, oauthConnect,
-    webhookLabel, mappingLabel, rejectedLabel, mappingSave, setupMessage);
+    webhookLabel, mappingLabel, rejectedLabel, policy, mappingSave, setupMessage);
   const controls = document.createElement("div"); controls.className = "bling-operations-controls";
   const installationLabel = document.createElement("label");
   installationLabel.textContent = "Instalação Bling vinculada à unidade";
@@ -4298,13 +4407,15 @@ function appendBlingOperationsPanel(article, onReview) {
   let next = null;
   /** @type {string | null} */
   let providerCursor = null;
+  let selectionEpoch = 0;
   let generation = 0;
   let connected = false;
   const canMutate = bootstrapState?.permissions?.includes("document.issue") === true;
 
   // Invalidate outstanding queue reads and remove stale or empty operational panels.
   function clearOperationalProjection() {
-    generation++; active = ""; connected = false; cursor = null; next = null; providerCursor = null;
+    authorizedStatus.value = ""; rejectedStatus.value = ""; policy.textContent = "";
+    selectionEpoch++; generation++; active = ""; connected = false; cursor = null; next = null; providerCursor = null;
     installation.replaceChildren(); webhookUrl.value = ""; metrics.textContent = "";
     list.replaceChildren(); jobs.replaceChildren(); provider.replaceChildren();
     controls.hidden = true; oauthConnect.disabled = true; mappingSave.disabled = true;
@@ -4336,7 +4447,7 @@ function appendBlingOperationsPanel(article, onReview) {
     return element;
   };
 
-  async function loadQueue(current = cursor) {
+  async function loadQueue(current = cursor, jobOffset = 0) {
     if (!active) return;
     const currentGeneration = ++generation;
     const prefix = `/v1/portal/integrations/bling/installations/${encodeURIComponent(active)}`;
@@ -4346,7 +4457,7 @@ function appendBlingOperationsPanel(article, onReview) {
       const [page, health, jobPage] = await Promise.all([
         api(`${prefix}/orders?limit=25${current ? `&cursor=${encodeURIComponent(current)}` : ""}`),
         api(`${prefix}/metrics`),
-        api(`${prefix}/jobs?limit=25`),
+        api(`${prefix}/jobs?limit=25&offset=${jobOffset}`),
       ]);
       if (generation !== currentGeneration) return;
       cursor = current; next = page.next_cursor || null;
@@ -4392,7 +4503,13 @@ function appendBlingOperationsPanel(article, onReview) {
       for (const job of jobRows) {
         const line = document.createElement("p");
         line.textContent = `${job.operation} · ${job.status} · tentativas ${job.attempt_count}`;
+        const available = Date.parse(job.available_at);
+        if (Number.isFinite(available)) line.append(" · Disponível em " + new Date(available).toLocaleString("pt-BR"));
         jobs.append(line);
+      }
+      if (jobOffset) jobs.append(button("Início do histórico", () => loadQueue(current, 0)));
+      if (Number.isSafeInteger(jobPage.next_offset) && jobPage.next_offset > jobOffset && jobPage.next_offset <= 10000) {
+        jobs.append(button("Mais registros do histórico", () => loadQueue(current, jobPage.next_offset)));
       }
       if (health.has_dead_letter) {
         const alert = document.createElement("p"); alert.className = "form-error";
@@ -4408,9 +4525,11 @@ function appendBlingOperationsPanel(article, onReview) {
   async function discoverProvider(currentCursor = providerCursor) {
     if (!active || !connected) return;
     const prefix = `/v1/portal/integrations/bling/installations/${encodeURIComponent(active)}`;
+    const epoch = selectionEpoch;
     notice(provider, "Consultando página no Bling...");
     try {
       const page = await api(`${prefix}/provider-orders?limit=5${currentCursor ? `&cursor=${encodeURIComponent(currentCursor)}` : ""}`);
+      if (epoch !== selectionEpoch) return;
       providerCursor = currentCursor;
       provider.replaceChildren();
       const h = document.createElement("h4"); h.textContent = "Pedidos ausentes — recuperação controlada"; provider.append(h);
@@ -4423,8 +4542,9 @@ function appendBlingOperationsPanel(article, onReview) {
           element.disabled = true;
           try {
             await callMutation(`${prefix}/orders/${row.order_id}/recover`, {request_id: requestId()});
+            if (epoch !== selectionEpoch) return;
             await loadQueue(null);
-            onReview(active, row.order_id);
+            if (epoch === selectionEpoch) onReview(active, row.order_id);
           } catch (error) {
             detail.textContent = error instanceof Error ? error.message : "Recuperação bloqueada";
             element.disabled = false;
@@ -4434,21 +4554,28 @@ function appendBlingOperationsPanel(article, onReview) {
       }
       provider.append(button("Próxima página no Bling", () => discoverProvider(page.next_cursor), !page.next_cursor));
     } catch (error) {
+      if (epoch !== selectionEpoch) return;
       notice(provider, error instanceof Error ? error.message : "Consulta ao Bling indisponível");
     }
   }
 
   /** @param {string} [preferred] */
   async function loadInstallations(preferred = "") {
+    const epoch = selectionEpoch;
     const data = await api(`/v1/portal/integrations/bling/installations/available?unit_id=${encodeURIComponent(unitId)}`);
-    /** @type {Array<{installation_id: string, state: string, revision: number, company_id: string}>} */
+    /** @type {Array<{installation_id: string, state: string, revision: number, company_id: string, mapping?: {authorized:number,rejected:number}}> } */
     const records = Array.isArray(data.rows) ? data.rows : [];
+    if (selectionEpoch !== epoch) return;
     installation.replaceChildren();
     for (const item of records) {
       const option = document.createElement("option");
       option.value = item.installation_id;
       option.dataset.state = item.state;
       option.dataset.revision = String(item.revision);
+      if (item.mapping && Number.isSafeInteger(item.mapping.authorized) && Number.isSafeInteger(item.mapping.rejected)) {
+        option.dataset.authorized = String(item.mapping.authorized);
+        option.dataset.rejected = String(item.mapping.rejected);
+      }
       option.textContent = `Empresa ${item.company_id} · ${item.state}`;
       installation.append(option);
     }
@@ -4507,6 +4634,7 @@ function appendBlingOperationsPanel(article, onReview) {
   })(); });
   oauthConnect.addEventListener("click", () => { void (async () => {
     if (!active) return;
+    const epoch = selectionEpoch;
     oauthConnect.disabled = true;
     setupMessage.textContent = "Preparando autorização segura no Bling...";
     try {
@@ -4519,7 +4647,7 @@ function appendBlingOperationsPanel(article, onReview) {
         throw new Error("Destino OAuth não autorizado");
       }
       setupMessage.textContent = "Após autorizar no Bling, retorne às Integrações e atualize a lista.";
-      window.location.assign(target.href);
+      if (selectionEpoch === epoch && article.isConnected) window.location.assign(target.href);
     } catch (error) {
       setupMessage.textContent = error instanceof Error ? error.message : "Autorização indisponível";
       oauthConnect.disabled = false;
@@ -4536,13 +4664,17 @@ function appendBlingOperationsPanel(article, onReview) {
       setupMessage.textContent = "Informe dois IDs de status válidos e diferentes.";
       return;
     }
+    const epoch = selectionEpoch;
+    const target = active;
     mappingSave.disabled = true;
     try {
       await callMutation(
         `/v1/portal/integrations/bling/installations/${encodeURIComponent(active)}/status-mapping`,
         {authorized_status_id: authorized, rejected_status_id: rejected, expected_revision: revision},
       );
-      await loadInstallations(active);
+      if (epoch !== selectionEpoch) return;
+      await loadInstallations(target);
+      if (active !== target) return;
       setupMessage.textContent = "Mapeamento salvo na instalação autorizada.";
     } catch (error) {
       setupMessage.textContent = error instanceof Error ? error.message : "Mapeamento bloqueado";
@@ -4552,12 +4684,22 @@ function appendBlingOperationsPanel(article, onReview) {
   })(); });
 
   installation.addEventListener("change", () => {
-    active = installation.value;
+    selectionEpoch++; active = installation.value;
+    onReview(active, 0);
     webhookUrl.value = active
       ? `${window.location.origin}/webhooks/bling/installations/${encodeURIComponent(active)}`
       : "";
     const selected = installation.selectedOptions[0];
     connected = selected?.dataset.state === "connected";
+    authorizedStatus.value = selected?.dataset.authorized || "";
+    rejectedStatus.value = selected?.dataset.rejected || "";
+    setupMessage.textContent = "";
+    metrics.textContent = ""; jobs.replaceChildren(); list.replaceChildren();
+    policy.textContent = !connected ? "Conecte a empresa antes de revisar os status."
+      : authorizedStatus.value && rejectedStatus.value
+        ? `Revisão ${selected.dataset.revision} · Autorizada ${authorizedStatus.value} · Rejeitada ${rejectedStatus.value}`
+        : "Sem mapeamento confirmado. O retorno de status depende da configuração.";
+    providerAction.disabled = !connected || !canMutate;
     oauthConnect.disabled = !active; mappingSave.disabled = !connected;
     cursor = null; next = null; providerCursor = null;
     provider.replaceChildren();
@@ -4623,12 +4765,13 @@ function appendBlingReview(article) {
   const lookup = document.createElement("button"); lookup.type = "submit"; lookup.textContent = "Consultar pedido";
   const output = document.createElement("div"); output.setAttribute("aria-live", "polite");
   form.append(heading, label, lookup, output); article.append(form);
+  let generation = 0;
   appendBlingOperationsPanel(article, (installationId, orderId) => {
     selectedInstallationId = installationId;
+    if (!orderId) { generation++; output.replaceChildren(); order.value = ""; lookup.disabled = false; return; }
     order.value = String(orderId);
     form.requestSubmit();
   });
-  let generation = 0;
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); const current = ++generation;
     const path = selectedInstallationId
@@ -4763,7 +4906,10 @@ function buildNavigation() {
   nav.replaceChildren();
   const allowed = availableSurfaces();
   for (const group of navigation) {
-    const visibleItems = group.items.filter(([id]) => allowed === null || allowed.has(id));
+    const visibleItems = group.items.filter(([id]) =>
+      (allowed === null || allowed.has(id)) && (id !== "fiscal-economy" ||
+        (bootstrapState?.projection.economy_center_available === true &&
+         bootstrapState.permissions.includes("audit.read"))));
     if (!visibleItems.length) continue;
     const section = document.createElement("section");
     section.className = "nav-group";
@@ -6139,4 +6285,2052 @@ function appendHistoricalAudit(article) {
       if (active()) feedback.textContent = errorMessage(error);
     } finally { submit.disabled = end.disabled = false; }
   });
+}
+
+
+// T21 — a single workspace over the existing authenticated economy contracts.
+let economyMonth = "";
+let economyTab = "radar";
+
+/** @param {unknown} value */
+function economyMoney(value) {
+  if (value === null || value === undefined ||
+      (typeof value === "number" && !Number.isSafeInteger(value))) return "Não disponível";
+  const raw = String(value);
+  if (!/^-?\d+$/.test(raw)) return "Não disponível";
+  const cents = BigInt(raw);
+  const absolute = cents < 0n ? -cents : cents;
+  return (cents < 0n ? "−" : "") + "R$ " + (absolute / 100n).toLocaleString("pt-BR") +
+    "," + String(absolute % 100n).padStart(2, "0");
+}
+
+/** @param {any} amount */
+function economyAmount(amount) {
+  return "Principal " + economyMoney(amount?.principal_cents) +
+    " · SELIC " + economyMoney(amount?.selic_cents);
+}
+
+/** @param {HTMLElement} parent @param {string} value @param {string} [className] */
+function economyLine(parent, value, className = "") {
+  const line = document.createElement("p");
+  line.className = className;
+  line.textContent = value;
+  parent.append(line);
+  return line;
+}
+
+/** @param {string} path @param {Record<string,unknown>} body @param {()=>boolean} [isCurrent] */
+function economyRequest(path, body, isCurrent) {
+  return api("/v1/portal/cognitive/economy/" + path, {
+    method: "POST", headers: {"X-CSRF-Token": csrfToken()}, body: JSON.stringify(body),
+    isCurrent,
+  });
+}
+
+function renderEconomyCenter() {
+  workspace.replaceChildren();
+  const article = panel("Central de Economia Fiscal", "INTELIGÊNCIA FISCAL GOVERNADA");
+  article.classList.add("economy-center");
+  workspace.append(article);
+  if (bootstrapState?.projection.economy_center_available !== true ||
+      !bootstrapState.permissions.includes("audit.read")) {
+    economyLine(article, "Esta área não está disponível no escopo autorizado.", "empty-state");
+    return;
+  }
+  economyLine(article, "Resultados consultivos e simulações internas. Não constituem crédito reconhecido, autorização de emissão ou economia realizada.");
+  const filters = document.createElement("section");
+  filters.className = "economy-filters";
+  appendFiscalFilters(filters, "fiscal-economy");
+  const monthLabel = document.createElement("label");
+  monthLabel.textContent = "Competência da Central";
+  const period = document.createElement("input");
+  period.type = "month";
+  period.required = true;
+  const parts = new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo",
+    year: "numeric", month: "2-digit"}).formatToParts(new Date());
+  const year = Number(parts.find(p => p.type === "year")?.value);
+  const month = Number(parts.find(p => p.type === "month")?.value);
+  period.max = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+  period.value = economyMonth || period.max;
+  economyMonth = period.value;
+  monthLabel.append(period); filters.append(monthLabel); article.append(filters);
+  if (!selectedFiscalUnit) {
+    economyLine(article, "Nenhuma filial autorizada foi encontrada.", "empty-state");
+    return;
+  }
+  const tabs = document.createElement("nav");
+  tabs.className = "economy-tabs";
+  tabs.setAttribute("aria-label", "Módulos da Central de Economia Fiscal");
+  const section = document.createElement("section");
+  section.className = "economy-section";
+  const entries = [
+    ["radar", "Radar de oportunidades"], ["recovery", "Recuperação e ledger"],
+    ["regimes", "Comparador de regimes"], ["reviews", "Governança contábil"],
+    ["dossiers", "Dossiês contábeis"], ["icms-fund", "Fundo de Compensação do ICMS"],
+    ["rtc-timeline", "Linha do tempo da reforma"],
+    ["presumed-credit-review", "Revisão de crédito presumido"],
+    ["cbenef-review", "Revisão de cBenef"],
+  ];
+  /** @param {string} id */
+  function openTab(id) {
+    economyTab = id;
+    for (const button of tabs.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.economyTab === id));
+    }
+    section.replaceChildren();
+    const heading = document.createElement("h3");
+    heading.textContent = entries.find(([key]) => key === id)?.[1] || "Central";
+    section.append(heading);
+    const scope = {unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment,
+      competence: economyMonth + "-01"};
+    economyLine(section, "Recorte: " + economyMonth + " · " +
+      (scope.environment === "homologation" ? "Homologação" : "Produção — consulta de estado"));
+    if (id === "radar") {
+      appendOpportunityRadar(section);
+    } else if (id === "recovery") {
+      appendHistoricalAudit(section);
+      appendPayrollRecovery(section, scope);
+      appendRecoveryLedger(section, scope);
+    } else if (id === "regimes") {
+      if (economyMonth.slice(0, 4) !== "2026") {
+        economyLine(section, "O comparador e simulador certificados cobrem 2026. Selecione uma competência de 2026.", "empty-state");
+      } else {
+        appendAnnualRegimeComparison(section);
+        appendQuarterlySimulation(section);
+        const quarter = section.querySelector("form:last-child select");
+        if (quarter instanceof HTMLSelectElement) {
+          const start = Math.floor((Number(economyMonth.slice(5)) - 1) / 3) * 3 + 1;
+          quarter.value = "2026-" + String(start).padStart(2, "0") + "-01";
+        }
+      }
+    } else if (id === "reviews") {
+      economyLine(section, "Os pareceres de benefício também estão disponíveis diretamente no radar; os pareceres de regime, no comparador. Toda decisão é vinculada à evidência vigente.");
+      appendAccountingReviewLookup(section);
+    } else if (id === "dossiers") {
+      if (scope.environment !== "homologation" || bootstrapState?.role !== "accountant" ||
+          bootstrapState.projection.accounting_dossier_available !== true) {
+        economyLine(section, "Dossiês disponíveis somente ao contador designado em homologação, com MFA.", "empty-state");
+      } else {
+        appendAccountingDossier(section);
+        appendDossierLibrary(section, scope);
+      }
+    } else if (id === "icms-fund") {
+      appendIcmsFund(section, scope);
+    } else if (id === "rtc-timeline") {
+      appendRtcTimeline(section, scope);
+    } else if (id === "presumed-credit-review") {
+      appendFiscalItemReview(section, scope);
+    } else if (id === "cbenef-review") {
+      appendFiscalItemReview(section, scope, true);
+    }
+    // The central filter sets all month controls. Existing individual screens
+    // remain compatible; their query builders continue to use the same APIs.
+    for (const control of section.querySelectorAll('input[type="month"]')) {
+      if (control instanceof HTMLInputElement) {
+        control.value = economyMonth;
+        control.readOnly = true;
+      }
+    }
+  }
+  for (const [id, label] of entries) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "ghost";
+    button.dataset.economyTab = id; button.textContent = label;
+    button.addEventListener("click", () => openTab(id));
+    tabs.append(button);
+  }
+  period.addEventListener("change", () => {
+    if (!period.reportValidity()) { period.value = economyMonth; return; }
+    economyMonth = period.value;
+    openTab(economyTab);
+  });
+  article.append(tabs, section);
+  openTab(economyTab);
+}
+
+const ICMS_FUND_STATUS = {potential: "Indício de enquadramento (revisão humana obrigatória)",
+  insufficient_basis: "Base insuficiente: faltam fatos revisados",
+  not_applicable: "Fora do Fundo pelos fatos informados"};
+const ICMS_FUND_FLAGS = [
+  ["fixed_term", "Benefício por prazo certo"], ["conditioned", "Benefício oneroso (com condições)"],
+  ["lc160_registration_deposit", "Registro e depósito da LC 160/2017"],
+  ["lc160_art3_s2a", "Hipótese do § 2º-A do art. 3º da LC 160/2017"],
+  ["conditions_met_timely", "Condições cumpridas no prazo"], ["zfm_alc", "Zona Franca ou ALC"],
+  ["economic_repercussion_evidence", "Evidência de repercussão econômica"],
+];
+
+/** R1-RTC B9: jornada do Fundo de Compensação de Benefícios do ICMS (EC 132/2023, art. 12).
+ * @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendIcmsFund(parent, scope) {
+  const card = document.createElement("section");
+  card.className = "economy-card";
+  parent.append(card);
+  economyLine(card, "Triagem e marcos registrados pelo contador. O NFCore não requer habilitação, não transmite nada à RFB e não estima valores do Fundo.");
+  const feedback = document.createElement("p"); feedback.setAttribute("role", "status");
+  const list = document.createElement("div"), detail = document.createElement("div");
+  const load = document.createElement("button"); load.type = "button";
+  load.textContent = "Consultar registros do Fundo";
+  card.append(load, feedback, list, detail);
+  const active = () => card.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+  /** @type {Record<string,string>} */
+  let labels = {};
+  /** @param {unknown} stage */
+  const stageLabel = stage => labels[String(stage)] || "Etapa registrada: " + String(stage);
+  /** @param {Record<string,unknown>} body */
+  const call = body => economyRequest("icms-fund", {...scope, ...body}, active);
+
+  /** @param {any} data */
+  function show(data) {
+    detail.replaceChildren();
+    if (data.transmission_authorized !== false) throw new Error("Projeção do Fundo incompatível.");
+    labels = data.stage_labels || labels;
+    economyLine(detail, data.benefit_reference + " · " + data.uf, "economy-subtitle");
+    economyLine(detail, Reflect.get(ICMS_FUND_STATUS, data.status) || "Situação: " + data.status);
+    economyLine(detail, "Etapa atual: " + stageLabel(data.stage) + " · versão " + data.version +
+      " · SHA-256 " + data.digest);
+    const alert = data.result?.deadline_alert;
+    if (alert) {
+      economyLine(detail, "Prazo de habilitação até " + alert.deadline + " · " + alert.days_left +
+        " dia(s) · fonte: material oficial da RFB", alert.level === "critical" ? "form-error" : "");
+    }
+    for (const reason of data.result?.reason_codes || []) economyLine(detail, "Motivo: " + reason);
+    economyLine(detail, "Marcos", "economy-subtitle");
+    if (!data.milestones.length) economyLine(detail, "Nenhum marco registrado.", "empty-state");
+    for (const item of data.milestones) {
+      economyLine(detail, stageLabel(item.stage) + " · " + item.on + " · evidência " +
+        item.evidence_reference +
+        (item.decision ? " · " + (item.decision === "granted" ? "deferida" : "indeferida") : "") +
+        (item.amount_cents ? " · " + economyMoney(item.amount_cents) : ""));
+    }
+    const history = document.createElement("details"), summary = document.createElement("summary");
+    summary.textContent = "Histórico de versões (" + data.history.length +
+      (data.history_truncated ? ", mais recentes" : "") + ")";
+    history.append(summary);
+    for (const row of data.history) {
+      economyLine(history, "v" + row.version + " · " + stageLabel(row.stage) + " · avaliado em " +
+        row.assessed_on + " · SHA-256 " + row.digest);
+    }
+    detail.append(history);
+    if (data.can_record === true && data.next_stage) appendMilestoneForm(data);
+  }
+
+  /** @param {any} data */
+  function appendMilestoneForm(data) {
+    const form = document.createElement("form");
+    form.className = "economy-form";
+    form.setAttribute("aria-label", "Registrar próximo marco do Fundo");
+    economyLine(form, "Próximo marco: " + stageLabel(data.next_stage), "economy-subtitle");
+    const on = document.createElement("input"); on.type = "date"; on.required = true;
+    on.setAttribute("aria-label", "Data do marco");
+    const evidence = document.createElement("input"); evidence.required = true;
+    evidence.maxLength = 200; evidence.placeholder = "Referência da evidência (protocolo, despacho, extrato)";
+    evidence.setAttribute("aria-label", "Referência da evidência do marco");
+    form.append(on, evidence);
+    /** @type {HTMLSelectElement|null} */
+    let decision = null;
+    /** @type {HTMLInputElement|null} */
+    let amount = null;
+    if (data.next_stage === "habilitation_decided") {
+      decision = document.createElement("select");
+      decision.setAttribute("aria-label", "Decisão da habilitação");
+      for (const [value, text] of [["granted", "Deferida"], ["denied", "Indeferida"]]) {
+        decision.append(new Option(text, value));
+      }
+      form.append(decision);
+    }
+    if (data.next_stage === "amount_received") {
+      amount = document.createElement("input"); amount.required = true;
+      amount.inputMode = "numeric"; amount.pattern = "[1-9][0-9]{0,14}";
+      amount.placeholder = "Valor recebido em centavos";
+      amount.setAttribute("aria-label", "Valor recebido em centavos");
+      form.append(amount);
+    }
+    const submit = document.createElement("button"); submit.type = "submit";
+    submit.textContent = "Registrar marco";
+    form.append(submit);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!active() || !form.reportValidity()) return;
+      /** @type {Record<string,unknown>} */
+      const milestone = {stage: data.next_stage, on: on.value,
+        evidence_reference: evidence.value.trim()};
+      if (decision) milestone.decision = decision.value;
+      if (amount) milestone.amount_cents = Number(amount.value);
+      submit.disabled = true;
+      try {
+        const updated = await call({action: "milestone", record_id: data.record_id, milestone});
+        if (!active()) return;
+        feedback.textContent = "Marco registrado com evidência. Nada foi transmitido.";
+        show(updated); refresh();
+      } catch (error) {
+        if (active()) { feedback.textContent = errorMessage(error); submit.disabled = false; }
+      }
+    });
+    detail.append(form);
+  }
+
+  /** @param {boolean} canRecord */
+  function appendTriageForm(canRecord) {
+    if (!canRecord) return;
+    const form = document.createElement("form");
+    form.className = "economy-form";
+    form.setAttribute("aria-label", "Nova triagem do Fundo");
+    economyLine(form, "Nova triagem de benefício de ICMS", "economy-subtitle");
+    /** @param {string} label @param {HTMLElement} control */
+    const field = (label, control) => {
+      const wrap = document.createElement("label"); wrap.textContent = label;
+      wrap.append(control); form.append(wrap); return control;
+    };
+    const uf = /** @type {HTMLInputElement} */ (field("UF", document.createElement("input")));
+    uf.required = true; uf.maxLength = 2; uf.pattern = "[A-Za-z]{2}";
+    const reference = /** @type {HTMLInputElement} */ (field("Ato do benefício", document.createElement("input")));
+    reference.required = true; reference.maxLength = 200;
+    const granted = /** @type {HTMLInputElement} */ (field("Concedido em", document.createElement("input")));
+    granted.type = "date"; granted.required = true;
+    /** @param {string} label */
+    const triState = label => {
+      const select = document.createElement("select");
+      for (const [value, text] of [["", "Não informado"], ["true", "Sim"], ["false", "Não"]]) {
+        select.append(new Option(text, value));
+      }
+      return /** @type {HTMLSelectElement} */ (field(label, select));
+    };
+    /** @type {Record<string,HTMLSelectElement>} */
+    const flags = {};
+    for (const [key, label] of ICMS_FUND_FLAGS) flags[key] = triState(label);
+    /** @type {Record<string,HTMLSelectElement>} */
+    const regularity = {rfb: triState("Regularidade RFB"), cadin: triState("Regularidade CADIN"),
+      fgts: triState("Regularidade FGTS")};
+    const review = /** @type {HTMLInputElement} */ (field("Referência da revisão", document.createElement("input")));
+    review.required = true; review.maxLength = 200;
+    /** @param {HTMLSelectElement} select */
+    const value = select => select.value === "" ? null : select.value === "true";
+    const submit = document.createElement("button"); submit.type = "submit";
+    submit.textContent = "Registrar triagem";
+    form.append(submit);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!active() || !form.reportValidity()) return;
+      /** @type {Record<string,unknown>} */
+      const facts = {tax: "ICMS", uf: uf.value.toUpperCase(),
+        benefit_reference: reference.value.trim(), granted_on: granted.value,
+        review_reference: review.value.trim(),
+        regularity: {rfb: value(regularity.rfb), cadin: value(regularity.cadin),
+          fgts: value(regularity.fgts)}};
+      for (const [key] of ICMS_FUND_FLAGS) facts[key] = value(flags[key]);
+      submit.disabled = true;
+      try {
+        const saved = await call({action: "triage", facts});
+        if (!active()) return;
+        feedback.textContent = saved.created ? "Triagem registrada. Revisão humana obrigatória." :
+          "Triagem idêntica já registrada; nada mudou.";
+        show(saved); refresh();
+      } catch (error) {
+        if (active()) feedback.textContent = errorMessage(error);
+      } finally { submit.disabled = false; }
+    });
+    list.append(form);
+  }
+
+  async function refresh() {
+    try {
+      const data = await call({action: "list"});
+      if (!active()) return;
+      if (data.transmission_authorized !== false || data.estimated_cents !== null) {
+        throw new Error("Projeção do Fundo incompatível.");
+      }
+      list.replaceChildren();
+      if (!data.records.length) economyLine(list, "Nenhuma triagem registrada para este emitente.", "empty-state");
+      for (const row of data.records) {
+        const open = document.createElement("button"); open.type = "button"; open.className = "ghost";
+        open.textContent = row.benefit_reference + " · " + row.uf + " · " +
+          (Reflect.get(ICMS_FUND_STATUS, row.status) || row.status) + " · " + stageLabel(row.stage);
+        open.addEventListener("click", async () => {
+          open.disabled = true;
+          try {
+            const view = await call({action: "view", record_id: row.record_id});
+            if (active()) show(view);
+          } catch (error) {
+            if (active()) feedback.textContent = errorMessage(error);
+          } finally { open.disabled = false; }
+        });
+        list.append(open);
+      }
+      if (data.truncated) economyLine(list, "Lista limitada aos registros mais recentes.");
+      appendTriageForm(data.can_record === true);
+    } catch (error) {
+      if (active()) { list.replaceChildren(); feedback.textContent = errorMessage(error); }
+    }
+  }
+
+  load.addEventListener("click", async () => {
+    load.disabled = true; detail.replaceChildren();
+    feedback.textContent = "Consultando registros do Fundo…";
+    await refresh();
+    if (active() && feedback.textContent === "Consultando registros do Fundo…") feedback.textContent = "";
+    load.disabled = false;
+  });
+}
+
+/** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope
+ * @param {boolean} [cbenef] */
+function appendFiscalItemReview(parent, scope, cbenef = false) {
+  if (scope.environment !== "homologation") {
+    economyLine(parent, "A revisão fiscal está disponível só em homologação.", "empty-state");
+    return;
+  }
+  economyLine(parent, cbenef
+    ? "Informe uma NF-e emitida pela unidade e um item. A consulta lê o cBenef e o CST do XML arquivado e confere a vigência no ES ou RS. Não autoriza emissão."
+    : "Use o identificador de uma NF-e de aquisição arquivada e selecione o item. A consulta não reconhece crédito, não grava no ledger e não transmite.");
+  const form = document.createElement("form");
+  form.className = "economy-card";
+  const feedback = document.createElement("p");
+  feedback.setAttribute("role", "status");
+  const result = document.createElement("div");
+  const active = () => form.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+  /** @param {string} label @param {HTMLInputElement | HTMLSelectElement} input */
+  function field(label, input) {
+    const wrapper = document.createElement("label");
+    wrapper.append(label, input);
+    form.append(wrapper);
+    input.required = true;
+  }
+  const documentId = document.createElement("input");
+  documentId.maxLength = 128;
+  field("Identificador da NF-e no NFCore", documentId);
+  const item = document.createElement("input");
+  item.type = "number"; item.min = "1"; item.max = "990"; item.step = "1";
+  field("Número do item", item);
+  const code = document.createElement("input");
+  code.pattern = "[0-9]{2}"; code.maxLength = 2; code.inputMode = "numeric";
+  if (!cbenef) field("Código cCredPres", code);
+  const tax = document.createElement("select");
+  for (const taxId of ["CBS", "IBS"]) tax.add(new Option(taxId, taxId));
+  if (!cbenef) field("Tributo", tax);
+  const mode = document.createElement("select");
+  mode.add(new Option("Por evento", "evento"));
+  mode.add(new Option("Por documento", "documento"));
+  if (!cbenef) field("Modalidade", mode);
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.textContent = "Conferir operação arquivada";
+  form.append(submit);
+  parent.append(form, feedback, result);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    feedback.textContent = "Consultando a prova da operação…";
+    result.replaceChildren();
+    submit.disabled = true;
+    try {
+      const data = await economyRequest(cbenef ? "cbenef-review" : "presumed-credit-review",
+        {...scope, document_id: documentId.value.trim(), item_number: Number(item.value),
+          ...(cbenef ? {} : {code: code.value, tax: tax.value, appropriation: mode.value}),
+        }, active);
+      if (!active()) return;
+      if (cbenef) {
+        if (data?.review_required !== true || data?.transmission_authorized !== false) {
+          throw new Error("Resultado de revisão cBenef incompatível.");
+        }
+        economyLine(result, "Código, CST e vigência compatíveis com a tabela oficial consultada. Isso não autoriza emissão.");
+        economyLine(result, data.uf + " · " + data.code + " · CST " + data.icms_cst +
+          " · edição " + data.source_version + " · operação em " + data.operation_date);
+        feedback.textContent = "";
+        return;
+      }
+      if (data?.review_required !== true || data?.appropriation_authorized !== false ||
+          data?.transmission_authorized !== false) throw new Error("Resultado de revisão incompatível.");
+      economyLine(result, "NF-e e linha oficial compatíveis no recorte consultado. Crédito não reconhecido.");
+      economyLine(result, "Item " + data.item_number + " · " + data.tax + " · cCredPres " +
+        data.code + " · tabela " + data.table_version + " · operação em " + data.operation_date);
+      economyLine(result, "Faltam prova do enquadramento legal, base e alíquota aprovadas.");
+      if (data.payment_declaration_required !== false) {
+        economyLine(result, "A comprovação do pagamento ou da sua exigência ainda precisa de revisão.");
+      }
+      feedback.textContent = "";
+    } catch (error) {
+      if (active()) feedback.textContent = errorMessage(error);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
+const RTC_REGIME_LABELS = {SIMPLES: "Simples Nacional", MEI: "MEI", NORMAL: "Regime normal",
+  LUCRO_PRESUMIDO: "Lucro Presumido", LUCRO_REAL: "Lucro Real"};
+const RTC_SOURCE_LABELS = {federal_regime_declaration: "declaração do regime federal",
+  profile_crt: "CRT do perfil (falta a declaração do regime federal)"};
+const RTC_CELL_LABELS = {
+  in_force: "Vigente", extinct: "Extinto", zero_rate_except_zfm: "Alíquota zero (exceto ZFM)",
+  full_rate_fixed_in_law: "Alíquota integral da lei",
+  "9/10_of_rate_fixed_in_law": "9/10 da alíquota da lei", "8/10_of_rate_fixed_in_law": "8/10 da alíquota da lei",
+  "7/10_of_rate_fixed_in_law": "7/10 da alíquota da lei", "6/10_of_rate_fixed_in_law": "6/10 da alíquota da lei",
+  das_share_transition_review_required: "Parcela no DAS: revisão do contador",
+  simples_das_share_unchanged: "Parcela no DAS sem mudança",
+  simei_fixed_amount_unchanged: "Valor fixo do SIMEI sem mudança",
+  habilitation_window: "Prazo de habilitação", compensation_period: "Período de compensação",
+  reference_rate_not_published: "Alíquota de referência ainda não publicada",
+  not_effective_in_simples_2026: "Não se aplica ao Simples em 2026",
+  mei_rules_not_modeled: "Regras do MEI ainda não modeladas",
+  test_rate: "Alíquota de teste",
+  regular: "Regime regular", election_evidence_required: "Falta a prova da opção do Simples",
+  simples_unified: "Dentro do DAS", regular_separate: "Regime regular (opção do Simples)",
+  mei_rules_not_modeled_mode: "Regras do MEI ainda não modeladas",
+};
+/** @param {unknown} value */
+const rtcCell = value => value === null || value === undefined ? "—" :
+  Reflect.get(RTC_CELL_LABELS, String(value)) || String(value);
+
+/** R1-RTC C5: linha do tempo 2026–2033 da reforma para a empresa (EC 132/2023, ADCT 125–129).
+ * @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendRtcTimeline(parent, scope) {
+  const card = document.createElement("section");
+  card.className = "economy-card";
+  parent.append(card);
+  economyLine(card, "Projeção informativa feita só com datas e fatores fixados na Constituição. Alíquotas ainda não publicadas aparecem como pendentes; nenhum valor é estimado. Revisão humana obrigatória.");
+  const feedback = document.createElement("p"); feedback.setAttribute("role", "status");
+  const result = document.createElement("div");
+  const load = document.createElement("button"); load.type = "button";
+  load.textContent = "Ver a linha do tempo da empresa";
+  card.append(load, feedback, result);
+  const active = () => card.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+
+  /** @param {any} data */
+  function show(data) {
+    result.replaceChildren();
+    if (data.estimated_cents !== null || data.realized_cents !== null ||
+        data.human_review_required !== true) throw new Error("Projeção da reforma incompatível.");
+    economyLine(result, "Regime: " + (Reflect.get(RTC_REGIME_LABELS, data.regime) || data.regime) +
+      " · fonte: " + (Reflect.get(RTC_SOURCE_LABELS, data.inputs.regime_source) || data.inputs.regime_source),
+      "economy-subtitle");
+    economyLine(result, "Tributos considerados pelo cadastro: " + data.inputs.taxes.join(", ") +
+      ". O IPI não é presumido.");
+    economyLine(result, data.status === "informative" ? "Situação: informativa." :
+      "Situação: base insuficiente para concluir; veja as próximas providências.");
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", "Linha do tempo da reforma por ano");
+    const head = table.createTHead().insertRow();
+    for (const title of ["Ano", "IBS/CBS", "IBS (UF / município)", "CBS", "PIS/Cofins", "ICMS", "ISS", "Fundo do ICMS"]) {
+      const th = document.createElement("th"); th.scope = "col"; th.textContent = title; head.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of data.years) {
+      const tr = body.insertRow();
+      const ibs = row.ibs.state || row.ibs.municipal ?
+        (row.ibs.state ? row.ibs.state + "%" : "—") + " / " + (row.ibs.municipal ? row.ibs.municipal + "%" : "—") :
+        rtcCell(row.ibs.status);
+      const cbs = row.cbs.rate ? row.cbs.rate + "% · " + rtcCell(row.cbs.status) : rtcCell(row.cbs.status);
+      const mode = row.ibs_cbs_regime.mode === "mei_rules_not_modeled" ? "mei_rules_not_modeled_mode" :
+        row.ibs_cbs_regime.mode;
+      for (const cell of [String(row.year), rtcCell(mode), ibs, cbs, rtcCell(row.pis_cofins),
+        rtcCell(row.icms), rtcCell(row.iss), rtcCell(row.icms_fund)]) {
+        tr.insertCell().textContent = cell;
+      }
+    }
+    result.append(table);
+    economyLine(result, "Próximas providências", "economy-subtitle");
+    if (!data.next_steps.length) economyLine(result, "Nenhuma providência pendente.", "empty-state");
+    const list = document.createElement("ol");
+    for (const step of data.next_steps) {
+      const item = document.createElement("li"); item.textContent = step.text; list.append(item);
+    }
+    result.append(list);
+    economyLine(result, "Fonte: " + data.source + " · versão " + data.engine_version);
+  }
+
+  load.addEventListener("click", async () => {
+    load.disabled = true; result.replaceChildren();
+    feedback.textContent = "Montando a linha do tempo…";
+    try {
+      const data = await economyRequest("rtc-timeline", {...scope}, active);
+      if (!active()) return;
+      show(data);
+      feedback.textContent = "";
+    } catch (error) {
+      if (active()) feedback.textContent = errorMessage(error);
+    } finally { load.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendPayrollRecovery(parent, scope) {
+  if (scope.environment !== "homologation" || bootstrapState?.role !== "accountant" ||
+      bootstrapState.projection.accounting_dossier_available !== true) return;
+  const card = document.createElement("section");
+  card.className = "economy-card";
+  parent.append(card);
+  const active = () => card.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+  const heading = document.createElement("h4");
+  heading.textContent = "Auditoria previdenciária · INSS patronal";
+  card.append(heading);
+  economyLine(card, "Use a folha fechada de 2026 e o JSON revisado da competência. O lançamento é simulado e inclui o dossiê contábil. Apenas dados sintéticos.");
+  const inputs = document.createElement("div");
+  inputs.className = "economy-actions";
+  const file = document.createElement("input"), review = document.createElement("input");
+  file.type = "file"; file.accept = ".json,application/json"; file.style.maxWidth = "100%";
+  file.setAttribute("aria-label", "Auditoria INSS em JSON");
+  review.placeholder = "Referência do parecer"; review.required = true; review.maxLength = 128;
+  review.setAttribute("aria-label", "Referência do parecer INSS");
+  const preview = document.createElement("button"), post = document.createElement("button");
+  preview.type = post.type = "button"; post.disabled = true;
+  preview.textContent = "Conferir INSS"; post.textContent = "Registrar lote e dossiê";
+  inputs.append(file, review, preview, post);
+  const result = document.createElement("div"); result.setAttribute("aria-live","polite");
+  card.append(inputs, result);
+  /** @type {Record<string,unknown>|null} */
+  let audit = null;
+  let finding = "";
+  file.onchange = () => { finding = ""; audit = null; post.disabled = true; result.replaceChildren(); };
+  /** @param {boolean} commit */
+  async function run(commit) {
+    if (commit && (!finding || !audit || !review.reportValidity())) return;
+    preview.disabled = post.disabled = file.disabled = review.disabled = true;
+    try {
+      if (!commit) {
+        result.replaceChildren(); finding = ""; audit = null;
+        const input = file.files?.[0];
+        if (!input || input.size > 524288) throw new Error("Escolha o JSON da auditoria de até 512 KiB.");
+        audit = JSON.parse(await input.text());
+        if (!active()) return;
+        if (audit?.competence !== scope.competence) throw new Error("A competência diverge do filtro da Central.");
+      }
+      const data = await economyRequest("payroll-recovery/" + (commit ? "post" : "preview"),
+        {...scope, audit, ...(commit ? {selection:{finding_id:finding,review:review.value.trim()}} : {})}, active);
+      if (!active()) return;
+      if (data.simulation_only !== true || data.credit_recognized !== false) throw new Error("Resposta incompatível.");
+      if (commit) {
+        economyLine(result, (data.replay ? "Lote já registrado." : "Lote registrado.") +
+          " Consulte a aba Dossiês contábeis e atualize o ledger.");
+        finding = ""; return;
+      }
+      economyLine(result, "Original " + economyMoney(data.original_cents) + " · Revisado " +
+        economyMoney(data.corrected_cents) + " · Verbas excluídas " + economyMoney(data.excluded_cents));
+      economyLine(result, "Diferença CPP " + economyMoney(data.cpp_delta) +
+        " · Diferença RAT/FAP " + economyMoney(data.rat_delta));
+      if (data.active_lots?.length) {
+        economyLine(result, "A competência já tem lote de INSS. Consulte o ledger e revise a necessidade de estorno antes de substituir o lote.");
+        return;
+      }
+      if (data.status !== "potential") {
+        economyLine(result, data.status === "payment_missing" ? "Falta o comprovante revisado." :
+          data.status === "selic_unavailable" ? "SELIC indisponível para a data escolhida. Lançamento bloqueado." :
+          "Sem recolhimento excedente comprovado.");
+        return;
+      }
+      economyLine(result, "Principal " + economyMoney(data.principal_cents) + " · SELIC " +
+        economyMoney(data.adjustment_cents) + " · Estimativa em " + data.as_of + " · " + economyMoney(data.estimated_cents));
+      finding = data.finding_id; post.disabled = false;
+    } catch (error) {
+      finding = "";
+      if (active()) economyLine(result, error instanceof SyntaxError ? "JSON inválido." : errorMessage(error), "form-error");
+    } finally { preview.disabled = file.disabled = review.disabled = false; }
+  }
+  preview.onclick = () => void run(false);
+  post.onclick = () => void run(true);
+}
+
+/** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendRecoveryLedger(parent, scope) {
+  const section = document.createElement("section");
+  section.className = "economy-card";
+  const heading = document.createElement("h4"); heading.textContent = "Créditos e restituições — ledger T18/T19";
+  section.append(heading); parent.append(section);
+  if (scope.environment !== "homologation" ||
+      bootstrapState?.projection.economy_recovery_available !== true) {
+    economyLine(section, "Ledger de recuperação disponível somente em homologação interna.", "empty-state");
+    return;
+  }
+  const load = document.createElement("button"); load.type = "button";
+  load.textContent = "Consultar recuperação e ledger";
+  const feedback = document.createElement("p"); feedback.setAttribute("role", "status");
+  const output = document.createElement("div");
+  section.append(load, feedback, output);
+  const active = () => section.isConnected && scope.unit_id === selectedFiscalUnit &&
+    scope.environment === selectedFiscalEnvironment && scope.competence === economyMonth + "-01";
+  const names = {identified:"Identificado", available:"Disponível no ledger",
+    reserved:"Reservado", compensated:"Compensado", reversed:"Estornado", restituted:"Restituído",
+    released:"Liberado", compensation_reversed:"Compensação estornada",
+    restitution_reversed:"Restituição estornada", selic_revalued:"Revaloração SELIC",
+    selic_residue_disposed:"Tratamento de resíduo SELIC", requested:"Solicitado",
+    transmitted:"Transmitido (simulado)", approved:"Aprovado", denied:"Negado",
+    homologated:"Homologado (simulado)", granted:"Deferido", paid:"Pago (simulado)",
+    cancelled:"Cancelado", invalidated:"Invalidado", withdrawn:"Retirado",
+    request:"Solicitação", transmit:"Transmissão simulada", deny:"Negação",
+    approve:"Aprovação", pay:"Pagamento simulado", cancel:"Cancelamento",
+    reverse:"Estorno", release:"Liberação", invalidate:"Invalidação",
+    withdraw_granted:"Retirada de deferimento", review_revaluation:"Revisão de revaloração",
+    apply_revaluation:"Aplicação de revaloração", dispose_residue:"Tratamento de resíduo",
+    reject:"Rejeição", potential:"Indício revisado", insufficient_basis:"Base insuficiente"};
+  /** @param {unknown} key */
+  const label = key => Reflect.get(names, String(key)) || "Estado registrado: " + String(key);
+  load.addEventListener("click", async () => {
+    load.disabled = true; output.replaceChildren();
+    feedback.textContent = "Revalidando históricos, saldos e vínculos fiscais…";
+    try {
+      const data = await economyRequest("recovery", scope);
+      if (!active()) return;
+      if (data.simulation_only !== true || data.credit_recognized !== false ||
+          data.competence !== scope.competence) throw new Error("Projeção fiscal incompatível.");
+      feedback.textContent = "Histórico verificado. Valores de simulação; nenhum crédito reconhecido.";
+      economyLine(output, "Achados revisados — T17", "economy-subtitle");
+      if (data.findings_status !== "reviewed") {
+        economyLine(output, "Fonte atual indisponível ou precisa de revisão. Não equivale a valor zero.", "empty-state");
+      } else if (!data.findings.length) {
+        economyLine(output, "Nenhum achado na fonte revisada.", "empty-state");
+      }
+      for (const finding of data.findings) {
+        economyLine(output, String(finding.tax).toUpperCase() + " · " + label(finding.status) +
+          " · " + economyMoney(finding.estimated_cents) + " · " + finding.finding_id.slice(0, 12));
+      }
+      economyLine(output, "Saldos por tributo na competência", "economy-subtitle");
+      if (!Object.keys(data.by_tax).length) economyLine(output, "Nenhum lote registrado no recorte.", "empty-state");
+      for (const [tax, accounts] of Object.entries(/** @type {Record<string,Record<string,any>>} */ (data.by_tax))) {
+        const card = document.createElement("section"); card.className = "economy-card";
+        economyLine(card, tax.toUpperCase(), "economy-subtitle");
+        for (const [account, amount] of Object.entries(accounts)) {
+          economyLine(card, label(account) + " · " + economyAmount(amount));
+        }
+        output.append(card);
+      }
+      if (data.capacity?.alerts?.length) {
+        economyLine(output, "Atenção: " + data.capacity.alerts.length +
+          " alerta(s) de capacidade no escopo completo. Consulte as margens antes de novas operações.", "form-error");
+      }
+      if (data.selic_reconciliation.length) {
+        economyLine(output, "Diagnóstico de conciliação SELIC", "economy-subtitle");
+        for (const item of data.selic_reconciliation) {
+          economyLine(output, String(item.tax).toUpperCase() + " · diferença diagnosticada " +
+            economyMoney(item.signed_residual_cents) + " · " +
+            (item.status === "balanced" ? "conciliado" : "revisão necessária") +
+            " · Não é crédito adicional.");
+        }
+      }
+      economyLine(output, "Movimentações e casos de recuperação", "economy-subtitle");
+      for (const lot of data.lots) {
+        const detail = document.createElement("details"), summary = document.createElement("summary");
+        summary.textContent = String(lot.tax).toUpperCase() + " · Lote " +
+          lot.finding_id.slice(0, 12) + " · " + lot.events.length + " evento(s)";
+        detail.append(summary);
+        for (const event of lot.events) {
+          economyLine(detail, "v" + event.version + " · " + label(event.movement) +
+            " · " + economyAmount(event.amount) + " · SHA-256 " + event.digest);
+        }
+        if (lot.tax === "inss" && lot.events.length === 1 && bootstrapState?.role === "accountant" &&
+            bootstrapState.projection.accounting_dossier_available === true) {
+          const reason = document.createElement("input"), undo = document.createElement("button");
+          reason.required = true; reason.maxLength = 128; reason.placeholder = "Referência do estorno";
+          reason.setAttribute("aria-label","Referência do estorno INSS");
+          undo.type = "button"; undo.textContent = "Estornar lote INSS";
+          undo.onclick = async () => {
+            if (!active() || !reason.reportValidity() || !window.confirm("Estornar integralmente este lote simulado?")) return;
+            undo.disabled = true;
+            try {
+              await economyRequest("payroll-recovery/reverse",
+                {...scope,finding_id:lot.finding_id,review:reason.value.trim()},active);
+              if (active()) load.click();
+            } catch (error) {
+              if (active()) { feedback.textContent = errorMessage(error); undo.disabled = false; }
+            }
+          };
+          detail.append(reason,undo);
+        }
+        output.append(detail);
+      }
+      for (const item of data.cases) {
+        const detail = document.createElement("details"), summary = document.createElement("summary");
+        summary.textContent = (item.kind === "restitution" ? "Restituição" : "Compensação") +
+          " · " + label(item.status) + " · Caso " + item.case_id.slice(0, 12);
+        detail.append(summary);
+        if (item.alert) economyLine(detail, "Prazo: " + item.alert.days_remaining +
+          " dia(s) restantes · " + (item.alert.severity === "overdue" ? "vencido" : "atenção"));
+        for (const event of item.events) economyLine(detail, "v" + event.version + " · " +
+          label(event.action) + " · SHA-256 " + event.digest);
+        output.append(detail);
+      }
+      if (!data.cases.length && !data.lots.length) economyLine(output, "Sem movimentações nesta competência.", "empty-state");
+    } catch (error) {
+      if (active()) { output.replaceChildren(); feedback.textContent = errorMessage(error); }
+    } finally { load.disabled = false; }
+  });
+}
+
+/** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope */
+function appendDossierLibrary(parent, scope) {
+  const library = document.createElement("section"); library.className = "economy-card";
+  const heading = document.createElement("h4"); heading.textContent = "Biblioteca de dossiês arquivados";
+  library.append(heading);
+  economyLine(library, "Somente seus dossiês deste escopo e competência. Excluir da biblioteca registra uma exclusão lógica: a prova fiscal original permanece imutável e fora dos agregados econômicos.");
+  const refresh = document.createElement("button"); refresh.type = "button";
+  refresh.textContent = "Consultar dossiês arquivados";
+  const feedback = document.createElement("p"); feedback.setAttribute("role", "status");
+  const results = document.createElement("div"); results.className = "economy-library";
+  library.append(refresh, feedback, results); parent.append(library);
+  const active = () => library.isConnected && scope.unit_id === selectedFiscalUnit &&
+    scope.environment === selectedFiscalEnvironment && scope.competence === economyMonth + "-01";
+  let generation = 0;
+  /** @param {number} offset @param {string} [successMessage] */
+  async function load(offset, successMessage) {
+    const request = ++generation;
+    refresh.disabled = true; results.replaceChildren();
+    feedback.textContent = "Consultando arquivos vinculados à sessão…";
+    try {
+      const report = await economyRequest("accounting-dossier/library", {...scope, offset},
+        () => active() && request === generation);
+      if (!active() || request !== generation) return;
+      feedback.textContent = successMessage || (report.items.length ?
+        "Dossiês localizados no recorte." : "Nenhum dossiê arquivado.");
+      for (const item of report.items) {
+        const card = document.createElement("section"); card.className = "economy-card";
+        economyLine(card, "Dossiê " + item.dossier_id.slice(-12) + " · v" + item.version +
+          " · Achado " + item.finding_id.slice(0, 12), "economy-subtitle");
+        economyLine(card, "SHA-256 " + item.digest + " · " + item.bytes + " bytes");
+        if (item.excluded) {
+          economyLine(card, "Excluído da biblioteca ativa · " + item.exclusion_reason +
+            " · Evidência preservada.", "empty-state");
+          results.append(card); continue;
+        }
+        const preview = document.createElement("button"); preview.type = "button";
+        preview.textContent = "Visualizar dossiê";
+        const download = document.createElement("button"); download.type = "button";
+        download.textContent = "Baixar pacote ZIP";
+        const reasonLabel = document.createElement("label");
+        reasonLabel.textContent = "Motivo da exclusão lógica";
+        const reason = document.createElement("input"); reason.minLength = 5; reason.maxLength = 240;
+        reasonLabel.append(reason);
+        const exclude = document.createElement("button"); exclude.type = "button";
+        exclude.className = "danger"; exclude.textContent = "Excluir da biblioteca"; exclude.disabled = true;
+        const message = document.createElement("p"); message.setAttribute("role", "status");
+        const detail = document.createElement("div");
+        const buttons = document.createElement("div"); buttons.className = "economy-actions";
+        buttons.append(preview, download);
+        card.append(buttons, detail, reasonLabel, exclude, message); results.append(card);
+        const selection = {...scope, dossier_id:item.dossier_id, version:item.version, digest:item.digest};
+        const stillCurrent = () => active() && card.isConnected && request === generation;
+        const busy = (/** @type {boolean} */ value) => {
+          preview.disabled = download.disabled = reason.disabled = value;
+          exclude.disabled = value || reason.value.trim().length < 5;
+        };
+        reason.addEventListener("input", () => { exclude.disabled = reason.value.trim().length < 5; });
+        preview.addEventListener("click", async () => {
+          busy(true); detail.replaceChildren(); message.textContent = "Verificando o arquivo original…";
+          try {
+            const view = await economyRequest("accounting-dossier/library/preview", selection, stillCurrent);
+            if (!stillCurrent()) return;
+            if (view.digest !== selection.digest || view.credit_recognized !== false) {
+              throw new Error("Arquivo incompatível com a seleção.");
+            }
+            economyLine(detail, String(view.tax).toUpperCase() + " · Estimativa documental " +
+              economyMoney(view.estimated_cents) + " (não agrega ao saldo econômico).");
+            economyLine(detail, view.opinion.status);
+            const files = document.createElement("ul");
+            for (const file of view.files) {
+              const li = document.createElement("li");
+              li.textContent = file.path + " · " + file.bytes + " bytes · SHA-256 " + file.sha256;
+              files.append(li);
+            }
+            detail.append(files); message.textContent = "Conteúdo e manifesto verificados.";
+          } catch (error) { if (stillCurrent()) message.textContent = errorMessage(error); }
+          finally { busy(false); }
+        });
+        download.addEventListener("click", async () => {
+          busy(true); message.textContent = "Verificando e baixando o arquivo original…";
+          try {
+            const send = () => fetch("/v1/portal/cognitive/economy/accounting-dossier/library/download", {
+              method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json",
+                "X-CSRF-Token":csrfToken()}, body:JSON.stringify(selection),
+            });
+            let response = await send();
+            if (response.status === 403) {
+              const error = await response.json().catch(() => ({}));
+              if (error.detail?.code === "STEP_UP_REQUIRED") {
+                if (!stillCurrent() || !await requestStepUp() || !stillCurrent()) {
+                  if (stillCurrent()) message.textContent = "Confirmação de segurança cancelada.";
+                  return;
+                }
+                response = await send();
+              }
+            }
+            if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "application/zip") {
+              throw new Error("Download bloqueado: atualize a biblioteca e confira a autorização.");
+            }
+            const blob = await response.blob();
+            if (!stillCurrent()) return;
+            const url = URL.createObjectURL(blob), link = document.createElement("a");
+            link.href = url; link.download = "nfcore-dossie-v" + item.version + ".zip";
+            card.append(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            message.textContent = "Dossiê original baixado.";
+          } catch (error) { if (stillCurrent()) message.textContent = errorMessage(error); }
+          finally { busy(false); }
+        });
+        exclude.addEventListener("click", async () => {
+          if (!reason.reportValidity() || reason.value.trim().length < 5) return;
+          busy(true); message.textContent = "Registrando exclusão lógica…";
+          try {
+            const result = await economyRequest("accounting-dossier/library/exclude",
+              {...selection, reason:reason.value.trim()}, stillCurrent);
+            if (!stillCurrent()) return;
+            if (result.excluded !== true || result.archive_preserved !== true) {
+              throw new Error("Exclusão não confirmada.");
+            }
+            await load(offset, "Exclusão lógica registrada. Evidência original preservada.");
+          } catch (error) { if (stillCurrent()) message.textContent = errorMessage(error); }
+          finally { busy(false); }
+        });
+      }
+      const navigation = document.createElement("div"); navigation.className = "economy-actions";
+      if (offset > 0) {
+        const back = document.createElement("button"); back.type = "button"; back.textContent = "Página anterior";
+        back.onclick = () => void load(offset - 50); navigation.append(back);
+      }
+      if (report.next_offset !== null) {
+        const next = document.createElement("button"); next.type = "button"; next.textContent = "Próxima página";
+        next.onclick = () => void load(report.next_offset); navigation.append(next);
+      }
+      results.append(navigation);
+    } catch (error) {
+      if (active() && request === generation) { results.replaceChildren(); feedback.textContent = errorMessage(error); }
+    } finally { if (request === generation) refresh.disabled = false; }
+  }
+  refresh.addEventListener("click", () => void load(0));
+}
+
+/** @param {HTMLElement} article */
+function appendPayroll(article) {
+  const generation = surfaceGeneration;
+  const panel = document.createElement("section");
+  panel.className = "erp-center dp-panel";
+  const heading = document.createElement("h3");
+  heading.textContent = "Folha de pagamento · Cadastros";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const unit = document.createElement("select");
+  unit.setAttribute("aria-label", "Unidade da folha");
+  for (const item of authorizedFiscalUnits().filter(u => u.environments.includes("homologation"))) {
+    unit.add(new Option(item.display_name + " · " + item.unit_id, item.unit_id));
+  }
+  const load = document.createElement("button");
+  load.type = "button"; load.textContent = "Consultar folha";
+  const content = document.createElement("div");
+  panel.append(heading, "Homologação · Dados sintéticos, sem transmissão ou pagamento", unit, load, status, content);
+  article.append(panel);
+  if (!unit.value) {
+    status.textContent = "Nenhuma unidade habilitada para homologação.";
+    load.disabled = true;
+    return;
+  }
+  let epoch = 0;
+  unit.onchange = () => { epoch++; content.replaceChildren(); status.textContent = ""; };
+  /** @param {Record<string,unknown>|null} change */
+  async function refresh(change = null) {
+    const id = ++epoch, selected = unit.value;
+    const current = () => generation === surfaceGeneration && id === epoch && panel.isConnected && unit.value === selected;
+    const url = "/v1/portal/payroll?" + new URLSearchParams({unit_id:selected});
+    status.textContent = change ? "Gravando…" : "Consultando…";
+    load.disabled = unit.disabled = true;
+    const controls = content.querySelectorAll("fieldset");
+    controls.forEach(f => { f.disabled = true; });
+    let saved = false;
+    try {
+      if (change) {
+        await api(url,{method:"POST", headers:{"X-CSRF-Token":csrfToken()}, body:JSON.stringify(change), isCurrent:current});
+        saved = true;
+        if (!current()) return;
+        content.replaceChildren();
+      }
+      const data = await api(url,{isCurrent:current});
+      if (!current()) return;
+      content.replaceChildren();
+      status.textContent = (saved ? "Alteração registrada. " : "") + data.records.length + " cadastros ativos.";
+      render(data);
+    } catch (error) {
+      if (current()) status.textContent = saved ? "Gravação confirmada. Consulte novamente para atualizar." :
+        error instanceof Error ? error.message : "Falha na consulta.";
+    } finally {
+      if (current()) {
+        unit.disabled = load.disabled = false;
+        controls.forEach(f => { f.disabled = false; });
+      }
+    }
+  }
+  load.onclick = () => void refresh();
+  /** @param {{records: Array<{record:Record<string,any>,revision:number}>, natures:Array<{code:string,name:string,start:string,end:string|null}>}} data */
+  function render(data) {
+    const tools = document.createElement("fieldset");
+    const cards = document.createElement("div");
+    cards.className = "erp-cards";
+    const form = document.createElement("form");
+    const fields = document.createElement("fieldset");
+    form.append(fields); content.append(tools,form);
+    const kinds = {clt:"CLT",pro_labore:"Sócio / pró-labore",rpa:"RPA",intermittent:"Intermitente",apprentice:"Aprendiz",intern:"Estágio"};
+    const pay = {fixed:"Fixo",hourly:"Horista",commission:"Comissionado"};
+    const categories = {worker:"Trabalhador",contract:"Vínculo",rubric:"Rubrica"};
+    /** @param {HTMLElement} parent @param {string} text @param {()=>void} run */
+    function action(parent,text,run) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = text; b.onclick = run; parent.append(b);
+    }
+    /** @param {string} category @param {Record<string,any>} item */
+    function edit(category,item={},revision=0) {
+      fields.replaceChildren();
+      const legend = document.createElement("legend");
+      legend.textContent = (revision ? "Editar " : "Novo cadastro · ") + Reflect.get(categories,category);
+      fields.append(legend);
+      /** @param {string} key @param {string} text @param {string} type */
+      function input(key,text,type="text") {
+        const label = document.createElement("label"), control = document.createElement("input");
+        label.textContent = text; control.type = type; control.required = key !== "end";
+        control.value = item[key] || ""; control.maxLength = key === "code" ? 64 : 120;
+        label.append(control); fields.append(label); return control;
+      }
+      /** @param {string} key @param {string} text @param {string[][]} choices */
+      function select(key,text,choices) {
+        const label = document.createElement("label"), control = document.createElement("select");
+        label.textContent = text; control.required = true; control.add(new Option("Selecione",""));
+        for (const [value,caption] of choices) control.add(new Option(caption,value));
+        control.value = item[key] || ""; label.append(control); fields.append(label); return control;
+      }
+      const code = input("code","Código interno"), name = input("name","Nome");
+      code.pattern = "[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}"; code.readOnly = revision > 0;
+      const start = category !== "worker" && input("start","Início","date");
+      const end = category !== "worker" && input("end","Término (opcional)","date");
+      const worker = category === "contract" && select("worker","Trabalhador vinculado",data.records
+        .filter(r=>r.record.category==="worker").map(r=>[r.record.code,r.record.name+" · "+r.record.code]));
+      if (worker) worker.disabled = revision > 0;
+      const kind = category === "contract" && select("kind","Tipo do vínculo",Object.entries(kinds));
+      const nature = category === "rubric" && select("nature","Natureza eSocial · Tabela 03",
+        data.natures.map(n=>[n.code,n.code+" · "+n.name+" · "+n.start+" a "+(n.end||"vigente")]));
+      if (kind) for (const [value,text] of Object.entries(pay)) {
+        const box = input(value,text,"checkbox"); box.value = value; box.required = false;
+        box.checked = item.bases?.includes(value) || false;
+      }
+      const save = document.createElement("button"); save.type = "submit"; save.textContent = "Salvar cadastro";
+      fields.append(save); action(fields,"Cancelar",()=>fields.replaceChildren());
+      if (revision) action(fields,"Arquivar",()=>{
+        if (window.confirm("Arquivar "+code.value+"? O histórico será preservado e o código não poderá ser reutilizado.")) {
+          void refresh({category,code:code.value,revision});
+        }
+      });
+      form.onsubmit = event=>{
+        event.preventDefault();
+        const record = {category,code:code.value,name:name.value};
+        if (start && end) Object.assign(record,{start:start.value,end:end.value||null});
+        if (nature) Object.assign(record,{nature:nature.value});
+        if (worker && kind) {
+          const bases = Array.from(fields.querySelectorAll('input:checked'), el=>/** @type {HTMLInputElement} */(el).value);
+          if (!bases.length) { status.textContent = "Selecione um componente da remuneração."; return; }
+          Object.assign(record,{worker:worker.value,kind:kind.value,bases});
+        }
+        void refresh({record,revision});
+      };
+      name.focus();
+    }
+    for (const [category,label] of Object.entries(categories)) action(tools,"Cadastrar · "+label,()=>edit(category));
+    const obligations=document.createElement("details");
+    const summary=document.createElement("summary");
+    summary.textContent="Obrigações · DCTFWeb, FGTS Digital e rendimentos";
+    const info=document.createElement("p");
+    info.textContent="Homologação interna · Sem envio ou pagamento. Use centavos inteiros e referências sintéticas. Confira o recorte de débitos da folha antes de fechar.";
+    const monthly=document.createElement("form"), group=document.createElement("fieldset");
+    const annual=document.createElement("form"), yearGroup=document.createElement("fieldset");
+    monthly.append(group); annual.append(yearGroup);
+    const feedback=document.createElement("p");
+    feedback.setAttribute("aria-live","polite");
+    const result=document.createElement("div");
+    result.className="erp-cards";
+    obligations.append(summary,info,monthly,result,feedback,annual); content.append(obligations);
+    const selectedUnit=unit.value, renderId=epoch;
+    const valid=()=>obligations.isConnected && selectedUnit===unit.value &&
+      renderId===epoch && surfaceGeneration===generation;
+    /** @param {HTMLFieldSetElement} parent @param {string} caption @param {string} [type] */
+    function control(parent,caption,type="text"){
+      const label=document.createElement("label"), box=document.createElement("input");
+      box.type=type; box.required=true;
+      if(type==="number"){box.min="0";box.step="1";box.max="1000000000000";}
+      if(type==="month"){box.min="2026-01";box.max="2026-12";}
+      label.append(caption,box);parent.append(label);return box;
+    }
+    const clock=document.createElement("details"), clockTitle=document.createElement("summary");
+    clockTitle.textContent="Ponto e benefícios · folha mensal";
+    const clockGroup=document.createElement("fieldset"), clockNote=document.createElement("p");
+    clockNote.textContent="Importe o fechamento mensal em JSON com marcações diurnas ou descontos revisados. O saldo vem da competência anterior do mesmo vínculo em 2026. Apenas homologação. Para a auditoria prévia, inclua review.esocial e review.factor_r no JSON mensal. Use apenas dados sintéticos.";
+    const clockFile=control(clockGroup,"Folha com ponto e benefícios (.json)","file");
+    clockFile.accept=".json,application/json";
+    const afdFile=control(clockGroup,"AFD 004 sintético · REP-A ou REP-P (opcional)","file");
+    afdFile.required=false;afdFile.accept=".txt,.afd";
+    const afdInfo=document.createElement("p");
+    afdInfo.textContent="Para importar o AFD mensal, inclua afd_bindings no JSON (CPF sintético para código de vínculo) e deixe as marcações vazias. Limite de 2 MiB. A assinatura P7S não é validada.";
+    clockGroup.append(afdInfo);
+    const clockStatus=document.createElement("p");
+    clockStatus.setAttribute("aria-live","polite");
+    const commitClock=document.createElement("button");
+    commitClock.type="button";commitClock.textContent="Confirmar folha mensal";commitClock.disabled=true;
+    let clockDigest="";
+    const simple=control(clockGroup,"Preencher salário fixo de um único vínculo","checkbox");
+    simple.required=false;
+    const fixedForm=document.createElement("fieldset");
+    fixedForm.className="dp-grid";fixedForm.hidden=fixedForm.disabled=true;clockGroup.append(fixedForm);
+    const fixedMonth=control(fixedForm,"Mês do salário","month");
+    const fixedVersion=control(fixedForm,"Revisão da folha (0 na primeira vez)","number");
+    fixedVersion.value="0";
+    /** @param {string} category */
+    const codes=category=>data.records.filter(x=>x.record.category===category).map(x=>String(x.record.code));
+    const fixedContract=choose(fixedForm,"Vínculo com salário fixo",codes("contract"));
+    const fixedRubric=choose(fixedForm,"Rubrica salarial",codes("rubric"));
+    const salary=control(fixedForm,"Salário em centavos","number");
+    const dependents=control(fixedForm,"Dependentes para IRRF","number");
+    const socialBase=control(fixedForm,"Base previdenciária anterior em centavos","number");
+    const termsReview=control(fixedForm,"Referência da análise de encargos");
+    const cpp=control(fixedForm,"CPP em pontos-base","number"),rat=control(fixedForm,"RAT em pontos-base","number");
+    const fap=control(fixedForm,"FAP × 10.000","number"),other=control(fixedForm,"Terceiros em pontos-base","number");
+    const paidMonth=control(fixedForm,"Mês do pagamento (opcional)","month");
+    const evidence=control(fixedForm,"Comprovante sintético do pagamento (opcional)");
+    paidMonth.required=evidence.required=false;
+    function fixedRequest(){
+      /** @param {string} category @param {string} code */
+      function lookup(category,code){
+        const row=data.records.find(x=>x.record.category===category&&x.record.code===code);
+        if(!row)throw new Error("Confira os cadastros da unidade.");
+        return row;
+      }
+      const contract=lookup("contract",fixedContract.value),rubric=lookup("rubric",fixedRubric.value);
+      const person=lookup("worker",contract.record.worker);
+      if(Boolean(paidMonth.value)!==Boolean(evidence.value.trim()))throw new Error("Informe mês e comprovante juntos.");
+      return {competence:fixedMonth.value+"-01",revision:fixedVersion.valueAsNumber,
+        terms:{review:termsReview.value,cpp_bps:cpp.valueAsNumber,rat_bps:rat.valueAsNumber,
+          fap_10000:fap.valueAsNumber,third_party_bps:other.valueAsNumber},
+        pay:[{contract:fixedContract.value,revision:contract.revision,rubric:fixedRubric.value,
+          rubric_revision:rubric.revision,fixed:salary.valueAsNumber}],
+        people:[{worker:contract.record.worker,revision:person.revision,dependents:dependents.valueAsNumber,
+          prior_social_base:socialBase.valueAsNumber}],
+        ...(paidMonth.value?{wages_paid:{month:paidMonth.value+"-01",evidence:evidence.value.trim()}}:{})};
+    }
+    function resetClock(){
+      clockDigest="";commitClock.disabled=true;clockStatus.textContent="";
+      fixedForm.hidden=fixedForm.disabled=!simple.checked;
+      clockFile.disabled=afdFile.disabled=simple.checked;
+    }
+    clockGroup.oninput=clockGroup.onchange=resetClock;
+    /** @param {boolean} close */
+    async function clockRun(close){
+      if(!(simple.checked?Array.from(fixedForm.querySelectorAll("input,select")).every(el=>!(el instanceof HTMLInputElement||el instanceof HTMLSelectElement)||el.reportValidity()):clockFile.reportValidity()) || !valid() || (close&&!clockDigest))return;
+      clockGroup.disabled=true;
+      const previous=clockDigest;
+      clockDigest="";commitClock.disabled=true;
+      try{
+        const data=simple.checked?fixedRequest():await readFile(clockFile);
+        if(!valid())return;
+        const review=data.review===undefined?{}:data.review;
+        delete data.review;
+        const afd=simple.checked?undefined:afdFile.files?.[0];
+        let operation=close?"close-reviewed":"audit";
+        let payload=close?{request:data,digest:previous}:{...data,review};
+        if(afd){
+          if(afd.size>2097152||!data.afd_bindings)throw new Error("Confira o tamanho do AFD e o mapa afd_bindings.");
+          const bindings=data.afd_bindings;
+          delete data.afd_bindings;
+          const bytes=new Uint8Array(await afd.arrayBuffer());
+          if(!valid())return;
+          let binary="";
+          for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+          operation=close?"afd-close":"afd-audit";
+          payload={request:data,bindings,afd:btoa(binary),...(close?{digest:previous}:{review})};
+        }
+        const send=()=>fetch("/v1/portal/payroll/monthly/"+operation+"?"+new URLSearchParams({unit_id:selectedUnit}),{
+          method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken(),"Content-Type":"application/json"},
+          body:JSON.stringify(payload)});
+        let response=await send();
+        if(response.status===403 && (await response.clone().json()).detail?.code==="STEP_UP_REQUIRED" &&
+            valid() && await requestStepUp() && valid())response=await send();
+        if(!response.ok){
+          const code=(await response.json().catch(()=>({}))).detail?.code;
+          if(code==="AFD_IDENTITY_MISMATCH")throw new Error("O vínculo do AFD diverge do cadastro usado nos recibos.");
+          if(afd && response.status===422)throw new Error("Confira AFD 004, empresa, competência, integridade, pares de horários e vínculos.");
+          if(code==="BANK_MONTH_GAP")throw new Error("Feche o mês intermediário para transportar o saldo de horas.");
+          if(code==="BANK_CONTRACT_REVIEW")throw new Error("Confira o ponto e a revisão do vínculo com saldo anterior.");
+          if(code==="BANK_DEPENDENT_MONTH")throw new Error("Uma folha posterior depende deste saldo. A alteração foi bloqueada.");
+          throw new Error(response.status===409?"Revise a versão da folha e os cadastros.":"Confira os dias, horários, descontos e permissões.");
+        }
+        const row=await response.json();
+        if(!valid())return;
+        const totals=row.result.totals;
+        const currency=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+        clockStatus.textContent=(close?"Folha fechada · revisão "+row.revision:"Prévia para revisão")+" · "+row.request.competence.slice(0,7)+
+          " · Bruto "+currency.format(totals.gross/100)+" · Benefícios descontados "+currency.format((totals.benefits||0)/100)+
+          " · Líquido "+currency.format(totals.net/100);
+        for(const [code,line] of Object.entries(/** @type {Record<string,any>} */(row.result.lines))){
+          if(line.worked_minutes===undefined)continue;
+          const item=document.createElement("span");item.style.display="block";item.style.overflowWrap="anywhere";
+          item.textContent=code+" · Minutos trabalhados "+line.worked_minutes+" · Extras "+line.overtime_minutes+
+            " · Faltas "+line.absence_minutes+" · Saldo inicial "+(line.bank_opening||0)+" · Saldo final "+line.bank_balance;
+          clockStatus.append(item);
+        }
+        if(!close){
+          const audit=row.audit;
+          if(!Array.isArray(audit?.sections))throw new Error("Auditoria indisponível. Refaça a prévia.");
+          const summary=document.createElement("strong");
+          summary.style.display="block";
+          summary.textContent="Auditoria pré-fechamento · "+audit.codes.length+" alerta(s)"+
+            (audit.status==="insufficient_basis"?" · Análise parcial":"")+" · Revisão humana necessária";
+          clockStatus.append(summary);
+          if(audit.factor_r){
+            const ratio=document.createElement("span");
+            ratio.style.display="block";
+            /** @param {string|null} value */
+            const percent=value=>value===null?"indisponível":
+              new Intl.NumberFormat("pt-BR",{style:"percent",maximumFractionDigits:6}).format(Number(value));
+            ratio.textContent="Fator R · competência "+percent(audit.factor_r.current)+
+              " · mês seguinte "+percent(audit.factor_r.following);
+            clockStatus.append(ratio);
+          }
+          for(const section of audit.sections){
+            const message=document.createElement("span");
+            message.style.display="block";message.style.overflowWrap="anywhere";
+            message.textContent=section.text;
+            clockStatus.append(message);
+          }
+          clockDigest=row.digest;commitClock.disabled=false;
+        }
+        else invalidate();
+      }catch(error){
+        if(valid())clockStatus.textContent=error instanceof SyntaxError?"JSON inválido.":error instanceof Error?error.message:"Falha na folha.";
+      }finally{clockGroup.disabled=false;}
+    }
+    action(clockGroup,"Conferir ponto e benefícios",()=>void clockRun(false));
+    commitClock.onclick=()=>void clockRun(true);
+    clockGroup.append(commitClock);clock.append(clockTitle,clockNote,clockGroup,clockStatus);content.append(clock);
+    // One scoped action per preview. The server rechecks its digest on confirmation.
+    const ops = document.createElement("section");
+    ops.className="dp-operations";
+    content.insertBefore(ops,obligations);
+    const flow=document.createElement("h4");
+    flow.textContent="Fechamento e conferência";
+    const guide=document.createElement("p");
+    guide.textContent="Revise a folha antes de confirmar. Após o fechamento, consulte o Fator R e as provisões. Para conferir INSS e gerar o dossiê, acesse a Central de Economia com perfil de contador.";
+    ops.append(flow,guide,clock);
+    /** @param {string} title @param {string} note */
+    function workArea(title,note){
+      const block=document.createElement("details"), caption=document.createElement("summary");
+      const description=document.createElement("p"), area=document.createElement("fieldset");
+      const message=document.createElement("div");
+      caption.textContent=title; description.textContent=note;
+      message.setAttribute("role","status");message.className="dp-results";
+      area.className="dp-grid";
+      block.append(caption,description,area,message);ops.append(block);
+      return {area,message,block};
+    }
+    /** @param {HTMLElement} root @param {string} label @param {string} [value] */
+    function line(root,label,value=""){
+      const row=document.createElement("p"), text=document.createElement("strong");
+      text.textContent=value;row.append(label+" ",text);root.append(row);
+    }
+    /** @param {HTMLFieldSetElement} area @param {string} label @param {string[]} options */
+    function choose(area,label,options){
+      const wrap=document.createElement("label"), input=document.createElement("select");
+      input.required=true;input.add(new Option("Selecione",""));
+      for(const value of options)input.add(new Option(value,value));
+      wrap.append(label,input);area.append(wrap);return input;
+    }
+    /** @param {string} path @param {any} [body] */
+    async function payrollRequest(path,body){
+      if(!valid())throw new Error("Unidade alterada.");
+      const url="/v1/portal/payroll/"+path+"?"+new URLSearchParams({unit_id:selectedUnit});
+      return api(url,body===undefined?{isCurrent:valid}:{method:"POST",isCurrent:valid,
+        headers:{"X-CSRF-Token":csrfToken()},body:JSON.stringify(body)});
+    }
+    const contracts=codes("contract");
+    const amounts=Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+    /** @param {number} cents */
+    function brl(cents){return Number.isSafeInteger(cents)?amounts.format(cents/100):"Indisponível";}
+    /** @param {string} kind @param {string} title @param {string} note */
+    function prepare(kind,title,note){
+      const {area,message}=workArea(title,note);
+      const file=control(area,title+" · arquivo JSON","file");
+      file.accept=".json,application/json"; file.required=kind==="events"||kind==="factor";
+      /** @type {()=>Record<string,unknown>} */
+      let manual=()=>({});
+      if(kind==="collective"){
+        const type=choose(area,"Tipo de instrumento",["cct","dissidio"]);
+        const instrument=control(area,"Referência do instrumento"),category=control(area,"Categoria");
+        const union=control(area,"Sindicato"),review=control(area,"Parecer coletivo");
+        const doc=control(area,"SHA-256 do instrumento");doc.pattern="[a-f0-9]{64}";
+        const start=control(area,"Primeira competência","month"),end=control(area,"Última competência","month");
+        const settlement=control(area,"Liquidação","month"),contract=choose(area,"Vínculo reajustado",contracts);
+        const increase=control(area,"Reajuste em pontos-base (100 = 1%)","number");
+        increase.min="1";increase.max="10000";
+        manual=()=>({agreement:{kind:type.value,instrument:instrument.value,category:category.value,
+          union:union.value,review:review.value,document_sha256:doc.value,start:start.value+"-01",
+          end:end.value+"-01",settlement:settlement.value+"-01",contracts:[contract.value],
+          event_basis:"salary",increase_bps:increase.valueAsNumber,components:["fixed"]}});
+      }else if(kind==="provisions"){
+        const month=control(area,"Competência da provisão","month"),revision=control(area,"Revisão anterior","number");
+        revision.value="0";
+        const review=control(area,"Parecer da provisão"),contract=choose(area,"Vínculo do rateio",contracts);
+        const center=control(area,"Centro de custo");
+        manual=()=>({competence:month.value+"-01",revision:revision.valueAsNumber,review:review.value,
+          basis:"payroll_excludes_events_and_supplements",assignments:[{contract:contract.value,centers:{[center.value]:10000}}]});
+      }
+      const fields=Array.from(area.querySelectorAll("input,select")).filter(x=>x!==file);
+      const confirm=document.createElement("button");confirm.type="button";confirm.disabled=true;
+      confirm.textContent=kind==="events"?"Emitir documentos internos":kind==="collective"?"Fechar reajuste":"Fechar provisão";
+      /** @type {any} */
+      let pending=null;
+      function reset(){
+        pending=null;confirm.disabled=true;message.replaceChildren();
+        for(const field of fields)if(field instanceof HTMLInputElement||field instanceof HTMLSelectElement)
+          field.disabled=Boolean(file.files?.length);
+      }
+      area.oninput=area.onchange=reset;
+      /** @param {boolean} commit */
+      async function run(commit){
+        if(!valid() || (commit&&!pending))return;
+        if(!commit && ![file,...fields].every(el=>!(el instanceof HTMLInputElement||el instanceof HTMLSelectElement)||el.reportValidity()))return;
+        if(commit&&kind==="events"&&!window.confirm("Registrar os eventos revisados? Uma rescisão encerra o vínculo."))return;
+        const saved=pending;pending=null;confirm.disabled=true;area.disabled=true;message.textContent="Conferindo…";
+        try{
+          const body=commit?saved:(file.files?.length?await readFile(file):manual());
+          if(!valid())return;
+          message.replaceChildren();
+          if(kind==="events"&&commit){
+            const send=()=>fetch("/v1/portal/payroll/events/issue-reviewed?"+new URLSearchParams({unit_id:selectedUnit}),
+              {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},body:JSON.stringify(body)});
+            let res=await send();
+            if(res.status===403&&(await res.clone().json()).detail?.code==="STEP_UP_REQUIRED"&&valid()&&await requestStepUp()&&valid())res=await send();
+            if(!res.ok)throw new Error("Prévia divergente ou emissão recusada. Confira os eventos.");
+            const blob=await res.blob();
+            if(!valid())return;
+            if(!["application/pdf","application/zip"].includes(blob.type))throw new Error("Documento indisponível.");
+            saveFile(blob,blob.type==="application/pdf"?"evento.pdf":"ferias-coletivas.zip");
+            message.textContent="Emissão registrada. Consulte novamente para atualizar os vínculos.";return;
+          }
+          const path=kind==="factor"?"monthly/factor-r":kind+"/"+(commit?"close":"preview");
+          const row=await payrollRequest(path,body);
+          if(!valid())return;
+          if(kind==="factor"){
+            line(message,"Anexo",row.annex);
+            line(message,"Fator R",row.factor_r===null?"Indisponível":Number(row.factor_r).toLocaleString("pt-BR",{style:"percent",maximumFractionDigits:6}));
+            line(message,"Folha",brl(row.factor_payroll_cents));line(message,"Receita",brl(row.factor_revenue_cents));return;
+          }
+          if(kind==="events"){
+            for(const item of row.rows)line(message,item.key+" · "+item.facts.contract+" · "+item.facts.event.start,
+              "Bruto "+brl(item.result.gross)+" · Líquido "+brl(item.result.net));
+            pending={request:body,digests:row.rows.map(/** @param {any} item */item=>item.digest)};
+          }else{
+            if(kind==="collective"){
+              line(message,"Diferença bruta",brl(row.totals.gross));line(message,"Diferença líquida",brl(row.totals.net));
+              line(message,"Custo total",brl(row.totals.expense));
+            }else{
+              line(message,"Despesa",brl(row.expense));line(message,"Ajuste",brl(row.adjustment));
+              for(const [key,values] of Object.entries(/** @type {Record<string,any>} */(row.dre)))line(message,key,brl(values.expense));
+            }
+            if(row.closed){line(message,"Fechamento registrado.");return;}
+            if(commit||!row.digest)throw new Error("Fechamento sem confirmação.");
+            pending={...body,preview_digest:row.digest};
+          }
+          confirm.disabled=false;line(message,"Prévia pronta para revisão.");
+        }catch(error){
+          if(valid())message.textContent=error instanceof SyntaxError?"Arquivo JSON inválido.":errorMessage(error);
+        }finally{area.disabled=false;}
+      }
+      action(area,kind==="events"?"Conferir eventos":kind==="collective"?"Conferir reajuste":kind==="factor"?"Calcular Fator R":"Conferir provisão",()=>void run(false));
+      if(kind!=="factor"){confirm.onclick=()=>void run(true);area.append(confirm);}
+    }
+    prepare("events","Férias, 13º, afastamentos e rescisões","Importe o lote de eventos com identificações sintéticas. Revise valores antes de emitir PDF ou ZIP. Inclui licença-adotante, licença-paternidade de 2027, reintegração e rescisão do intermitente; a rescisão do intermitente só é calculada com a política da média revisada.");
+    prepare("collective","CCT e dissídio","Reajuste do salário fixo de um vínculo. Para múltiplos vínculos ou outras verbas, importe o JSON do acordo.");
+    prepare("provisions","Provisões e centros de custo","Distribua 100% em um centro ou importe o JSON com todos os vínculos, saldos iniciais e rateios.");
+    prepare("factor","Fator R da folha fechada","Importe o histórico de receitas revisado de um único estabelecimento. O servidor busca os pagamentos da folha.");
+    const historyArea=workArea("Histórico por competência","Consulte os fechamentos da unidade e a situação das provisões.");
+    action(historyArea.area,"Consultar competências",async()=>{
+      historyArea.area.disabled=true;historyArea.message.textContent="Consultando…";
+      try{
+        const [months,provisions]=await Promise.all([payrollRequest("monthly"),payrollRequest("provisions")]);
+        if(!valid())return;
+        historyArea.message.replaceChildren();
+        for(const key of Object.keys(months).sort().reverse()){
+          const row=months[key];
+          line(historyArea.message,key.slice(0,7)+" · Revisão "+row.revision,
+            "Líquido "+brl(row.result.totals.net)+" · Provisão "+(provisions[key]?.status==="current"?"atual":provisions[key]?"revisar":"pendente"));
+        }
+        if(!Object.keys(months).length)line(historyArea.message,"Sem competências fechadas nesta unidade.");
+      }catch(error){if(valid())historyArea.message.textContent=errorMessage(error);}
+      finally{historyArea.area.disabled=false;}
+    });
+    ops.append(obligations);
+    const period=control(group,"Competência da apuração","month");
+    action(group,"Baixar holerites mensais",async()=>{
+      if(!period.reportValidity() || !valid())return;
+      group.disabled=true;
+      try{await obligationPost("payslips",{competence:period.value+"-01"});}
+      catch(error){if(valid()) feedback.textContent=error instanceof Error?error.message:"Falha ao baixar holerites.";}
+      finally{group.disabled=false;}
+    });
+    const batch=document.createElement("details"), batchLabel=document.createElement("summary");
+    batchLabel.textContent="CNAB 240 e Pix Folha · simulação";
+    const batchFields=document.createElement("fieldset"),notice=document.createElement("p");
+    notice.textContent="Duas alternativas para o mesmo líquido. Dados bancários fictícios. Não envie estes arquivos ao banco.";
+    const batchPeriod=control(batchFields,"Competência do lote","month");
+    const paymentDay=control(batchFields,"Data simulada do crédito","date");
+    const batchStatus=document.createElement("p");
+    batchStatus.setAttribute("aria-live","polite");
+    action(batchFields,"Baixar lotes de teste",async()=>{
+      if(!valid()||!batchPeriod.reportValidity()||!paymentDay.reportValidity())return;
+      batchFields.disabled=true;batchStatus.textContent="Conferindo a folha mensal…";
+      try{await obligationPost("batches",{competence:batchPeriod.value+"-01",payment_date:paymentDay.value});}
+      catch(error){if(valid())batchStatus.textContent=error instanceof Error?error.message:"Falha ao gerar os lotes.";}
+      finally{batchFields.disabled=false;}
+    });
+    batch.append(batchLabel,notice,batchFields,batchStatus);content.append(batch);
+    const review=control(group,"Referência da revisão");
+    const social=control(group,"Recibo eSocial de controle");
+    const previdencia=control(group,"Previdenciário da folha (centavos)","number");
+    const ir=control(group,"IRRF da folha (centavos)","number");
+    const fund=control(group,"FGTS e multa (centavos)","number");
+    const source=control(group,"Extrato EFD-Reinf normalizado (.json)","file");
+    source.accept=".json,application/json";
+    const proof=control(group,"Liquidações especiais (.json, se houver)","file");
+    proof.accept=source.accept; proof.required=false;
+    const workerCode=control(yearGroup,"Código do trabalhador · ano 2026");
+    /** @param {HTMLFieldSetElement} parent @param {string} caption */
+    function submitButton(parent,caption){
+      const button=document.createElement("button");button.type="submit";
+      button.textContent=caption;parent.append(button);return button;
+    }
+    submitButton(group,"Conferir obrigações");
+    const confirmClose=submitButton(group,"Fechar competência");
+    const guides=submitButton(group,"Baixar guias internas");
+    submitButton(yearGroup,"Gerar informe de rendimentos");
+    const example=document.createElement("p");
+    example.textContent="O extrato deve trazer CNPJ, competência, recibo, totais de INSS e IRRF e retenções discriminadas. Use o modelo sem movimento apenas após conferir os totais.";
+    obligations.insertBefore(example,monthly);
+    /** @param {Blob} blob @param {string} filename */
+    function saveFile(blob,filename){
+      const anchor=document.createElement("a"),href=URL.createObjectURL(blob);
+      anchor.href=href;anchor.download=filename;obligations.append(anchor);anchor.click();
+      anchor.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
+    }
+    action(example,"Modelo de extrato",()=>{
+      const model={cnpj:"00000000000000",competence:"2026-01-01",receipt:"SUBSTITUIR",
+        inss:100,irrf:0,entries:[{reference:"servico-1",kind:"inss",cents:100}]};
+      saveFile(new Blob([JSON.stringify(model,null,2)],{type:"application/json"}),"modelo-reinf.json");
+    });
+    let token="";
+    function invalidate(){
+      token=""; confirmClose.disabled=guides.disabled=true;result.replaceChildren();feedback.textContent="";
+    }
+    monthly.oninput=invalidate;invalidate();
+    /** @param {HTMLInputElement} input */
+    async function readFile(input){
+      const file=input.files?.[0];
+      if(!file || file.size>500000) throw new Error("Selecione um arquivo JSON de até 500 KB.");
+      return JSON.parse(await file.text());
+    }
+    /** @param {string} operation @param {Record<string,unknown>} payload */
+    async function obligationPost(operation,payload){
+      const send=()=>fetch("/v1/portal/payroll/obligations/"+operation+"?"+new URLSearchParams({unit_id:selectedUnit}),{
+        method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken(),"Content-Type":"application/json"},
+        body:JSON.stringify(payload)});
+      if(!valid())return;
+      let response=await send();
+      if(response.status===403 && (await response.clone().json()).detail?.code==="STEP_UP_REQUIRED" &&
+          valid() && await requestStepUp() && valid()) response=await send();
+      if(!valid())return;
+      if(!response.ok){
+        const reason=(await response.json().catch(()=>({}))).detail?.code;
+        const messages=/** @type {Record<string,string>} */({
+          INVALID_BATCH_NET:"Confira os valores líquidos da folha. Todos precisam ser positivos.",
+          NO_PAYSLIPS:"Competência sem trabalhadores na folha mensal.",
+          INVALID_OBLIGATIONS:"Revise a competência e os dados informados para as obrigações da folha.",
+          UNKNOWN_OBLIGATION:"Escolha a prévia, o fechamento, as guias ou o informe de rendimentos.",
+          OBLIGATIONS_UNAVAILABLE:"As obrigações da folha estão indisponíveis. Tente novamente mais tarde.",
+          REINF_SCOPE:"CNPJ ou competência divergente no extrato.",
+          REINF_OVERLAP:"Referência duplicada ou já presente na folha.",
+          REINF_TOTALS:"As retenções não conferem com os totais da EFD-Reinf.",
+          ESOCIAL_TOTALS:"Os valores do eSocial divergem da folha. Revise os controles.",
+          PROVISION_RECONCILE:"Feche ou reconcilie as provisões da competência.",
+          PAYROLL_MONTH_MISSING:"Feche a folha mensal antes de conferir as obrigações.",
+          PAYROLL_PAYMENT_MISSING:"Falta a comprovação de pagamento da folha.",
+          SPECIAL_PAYMENT_MISSING:"Informe as liquidações do mês em JSON, por exemplo { \"evt.chave\": \"comprovante\" } ou cct.instrumento.",
+          OBLIGATIONS_STALE:"As fontes mudaram. Confira os valores novamente.",
+          INCOME_YEAR_INCOMPLETE:"O informe exige os 12 fechamentos de 2026.",
+          INCOME_WORKER_MISSING:"Trabalhador sem rendimentos neste recorte.",
+          OBLIGATIONS_DUPLICATE_RECEIPT:"Recibo já utilizado em outra competência."
+        });
+        if(operation==="batches"&&response.status===422)throw new Error("Use uma data na competência ou no mês seguinte.");
+        throw new Error(messages[reason]||"Operação bloqueada. Confira os dados e a permissão da unidade.");
+      }
+      if(operation==="income" || operation==="guides" || operation==="payslips" || operation==="batches"){
+        const blob=await response.blob();
+        if(!valid()) return;
+        if(blob.type!==(operation==="income"?"application/pdf":"application/zip")) throw new Error("Documento indisponível.");
+        if(operation==="batches"){
+          saveFile(blob,"simulacao-folha-"+batchPeriod.value+".zip");
+          batchStatus.textContent="Lotes reconciliados com a folha. Nenhum pagamento enviado.";return;
+        }
+        saveFile(blob,operation==="income"?"informe-2026.pdf":(operation==="payslips"?"holerites-":"guias-")+period.value+".zip");
+        feedback.textContent="Documento interno gerado. Sem envio ou pagamento.";return;
+      }
+      const row=await response.json();
+      if(!valid())return;
+      const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+      result.replaceChildren();
+      for(const [label,value] of Object.entries({"Previdenciário":row.darf.previdenciario,
+        "IRRF":row.darf.irrf,"DCTFWeb parcial":row.dctfweb,"FGTS Digital":row.fgts_digital.cents})){
+        const tile=document.createElement("p");tile.textContent=label+" · "+money.format(value/100);result.append(tile);
+      }
+      token=row.digest;confirmClose.disabled=row.closed;guides.disabled=!row.closed;
+      feedback.textContent=row.closed?"Fechamento interno registrado · revisão "+row.revision:"Valores conferidos. Revise a prévia antes de fechar.";
+    }
+    /** @param {string} op */
+    async function runObligation(op){
+      group.disabled=yearGroup.disabled=true;
+      feedback.textContent="Conferindo fontes…";
+      try{
+        if(op==="income") await obligationPost(op,{worker:workerCode.value,year:2026});
+        else await obligationPost(op,{competence:period.value+"-01",review:review.value,
+          esocial:{receipt:social.value,previdenciario:previdencia.valueAsNumber,irrf:ir.valueAsNumber,fgts:fund.valueAsNumber},
+          reinf:await readFile(source),paid:proof.files?.length?await readFile(proof):{},
+          ...(op==="close"?{preview_digest:token}:{})});
+      }catch(error){
+        if(valid()){
+          if(op!=="income")invalidate();
+          feedback.textContent=error instanceof SyntaxError?"Arquivo JSON inválido.":
+            error instanceof Error?error.message:"Falha ao consultar obrigações.";
+        }
+      }finally{if(valid())group.disabled=yearGroup.disabled=false;}
+    }
+    monthly.onsubmit=e=>{e.preventDefault();void runObligation(e.submitter===confirmClose?"close":e.submitter===guides?"guides":"preview");};
+    annual.onsubmit=e=>{e.preventDefault();void runObligation("income");};
+    const esocial = document.createElement("section");
+    const esocialTitle = document.createElement("h4");
+    esocialTitle.textContent = "eSocial · Prévia interna";
+    const esocialStatus = document.createElement("p");
+    esocialStatus.setAttribute("aria-live","polite");
+    esocialStatus.setAttribute("aria-atomic","true");
+    const inspect = document.createElement("button");
+    inspect.type = "button"; inspect.textContent = "Consultar prontidão eSocial";
+    esocial.append(esocialTitle, "Nenhum envio ao eSocial. A prévia não reserva protocolo.", inspect, esocialStatus);
+    content.append(esocial);
+    inspect.onclick = async () => {
+      const selected = unit.value, id = epoch;
+      const current = () => generation === surfaceGeneration && id === epoch &&
+        esocial.isConnected && unit.value === selected;
+      inspect.disabled = true;
+      try {
+        const data = await api("/v1/portal/payroll/esocial?" +
+          new URLSearchParams({unit_id:selected}), {isCurrent:current});
+        if (!current()) return;
+        esocialStatus.textContent = "XSD oficial: " + (data.official_schemas === "available" ?
+          "disponível" : "bloqueado") + " · A1: " + (data.certificate === "available" ?
+          "disponível" : "não confirmado") + " · " + data.months.length + " competências fechadas.";
+        esocial.querySelectorAll("[data-esocial]").forEach(el=>el.remove());
+        if (Array.isArray(data.history)) {
+          const history = document.createElement("details");
+          history.dataset.esocial="history";
+          const summary=document.createElement("summary");
+          summary.textContent="Histórico da fila simulada · "+data.history.length+" registros";
+          history.append(summary);
+          for (const row of data.history) {
+            const line=document.createElement("p");
+            line.textContent=row.event+" · revisão "+row.revision+" · "+row.recorded_at+" · "+
+              (row.status==="simulated"?"Recibo simulado "+row.receipt:"XML cifrado · simulação pendente");
+            history.append(line);
+          }
+          esocial.append(history);
+        }
+        if (data.official_schemas !== "available" || data.certificate !== "available") return;
+        const panel=document.createElement("form");
+        panel.dataset.esocial="events";
+        panel.autocomplete="off";
+        const choice=document.createElement("select");
+        choice.setAttribute("aria-label","Evento eSocial a revisar");
+        choice.add(new Option("Selecione outro evento para revisar",""));
+        for (const label of ["S-1000 Empregador","S-1020 Lotação","S-2200 Admissão",
+          "S-2206 Alteração contratual","S-2230 Afastamento","S-2299 Desligamento",
+          "S-1200 Remuneração","S-1210 Pagamento","S-1299 Fechamento",
+          // R1-FOLHA-020/036/037: formulários já existentes precisam constar no seletor.
+          "S-1005 Estabelecimento","S-1298 Reabertura","S-2190 Admissão preliminar",
+          "S-2205 Alteração cadastral","S-2231 Cessão","S-2298 Reintegração","S-2300 Estágio · início",
+          "S-2306 Estágio · alteração","S-2399 Estágio · término","S-2210 CAT","S-2220 ASO",
+          "S-2240 Condições ambientais"]) {
+          choice.add(new Option(label,label.split(" ")[0]));
+        }
+        const inputs=document.createElement("fieldset");
+        inputs.hidden=true;
+        panel.append(choice,inputs); esocial.append(panel);
+        /** @param {string} route @param {Record<string,any>} body @param {boolean} simulate */
+        async function downloadEvent(route,body,simulate) {
+          const payload=JSON.stringify(body);
+          /** @param {string} path @param {string} source */
+          async function post(path,source) {
+            const params=new URLSearchParams({unit_id:selected});
+            if(source) params.set("expected_source",source);
+            const send=()=>fetch("/v1/portal/payroll/esocial/"+path+"?"+params,{
+              method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",
+                "X-CSRF-Token":csrfToken()},body:payload});
+            let response=await send();
+            if (response.status===403) {
+              const error=await response.json().catch(()=>({}));
+              if(error.detail?.code==="STEP_UP_REQUIRED" && current() && await requestStepUp() && current())
+                response=await send();
+            }
+            if(!response.ok) throw new Error(response.status===409 ?
+              "Revise a fonte, as versões e os eventos anteriores. Consulte a prontidão novamente." :
+              "Operação bloqueada. Confira os dados, a autorização, o certificado e os esquemas.");
+            return response;
+          }
+          const response=await post(route,"");
+          if(!current() || response.headers.get("X-NFCore-Mode")!=="simulation-preview-no-dispatch") return;
+          const source=response.headers.get("X-NFCore-Source-SHA256");
+          if(simulate && source) {
+            const result=await (await post("simulate",source)).json();
+            if(current() && result.simulated===true)
+              esocialStatus.textContent="Recibo simulado · "+result.receipt+" · Sem envio. Atualize a prontidão para ver o histórico.";
+            return;
+          }
+          const blob=await response.blob();
+          if(!current()) return;
+          const url=URL.createObjectURL(blob), link=document.createElement("a");
+          link.href=url; link.download=(body.event||"S-1010")+"-sandbox-preview.xml"; esocial.append(link);
+          link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+          esocialStatus.textContent="Prévia assinada e validada. Nenhum envio realizado.";
+        }
+        /** @param {HTMLFieldSetElement} group */
+        function simulationButton(group) {
+          if(data.simulation_available!==true) return;
+          const mock=document.createElement("button");
+          mock.type="submit"; mock.value="simulate";
+          mock.textContent="Arquivar e simular na fila · somente dados sintéticos"; group.append(mock);
+        }
+        choice.onchange=()=>{
+          inputs.replaceChildren();
+          const code=choice.value;
+          inputs.hidden=!code;
+          if(!code) return;
+          const title=document.createElement("legend");
+          title.textContent=choice.selectedOptions[0].text+" · Homologação interna";
+          inputs.append(title);
+          /** @type {Array<() => void>} */
+          const collect=[];
+          /** @type {Record<string,any>} */
+          let body={};
+          /** @param {string} key @param {string} label @param {string} [type] */
+          function add(key,label,type="text") {
+            const wrap=document.createElement("label"),field=document.createElement("input");
+            field.type=type==="optional"?"text":type;
+            field.required=type!=="optional";
+            field.name=key; wrap.append(label,field); inputs.append(wrap);
+            collect.push(()=>{
+              if(type==="optional" && !field.value) return;
+              body[key]=type==="checkbox"?field.checked:type==="number"?field.valueAsNumber:field.value;
+            });
+          }
+          /** @param {string} title @param {any[]} rows @param {(row:any)=>string} display @param {(row:any)=>void} apply */
+          function pick(title,rows,display,apply) {
+            const select=document.createElement("select");
+            select.required=true; select.setAttribute("aria-label",title);
+            select.add(new Option(rows.length?title:"Sem fonte disponível · "+title,""));
+            rows.forEach((r,i)=>select.add(new Option(display(r),String(i))));
+            inputs.append(select); collect.push(()=>apply(rows[Number(select.value)]));
+          }
+          if(["S-1000","S-1020"].includes(code)) {
+            add("valid_from","Início da vigência","month"); add("classification","Classificação tributária (01, 02, 03 ou 99)");
+            if(code==="S-1000") {
+              add("construction","Construção (0 ou 1)","number"); add("payroll_relief","Desoneração (0 ou 1)","number");
+              add("electronic_registry","Registro eletrônico (0 ou 1, somente janeiro/2026)","optional");
+              add("small_business","Porte reduzido (S ou N)");
+              add("non_cooperative_private_company","Empresa privada não cooperativa","checkbox");
+            } else {
+              add("lotation","Código da lotação"); add("fpas","FPAS"); add("third_parties","Código de terceiros");
+              add("ordinary_establishment_without_suspension","Estabelecimento comum sem suspensão","checkbox");
+            }
+          }
+          if(code==="S-2230") {
+            pick("Selecione o afastamento",data.leave_sources,r=>r.contract+" · "+r.start+" · "+r.key,
+              r=>Object.assign(body,{event_key:r.key,receipt_sha256:r.digest}));
+            add("cpf","CPF sintético"); add("reason","Motivo (01, 03, 15, 17, 18, 19, 21; 46 ou 47 a partir de 2027)");
+            add("note","Observação (obrigatória para 21)","optional");
+            add("last_day","Último dia confirmado (AAAA-MM-DD, opcional)","optional");
+            add("return_evidence","Referência do retorno (se confirmado)","optional");
+          }
+          if(["S-2200","S-2206","S-2299","S-1200","S-1210"].includes(code)) {
+            pick("Trabalhador, vínculo e comprovante",(code.startsWith("S-12")||code==="S-2299"?(data.category_sources??data.personnel_sources):data.personnel_sources).filter(
+              /** @param {{kind:string}} row */ row=>code==="S-2200" || code.startsWith("S-12") || row.kind!=="admission"),
+              r=>r.worker+" · "+r.contract+" · "+(r.kind==="admission"?"Cadastro inicial":r.event_key),r=>Object.assign(body,{
+                event_key:r.event_key,receipt_sha256:r.receipt_sha256,worker_revision:r.worker_revision,
+                contract_revision:r.contract_revision}));
+            add("cpf","CPF sintético do trabalhador");
+          }
+          if(code==="S-2200") {
+            add("birth","Nascimento","date"); add("sex","Sexo (M ou F)"); add("race","Raça/cor (1 a 5)","number");
+            add("education","Escolaridade (01 a 12)"); add("union_cnpj","CNPJ sindical");
+            add("born_in_brazil_and_brazilian","Nascido no Brasil e brasileiro","checkbox");
+            add("ordinary_urban_clt_101_rgps_first_admission","CLT urbano 101, RGPS, admissão inicial e jornada padrão","checkbox");
+          }
+          if(code==="S-2206") {
+            add("effective","Data da alteração","date"); add("position","Cargo conforme revisão do contrato");
+            add("cbo","CBO (6 dígitos)"); add("ordinary_clt_101_rgps","CLT 101, RGPS","checkbox");
+          }
+          if(code==="S-2299") {
+            add("reason","Código do desligamento (01, 02, 06, 07 ou 33)");
+            // R1-FOLHA-049: o servidor confere os dias com as convocações registradas.
+            add("worked_days","Dias trabalhados no mês do desligamento, só intermitente 111 (separe por vírgula; 0 se não houve)","optional");
+            // R1-FOLHA-052: pensão alimentícia descontada do FGTS, declarada pelo revisor.
+            add("alimony","Pensão alimentícia sobre o FGTS (0 não há, 1 percentual, 2 valor, 3 ambos)");
+            add("alimony_percent","Percentual da pensão em centésimos (1250 = 12,50%; só 1 ou 3)","optional");
+            add("alimony_amount","Valor da pensão em centavos (só 2 ou 3)","optional");
+          }
+          // R1-FOLHA-020: admissão preliminar, alteração cadastral, estagiário e estabelecimento.
+          /** @param {any[]} rows @param {string} title */
+          const bindRoster=(rows,title)=>{
+            pick(title,rows??[],r=>r.contract+" · rev. "+r.contract_revision+"/"+r.worker_revision,r=>Object.assign(body,{
+              event_key:r.event_key,receipt_sha256:r.receipt_sha256,worker_revision:r.worker_revision,
+              contract_revision:r.contract_revision}));
+            add("cpf","CPF sintético do trabalhador");
+          };
+          const personData=()=>{
+            add("sex","Sexo (M ou F)"); add("race","Raça/cor (1 a 5)","number"); add("education","Escolaridade (01 a 12)");
+            add("born_in_brazil_and_brazilian","Nascido no Brasil e brasileiro","checkbox");
+            add("addr_street","Logradouro"); add("addr_number","Número"); add("addr_district","Bairro");
+            add("addr_cep","CEP (8 dígitos)"); add("addr_city","Código IBGE do município (7 dígitos)"); add("addr_uf","UF");
+          };
+          if(code==="S-2190") {
+            bindRoster((data.category_sources??[]).filter(/** @param {{kind:string}} r */ r=>r.kind==="admission"),"Vínculo em cadastro inicial");
+            add("birth","Nascimento","date"); add("category","Categoria (101, 103 ou 111)");
+          }
+          if(code==="S-2300") {
+            bindRoster((data.category_sources??[]).filter(/** @param {{kind:string}} r */ r=>r.kind==="admission"),"Estágio em cadastro inicial");
+            add("birth","Nascimento","date"); personData();
+            add("mandatory","Estágio obrigatório (O) ou não obrigatório (N)"); add("level","Nível (1, 2, 3, 4 ou 8)");
+            add("expected_end","Término previsto","date"); add("school_cnpj","CNPJ da instituição de ensino");
+            add("agent_cnpj","CNPJ do agente de integração","optional"); add("supervisor_cpf","CPF do supervisor","optional");
+          }
+          if(code==="S-2399") bindRoster(data.tsv_end_sources,"Estágio encerrado");
+          if(code==="S-2205") {
+            bindRoster(data.registry_sources,"Cadastro revisado");
+            add("effective","Data da alteração","date"); personData();
+          }
+          // R1-FOLHA-036: cessão (empresa continua pagando), reintegração e alteração de estágio.
+          if(code==="S-2231") {
+            bindRoster(data.cession_sources,"Vínculo ativo");
+            add("phase","Fase: start (início) ou end (término)"); add("start","Início da cessão","date");
+            add("end","Término (AAAA-MM-DD, somente na fase end)","optional");
+            add("cessionary_cnpj","CNPJ do cessionário (somente na fase start)","optional");
+            add("employer_keeps_paying_text","Quem paga a remuneração na cessão: S = a empresa; N = o cessionário, com a cessão já registrada nos eventos do DP (somente na fase start)","optional");
+          }
+          if(code==="S-2298") {
+            bindRoster(data.reinstatement_sources,"Desligamento revertido no contrato");
+            add("type","Tipo (1 judicial, 2 anistia, 9 outros), igual à reintegração registrada nos eventos do DP"); add("court_case","Processo judicial (20 dígitos, tipo 1)","optional");
+            add("amnesty_law","Lei de anistia (tipo 2)","optional"); add("returned","Retorno efetivo","date");
+            add("effective","Início dos efeitos financeiros","date");
+          }
+          if(code==="S-2306") {
+            bindRoster(data.intern_change_sources,"Estágio com contrato revisado");
+            add("effective","Data da alteração","date");
+            add("mandatory","Estágio obrigatório (O) ou não obrigatório (N)"); add("level","Nível (1, 2, 3, 4 ou 8)");
+            add("expected_end","Término previsto","date"); add("school_cnpj","CNPJ da instituição de ensino");
+            add("agent_cnpj","CNPJ do agente de integração","optional"); add("supervisor_cpf","CPF do supervisor","optional");
+          }
+          // R1-FOLHA-037: SST. Códigos das Tabelas 13 a 17, 24 e 27 e o CID vêm do profissional responsável.
+          // Listas: itens separados por "|" e campos de cada item separados por ";".
+          if(["S-2210","S-2220","S-2240"].includes(code)) bindRoster(data.sst_sources,"Vínculo ativo");
+          if(code==="S-2220") {
+            add("exam_type","Tipo do ASO (0 admissional, 1 periódico, 2 retorno, 3 mudança de risco, 4 monitoração pontual, 9 demissional)");
+            add("aso_date","Data do ASO","date"); add("aso_result","Resultado do ASO (1 apto, 2 inapto)","optional");
+            add("exams_text","Exames: data;procedimento Tabela 27;ordem 1/2;resultado 1 a 4;observação, separados por |");
+            add("doctor","Médico emitente"); add("doctor_crm","CRM"); add("doctor_uf","UF do CRM");
+            add("coordinator_text","Médico coordenador do PCMSO: nome;CRM;UF;CPF (opcional)","optional");
+          }
+          if(code==="S-2240") {
+            add("start","Início da condição","date"); add("sector","Setor"); add("establishment_cnpj","CNPJ do estabelecimento");
+            add("activities","Atividades desempenhadas");
+            add("agents_json","Agentes nocivos (Tabela 24) em JSON, conforme o manual R1-FOLHA");
+            add("responsible_text","Responsáveis: CPF;conselho 1/4/9;nome do conselho;número;UF, separados por |");
+            add("note","Observação","optional");
+          }
+          if(code==="S-2210") {
+            add("date","Data do acidente","date"); add("type","Tipo (1 típico, 2 doença, 3 trajeto)");
+            add("hour","Hora (HHMM)","optional"); add("hours_before","Horas trabalhadas antes (HHMM)","optional");
+            add("death","Houve óbito","checkbox"); add("death_date","Data do óbito (AAAA-MM-DD)","optional");
+            add("police","Registro policial (S ou N)"); add("situation","Situação geradora · Tabela 16");
+            add("initiative","Iniciativa (1 empregador, 2 judicial, 3 SUS ou outros)"); add("note","Observação","optional");
+            add("last_day","Último dia trabalhado","date"); add("leave","Houve afastamento (S ou N)");
+            add("place_type","Tipo do local (1, 3, 4, 5, 6 ou 9)"); add("place_description","Descrição do local","optional");
+            add("addr_street","Logradouro"); add("addr_number","Número"); add("addr_district","Bairro");
+            add("addr_cep","CEP (8 dígitos)"); add("addr_city","Código IBGE do município (7 dígitos)"); add("addr_uf","UF");
+            add("place_cnpj","CNPJ do local (tipos 1 e 3)","optional");
+            add("body_part","Parte do corpo · Tabela 13"); add("laterality","Lateralidade (0 a 3)");
+            add("cause","Agente causador · Tabela 14 ou 15"); add("care_date","Data do atendimento","date");
+            add("care_hour","Hora do atendimento (HHMM)"); add("hospitalized","Internação (S ou N)");
+            add("treatment_days","Dias de tratamento","number"); add("away","Afastamento previsto (S ou N)");
+            add("injury","Natureza da lesão · Tabela 17"); add("injury_detail","Complemento da lesão","optional");
+            add("diagnosis","Diagnóstico provável","optional"); add("cid","CID (sem ponto)");
+            add("observation","Observação do atestado","optional"); add("issuer_name","Emitente do atestado");
+            add("issuer_council","Conselho (1 CRM, 2 CRO, 3 RMS)"); add("issuer_number","Número no conselho");
+            add("issuer_uf","UF do conselho (CRM ou CRO)","optional");
+          }
+          if(code==="S-1005") {
+            add("valid_from","Início da vigência","month"); add("establishment_cnpj","CNPJ do estabelecimento (mesma raiz)");
+            add("cnae","CNAE preponderante (7 dígitos)"); add("fap","FAP (0.5000 a 2.0000)","optional");
+          }
+          if(code==="S-1298") add("period","Período a reabrir (AAAA-MM, ou AAAA para o 13º)");
+          if(code.startsWith("S-12")) {
+            pick("Competência fechada",data.months,r=>r.competence+" · revisão "+r.revision,
+              r=>Object.assign(body,{competence:r.competence,payroll_digest:r.payroll_digest}));
+            if(code==="S-1299") add("no_other_periodic_events","Confirmo ausência de outros eventos periódicos","checkbox");
+            else {
+              add("statement","Identificador do demonstrativo");
+              add("additional_contracts","Outras matrículas CLT 101 na mesma lotação (separe por vírgula)","optional");
+              for(const [key,label] of Object.entries({absence:"Faltas",vt:"Vale-transporte",vr:"Vale-refeição",va:"Vale-alimentação"})){
+                const wrap=document.createElement("label"),select=document.createElement("select");
+                wrap.append(label+" · desconto mensal",select);
+                select.add(new Option("Sem desconto",""));
+                for(const item of data.rubrics)select.add(new Option(item.code+" · "+item.name+" · rev. "+item.revision,item.code));
+                inputs.append(wrap);
+                collect.push(()=>{
+                  if(!select.value)return;
+                  const entry=data.rubrics.find(/** @param {{code:string}} item */ item=>item.code===select.value);
+                  if(!entry)throw new Error("Atualize as rubricas da folha.");
+                  body.deduction_rubrics??={};
+                  body.deduction_rubrics[key]={code:entry.code,revision:entry.revision};
+                });
+              }
+              add("confirmed_clt","Confirmo todos os vínculos CLT 101 e descontos na matrícula principal","checkbox");
+            }
+          }
+          if(code==="S-1200") {
+            pick("Tipo de demonstrativo",[
+              {basis:"monthly",label:"Folha mensal"},
+              {basis:"bonus",label:"13º · selecione o comprovante da parcela"},
+              {basis:"retroactive",label:"Retroativo · competência de liquidação"}
+            ],r=>r.label,r=>{ body.basis=r.basis; });
+            add("credit_rubric","Rubrica de crédito de 13º ou retroativo","optional");
+            add("advance_rubric","Rubrica de desconto do adiantamento do 13º","optional");
+            add("instrument","Instrumento do retroativo","optional");
+            add("agreement_date","Data do instrumento (AAAA-MM-DD)","optional");
+            add("lotation","Lotação"); add("table","Tabela"); add("income_assessment","Apuração IR (0 ou 1)","number");
+            for(const [part,label] of Object.entries({hourly:"Horas normais",commission:"Comissões",
+              overtime:"Horas extras",night:"Adicional noturno",night_overtime_premium:"Horas extras noturnas",
+              risk:"Risco",additional:"Adicionais",dsr:"Descanso semanal"}))
+              add("part_"+part,"Rubrica · "+label+" (se devido)","optional");
+            add("inss_rubric","Rubrica INSS (se devido)","optional"); add("irrf_rubric","Rubrica IRRF (se devido)","optional");
+            add("category","Categoria eSocial do vínculo (101, 103, 111, 901; sócio 722 ou 723; autônomo 701)","optional");
+            add("exposure","Grau de exposição a agentes nocivos · Tabela 02 (1 a 4; vazio para 901, 701, 722 e 723)","optional");
+            add("birth","Nascimento do contribuinte individual sem S-2300 (AAAA-MM-DD, só 701, 722 e 723)","optional");
+            add("cbo","CBO do contribuinte individual (6 dígitos, só 701, 722 e 723)","optional");
+            add("no_ret_registration","Sem cadastro no eSocial na competência (S para confirmar, só 701, 722 e 723)","optional");
+            add("worked_days","Dias trabalhados do intermitente 111 (separe por vírgula; 0 se não houve convocação)","optional");
+          }
+          if(code==="S-1210") {
+            add("paid_on","Data comprovada de pagamento","date"); add("settlement_evidence","Referência da liquidação");
+          }
+          add("review","Referência da revisão");
+          add("approved","Revisei os dados sintéticos da prévia interna","checkbox");
+          const submit=document.createElement("button");
+          submit.type="submit"; submit.textContent="Baixar prévia XML assinada";
+          inputs.append(submit); simulationButton(inputs);
+          panel.onsubmit=async event=>{
+            event.preventDefault(); if(!current() || !code || choice.value!==code) return;
+            inputs.disabled=choice.disabled=true;
+            try {
+              body={event:code,profile_sha256:data.profile_sha256};
+              collect.forEach(fn=>fn());
+              if(code==="S-1200" || code==="S-1210") {
+                if(!body.confirmed_clt) throw new Error("Confirme os vínculos.");
+                delete body.confirmed_clt;
+                body.additional_contracts=body.additional_contracts?.split(",").map(/** @param {string} v */ v=>v.trim())??[];
+                body.ordinary_clt_101_single_contract=body.additional_contracts.length===0;
+              }
+              if(code==="S-2231") {
+                const keeps=body.employer_keeps_paying_text; delete body.employer_keeps_paying_text;
+                if(keeps!==undefined) {
+                  if(keeps!=="S" && keeps!=="N") throw new Error("Informe S ou N para quem paga a remuneração.");
+                  body.employer_keeps_paying=keeps==="S";
+                }
+              }
+              /** @param {string} text @param {string[]} keys */
+              const rows=(text,keys)=>String(text).split("|").map(item=>{
+                const parts=item.split(";").map(v=>v.trim());
+                /** @type {Record<string,string>} */
+                const row={};
+                keys.forEach((key,i)=>{ if(parts[i]) row[key]=parts[i]; }); return row;
+              });
+              if(code==="S-2220") {
+                body.exams=rows(body.exams_text,["date","procedure","order","result","note"]); delete body.exams_text;
+                if(body.coordinator_text!==undefined) {
+                  body.coordinator=rows(body.coordinator_text,["name","crm","uf","cpf"])[0]; delete body.coordinator_text;
+                }
+              }
+              if(code==="S-2240") {
+                try { body.agents=JSON.parse(body.agents_json); } catch { throw new Error("Agentes em JSON inválido."); }
+                delete body.agents_json;
+                body.responsible=rows(body.responsible_text,["cpf","council","council_name","number","uf"]); delete body.responsible_text;
+              }
+              if(code==="S-2300" || code==="S-2205" || code==="S-2210") {
+                body.address={street:body.addr_street,number:body.addr_number,district:body.addr_district,
+                  cep:body.addr_cep,city:body.addr_city,uf:body.addr_uf};
+                for(const key of ["street","number","district","cep","city","uf"]) delete body["addr_"+key];
+              }
+              if(code==="S-2299"&&body.worked_days!==undefined)body.worked_days=String(body.worked_days).split(",").map(/** @param {string} v */ v=>Number(v.trim()));
+              if(code==="S-2299") for(const key of ["alimony_percent","alimony_amount"]) if(body[key]!==undefined)body[key]=Number(body[key]);
+              if(code==="S-1200") {
+                if(body.exposure!==undefined)body.exposure=Number(body.exposure);
+                if(body.no_ret_registration!==undefined) {
+                  if(body.no_ret_registration!=="S") throw new Error("Confirme a ausência de cadastro com S ou deixe vazio.");
+                  body.no_ret_registration=true;
+                }
+                if(body.worked_days!==undefined)body.worked_days=String(body.worked_days).split(",").map(/** @param {string} v */ v=>Number(v.trim()));
+                body.component_rubrics={};
+                for(const key of Object.keys(body)) if(key.startsWith("part_")) {
+                  body.component_rubrics[key.slice(5)]=body[key]; delete body[key];
+                }
+              }
+              if(code==="S-1000") {
+                if(!["S","N"].includes(body.small_business)) throw new Error("Indique o porte com S ou N.");
+                body.small_business=body.small_business==="S";
+                if(body.electronic_registry!==undefined) body.electronic_registry=Number(body.electronic_registry);
+              }
+              await downloadEvent("reviewed-preview",body,event.submitter?.getAttribute("value")==="simulate");
+            } catch(error) {
+              if(current()) esocialStatus.textContent=error instanceof Error?error.message:"Prévia indisponível.";
+            } finally { inputs.disabled=choice.disabled=false; }
+          };
+        };
+        // R1-FOLHA-038: conciliação dos totalizadores devolvidos (S-5001/5002/5003/5011/5013).
+        // Somente leitura: nada é assinado, enviado, corrigido ou gravado.
+        const totals=document.createElement("form");
+        totals.dataset.esocial="totalizers"; totals.autocomplete="off";
+        const totalsGroup=document.createElement("fieldset");
+        const totalsTitle=document.createElement("legend");
+        totalsTitle.textContent="Totalizadores devolvidos · conciliação com a folha fechada";
+        const scope=document.createElement("select");
+        scope.setAttribute("aria-label","Escopo dos totalizadores"); scope.required=true;
+        scope.add(new Option("Trabalhador · S-5001, S-5002 e S-5003","worker"));
+        scope.add(new Option("Empregador · S-5011 e S-5013","employer"));
+        const month=document.createElement("select");
+        month.setAttribute("aria-label","Competência fechada"); month.required=true;
+        month.add(new Option(data.months.length?"Competência fechada":"Sem competência fechada",""));
+        data.months.forEach(/** @param {any} r @param {number} i */ (r,i)=>month.add(new Option(r.competence+" · revisão "+r.revision,String(i))));
+        const person=document.createElement("select");
+        person.setAttribute("aria-label","Trabalhador e vínculo");
+        const people=data.category_sources??data.personnel_sources??[];
+        person.add(new Option(people.length?"Trabalhador e vínculo":"Sem vínculo disponível",""));
+        people.forEach(/** @param {any} r @param {number} i */ (r,i)=>person.add(new Option(r.worker+" · "+r.contract,String(i))));
+        /** @param {string} label @param {string} [type] */
+        const totalsField=(label,type="text")=>{
+          const wrap=document.createElement("label"),field=document.createElement("input");
+          field.type=type; wrap.append(label,field); totalsGroup.append(wrap); return field;
+        };
+        totalsGroup.append(totalsTitle,scope,month,person);
+        const cpf=totalsField("CPF sintético do trabalhador");
+        /** @type {Record<string,HTMLTextAreaElement>} */
+        const xml={};
+        for(const code of ["S-5001","S-5002","S-5003","S-5011","S-5013"]) {
+          const wrap=document.createElement("label"),area=document.createElement("textarea");
+          area.rows=3; wrap.append(code+" · XML devolvido (opcional)",area); totalsGroup.append(wrap); xml[code]=area;
+        }
+        const totalsReview=totalsField("Referência da revisão");
+        const totalsApproved=totalsField("Revisei os totalizadores colados","checkbox");
+        const totalsSubmit=document.createElement("button");
+        totalsSubmit.type="submit"; totalsSubmit.textContent="Conciliar com a folha fechada";
+        const totalsResult=document.createElement("div");
+        totalsResult.setAttribute("aria-live","polite");
+        totalsGroup.append(totalsSubmit,totalsResult); totals.append(totalsGroup); esocial.append(totals);
+        totals.onsubmit=async event=>{
+          event.preventDefault(); if(!current()) return;
+          totalsGroup.disabled=true;
+          try {
+            const closed=data.months[Number(month.value)];
+            if(!month.value || !closed) throw new Error("Selecione a competência fechada.");
+            if(!totalsApproved.checked) throw new Error("Confirme a revisão.");
+            const worker=scope.value==="worker";
+            /** @type {Record<string,string>} */
+            const documents={};
+            for(const code of worker?["S-5001","S-5002","S-5003"]:["S-5011","S-5013"])
+              if(xml[code].value.trim()) documents[code]=xml[code].value.trim();
+            if(!Object.keys(documents).length) throw new Error("Cole ao menos um totalizador do escopo escolhido.");
+            /** @type {Record<string,any>} */
+            const body={scope:scope.value,profile_sha256:data.profile_sha256,review:totalsReview.value,
+              approved:true,competence:closed.competence,payroll_digest:closed.payroll_digest,documents};
+            if(worker) {
+              const row=people[Number(person.value)];
+              if(!person.value || !row) throw new Error("Selecione o trabalhador e o vínculo.");
+              Object.assign(body,{event_key:row.event_key,receipt_sha256:row.receipt_sha256,
+                worker_revision:row.worker_revision,contract_revision:row.contract_revision,cpf:cpf.value});
+            }
+            const result=await api("/v1/portal/payroll/esocial/totalizers/reconcile?"+
+              new URLSearchParams({unit_id:selected}),{method:"POST",headers:{"X-CSRF-Token":csrfToken()},body:JSON.stringify(body),isCurrent:current});
+            if(!current()) return;
+            const status={reconciled:"conciliado",partial:"parcial · há valores fora do escopo",divergent:"divergente"};
+            totalsResult.replaceChildren();
+            const head=document.createElement("p");
+            head.textContent="Resultado: "+(status[/** @type {"reconciled"|"partial"|"divergent"} */ (result.status)]??result.status)+
+              " · Nada foi corrigido, enviado ou gravado.";
+            totalsResult.append(head);
+            for(const item of result.items??[]) {
+              const line=document.createElement("p");
+              line.textContent=item.event+" · "+item.item+" · "+({match:"confere",divergent:"diverge",unsupported:"fora do escopo"}[
+                /** @type {"match"|"divergent"|"unsupported"} */ (item.status)]??item.status)+
+                (item.status==="divergent"?" · eSocial "+item.esocial+" · folha "+item.nfcore+" (centavos)":"");
+              totalsResult.append(line);
+            }
+          } catch(error) {
+            if(current()) totalsResult.textContent=error instanceof Error?error.message:"Conciliação indisponível.";
+          } finally { totalsGroup.disabled=false; }
+        };
+        const reviewForm = document.createElement("form");
+        const fields = document.createElement("fieldset");
+        const caption = document.createElement("legend"); caption.textContent = "S-1010 · Rubrica";
+        const rubric = document.createElement("select");
+        rubric.setAttribute("aria-label","Rubrica a revisar");
+        rubric.required = true;
+        rubric.add(new Option("Selecione a rubrica",""));
+        for (const entry of data.rubrics) rubric.add(new Option(entry.code+" · "+entry.name,entry.code));
+        fields.append(caption,rubric);
+        /** @param {string} label @param {string} pattern */
+        function reviewedField(label,pattern) {
+          const wrap = document.createElement("label"), input = document.createElement("input");
+          wrap.textContent = label; input.required = true; input.pattern = pattern;
+          wrap.append(input); fields.append(wrap); return input;
+        }
+        const table = reviewedField("Tabela de rubricas","[A-Za-z0-9_.\\-]{1,8}");
+        const kind = reviewedField("Tipo da rubrica (1–4)","[1-4]");
+        const cp = reviewedField("Incidência CP","[0-9]{2}");
+        const ir = reviewedField("Incidência IRRF","[0-9]{2,4}");
+        const fgts = reviewedField("Incidência FGTS","[0-9]{2}");
+        const review = reviewedField("Referência da revisão contábil","[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}");
+        const confirmation = document.createElement("label"), approved = document.createElement("input");
+        approved.type = "checkbox"; approved.required = true;
+        confirmation.append(approved,"Confirmo a revisão dos dados fiscais para prévia Sandbox.");
+        const submit = document.createElement("button"); submit.type = "submit";
+        submit.textContent = "Baixar prévia XML assinada";
+        fields.append(confirmation,submit); simulationButton(fields);
+        reviewForm.dataset.esocial="rubric"; reviewForm.append(fields); esocial.append(reviewForm);
+        reviewForm.onsubmit = async event => {
+          event.preventDefault();
+          const record = data.rubrics.find(/** @param {{code:string}} item */ item=>item.code===rubric.value);
+          if (!record || !approved.checked || !current()) return;
+          fields.disabled = true;
+          try {
+            await downloadEvent("rubric-preview",{code:record.code,revision:record.revision,table:table.value,
+              kind:Number(kind.value),social_security:cp.value,income_tax:ir.value,
+              fgts:fgts.value,review:review.value,approved:true},event.submitter?.getAttribute("value")==="simulate");
+          } catch (error) {
+            if (current()) esocialStatus.textContent=error instanceof Error ? error.message : "Prévia indisponível.";
+          } finally { if (current()) fields.disabled=false; }
+        };
+      } catch (error) {
+        if (current()) esocialStatus.textContent=error instanceof Error ? error.message : "Consulta indisponível.";
+      } finally { if (current()) inspect.disabled=false; }
+    };
+    tools.append(cards);
+    for (const {record:r,revision} of data.records) {
+      const card = document.createElement("section"), title = document.createElement("h4"), details = document.createElement("p");
+      title.textContent = r.code+" · "+r.name;
+      details.textContent = [Reflect.get(categories,r.category),r.worker,r.kind && Reflect.get(kinds,r.kind),
+        r.nature,r.start,r.end,"Revisão "+revision].filter(Boolean).join(" · ");
+      card.append(title,details); action(card,"Editar "+r.code,()=>edit(r.category,r,revision)); cards.append(card);
+    }
+  }
 }

@@ -1,0 +1,14 @@
+{
+  "product": "TOTVS Protheus",
+  "release": "12.1.2510",
+  "module": "CRM",
+  "protocol": "REST",
+  "auth": "sandbox OAuth2 only; require installation proof",
+  "service": "customerVendor",
+  "read": "/rest/api/crm/v1/customerVendor/1/{code}{branchId}",
+  "simulation": "PUT shortName",
+  "sources": [
+    "https://centraldeatendimento.totvs.com/hc/pt-br/articles/360022851592",
+    "https://centraldeatendimento.totvs.com/hc/pt-br/articles/360023100051"
+  ]
+}

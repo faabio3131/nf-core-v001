@@ -19,6 +19,7 @@ from kordena_fiscal.application.accounting_dossier import AccountingDossierServi
 from kordena_fiscal.application.bling_operations import BlingOperationsService
 from kordena_fiscal.application.command_commercial import CommandCommercialReceiver
 from kordena_fiscal.application.commercial_acquisition import CommercialAcquisitionService
+from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.cognitive.accounting_review_api import build_accounting_review_runner
 from kordena_fiscal.cognitive.annual_regime_comparison_api import build_annual_comparison_runner
@@ -30,9 +31,13 @@ from kordena_fiscal.cognitive.federal_benefits_api import (
     build_federal_benefit_search_runner,
 )
 from kordena_fiscal.cognitive.historical_audit_api import build_historical_audit_runner
+from kordena_fiscal.cognitive.icms_fund_api import build_icms_fund_runner
 from kordena_fiscal.cognitive.normative_radar_api import build_normative_reader
 from kordena_fiscal.cognitive.opportunity_radar_api import build_opportunity_runner
 from kordena_fiscal.cognitive.quarterly_simulation_api import build_simulation_runner
+from kordena_fiscal.cognitive.rtc_cbenef_api import build_cbenef_review_runner
+from kordena_fiscal.cognitive.rtc_presumed_credit_api import build_presumed_credit_review_runner
+from kordena_fiscal.cognitive.rtc_timeline_api import build_rtc_timeline_runner
 from kordena_fiscal.cognitive.simples_diagnostic_api import build_diagnostic_runner
 from kordena_fiscal.cognitive.state_benefits_api import (
     build_state_benefit_runner,
@@ -169,6 +174,7 @@ class RuntimeApi:
         security_audit_sink: SecurityAuditSink | None = None,
         fiscal_operation_handlers: Mapping[str, FiscalOperationHandler] | None = None,
         fiscal_operation_handler_factory: FiscalOperationHandlerFactory | None = None,
+        service_registry_key: bytes | None = None,
         metrics: MetricsRegistry | None = None,
     ) -> None:
         self.settings = settings
@@ -212,6 +218,7 @@ class RuntimeApi:
                         security_audit_sink=security_audit_sink,
                         fiscal_operation_handlers=fiscal_operation_handlers,
                         fiscal_operation_handler_factory=fiscal_operation_handler_factory,
+                        service_registry_key=service_registry_key,
                         metrics=metrics,
                         enable_cakto_checkout=(
                             settings.commercial_checkout_provider == "cakto"
@@ -325,6 +332,18 @@ def create_runtime_app(
             barueri_runtime_ports=barueri_runtime_ports,
             jundiai_runtime_ports=jundiai_runtime_ports,
         )
+    registry_key = None
+    if (
+        os.environ.get("NFCORE_FISCAL_REGISTRY_ENABLED") == "true"
+        or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
+    ):
+        if resolved.environment.value not in {"development", "test", "staging"}:
+            raise RuntimeConfigurationError(
+                "Fiscal registry requires non-production durable runtime",
+            )
+        from .sales_governance import load_registry_key
+
+        registry_key = load_registry_key(os.environ)
     runtime_metrics = metrics or MetricsRegistry()
     runtime = RuntimeApi(
         resolved,
@@ -332,6 +351,7 @@ def create_runtime_app(
         security_audit_sink=security_audit_sink,
         fiscal_operation_handlers=fiscal_operation_handlers,
         fiscal_operation_handler_factory=fiscal_operation_handler_factory,
+        service_registry_key=registry_key,
         metrics=runtime_metrics,
     )
     runtime_logger = logger or StructuredLogger(
@@ -911,6 +931,9 @@ def create_runtime_app(
             BlingOperationsService(runtime.database, installations, oauth),
             preparer=BlingSalePreparer(os.environ),
         ))
+        app.include_router(build_bling_status_router(
+            runtime.database, None, composition.bridge_security, installations=installations,
+        ))
     else:
         bling_router = build_bling_ingress(
             composition.fiscal_application if composition is not None else None,
@@ -1125,6 +1148,20 @@ def create_runtime_app(
     bridge_security = None if composition is None else composition.bridge_security
     bridge_executor = None if composition is None else composition.bridge_executor
     portal_executor = None if composition is None else composition.portal_executor
+    economy_center_available = (
+        runtime.database is not None and human_identity is not None
+        and portal_executor is not None
+        and os.environ.get("NFCORE_COGNITIVE_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true"
+    )
+    recovery_service = (
+        RecoveryCaseService(
+            runtime.database, human_identity, composition.human_mfa.has_recent_step_up,
+        )
+        if economy_center_available and runtime.database is not None and human_identity is not None
+        and composition is not None and composition.human_mfa is not None
+        and resolved.environment.value in {"development", "test", "staging"} else None
+    )
     dossier_service = (
         AccountingDossierService(
             runtime.database, human_identity, composition.human_mfa.has_recent_step_up,
@@ -1174,14 +1211,8 @@ def create_runtime_app(
 
     registry_router = None
     registry_unit_enabled: Callable[[str, str], bool] | None = None
-    if (
-        os.environ.get("NFCORE_FISCAL_REGISTRY_ENABLED") == "true"
-        or os.environ.get("NFCORE_SALES_GOVERNANCE_ENABLED") == "true"
-    ):
-        if (
-            resolved.environment.value not in {"development", "test", "staging"}
-            or runtime.database is None or composition is None
-        ):
+    if registry_key is not None:
+        if runtime.database is None or composition is None:
             raise RuntimeConfigurationError(
                 "Fiscal registry requires non-production durable runtime",
             )
@@ -1190,11 +1221,9 @@ def create_runtime_app(
             fiscal_registry_unit_enabled,
         )
 
-        from .sales_governance import load_registry_key
-
         registry_router = create_fiscal_registry_router(
             runtime.database, composition.human_identity, composition.human_mfa,
-            load_registry_key(os.environ),
+            registry_key,
         )
         registry_unit_enabled = partial(fiscal_registry_unit_enabled, runtime.database)
 
@@ -1212,9 +1241,12 @@ def create_runtime_app(
             password_reset_delivery=password_reset_delivery,
             password_reset_completed=commercial_activation_completed,
             portal_executor=portal_executor,
+            payroll_database=runtime.database,
             fiscal_registry_router=registry_router,
             fiscal_registry_unit_enabled=registry_unit_enabled,
             accounting_dossier_available=dossier_service is not None,
+            economy_center_available=economy_center_available,
+            economy_recovery_available=recovery_service is not None,
             certificate_vault=certificate_vault,
             iron_a1_database=runtime.database,
             iron_a1_allowed_origin=os.environ.get("NFCORE_IRON_A1_ALLOWED_ORIGIN"),
@@ -1345,11 +1377,38 @@ def create_runtime_app(
                     and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None
                 ),
                 dossier_service=dossier_service,
+                recovery_service=recovery_service,
                 accounting_review_runner=(
                     build_accounting_review_runner(
                         portal_executor, runtime.database.economy, runtime.database,
                         composition.human_mfa.has_recent_step_up
                         if composition is not None and composition.human_mfa is not None else None,
+                    )
+                    if runtime.database is not None and portal_executor is not None
+                    and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None
+                ),
+                icms_fund_runner=(
+                    build_icms_fund_runner(
+                        portal_executor, runtime.database.economy, runtime.database,
+                        composition.human_mfa.has_recent_step_up
+                        if composition is not None and composition.human_mfa is not None else None,
+                    )
+                    if runtime.database is not None and portal_executor is not None
+                    and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None
+                ),
+                presumed_credit_review_runner=(
+                    build_presumed_credit_review_runner(portal_executor, runtime.database)
+                    if runtime.database is not None and portal_executor is not None
+                    and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None
+                ),
+                cbenef_review_runner=(
+                    build_cbenef_review_runner(portal_executor, runtime.database)
+                    if runtime.database is not None and portal_executor is not None
+                    and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None
+                ),
+                rtc_timeline_runner=(
+                    build_rtc_timeline_runner(
+                        portal_executor, runtime.database.economy, runtime.database,
                     )
                     if runtime.database is not None and portal_executor is not None
                     and os.environ.get("NFCORE_ECONOMY_ENABLED") == "true" else None

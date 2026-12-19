@@ -83,6 +83,31 @@ class BridgeClient:
             correlation_id=correlation_id,
         )
 
+    def prepare_service(
+        self,
+        body: bytes,
+        *,
+        correlation_id: str,
+        idempotency_key: str,
+        causation_id: str | None = None,
+    ) -> BridgeResponse:
+        if self._environment != "HOMOLOGATION":
+            raise SDKValidationError("service preparation requires HOMOLOGATION")
+        correlation = _service_header(correlation_id, "correlation_id")
+        if correlation == "unknown":
+            raise SDKValidationError("correlation_id must not be unknown")
+        return self._send(
+            path="/v1/services/preparations",
+            body=body,
+            correlation_id=correlation,
+            idempotency_key=_service_header(idempotency_key, "idempotency_key"),
+            causation_id=(
+                _service_header(causation_id, "causation_id")
+                if causation_id is not None else None
+            ),
+            canonical_environment=True,
+        )
+
     def issue(
         self,
         body: bytes,
@@ -130,6 +155,7 @@ class BridgeClient:
         correlation_id: str,
         idempotency_key: str | None = None,
         causation_id: str | None = None,
+        canonical_environment: bool = False,
     ) -> BridgeResponse:
         correlation = _required(correlation_id, "correlation_id")
         headers = {
@@ -138,7 +164,9 @@ class BridgeClient:
             "X-FM-Host-Namespace": self._host_namespace,
             "X-FM-Tenant-Id": self._tenant_id,
             "X-FM-Unit-Id": self._unit_id,
-            "X-FM-Environment": self._environment,
+            "X-FM-Environment": (
+                self._environment.lower() if canonical_environment else self._environment
+            ),
             "X-Correlation-Id": correlation,
             "Content-Type": "application/json",
         }
@@ -172,4 +200,12 @@ def _required(value: str, field_name: str) -> str:
         raise SDKValidationError(f"{field_name} must not be blank")
     if len(normalized) > 2048:
         raise SDKValidationError(f"{field_name} is too long")
+    return normalized
+
+
+def _service_header(value: str, field_name: str) -> str:
+    """Match the service endpoint's header bounds without changing legacy calls."""
+    normalized = _required(value, field_name)
+    if len(normalized) > 256:
+        raise SDKValidationError(f"{field_name} is too long for service preparation")
     return normalized

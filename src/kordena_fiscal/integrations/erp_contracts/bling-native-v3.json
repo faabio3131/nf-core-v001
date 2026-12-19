@@ -1,0 +1,48 @@
+{
+  "manifest_version": "nfcore.erp-connector/v1",
+  "revision": "2.0.0",
+  "configuration_schema": "nfcore.erp-installation-selection/v1",
+  "provider": "bling",
+  "product": "Bling ERP",
+  "product_version": "v3",
+  "engine": "native_bling_v3",
+  "source_contract": {
+    "reference": "bling-v3-openapi",
+    "sha256": "acadd51a045644fd8f87577f3f89cfdfaef9449c8372d93b78173f35536486bb"
+  },
+  "configuration_profile": "bling.native-v3",
+  "operations": [
+    {
+      "operation_id": "fetch_order",
+      "capability": "provider.fetch_order",
+      "protocol": "https_json",
+      "delivery_mode": "api",
+      "schema_ref": "provider-pinned",
+      "record_kinds": []
+    },
+    {
+      "operation_id": "set_status",
+      "capability": "provider.set_status",
+      "protocol": "https_json",
+      "delivery_mode": "api",
+      "schema_ref": "provider-pinned",
+      "record_kinds": []
+    },
+    {
+      "operation_id": "verify_oauth_company",
+      "capability": "provider.verify_oauth_company",
+      "protocol": "https_json",
+      "delivery_mode": "api",
+      "schema_ref": "provider-pinned",
+      "record_kinds": []
+    },
+    {
+      "operation_id": "receive_order_event",
+      "capability": "provider.receive_order_event",
+      "protocol": "https_webhook",
+      "delivery_mode": "event",
+      "schema_ref": "provider-pinned",
+      "record_kinds": []
+    }
+  ]
+}

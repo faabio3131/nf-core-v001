@@ -860,3 +860,166 @@ def test_postgres_http_regime_revision_invalidates_prior_month(economy_database,
         )
     revised = current_month()
     assert revised["status"] == "reviewed_scope" and revised["snapshot"]["version"] == 2
+
+
+def test_erp06_ingress_reuses_real_t15_reviewed_archive(economy_database, mapping):
+    """Actual T15 import, scoped archive, signed event/batch and review worker."""
+    from pathlib import Path
+
+    from kordena_fiscal.archive import (
+        FiscalArchiveEntry,
+        FiscalArchiveKind,
+        RetentionPolicyMetadata,
+    )
+    from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
+    from kordena_fiscal.integrations.erp_contract import (
+        ErpInstallationBinding,
+        canonical_erp_json,
+        erp_facts_digest,
+    )
+    from kordena_fiscal.integrations.erp_ingress import ErpDurableIngress, ErpIngressError
+    from kordena_fiscal.integrations.erp_registry import (
+        ErpConnectorRegistry,
+        ErpConnectorRuntime,
+        ErpInstallationSelection,
+    )
+    from kordena_fiscal.integrations.erp_review_worker import build_erp_review_worker
+    from kordena_fiscal.runtime.erp_canonical_evidence import CanonicalT15HistoryAuthority
+    from kordena_fiscal.security.s2s import (
+        FixedWindowRateLimiter,
+        InMemoryWebhookKeyRing,
+        WebhookSecurity,
+    )
+
+    db = economy_database
+    scope = _setup(db, mapping)
+    _, context = historical_issuer_context(db, scope, MONTH)
+    data = fixture()
+    now = datetime(2026, 12, 1, 12, 5, tzinfo=UTC)
+    with db.economy(scope) as store:
+        import_month(
+            store, ISSUER, MONTH, 1, Month.model_validate(data), context=context, as_of=TODAY,
+        )
+
+    raw = base64.b64decode(data["documents"][0]["xml_b64"], validate=True)
+    archived = FiscalArchiveEntry.build(
+        scope=scope, document_reference="erp06-t15-history",
+        kind=FiscalArchiveKind.OTHER, content=raw, media_type="application/xml",
+        archived_at=now, retention=RetentionPolicyMetadata("synthetic", 1),
+    )
+    unreviewed = FiscalArchiveEntry.build(
+        scope=scope, document_reference="erp06-unreviewed",
+        kind=FiscalArchiveKind.OTHER, content=b"<unreviewed/>", media_type="application/xml",
+        archived_at=now, retention=RetentionPolicyMetadata("synthetic", 1),
+    )
+    with db() as uow:
+        uow.archive.append(archived)
+        uow.archive.append(unreviewed)
+        uow.commit()
+
+    contract = Path(__file__).resolve().parents[1] / "contracts" / "erp" / "v1"
+    manifest = json.loads((contract / "examples/connector-manifests.json").read_text())[
+        "manifests"
+    ][0]
+    base = manifest["operations"][0]
+    manifest["operations"] = [
+        {
+            **base, "operation_id": mode, "delivery_mode": mode,
+            "record_kinds": ["historical_artifact"],
+        }
+        for mode in ("event", "batch")
+    ]
+    manifest_raw = canonical_erp_json(manifest)
+    digest = hashlib.sha256(manifest_raw).hexdigest()
+    registry = ErpConnectorRegistry(
+        [(manifest_raw, digest)],
+        approved_source_contracts={"erp-facts-v1": hashlib.sha256(
+            (contract / "schemas/erp-facts.schema.json").read_bytes(),
+        ).hexdigest()},
+    )
+    binding = ErpInstallationBinding(
+        scope, manifest["provider"], manifest["product"], manifest["product_version"],
+        "erp06-t15-install", "account", "company", "branch",
+    )
+    selected = ErpInstallationSelection(
+        binding=binding, manifest_sha256=digest,
+        configuration_profile=manifest["configuration_profile"],
+        configuration_reference="cfg.t15", configuration_revision=1,
+        enabled_operations=frozenset({"event", "batch"}), active=True,
+    )
+
+    class Authority:
+        def resolve_active(self, requested_scope):
+            # Correlation is request tracing, never part of the installation partition.
+            # The worker uses a stable semantic correlation for durable replay.
+            if requested_scope.identity_partition_key != scope.identity_partition_key:
+                return None
+            return replace(selected, binding=replace(binding, scope=requested_scope))
+
+    security = WebhookSecurity(
+        key_resolver=InMemoryWebhookKeyRing(
+            active_key_id="synthetic", keys={"synthetic": b"x" * 32},
+        ), signing_key_id="synthetic",
+    )
+
+    class SecurityAuthority:
+        def verification_security(self, resolved):
+            return security if resolved.selection == selected else None
+
+    authority = Authority()
+    runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
+    history = CanonicalT15HistoryAuthority(
+        db, lambda requested_scope: db.economy(requested_scope, read_only=True),
+    )
+    ingress = ErpDurableIngress(
+        runtime, db, SecurityAuthority(),
+        limiter=FixedWindowRateLimiter(max_requests=30, window_seconds=60),
+        history=history,
+    )
+    wire = next(
+        x for x in json.loads((contract / "examples/wire-fixtures.json").read_text(
+            encoding="utf-8",
+        ))["envelopes"] if x["record"]["kind"] == "historical_artifact"
+    )
+    wire["scope"] = binding.scope_claims()
+    wire["source"].update(binding.source_claims())
+    wire["source"].update({
+        "external_id": "t15-reviewed-nfe", "source_sha256": archived.content_sha256,
+        "occurred_at": "2026-01-15T12:00:00Z", "observed_at": now.isoformat(),
+    })
+    wire["correlation_id"] = scope.correlation_id
+    wire["competence"] = MONTH.strftime("%Y-%m")
+    facts = wire["record"]["facts"]
+    facts["artifact_kind"] = "nfe_xml"
+    facts["issuer_cnpj"] = ISSUER.value
+
+    def evidence(entry):
+        return {
+            "reference": entry.entry_id, "sha256": entry.content_sha256,
+            "media_type": entry.media_type, "size_bytes": len(entry.content),
+        }
+
+    def receive(mode, delivery):
+        wire["delivery"] = delivery
+        wire["facts_sha256"] = erp_facts_digest(wire["record"])
+        raw_packet = canonical_erp_json(wire)
+        return ingress.receive(
+            scope, binding.installation_id, mode, raw_packet,
+            security.sign(raw_packet, now=now), now=now,
+        )
+
+    facts["evidence"] = evidence(unreviewed)
+    with pytest.raises(ErpIngressError):
+        receive("event", {"mode": "event", "event_id": "history-1"})
+    facts["evidence"] = evidence(archived)
+    first = receive("event", {"mode": "event", "event_id": "history-1"})
+    second = receive("batch", {"mode": "batch", "batch_id": "backfill-1", "sequence": 0})
+    assert second.semantic_replay and second.outbox_entry_id == first.outbox_entry_id
+    worker = build_erp_review_worker(db, authority, scope, lambda: now)
+    outcomes = worker.run_once(now=now)
+    assert len(outcomes) == 1
+    assert outcomes[0].entry_id == first.outbox_entry_id
+    assert outcomes[0].status is FiscalOutboxStatus.SUCCEEDED, outcomes[0].last_error
+    assert outcomes[0].scope.correlation_id != scope.correlation_id
+    assert authority.resolve_active(replace(scope, tenant_id="foreign")) is None
+    assert worker.run_once(now=now) == ()

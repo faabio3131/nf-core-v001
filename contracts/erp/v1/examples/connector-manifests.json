@@ -1,0 +1,126 @@
+{
+  "description": "Synthetic facts validation only; Bling descriptor is a reference to the pinned existing contract, never enables external dispatch.",
+  "manifests": [
+    {
+      "manifest_version": "nfcore.erp-connector/v1",
+      "revision": "1.0.0",
+      "configuration_schema": "nfcore.erp-installation-selection/v1",
+      "provider": "synthetic-erp",
+      "product": "Synthetic ERP",
+      "product_version": "1.0",
+      "engine": "canonical_facts_sandbox",
+      "source_contract": {
+        "reference": "erp-facts-v1",
+        "sha256": "202fea77013302364d64e80763bdf5ddc094e3598329e5da90f8aeeaaa910f95"
+      },
+      "configuration_profile": "synthetic.profile",
+      "operations": [
+        {
+          "operation_id": "purchase-read",
+          "capability": "facts.validation",
+          "protocol": "in_process",
+          "delivery_mode": "api",
+          "schema_ref": "nfcore.erp-facts/v1#ingress",
+          "record_kinds": [
+            "purchase"
+          ]
+        },
+        {
+          "operation_id": "sale-event",
+          "capability": "facts.validation",
+          "protocol": "in_process",
+          "delivery_mode": "event",
+          "schema_ref": "nfcore.erp-facts/v1#ingress",
+          "record_kinds": [
+            "sale"
+          ]
+        },
+        {
+          "operation_id": "history-batch",
+          "capability": "facts.validation",
+          "protocol": "in_process",
+          "delivery_mode": "batch",
+          "schema_ref": "nfcore.erp-facts/v1#ingress",
+          "record_kinds": [
+            "batch_manifest",
+            "historical_artifact"
+          ]
+        }
+      ]
+    },
+    {
+      "manifest_version": "nfcore.erp-connector/v1",
+      "revision": "1.0.0",
+      "configuration_schema": "nfcore.erp-installation-selection/v1",
+      "provider": "synthetic-next",
+      "product": "Synthetic Next",
+      "product_version": "2.0",
+      "engine": "canonical_facts_sandbox",
+      "source_contract": {
+        "reference": "erp-facts-v1",
+        "sha256": "202fea77013302364d64e80763bdf5ddc094e3598329e5da90f8aeeaaa910f95"
+      },
+      "configuration_profile": "next.profile",
+      "operations": [
+        {
+          "operation_id": "purchase-import",
+          "capability": "facts.validation",
+          "protocol": "in_process",
+          "delivery_mode": "api",
+          "schema_ref": "nfcore.erp-facts/v1#ingress",
+          "record_kinds": [
+            "purchase"
+          ]
+        }
+      ]
+    },
+    {
+      "manifest_version": "nfcore.erp-connector/v1",
+      "revision": "1.0.0",
+      "configuration_schema": "nfcore.erp-installation-selection/v1",
+      "provider": "bling",
+      "product": "Bling ERP",
+      "product_version": "v3",
+      "engine": "reference_only",
+      "source_contract": {
+        "reference": "bling-v3-openapi",
+        "sha256": "acadd51a045644fd8f87577f3f89cfdfaef9449c8372d93b78173f35536486bb"
+      },
+      "configuration_profile": "bling.legacy-reference",
+      "operations": [
+        {
+          "operation_id": "fetch_order",
+          "capability": "provider.fetch_order",
+          "protocol": "https_json",
+          "delivery_mode": "api",
+          "schema_ref": "provider-pinned",
+          "record_kinds": []
+        },
+        {
+          "operation_id": "set_status",
+          "capability": "provider.set_status",
+          "protocol": "https_json",
+          "delivery_mode": "api",
+          "schema_ref": "provider-pinned",
+          "record_kinds": []
+        },
+        {
+          "operation_id": "verify_oauth_company",
+          "capability": "provider.verify_oauth_company",
+          "protocol": "https_json",
+          "delivery_mode": "api",
+          "schema_ref": "provider-pinned",
+          "record_kinds": []
+        },
+        {
+          "operation_id": "receive_order_event",
+          "capability": "provider.receive_order_event",
+          "protocol": "https_webhook",
+          "delivery_mode": "event",
+          "schema_ref": "provider-pinned",
+          "record_kinds": []
+        }
+      ]
+    }
+  ]
+}

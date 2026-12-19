@@ -1,0 +1,51 @@
+{
+  "contract_version": "nfcore.service-preparation/v1",
+  "use_case_id": "membership-billing",
+  "operation": {
+    "operation_reference": {
+      "source_type": "billing-charge",
+      "source_id": "synthetic-charge-001"
+    },
+    "operation_kind": "membership",
+    "occurred_at": "2026-12-04T11:30:00Z",
+    "totals": {
+      "gross_amount": "147.00",
+      "discount_amount": "0.00",
+      "surcharge_amount": "0.00",
+      "net_amount": "147.00"
+    },
+    "payments": [],
+    "settled_at": null,
+    "change_amount": "0.00"
+  },
+  "document": {
+    "document_kind": "nfse",
+    "competence_date": "2026-12-04",
+    "service_ref": {
+      "external_id": "synthetic-service",
+      "version": 1,
+      "pin": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "recipient": {
+      "tax_id": "52998224725",
+      "name": "Synthetic recipient",
+      "address": {
+        "street": "Rua Exemplo",
+        "number": "100",
+        "district": "Centro",
+        "municipality_name": "São Paulo",
+        "municipality_ibge_code": "3550308",
+        "state_code": "SP",
+        "postal_code": "01001000",
+        "country_code": "BR"
+      }
+    },
+    "description": "Synthetic service",
+    "gross_amount": "147.00"
+  },
+  "review_ref": {
+    "external_id": "synthetic-review",
+    "version": 1,
+    "pin": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }
+}

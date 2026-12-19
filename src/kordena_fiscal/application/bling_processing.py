@@ -85,9 +85,14 @@ class BlingProcessingHandler:
             if event.event_type == "order.deleted":
                 self.orders.mark_deleted(order_id, now=event.received_at)
             else:
+                raw = self.fetch(order_id)
+                # A provider read may overlap a pause/reconnect or scope change.
+                # Never persist a new snapshot under the stale worker authority.
+                if self.validate_binding is not None:
+                    self.validate_binding()
                 self.orders.stage(
                     order_id,
-                    self.fetch(order_id),
+                    raw,
                     event_id=entry_id,
                     now=event.received_at,
                 )
@@ -157,6 +162,10 @@ class BlingProcessingHandler:
                 "situacao"
             ) != original.get("situacao"):
                 raise ValueError("Bling order changed after approval")
+        # The provider read and certificate preflight may both overlap an
+        # installation transition. Recheck before the canonical fiscal dispatch.
+        if self.validate_binding is not None:
+            self.validate_binding()
         result = self.fiscal_path.execute(
             operation_id="issueFiscalDocument",
             scope=job.scope,

@@ -1,5 +1,7 @@
 # NFCore — migração segura dos workers à Contabo (trilha exclusiva de operações)
 
+> **CURRENT operacional — promoção Contabo de 04/12/2026.** O Worker existe e usa GSM. A divergência de hash do Compose foi reproduzida pela política histórica de reinício. Consultar #424 para a recuperação da imagem no v23. [Matriz de evidências e SHAs](NFCORE_PROMOTION_MAIN_TO_PRODUCTION_P0_2026-12-04.md) · [estado vivo da promoção](https://github.com/faabio3131/nf-core-v001/pull/651).
+
 **Checkpoint:** 2026-11-11, fuso BRT. **Status:** auditoria e implementação de preflight; **migração física ainda NÃO realizada**.
 **Responsável desta trilha:** Operação e migração de workers. **Fora de escopo:** expansão municipal/UF de outro agente, `AGENTS.md`, cofre do IRON, alteração do código fiscal, novos conectores, emissão fiscal produtiva.
 **Repositório:** `faabio3131/nf-core-v001`. **Branch de trabalho exclusiva:** `ops/nfcore-workers-contabo-preflight-20261111`; não fazer cherry-pick/merge automático de PRs de expansão nem da PR #422.

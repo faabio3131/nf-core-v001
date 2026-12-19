@@ -48,6 +48,7 @@ class WebhookSignatureError(S2SSecurityError):
 class FiscalCapability(StrEnum):
     ISSUE = "fiscal.issue"
     SALE_PREPARE = "fiscal.sale.prepare"
+    SERVICE_PREPARE = "fiscal.service.prepare"
     FISCAL_GOVERNANCE_READ = "fiscal.governance.read"
     FISCAL_GOVERNANCE_PROPOSE = "fiscal.governance.propose"
     SALE_GOVERNED_PREPARE = "fiscal.sale.governed.prepare"
@@ -244,6 +245,15 @@ class WorkloadAuthenticator:
             by_id[record.credential_id] = record
         self._by_id = by_id
 
+    def revalidate(self, caller: AuthenticatedCaller, *, now: datetime) -> None:
+        # Recheck the same immutable verifier authority used at ingress.
+        if not isinstance(caller, AuthenticatedCaller):
+            raise WorkloadAuthenticationError("authenticated workload required")
+        record = self._by_id.get(caller.credential_id)
+        if record is None or record.caller != caller.identity:
+            raise WorkloadAuthenticationError("workload authority has changed")
+        record.assert_usable(now)
+
     def authenticate(
         self,
         *,
@@ -347,24 +357,38 @@ class FixedWindowRateLimiter:
         self._counts: dict[tuple[str, int], int] = {}
         self._lock = Lock()
 
+        self._latest: int | None = None
+        self._accepted = self._denied = 0
+
     def allow(self, caller_id: str, now: datetime) -> bool:
-        normalized = _required(caller_id, "caller_id", 128)
+        return self.allow_all((caller_id,), now)
+
+    def allow_all(self, identities: tuple[str, ...], now: datetime) -> bool:
+        """Reserve all dimensions atomically. Never debit another key on rejection."""
+        if not 1 <= len(identities) <= 4:
+            raise FiscalValidationError("invalid quota dimensions")
         _aware(now, "now")
         bucket = int(now.timestamp()) // self._window_seconds
-        key = (normalized, bucket)
+        keys = {(_required(value, "caller_id", 128), bucket) for value in identities}
         with self._lock:
-            current = self._counts.get(key, 0)
-            if current >= self._max_requests:
+            if self._latest is None or bucket > self._latest:
+                self._latest = bucket
+                self._counts = {k: v for k, v in self._counts.items() if k[1] >= bucket - 1}
+            if bucket < self._latest - 1 or any(
+                self._counts.get(key, 0) >= self._max_requests for key in keys
+            ):
+                self._denied += 1
                 return False
-            self._counts[key] = current + 1
-            stale = [
-                stored_key
-                for stored_key in self._counts
-                if stored_key[0] == normalized and stored_key[1] < bucket - 1
-            ]
-            for stored_key in stale:
-                del self._counts[stored_key]
-        return True
+            for key in keys:
+                self._counts[key] = self._counts.get(key, 0) + 1
+            self._accepted += 1
+            return True
+
+    def counters(self) -> dict[str, int]:
+        """Aggregate process counters only, no caller identifiers."""
+        with self._lock:
+            return {"accepted": self._accepted, "denied": self._denied,
+                    "active_buckets": len(self._counts)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,9 +474,10 @@ class S2SAuthorizer:
         if capability not in identity.capabilities:
             self._deny(caller, host_scope, capability, correlation, now, "capability_denied")
             raise WorkloadAuthorizationError("caller does not have the required capability")
-        # The new sales preparation capability is never inherited from ISSUE,
-        # a wildcard grant, another product, or a production environment.
+        # Preparation extensions require their own capability, registered pack,
+        # exact scope grant and homologation. They are not inherited from ISSUE.
         if capability in {
+            FiscalCapability.SERVICE_PREPARE,
             FiscalCapability.SALE_PREPARE,
             FiscalCapability.FISCAL_GOVERNANCE_READ,
             FiscalCapability.FISCAL_GOVERNANCE_PROPOSE,
@@ -465,6 +490,14 @@ class S2SAuthorizer:
                 for grant in identity.scope_grants
             )
         ):
+            if capability is FiscalCapability.SERVICE_PREPARE:
+                self._deny(
+                    caller, host_scope, capability, correlation, now,
+                    "service_prepare_scope_denied",
+                )
+                raise WorkloadAuthorizationError(
+                    "exact homologation service preparation scope is required"
+                )
             self._deny(
                 caller, host_scope, capability, correlation, now, "sale_prepare_scope_denied",
             )

@@ -4,6 +4,7 @@ from .engine import TaxRuleAmbiguityError, TaxRuleEngine, TaxRuleNotFoundError
 from .models import (
     RecipientTaxProfile,
     TaxDecision,
+    TaxFactKind,
     TaxOperationType,
     TaxRule,
     TaxRuleContext,
@@ -34,6 +35,7 @@ __all__ = [
     "RestaurantTaxClassifier",
     "RestaurantTaxTreatment",
     "TaxDecision",
+    "TaxFactKind",
     "TaxOperationType",
     "TaxRule",
     "TaxRuleAmbiguityError",

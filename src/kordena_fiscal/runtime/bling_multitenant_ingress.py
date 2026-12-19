@@ -18,6 +18,8 @@ from kordena_fiscal.events.inbox import InboxConflictError
 from kordena_fiscal.integrations.bling_contracts import BlingInstallationState
 from kordena_fiscal.persistence.bling_installations import BlingInstallationRepository
 
+from .bling_universal import require_bling_operation
+
 
 class BlingWebhookSecretReader(Protocol):
     """A-owned, fail-closed secret boundary; never accept keys from the request."""
@@ -84,6 +86,10 @@ def build_multitenant_bling_ingress(
                 or scope.environment is not installation.environment
             ):
                 raise FiscalValidationError("Bling binding drift")
+            await run_in_threadpool(
+                require_bling_operation, installations, application, scope, installation,
+                "receive_order_event",
+            )
             await run_in_threadpool(
                 application.receive_inbox_event,
                 scope=scope,

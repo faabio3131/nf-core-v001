@@ -381,105 +381,117 @@ class AccountingDossierService:
         ):
             raise DossierSelectionError("invalid dossier selection")
         with self._scoped(token, csrf, unit_id, period) as (store, issuer, context, human, now):
-            today = now.astimezone(LOCAL).date()
-            bundle = _bundle(store, issuer, period, context, today)
-            if bundle.index["version"] != source_version or bundle.index["digest"] != source_digest:
-                raise FiscalValidationError("dossier selection changed; refresh candidates")
-            finding = _selected(bundle, finding_id)
-            matches = [row for row in bundle.t16_findings if row["identity"] == finding_id]
-            if len(matches) != 1:
-                raise FiscalValidationError("dossier T16 finding missing")
-            t16 = matches[0]
-            files, prior = _evidence(store, issuer, period, bundle)
-            ledger, cases = _history(store, issuer, period, finding_id, today)
-            case_summary = [
-                {
-                    "case_id": case["terms"]["case_id"], "status": case["status"],
-                    "version": case["version"], "digest": case["digest"], "terms": case["terms"],
-                }
-                for case in cases
-            ]
-            ledger_refs = [_ref(row) for row in ledger["events"]] if ledger else []
-            basis = {
-                "scope": list(store.scope_identity), "issuer": issuer.value,
-                "competence": period.isoformat(), "finding_id": finding_id,
-                "actor_id": human.account.account_id, "t17": _ref(bundle.index),
-                "t16": {
-                    "version": bundle.facts.t16_version, "digest": bundle.facts.t16_digest,
-                },
-                "t15": _ref(prior) if prior is not None else None,
-                "ledger": ledger_refs,
-                "cases": case_summary,
+            return self._export_locked(
+                store, issuer, context, human, now, period, finding_id, source_version,
+                source_digest, existing_only=False,
+            )
+
+    def _export_locked(
+        self, store: EconomyStore, issuer: Cnpj, context: IssuerContext,
+        human: AuthenticatedHuman, now: datetime, period: date, finding_id: str,
+        source_version: int, source_digest: str, *, existing_only: bool,
+    ) -> bytes:
+        today = now.astimezone(LOCAL).date()
+        bundle = _bundle(store, issuer, period, context, today)
+        if bundle.index["version"] != source_version or bundle.index["digest"] != source_digest:
+            raise FiscalValidationError("dossier selection changed; refresh candidates")
+        finding = _selected(bundle, finding_id)
+        matches = [row for row in bundle.t16_findings if row["identity"] == finding_id]
+        if len(matches) != 1:
+            raise FiscalValidationError("dossier T16 finding missing")
+        t16 = matches[0]
+        files, prior = _evidence(store, issuer, period, bundle)
+        ledger, cases = _history(store, issuer, period, finding_id, today)
+        case_summary = [
+            {
+                "case_id": case["terms"]["case_id"], "status": case["status"],
+                "version": case["version"], "digest": case["digest"], "terms": case["terms"],
             }
-            basis_digest = digest(json_bytes(basis))
-            key = "t20-dossier-" + digest(json_bytes({
-                "scope": basis["scope"], "issuer": issuer.value, "period": period.isoformat(),
-                "finding_id": finding_id, "actor": human.account.account_id,
-            }))
-            previous = store.record("fm_economy_dossiers", key)
-            version = previous["version"] + 1 if previous is not None else 1
-            if previous is not None:
-                opportunity = store.record(
-                    "fm_economy_opportunities", f"{key}-opportunity", previous["version"],
-                )
+            for case in cases
+        ]
+        ledger_refs = [_ref(row) for row in ledger["events"]] if ledger else []
+        basis = {
+            "scope": list(store.scope_identity), "issuer": issuer.value,
+            "competence": period.isoformat(), "finding_id": finding_id,
+            "actor_id": human.account.account_id, "t17": _ref(bundle.index),
+            "t16": {
+                "version": bundle.facts.t16_version, "digest": bundle.facts.t16_digest,
+            },
+            "t15": _ref(prior) if prior is not None else None,
+            "ledger": ledger_refs,
+            "cases": case_summary,
+        }
+        basis_digest = digest(json_bytes(basis))
+        key = "t20-dossier-" + digest(json_bytes({
+            "scope": basis["scope"], "issuer": issuer.value, "period": period.isoformat(),
+            "finding_id": finding_id, "actor": human.account.account_id,
+        }))
+        previous = store.record("fm_economy_dossiers", key)
+        version = previous["version"] + 1 if previous is not None else 1
+        if previous is not None:
+            opportunity = store.record(
+                "fm_economy_opportunities", f"{key}-opportunity", previous["version"],
+            )
+            if (
+                opportunity is None or previous["opportunity_id"] != f"{key}-opportunity"
+                or previous["opportunity_version"] != previous["version"]
+                or opportunity["content"]["schema_version"] != SCHEMA
+                or opportunity["content"]["basis_digest"]
+                != digest(json_bytes(opportunity["content"]["basis"]))
+            ):
+                raise FiscalValidationError("dossier opportunity binding mismatch")
+            if opportunity["content"]["basis_digest"] == basis_digest:
                 if (
-                    opportunity is None or previous["opportunity_id"] != f"{key}-opportunity"
-                    or previous["opportunity_version"] != previous["version"]
-                    or opportunity["content"]["schema_version"] != SCHEMA
-                    or opportunity["content"]["basis_digest"]
-                    != digest(json_bytes(opportunity["content"]["basis"]))
+                    opportunity["snapshot_id"] != bundle.index["record_id"]
+                    or opportunity["snapshot_version"] != source_version
+                    or opportunity["estimated_cents"] != finding["estimated_cents"]
+                    or opportunity["benefit_id"] is not None
+                    or opportunity["content"]["basis"] != basis
+                    or opportunity["content"]["advisory_only"] is not True
+                    or opportunity["content"]["credit_recognized"] is not False
+                    or opportunity["content"]["realized_cents"] is not None
+                    or opportunity["content"]["issuance_authorized"] is not False
                 ):
-                    raise FiscalValidationError("dossier opportunity binding mismatch")
-                if opportunity["content"]["basis_digest"] == basis_digest:
-                    if (
-                        opportunity["snapshot_id"] != bundle.index["record_id"]
-                        or opportunity["snapshot_version"] != source_version
-                        or opportunity["estimated_cents"] != finding["estimated_cents"]
-                        or opportunity["benefit_id"] is not None
-                        or opportunity["content"]["basis"] != basis
-                        or opportunity["content"]["advisory_only"] is not True
-                        or opportunity["content"]["credit_recognized"] is not False
-                        or opportunity["content"]["realized_cents"] is not None
-                        or opportunity["content"]["issuance_authorized"] is not False
-                    ):
-                        raise FiscalValidationError("dossier replay evidence mismatch")
-                    return _load_archive(store, issuer, period, previous, key, basis_digest)
-            files["fontes/ledger-t18.json"] = json_bytes(ledger)
-            files["fontes/casos-t19.json"] = json_bytes([
-                {k: v for k, v in case.items() if k != "alert"} for case in cases
-            ])
-            identification = {
-                **{k: v for k, v in basis.items() if k not in {"ledger", "cases"}},
-                "ledger_events": len(ledger_refs), "case_count": len(case_summary),
-                "basis_digest": basis_digest, "dossier_id": key,
-                "dossier_version": version, "generated_at": now.isoformat(),
-                "source_cutoff": bundle.index["content"]["as_of"],
-                "issuer_context": context.model_dump(),
-            }
-            # The review is preparatory; T13 approves benefit/comparison, not this claim.
-            opinion = {
-                "status": "PENDENTE DE REVISÃO E ASSINATURA HUMANA",
-                "basis": "Candidato T17 revalidado no corte atual; provas do mês anexadas.",
-                "evidence_scope": (
-                    "XMLs T15/T16 incluem contexto mensal para recomputação; "
-                    "nem todo anexo é prova direta do achado selecionado."
-                ),
-                "limits": "Sem reconhecimento, liquidação ou autorização fiscal real.",
-                "t13": "Não aplicável a achado de recuperação; nenhuma aprovação presumida.",
-                "action": (
-                    "Conferir base legal, provas, memória, vigência e histórico antes de assinar."
-                ),
-                "residual_gate": "Refinamentos #625 obrigatórios antes de T21/Portal/produção.",
-            }
-            payload = {
-                "identification": identification, "basis": basis, "t16": t16, "t17": finding,
-                "simulation_only": True, "credit_recognized": False,
-                "legal": {"t16": t16["citation"], "t17": finding["citation"],
-                          "policy": finding["policy"], "selic": bundle.index["content"]["selic"]},
-                "ledger_summary": ledger["balances"] if ledger else None,
-                "cases": case_summary, "opinion": opinion,
-            }
-            raw = render_package(payload, files)
-            _persist(store, issuer, period, key, version, basis, basis_digest, raw,
-                     finding["estimated_cents"])
-            return raw
+                    raise FiscalValidationError("dossier replay evidence mismatch")
+                return _load_archive(store, issuer, period, previous, key, basis_digest)
+        if existing_only:
+            raise DossierSelectionError("current issued dossier required")
+        files["fontes/ledger-t18.json"] = json_bytes(ledger)
+        files["fontes/casos-t19.json"] = json_bytes([
+            {k: v for k, v in case.items() if k != "alert"} for case in cases
+        ])
+        identification = {
+            **{k: v for k, v in basis.items() if k not in {"ledger", "cases"}},
+            "ledger_events": len(ledger_refs), "case_count": len(case_summary),
+            "basis_digest": basis_digest, "dossier_id": key,
+            "dossier_version": version, "generated_at": now.isoformat(),
+            "source_cutoff": bundle.index["content"]["as_of"],
+            "issuer_context": context.model_dump(),
+        }
+        # The review is preparatory; T13 approves benefit/comparison, not this claim.
+        opinion = {
+            "status": "PENDENTE DE REVISÃO E ASSINATURA HUMANA",
+            "basis": "Candidato T17 revalidado no corte atual; provas do mês anexadas.",
+            "evidence_scope": (
+                "XMLs T15/T16 incluem contexto mensal para recomputação; "
+                "nem todo anexo é prova direta do achado selecionado."
+            ),
+            "limits": "Sem reconhecimento, liquidação ou autorização fiscal real.",
+            "t13": "Não aplicável a achado de recuperação; nenhuma aprovação presumida.",
+            "action": (
+                "Conferir base legal, provas, memória, vigência e histórico antes de assinar."
+            ),
+            "residual_gate": "Refinamentos #625 obrigatórios antes de T21/Portal/produção.",
+        }
+        payload = {
+            "identification": identification, "basis": basis, "t16": t16, "t17": finding,
+            "simulation_only": True, "credit_recognized": False,
+            "legal": {"t16": t16["citation"], "t17": finding["citation"],
+                      "policy": finding["policy"], "selic": bundle.index["content"]["selic"]},
+            "ledger_summary": ledger["balances"] if ledger else None,
+            "cases": case_summary, "opinion": opinion,
+        }
+        raw = render_package(payload, files)
+        _persist(store, issuer, period, key, version, basis, basis_digest, raw,
+                 finding["estimated_cents"])
+        return raw

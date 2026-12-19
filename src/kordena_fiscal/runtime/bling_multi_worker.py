@@ -26,6 +26,7 @@ from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 
 from .bling_oauth_factory import build_bling_oauth_service
 from .bling_oauth_service import BlingOAuthService
+from .bling_universal import require_bling_operation
 from .bling_worker import build_scoped_bling_handlers
 from .config import RuntimeConfigurationError, RuntimeEnvironment, RuntimeSettings
 from .observability import (
@@ -103,7 +104,17 @@ class BlingMultiTenantWorkerComposition:
             raise RuntimeConfigurationError("Bling installation status policy unavailable")
         # Preflight the installation's token BEFORE an outbox lease is acquired.
         # A revoked/expired OAuth grant must not burn fiscal retry attempts.
+        application = FiscalApplicationService(self._db)
+
+        def operation_guard(operation: str) -> None:
+            require_bling_operation(
+                self._installations, application, scope, view, operation,
+            )
+
+        for operation in ("fetch_order", "set_status", "verify_oauth_company"):
+            operation_guard(operation)
         self._oauth.access_token(scope, view.installation_id)
+        operation_guard("verify_oauth_company")
 
         def validate_binding() -> None:
             current = self._installations.get_for_scope(scope, view.installation_id)
@@ -132,6 +143,7 @@ class BlingMultiTenantWorkerComposition:
             validate_binding=validate_binding,
             status_mapping={"authorized": mapping[0], "rejected": mapping[1]},
             vault=self._vault,
+            operation_guard=operation_guard,
         )
         return build_production_worker_runtime(
             uow_factory=self._db,

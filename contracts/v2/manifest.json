@@ -12,7 +12,8 @@
     ],
     "extensions": [
       "prepareSalesSource",
-      "prepareGovernedSalesSource"
+      "prepareGovernedSalesSource",
+      "prepareServiceSource"
     ],
     "configuration": "Disponibilidade depende da composição, identidade, grant e escopo autorizados.",
     "unavailable_preparation": {
@@ -25,7 +26,20 @@
       ],
       "document_kind": "nfse",
       "status": "indisponível",
-      "planned_block": "1C-2"
+      "planned_block": "1C-2",
+      "scope": "default empty capability matrix; no operational coverage declared"
+    },
+    "service_preparation": {
+      "path": "/v1/services/preparations",
+      "schema": "schemas/service-preparation.schema.json",
+      "contract_version": "nfcore.service-preparation/v1",
+      "environment": "homologation",
+      "availability": "conditional",
+      "required_actions": [
+        "prepare"
+      ],
+      "issuance_requires_independent_action": "issue",
+      "transmission": false
     }
   },
   "legacy_request": {

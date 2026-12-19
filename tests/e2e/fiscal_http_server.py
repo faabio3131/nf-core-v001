@@ -66,7 +66,7 @@ recovery_fixture = importlib.util.module_from_spec(recovery_spec)
 recovery_spec.loader.exec_module(recovery_fixture)
 
 
-def build_app(database):
+def build_app(database, payroll_database=None):
     if os.environ.get("NFCORE_E2E_TRIAL") == "1":
         from trial_http_fixture import build_trial_app
 
@@ -139,7 +139,18 @@ def build_app(database):
             platform_admin=True,
         )
     )
-    app = create_app(human_identity=identity, portal_executor=portal)
+    vault = plan = None
+    if payroll_database and os.getenv("NFCORE_E2E_PORT") == "4179":
+        from t29_http_fixture import seed
+
+        seed(portal, payroll_database, fixture.scope())
+    elif payroll_database and os.getenv("NFCORE_ESOCIAL_SCHEMA_ARCHIVE"):
+        from t28_http_fixture import sandbox
+
+        portal, vault, plan = sandbox(portal, payroll_database, fixture.scope(), directory)
+    app = create_app(human_identity=identity, portal_executor=portal,
+                     payroll_database=payroll_database,certificate_vault=vault,
+                     esocial_synthetic_plan=plan)
     app.mount("/", StaticFiles(directory=ROOT / "portal", html=True), name="test-portal")
     return app
 
@@ -177,11 +188,23 @@ if __name__ == "__main__":
                 serialization.NoEncryption(),
             )
         )
-        uvicorn.run(
-            build_app(database),
-            host="127.0.0.1",
-            port=int(os.environ.get("NFCORE_E2E_PORT", "4174")),
-            ssl_certfile=str(cert_path),
-            ssl_keyfile=str(key_path),
-            log_level="warning",
-        )
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            payroll = None
+            dsn = os.getenv("NFCORE_TEST_POSTGRES_DSN")
+            if dsn and os.getenv("NFCORE_E2E_PORT", "4174") in ("4174", "4179"):
+                dp = importlib.util.spec_from_file_location(
+                    "dp_fixture", ROOT / "tests/support/t23_database.py"
+                )
+                assert dp and dp.loader
+                fixture_dp = importlib.util.module_from_spec(dp)
+                dp.loader.exec_module(fixture_dp)
+                payroll = stack.enter_context(fixture_dp.isolated_payroll(dsn))
+            uvicorn.run(
+                build_app(database, payroll),
+                host="127.0.0.1",
+                port=int(os.environ.get("NFCORE_E2E_PORT", "4174")),
+                ssl_certfile=str(cert_path),
+                ssl_keyfile=str(key_path),
+                log_level="warning",
+            )

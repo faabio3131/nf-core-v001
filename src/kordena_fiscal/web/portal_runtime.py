@@ -248,6 +248,16 @@ class DurableHumanPortalExecutor:
             else None
         )
 
+    def payroll_employer(self, scope: ExecutionScope) -> tuple[str, str, str] | None:
+        with self._unit_of_work_factory() as uow:
+            employer = uow.control_plane.resolve_profile(
+                host_namespace=scope.host_namespace or "fm-nfcore", tenant_id=scope.tenant_id,
+                unit_id=scope.unit_id, environment=scope.environment, instant=datetime.now(UTC),
+            )
+        if employer is None:
+            return None
+        return employer.cnpj.value, employer.legal_name, employer.primary_cnae.value
+
     def snapshot(self, *, authority: AuthenticatedHuman) -> Mapping[str, Any]:
         organization, units, _events = self._tenant_state(authority)
         configured_operations = tuple(

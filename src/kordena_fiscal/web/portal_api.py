@@ -80,6 +80,7 @@ _SURFACE_PERMISSIONS: dict[str, PortalPermission] = {
     "environments": PortalPermission.CONFIGURATION_WRITE,
     "capabilities": PortalPermission.PORTAL_READ,
     "tax-reform": PortalPermission.PORTAL_READ,
+    "fiscal-economy": PortalPermission.AUDIT_READ,
     "certificates": PortalPermission.CERTIFICATE_MANAGE,
     "providers": PortalPermission.INTEGRATION_MANAGE,
     "webhooks": PortalPermission.INTEGRATION_MANAGE,
@@ -330,7 +331,11 @@ def create_portal_router(
     executor: HumanPortalExecutor | None,
     *,
     platform_surfaces: tuple[str, ...] = (),
+    payroll_database: Any = None,
+    esocial_synthetic_plan: Any = None,
     accounting_dossier_available: bool = False,
+    economy_center_available: bool = False,
+    economy_recovery_available: bool = False,
     fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
     certificate_vault: EncryptedA1Vault | None = None,
     mfa: HumanMfaService | None = None,
@@ -527,6 +532,596 @@ def create_portal_router(
             },
         )
 
+    def payroll_context(request: Request, unit_id: str, *, write: bool) -> Any:
+        auth = authority(request)
+        if not unit_id or unit_id != unit_id.strip() or len(unit_id) > 128:
+            raise HTTPException(422, detail={"code": "INVALID_UNIT"})
+        _authorized(auth, PortalPermission.PAYROLL_MANAGE, unit_id=unit_id)
+        if write:
+            _csrf(request, identity, auth)
+        step_up(auth)
+        units = require_executor().snapshot(authority=auth).get("authorized_units", ())
+        if not any(
+            item.get("unit_id") == unit_id and "homologation" in item.get("environments", [])
+            for item in units
+            if isinstance(item, dict)
+        ):
+            raise HTTPException(403, detail={"code": "PORTAL_FORBIDDEN"})
+        if payroll_database is None:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"})
+        scope = ExecutionScope(
+            auth.tenant_id, unit_id, FiscalEnvironment.HOMOLOGATION, uuid4().hex, "fm-nfcore"
+        )
+        return scope, payroll_database.payroll(scope, auth.account.account_id)
+
+    @router.get("/payroll")
+    def payroll_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
+        _, context = payroll_context(request, unit_id, write=False)
+        try:
+            with context as store:
+                data: dict[str, Any] = store.read()
+            return data
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll")
+    def payroll_write(
+        request: Request, unit_id: str, response: Response, body: dict[str, Any]
+    ) -> dict[str, int]:
+        from pydantic import ValidationError
+
+        from kordena_fiscal.application.payroll import Archive, Command, Conflict
+
+        response.headers["Cache-Control"] = "no-store"
+        _, context = payroll_context(request, unit_id, write=True)
+        try:
+            if "record" in body:
+                command = Command.model_validate(body)
+                with context as store:
+                    revision = store.write(
+                        command.record.category, command.record.code, command.revision, command
+                    )
+            else:
+                removal = Archive.model_validate(body)
+                with context as store:
+                    revision = store.write(removal.category, removal.code, removal.revision, None)
+            return {"revision": revision}
+        except (ValidationError, FiscalValidationError):
+            raise HTTPException(422, detail={"code": "INVALID_PAYROLL_RECORD"}) from None
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.get("/payroll/monthly")
+    def monthly_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        from kordena_fiscal.application.monthly_payroll import feed, history
+
+        response.headers["Cache-Control"] = "no-store"
+        _, context = payroll_context(request, unit_id, write=False)
+        try:
+            with context as store:
+                store.ensure_monthly()
+                rows = history(store)
+                return {key: {**row, "feed": feed(rows, key)} for key, row in rows.items()}
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/monthly/{operation}")
+    def monthly_action(
+        request: Request, unit_id: str, response: Response, operation: str, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        from kordena_fiscal.application.monthly_payroll import (
+            Close,
+            Factor,
+            Real,
+            close,
+            factor,
+            history,
+            real,
+            snapshot,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+
+        response.headers["Cache-Control"] = "no-store"
+        scope, context = payroll_context(request, unit_id, write=True)
+        try:
+            with context as store:
+                store.ensure_monthly()
+                if operation in ("audit", "afd-audit"):
+                    from kordena_fiscal.application.payroll_audit import Review, audit
+
+                    review = Review.model_validate(body.get("review", {}))
+                    body = {k: v for k, v in body.items() if k != "review"}
+                    store.lock()
+                    if operation == "audit":
+                        return audit(store, snapshot(store, Close.model_validate(body)), review)
+                if operation in ("afd-preview", "afd-close", "afd-audit"):
+                    from kordena_fiscal.application.payroll_afd import import_afd
+
+                    resolver = getattr(executor, "payroll_employer", None)
+                    employer = resolver(scope) if callable(resolver) else None
+                    if not employer:
+                        raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+                    imported = import_afd(store, body, employer[0], operation == "afd-close")
+                    if operation == "afd-audit":
+                        return audit(store, imported, review)
+                    return imported
+                if operation == "preview":
+                    return snapshot(store, Close.model_validate(body))
+                if operation == "close-reviewed":
+                    if set(body) != {"request", "digest"}:
+                        raise ValueError("invalid reviewed payroll")
+                    reviewed_close = Close.model_validate(body["request"])
+                    store.lock()
+                    if snapshot(store, reviewed_close)["digest"] != body["digest"]:
+                        raise Conflict("STALE_REVISION")
+                    return close(store, reviewed_close)
+                if operation == "close":
+                    return close(store, Close.model_validate(body))
+                if operation == "factor-r":
+                    return factor(history(store), Factor.model_validate(body))
+                if operation == "lucro-real":
+                    from kordena_fiscal.application.payroll_provisions import integrate
+
+                    reviewed = Real.model_validate(body)
+                    store.lock()
+                    rows = integrate(store, history(store), reviewed.quarter.period_start)
+                    return real(rows, reviewed)
+                raise ValueError("Unknown operation")
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_PAYROLL_RECORD"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_UNAVAILABLE"}) from None
+
+    @router.get("/payroll/provisions")
+    def provisions_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        from kordena_fiscal.application.payroll_provisions import report
+
+        _, context = payroll_context(request, unit_id, write=False)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with context as store:
+                return report(store)
+        except Exception:
+            raise HTTPException(503, detail={"code": "PROVISIONS_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/obligations/{operation}")
+    def obligations(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.application.payroll_obligations import (
+            Annual,
+            Payslips,
+            Review,
+            income,
+            payslips,
+            process,
+        )
+        from kordena_fiscal.web.obligation_documents import render
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        if operation not in ("preview", "close", "guides", "income", "payslips", "batches"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_OBLIGATION"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            with context as store:
+                if operation == "batches":
+                    from kordena_fiscal.application.payroll_batches import BatchQuery, archive
+
+                    query = BatchQuery.model_validate(body)
+                    content, media, filename = archive(payslips(store, query, employer[0]), query)
+                    headers["Content-Disposition"] = "attachment; filename=" + filename
+                    return Response(content, media_type=media, headers=headers)
+                if operation == "payslips":
+                    result = payslips(store, Payslips.model_validate(body), employer[0])
+                elif operation == "income":
+                    result = income(store, Annual.model_validate(body), employer[0])
+                else:
+                    review = Review.model_validate(body)
+                    result = process(store, review, employer[0], commit=operation == "close")
+                    if operation == "guides" and not result["closed"]:
+                        raise Conflict("OBLIGATIONS_STALE")
+                if operation in ("preview", "close"):
+                    return JSONResponse(
+                        {k: v for k, v in result.items() if k not in ("income", "request")},
+                        headers=headers,
+                    )
+                content, media, filename = render(result, operation)
+                headers["Content-Disposition"] = "attachment; filename=" + filename
+                return Response(content, media_type=media, headers=headers)
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_OBLIGATIONS"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "OBLIGATIONS_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/provisions/{operation}")
+    def provisions_payroll(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.application.payroll_provisions import Statement, process
+
+        _, context = payroll_context(request, unit_id, write=True)
+        if operation not in ("preview", "close"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_PROVISIONS_OPERATION"})
+        try:
+            data = Statement.model_validate(body)
+            with context as store:
+                result = process(store, data, commit=operation == "close")
+                return JSONResponse(result, headers={"Cache-Control": "no-store"})
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_PROVISIONS_PAYROLL"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PROVISIONS_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/collective/{operation}")
+    def collective_payroll(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.collective_payroll import Submission, process
+        from kordena_fiscal.application.payroll import Conflict
+
+        _, context = payroll_context(request, unit_id, write=True)
+        if operation not in ("preview", "close"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_COLLECTIVE_OPERATION"})
+        try:
+            data = Submission.model_validate(body)
+            with context as store:
+                result = process(store, data, commit=operation == "close")
+                return JSONResponse(result, headers={"Cache-Control": "no-store"})
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_COLLECTIVE_PAYROLL"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "COLLECTIVE_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/events/{operation}")
+    def payroll_event(
+        request: Request, unit_id: str, operation: str, body: dict[str, Any]
+    ) -> Response:
+        from fastapi.responses import JSONResponse
+
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.application.payroll_events import Batch, process
+        from kordena_fiscal.web.payroll_documents import documents
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        if operation not in ("preview", "issue", "issue-reviewed"):
+            raise HTTPException(404, detail={"code": "UNKNOWN_EVENT_OPERATION"})
+        try:
+            reviewed = operation == "issue-reviewed"
+            if reviewed and set(body) != {"request", "digests"}:
+                raise ValueError
+            batch = Batch.model_validate(body["request"] if reviewed else body)
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            with context as store:
+                if reviewed:
+                    preview = process(store, batch, employer=employer, commit=False)
+                    if [row["digest"] for row in preview] != body["digests"]:
+                        raise Conflict("STALE_REVISION")
+                rows = process(store, batch, employer=employer, commit=operation != "preview")
+                content, media, filename = documents(batch, rows)
+                if operation == "preview":
+                    return JSONResponse({"rows": rows}, headers=headers)
+                headers["Content-Disposition"] = "attachment; filename=" + filename
+                return Response(content, media_type=media, headers=headers)
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (ValueError, ArithmeticError):
+            raise HTTPException(422, detail={"code": "INVALID_PAYROLL_EVENT"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "PAYROLL_EVENT_UNAVAILABLE"}) from None
+
+    @router.get("/payroll/esocial")
+    def esocial_read(request: Request, unit_id: str, response: Response) -> dict[str, Any]:
+        from kordena_fiscal.application.esocial_payroll import personnel_sources
+        from kordena_fiscal.application.esocial_projection import payroll_readiness
+        from kordena_fiscal.application.esocial_reviewed import leave_sources, profile_reference
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
+
+        scope, context = payroll_context(request, unit_id, write=False)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            with context as store:
+                result = payroll_readiness(store)
+                result["profile_sha256"] = profile_reference(store, employer) if employer else None
+                result["leave_sources"] = leave_sources(store)
+                result["personnel_sources"] = personnel_sources(store)
+                # R1-FOLHA-020/021: references only (no CPF or names), additive keys.
+                from kordena_fiscal.application.esocial_dp_events import (
+                    cession_sources,
+                    intern_change_sources,
+                    registry_sources,
+                    reinstatement_sources,
+                    tsv_end_sources,
+                )
+                from kordena_fiscal.application.esocial_payroll import KINDS
+
+                result["category_sources"] = personnel_sources(
+                    store, tuple(str(k) for k in KINDS)
+                )
+                result["tsv_end_sources"] = tsv_end_sources(store)
+                result["registry_sources"] = registry_sources(store)
+                # R1-FOLHA-036: cessão, reintegração e alteração de estágio.
+                result["cession_sources"] = cession_sources(store)
+                result["reinstatement_sources"] = reinstatement_sources(store)
+                result["intern_change_sources"] = intern_change_sources(store)
+                # R1-FOLHA-037: SST (S-2210, S-2220, S-2240) on active employee contracts.
+                from kordena_fiscal.application.esocial_sst_events import sst_sources
+
+                result["sst_sources"] = sst_sources(store)
+                result["simulation_available"] = esocial_synthetic_plan is not None
+                if esocial_synthetic_plan is not None:
+                    result["history"] = esocial_synthetic_plan.history(store)
+            try:
+                configured_esocial_schemas()
+                result["official_schemas"] = "available"
+            except (SchemaIntegrityError, XmlSchemaValidationError):
+                result["official_schemas"] = "blocked"
+            result["certificate"] = "blocked"
+            if employer and certificate_vault is not None:
+                try:
+                    result["certificate"] = (
+                        "available" if certificate_vault.inspect(
+                            scope=scope, issuer_cnpj=employer[0],
+                        ) else "absent"
+                    )
+                except (A1VaultUnavailable, FiscalSigningError, FiscalValidationError):
+                    pass
+            return result
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/rubric-preview")
+    def esocial_rubric_preview(
+        request: Request, unit_id: str, body: dict[str, Any],
+    ) -> Response:
+        from kordena_fiscal.application.esocial_projection import RubricReview, sign_rubric_preview
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.domain.identifiers import Cnpj
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        auth = authority(request)
+        _authorized(auth, PortalPermission.CERTIFICATE_MANAGE, unit_id=unit_id)
+        if certificate_vault is None:
+            raise HTTPException(503, detail={"code": "A1_VAULT_UNAVAILABLE"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            review = RubricReview.model_validate(body)
+            schemas = configured_esocial_schemas()
+            with context as store:
+                signed, source = sign_rubric_preview(
+                    store, review, issuer=Cnpj(employer[0]), now=datetime.now(UTC),
+                    vault=certificate_vault, schemas=schemas,
+                )
+            return Response(
+                signed, media_type="application/xml",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Disposition": 'attachment; filename="S-1010-sandbox-preview.xml"',
+                    "X-NFCore-Source-SHA256": source,
+                    "X-NFCore-Mode": "simulation-preview-no-dispatch",
+                },
+            )
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (A1VaultUnavailable, SchemaIntegrityError, FiscalSigningError):
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+        except (ValueError, FiscalValidationError, XmlSchemaValidationError):
+            raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/simulate")
+    def esocial_simulate(
+        request: Request, unit_id: str, body: dict[str, Any], expected_source: str,
+    ) -> dict[str, Any]:
+        from kordena_fiscal.application.esocial_projection import RubricReview, sign_rubric_preview
+        from kordena_fiscal.application.esocial_reviewed import (
+            REVIEW_ADAPTER,
+            sign_reviewed_preview,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.domain.identifiers import Cnpj
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        _authorized(authority(request), PortalPermission.CERTIFICATE_MANAGE, unit_id=unit_id)
+        plan = esocial_synthetic_plan
+        if plan is None or certificate_vault is None:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            schemas = configured_esocial_schemas()
+            now = datetime.now(UTC)
+            code = body.get("event", "S-1010")
+            with context as store:
+                if code == "S-1010":
+                    signed, source = sign_rubric_preview(
+                        store, RubricReview.model_validate(body), issuer=Cnpj(employer[0]),
+                        now=now, vault=certificate_vault, schemas=schemas,
+                    )
+                else:
+                    signed, source = sign_reviewed_preview(
+                        store, REVIEW_ADAPTER.validate_python(body), employer=employer, now=now,
+                        vault=certificate_vault, schemas=schemas,
+                    )
+                if source != expected_source:
+                    raise Conflict("STALE_PAYROLL_REFERENCE")
+                signed = plan.archive(store, source, code, signed)
+            # Commit encrypted payload before touching the canonical queue.
+            # Replay always recovers the original signed Id after interruption.
+            _, next_context = payroll_context(request, unit_id, write=True)
+            with next_context as store:
+                if not callable(resolver) or resolver(scope) != employer:
+                    raise Conflict("STALE_PAYROLL_REFERENCE")
+                from kordena_fiscal.application.esocial_projection import rubric_xml
+                from kordena_fiscal.application.esocial_reviewed import reviewed_xml
+
+                if code == "S-1010":
+                    _, current = rubric_xml(
+                        store, RubricReview.model_validate(body), issuer=Cnpj(employer[0]), now=now,
+                    )
+                else:
+                    _, current = reviewed_xml(
+                        store, REVIEW_ADAPTER.validate_python(body), employer=employer, now=now,
+                    )
+                if current != source:
+                    raise Conflict("STALE_PAYROLL_REFERENCE")
+                restored = plan.archive(store, source, code, signed)
+                result: dict[str, Any] = plan.simulate(
+                    store, source=source, code=code, signed=restored, issuer=employer[0],
+                    vault=certificate_vault, schemas=schemas, now=datetime.now(UTC),
+                )
+                return result
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except ValueError:
+            raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/reviewed-preview")
+    def esocial_reviewed_preview(
+        request: Request, unit_id: str, body: dict[str, Any],
+    ) -> Response:
+        from kordena_fiscal.application.esocial_reviewed import (
+            REVIEW_ADAPTER,
+            sign_reviewed_preview,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError, XmlSchemaValidationError
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        auth = authority(request)
+        _authorized(auth, PortalPermission.CERTIFICATE_MANAGE, unit_id=unit_id)
+        if certificate_vault is None:
+            raise HTTPException(503, detail={"code": "A1_VAULT_UNAVAILABLE"})
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            review = REVIEW_ADAPTER.validate_python(body)
+            schemas = configured_esocial_schemas()
+            with context as store:
+                signed, source = sign_reviewed_preview(
+                    store, review, employer=employer, now=datetime.now(UTC),
+                    vault=certificate_vault, schemas=schemas,
+                )
+            return Response(
+                signed, media_type="application/xml",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Disposition": (
+                        f'attachment; filename="{review.event}-sandbox-preview.xml"'
+                    ),
+                    "X-NFCore-Source-SHA256": source,
+                    "X-NFCore-Mode": "simulation-preview-no-dispatch",
+                },
+            )
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except (A1VaultUnavailable, SchemaIntegrityError, FiscalSigningError):
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+        except (ValueError, FiscalValidationError, XmlSchemaValidationError):
+            raise HTTPException(422, detail={"code": "INVALID_ESOCIAL_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.post("/payroll/esocial/totalizers/reconcile")
+    def esocial_totalizers_reconcile(
+        request: Request, unit_id: str, body: dict[str, Any], response: Response,
+    ) -> dict[str, Any]:
+        """R1-FOLHA-038: read returned totalizers; no signing, dispatch or storage."""
+        from kordena_fiscal.application.esocial_reviewed import profile_reference
+        from kordena_fiscal.application.esocial_totalizers import (
+            TOTALIZER_ADAPTER,
+            reconcile_totalizers,
+        )
+        from kordena_fiscal.application.payroll import Conflict
+        from kordena_fiscal.xml.esocial_schema import configured_esocial_schemas
+        from kordena_fiscal.xml.schema import SchemaIntegrityError
+
+        scope, context = payroll_context(request, unit_id, write=True)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            resolver = getattr(executor, "payroll_employer", None)
+            employer = resolver(scope) if callable(resolver) else None
+            if not employer:
+                raise Conflict("PAYROLL_EMPLOYER_MISMATCH")
+            review = TOTALIZER_ADAPTER.validate_python(body)
+            schemas = configured_esocial_schemas()
+            with context as store:
+                store.lock()
+                return reconcile_totalizers(
+                    store, review, employer=employer,
+                    profile=profile_reference(store, employer),
+                    schemas=schemas, now=datetime.now(UTC),
+                )
+        except Conflict as exc:
+            raise HTTPException(409, detail={"code": str(exc)}) from None
+        except SchemaIntegrityError:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+        except ValueError:
+            raise HTTPException(422, detail={"code": "INVALID_TOTALIZER_REVIEW"}) from None
+        except Exception:
+            raise HTTPException(503, detail={"code": "ESOCIAL_UNAVAILABLE"}) from None
+
+    @router.get("/integrations/catalog")
+    def integration_catalog(
+        request: Request, unit_id: str, response: Response,
+    ) -> dict[str, object]:
+        auth = authority(request)
+        if not unit_id.strip() or len(unit_id) > 128:
+            raise HTTPException(422, detail={"code": "INVALID_UNIT"})
+        _authorized(auth, PortalPermission.INTEGRATION_MANAGE, unit_id=unit_id)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            from kordena_fiscal.web.erp_center import contracts
+
+            return {"rows": contracts()}
+        except (ImportError, OSError, ValueError, KeyError, RuntimeError):
+            raise HTTPException(503, detail={"code": "ERP_CATALOG_UNAVAILABLE"}) from None
+
     @router.get("/bootstrap")
     async def bootstrap(request: Request) -> dict[str, Any]:
         auth = authority(request)
@@ -535,6 +1130,12 @@ def create_portal_router(
         # Informational only. The service still authenticates every operation.
         projection["accounting_dossier_available"] = (
             accounting_dossier_available and auth.account.role.value == "accountant"
+        )
+        projection["economy_center_available"] = (
+            economy_center_available and PortalPermission.AUDIT_READ in auth.permissions
+        )
+        projection["economy_recovery_available"] = (
+            economy_recovery_available and PortalPermission.AUDIT_READ in auth.permissions
         )
         available = projection.get("available_surfaces")
         if isinstance(available, (list, tuple)):
@@ -574,6 +1175,8 @@ def create_portal_router(
                 if registry_units and "fiscal-registry" not in normalized:
                     normalized.append("fiscal-registry")
             projection["fiscal_registry_units"] = sorted(set(registry_units))
+            if projection["economy_center_available"] and "fiscal-economy" not in normalized:
+                normalized.append("fiscal-economy")
             projection["available_surfaces"] = normalized
         _safe_payload(projection)
         unit_ids = sorted(auth.account.unit_ids) if auth.account.unit_ids is not None else None
@@ -592,7 +1195,7 @@ def create_portal_router(
     @router.get("/surfaces/{surface_id}")
     async def surface(surface_id: str, request: Request) -> dict[str, Any]:
         permission = _SURFACE_PERMISSIONS.get(surface_id)
-        if permission is None:
+        if permission is None or (surface_id == "fiscal-economy" and not economy_center_available):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail={"code": "UNKNOWN_PORTAL_SURFACE", "message": "Unknown portal surface"},
@@ -618,7 +1221,7 @@ def create_portal_router(
                 },
             ) from exc
         projected_rows = require_executor().surface(
-            surface_id=surface_id,
+            surface_id="tax-reform" if surface_id == "fiscal-economy" else surface_id,
             authority=auth,
             unit_id=unit_id,
             environment=environment,

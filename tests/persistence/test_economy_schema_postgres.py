@@ -89,9 +89,27 @@ def test_real_postgres_economy_schema_scope_and_immutability(monkeypatch, tmp_pa
             _certify_t07_transition(database)
             _certify_t08_federal(database)
             _certify_t09_state(database, monkeypatch)
-            _certify_t10_municipal(database)
-            _certify_t11(database)
-            _certify_t12(database, monkeypatch, tmp_path)
+            # T22 closes only the missing runtime boundary. Reuse all prior
+            # reviewed inputs and assertions in this same isolated database.
+            from fastapi.testclient import TestClient
+
+            from kordena_fiscal.runtime.api import create_runtime_app
+            from kordena_fiscal.runtime.config import RuntimeSettings
+
+            with monkeypatch.context() as runtime_env:
+                runtime_env.setenv("NFCORE_COGNITIVE_ENABLED", "true")
+                runtime_env.setenv("NFCORE_HUMAN_MFA", "disabled")
+                app = create_runtime_app(RuntimeSettings.from_mapping({
+                    "NFCORE_ENVIRONMENT": "test",
+                    "NFCORE_PERSISTENCE_BACKEND": "postgres",
+                    "DATABASE_URL": database._dsn,
+                }))
+                assert app.state.nfcore_runtime_composition is not None
+                with TestClient(app, base_url="https://testserver") as web:
+                    _t22_simples_runtime(database, web)
+                    _certify_t10_municipal(database, web)
+                    _certify_t11(database)
+                    _certify_t12(database, monkeypatch, tmp_path, web)
             admin.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema_name)))
             # Explicitly add DML permissions only in this sandbox to prove
             # that the RLS policies, not solely GRANTs, deny mutation.
@@ -736,6 +754,11 @@ def _certify_t08_federal(database):
             "valid_from": "2026-01-01", "valid_until": "2027-01-01",
             "review_reference": "t08-review-policy",
         }],
+        # R1-RTC: since 2026 a federal program needs its reviewed LC 224/2025 framing.
+        "lc224": {
+            "applies": True, "modality": "reducao_base",
+            "effective_from": "2026-01-01", "review_reference": "t08-review-policy",
+        },
     }
 
     def verify(cnpj, competence):
@@ -1056,7 +1079,79 @@ def _certify_t09_state(database, monkeypatch):
         assert store.record("fm_economy_benefits", "t09-sp-synthetic", 1) is None
 
 
-def _certify_t10_municipal(database):
+def _t22_login(database, web, scope):
+    """Use the canonical durable identity, not a stubbed SurfaceReader."""
+    from kordena_fiscal.security.human_identity import (
+        HumanAccount,
+        PortalRole,
+        ScryptPasswordHasher,
+    )
+    from kordena_fiscal.web.human_auth import CSRF_COOKIE, CSRF_HEADER
+
+    account_id = f"t22-{scope.tenant_id}-{scope.unit_id}"
+    password = "Synthetic-only-T22-test-password"
+    account = HumanAccount(
+        account_id, f"{account_id}@example.test", ScryptPasswordHasher().hash(password),
+        scope.tenant_id, PortalRole.OWNER, frozenset({scope.unit_id}),
+    )
+    database.human_accounts().save(account)
+    web.cookies.clear()
+    response = web.post("/v1/auth/login", json={"email": account.email, "password": password})
+    assert response.status_code == 200, response.text
+    bootstrap = web.get("/v1/portal/bootstrap")
+    assert bootstrap.status_code == 200, bootstrap.text
+    assert bootstrap.json()["projection"]["economy_center_available"] is True
+    assert bootstrap.json()["tenant_id"] == scope.tenant_id
+    units = bootstrap.json()["projection"]["authorized_units"]
+    assert {row["unit_id"] for row in units} == {scope.unit_id}
+    assert scope.environment.value in units[0]["environments"]
+    return {CSRF_HEADER: web.cookies[CSRF_COOKIE]}
+
+
+def _t22_post(web, route, body, headers):
+    response = web.post("/v1/portal/cognitive/economy/" + route, json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _t22_simples_runtime(database, web):
+    diagnostic = _scope(tenant="economy-t05")
+    segregated = _scope(tenant="economy-t06")
+    for scope in (diagnostic, segregated):
+        _t12_register_issuer(database, scope)
+
+    headers = _t22_login(database, web, diagnostic)
+    body = {"unit_id": diagnostic.unit_id, "environment": diagnostic.environment.value,
+            "snapshot_id": "t05-snapshot", "snapshot_version": 1,
+            "rule_id": "t05-rule", "rule_version": 1}
+    report = _t22_post(web, "simples-diagnostic", body, headers)
+    assert report["advisory_only"] is True
+    assert report["current"]["factor_gap_cents"] == 5_040_000
+    assert report["scenario"]["transition_v_to_iii"] is True
+    assert report == _t22_post(web, "simples-diagnostic", body, headers)
+
+    headers = _t22_login(database, web, segregated)
+    # Both tenants have the same unit ID and synthetic CNPJ; those are not authority.
+    forbidden = web.post(
+        "/v1/portal/cognitive/economy/simples-diagnostic", json=body, headers=headers,
+    )
+    assert forbidden.status_code == 422
+    body = body | {"snapshot_id": "t06-snapshot", "rule_id": "t06-rule"}
+    classified = _t22_post(web, "simples-segregation", body, headers)
+    assert classified["status"] == "classified"
+    assert sum(row["cents"] for row in classified["buckets"]) == 400
+    assessed = _t22_post(web, "simples-assessment", body, headers)
+    assert assessed["status"] == "estimated" and assessed["estimated_das_cents"] == 12
+    assert assessed["advisory_only"] is True
+    with database.economy(segregated, read_only=True) as store:
+        assert not store.records("fm_economy_credit_entries")
+    assert web.post(
+        "/v1/portal/cognitive/economy/simples-assessment",
+        json=body | {"tenant_id": diagnostic.tenant_id}, headers=headers,
+    ).status_code == 400
+
+
+def _certify_t10_municipal(database, runtime_web):
     from kordena_fiscal.application.opportunity_radar import ISS_FACTS, ISS_RULE, scan_benefits
 
     city = "3509205"
@@ -1098,10 +1193,19 @@ def _certify_t10_municipal(database):
     assert not run(_scope(tenant="tenant-t10-other"), city)
     assert not run(_scope(tenant="tenant-t10", unit="unit-b"), city)
     assert not run(scope, "3550308")
+    _t12_register_issuer(database, scope, municipality=(city, "Cajamar"))
+    headers = _t22_login(database, runtime_web, scope)
+    body = {"unit_id": scope.unit_id, "environment": scope.environment.value,
+            "competence": month.isoformat()}
+    radar = _t22_post(runtime_web, "opportunity-radar", body, headers)
+    assert [item["estimated_cents"] for item in radar["opportunities"]] == [1000]
+    assert radar["opportunities"][0]["source"] == "municipal"
+    assert radar["advisory_only"] is True and radar["issuance_authorized"] is False
     with database.economy(scope) as store:
         store.append_benefit(**args, version=2, valid_from=date(2026, 11, 15),
                              content={"schema_version": ISS_RULE, "review_status": "revoked"})
     assert not run(scope, city)
+    assert not _t22_post(runtime_web, "opportunity-radar", body, headers)["opportunities"]
 
 
 def _certify_t11(database):
@@ -1132,7 +1236,7 @@ def _certify_t11(database):
             assert store.unique_monthly_snapshot(issuer.value, month, SCHEMA) is None
 
 
-def _certify_t12(database, monkeypatch, tmp_path):
+def _certify_t12(database, monkeypatch, tmp_path, runtime_web):
     import json
     from pathlib import Path
 
@@ -1176,6 +1280,21 @@ def _certify_t12(database, monkeypatch, tmp_path):
     assert len(result.json()["registered_regime_by_month"]) == 12
     assert set(result.json()["registered_regime_by_month"].values()) == {"simples_nacional"}
     assert result.json()["source_mode"] == "linked_t11_snapshots"
+
+    headers = _t22_login(database, runtime_web, scope)
+    scope_body = {"unit_id": scope.unit_id, "environment": scope.environment.value,
+                  "competence": PERIOD.isoformat()}
+    quarter = _t22_post(runtime_web, "quarterly-simulation", scope_body, headers)
+    assert quarter["snapshot"]["digest"] == facts.baseline_quarter_links[0].digest
+    assert quarter["status"] == "simulated" and quarter["payment_authorized"] is False
+    annual = _t22_post(runtime_web, "annual-regime-comparison", scope_body, headers)
+    assert annual == result.json()
+    review = _t22_post(
+        runtime_web, "accounting-review",
+        scope_body | {"target": {"kind": "annual_comparison"}}, headers,
+    )
+    assert review["status"] == "pending" and review["can_decide"] is False
+
     accountant, body, command = _t13_review_journey(database, scope)
     updated = facts.model_dump()
     updated["margin"]["quarters"][0]["real_accounting_result"] += 100000
@@ -1233,11 +1352,18 @@ def _certify_t12(database, monkeypatch, tmp_path):
     assert invalidated["latest"]["decision"] == "approved"
 
 
-def _t12_register_issuer(database, scope, *, changed_uf=False):
+def _t12_register_issuer(
+    database, scope, *, changed_uf=False, municipality=("3550308", "Sao Paulo"),
+):
     from datetime import UTC, datetime
 
     from kordena_fiscal.application.federal_regime_store import declare_federal_regime
-    from kordena_fiscal.control_plane import FiscalOrganization, FiscalUnitRegistration
+    from kordena_fiscal.control_plane import (
+        ControlPlaneAuditAction,
+        ControlPlaneAuditEvent,
+        FiscalOrganization,
+        FiscalUnitRegistration,
+    )
     from kordena_fiscal.domain import (
         BrazilianJurisdiction,
         CnaeCode,
@@ -1260,20 +1386,34 @@ def _t12_register_issuer(database, scope, *, changed_uf=False):
             display_name="T12 synthetic unit",
             enabled_environments=frozenset({scope.environment}),
         ))
+        # The durable Portal discovers registered units through the canonical
+        # onboarding audit event, not through the account's allowed IDs alone.
+        # Rehearse the same onboarding evidence as the T15 PostgreSQL fixture.
+        uow.control_plane.append_audit(ControlPlaneAuditEvent(
+            event_id=f"t22-onboard-{scope.tenant_id}-{scope.unit_id}",
+            occurred_at=datetime.now(UTC),
+            actor_id="t22-synthetic-onboarding",
+            action=ControlPlaneAuditAction.UNIT_ONBOARDED,
+            target_type="unit",
+            target_id=scope.unit_id,
+            correlation_id="t22-synthetic-onboarding",
+            tenant_id=scope.tenant_id,
+            unit_id=scope.unit_id,
+        ))
         for uf, ibge, start, end in (
-            [("SP", "3550308", effective, transition),
+            [("SP", municipality[0], effective, transition),
              ("RJ", "3304557", transition, None)] if changed_uf
-            else [("SP", "3550308", effective, None)]
+            else [("SP", municipality[0], effective, None)]
         ):
             uow.control_plane.add_profile(FiscalProfile(
-                profile_id=f"t12-{scope.unit_id}-{uf}", scope=scope,
+                profile_id=f"t12-{scope.tenant_id}-{scope.unit_id}-{uf}", scope=scope,
                 cnpj=Cnpj("12345678000195"), legal_name="T12 synthetic issuer",
                 tax_regime=TaxRegimeCode.SIMPLES_NACIONAL,
                 primary_cnae=CnaeCode("6201501"),
                 state_registration=StateRegistration(uf, "123456789"),
                 address=FiscalAddress(
                     street="Rua Sintetica", number="1", district="Centro",
-                    municipality_name="Sao Paulo" if uf == "SP" else "Rio de Janeiro",
+                    municipality_name=municipality[1] if uf == "SP" else "Rio de Janeiro",
                     jurisdiction=BrazilianJurisdiction(uf, ibge), postal_code="01001000",
                 ),
                 effective_from=start, effective_to=end,
@@ -1354,6 +1494,7 @@ def _t12_real_web(database, scope, *, role="owner", configured=True, step_up=Non
     )
     assert web.post("/v1/auth/login", json={"email": account.email, "password": password}
                     ).status_code == 200
+    web.app.state.erp15_identity = identity
     return web
 
 
@@ -1462,6 +1603,8 @@ def _t13_review_journey(database, scope):
     assert not event["issuance_authorized"] and event["realized_cents"] is None
     assert not event["professional_registration_verified"]
     assert _t13_http(accountant, body | {"command": command}).json() == event
+    verify_revoked = _erp15_export(database, scope, accountant, event, step_up)
+    erp06 = _erp06_t13_mirror_journey(database, scope, event)
     assert _t13_http(accountant, body | {"command": command | {
         "request_id": "conflicting-review",
     }}).status_code == 409
@@ -1469,6 +1612,8 @@ def _t13_review_journey(database, scope):
     revoked = _t13_http(accountant, body | {"command": revoke}).json()
     assert revoked["status"] == "revoked" and revoked["current_version"] == 2
     assert revoked["latest"]["previous_digest"] == event["latest"]["event_digest"]
+    verify_revoked()
+    erp06()  # Previously queued mirror must not leave after real T13 revocation.
     reject = command | {"decision": "rejected", "request_id": "review-t13-3", "expected_version": 2}
     rejected = _t13_http(accountant, body | {"command": reject}).json()
     assert rejected["status"] == "rejected" and rejected["current_version"] == 3
@@ -1540,3 +1685,264 @@ def _t13_municipal_journey(database, scope, accountant):
     assert stale["status"] == "stale" and stale["subject"] is None
     assert stale["can_decide"] is False
     assert _t13_http(accountant, body | {"command": command}).status_code == 422
+
+
+def _erp06_t13_mirror_journey(database, scope, event):
+    """Use the actual approved T13 subject, archive pin and durable mirror worker."""
+    import copy
+    import hashlib
+    import json
+    from datetime import UTC, datetime, timedelta
+    from pathlib import Path
+
+    from kordena_fiscal.application.accounting_review import ReviewTarget
+    from kordena_fiscal.archive import (
+        FiscalArchiveEntry,
+        FiscalArchiveKind,
+        RetentionPolicyMetadata,
+    )
+    from kordena_fiscal.contingency.outbox import FiscalOutboxStatus
+    from kordena_fiscal.integrations.erp_contract import (
+        ErpInstallationBinding,
+        canonical_erp_json,
+        erp_facts_digest,
+    )
+    from kordena_fiscal.integrations.erp_mirror import (
+        PROJECTION_MEDIA_TYPE,
+        ErpMirrorError,
+        ErpMirrorGrant,
+        ErpMirrorService,
+        build_erp_mirror_worker,
+    )
+    from kordena_fiscal.integrations.erp_registry import (
+        ErpConnectorRegistry,
+        ErpConnectorRuntime,
+        ErpInstallationSelection,
+    )
+    from kordena_fiscal.runtime.erp_canonical_evidence import (
+        CanonicalT13MirrorAuthority,
+        T13MirrorReviewLink,
+        current_t13_review_proof,
+    )
+
+    now = datetime(2026, 12, 1, 12, 5, tzinfo=UTC)
+    root = Path(__file__).resolve().parents[2] / "contracts" / "erp" / "v1"
+    manifest = json.loads((root / "examples/connector-manifests.json").read_text())[
+        "manifests"
+    ][0]
+    manifest["operations"].append({
+        "operation_id": "mirror", "capability": "fiscal_result.mirror",
+        "protocol": "in_process", "delivery_mode": "event",
+        "schema_ref": "nfcore.erp-facts/v1#outbound", "record_kinds": ["fiscal_result"],
+    })
+    manifest_raw = canonical_erp_json(manifest)
+    digest = hashlib.sha256(manifest_raw).hexdigest()
+    registry = ErpConnectorRegistry(
+        [(manifest_raw, digest)],
+        approved_source_contracts={"erp-facts-v1": hashlib.sha256(
+            (root / "schemas/erp-facts.schema.json").read_bytes(),
+        ).hexdigest()},
+    )
+    binding = ErpInstallationBinding(
+        scope, manifest["provider"], manifest["product"], manifest["product_version"],
+        "erp06-t13-install", "account", "company", "branch",
+    )
+    selected = ErpInstallationSelection(
+        binding=binding, manifest_sha256=digest,
+        configuration_profile=manifest["configuration_profile"],
+        configuration_reference="cfg.t13", configuration_revision=1,
+        enabled_operations=frozenset({"mirror"}), active=True,
+    )
+
+    class Authority:
+        grants = {}
+        links = {}
+
+        def resolve_active(self, requested_scope):
+            return selected if requested_scope == scope else None
+
+        def current(self, resolved, document_id):
+            return self.grants.get(document_id)
+
+    authority = Authority()
+    runtime = ErpConnectorRuntime(registry, authority, sandbox_enabled=True)
+
+    def reader(requested_scope):
+        return database.economy(requested_scope, read_only=True)
+
+    canonical = CanonicalT13MirrorAuthority(
+        authority, lambda resolved, grant: authority.links.get(grant.document_id),
+        database, reader,
+    )
+    service = ErpMirrorService(runtime, database, canonical)
+    fixture = next(
+        x for x in json.loads((root / "examples/wire-fixtures.json").read_text())["envelopes"]
+        if x["record"]["kind"] == "fiscal_result"
+    )
+
+    def archive(doc, kind, raw, media_type):
+        return FiscalArchiveEntry.build(
+            scope=scope, document_reference=doc, kind=kind,
+            content=raw, media_type=media_type, archived_at=now,
+            retention=RetentionPolicyMetadata("synthetic-erp06", 1),
+        )
+
+    def evidence(entry):
+        return {
+            "reference": entry.entry_id, "sha256": entry.content_sha256,
+            "media_type": entry.media_type, "size_bytes": len(entry.content),
+        }
+
+    def prepare(doc, received):
+        wire = copy.deepcopy(fixture)
+        wire["scope"] = binding.scope_claims()
+        wire["source"].update(binding.source_claims())
+        wire["correlation_id"] = scope.correlation_id
+        wire["source"]["external_id"] = doc
+        wire["delivery"]["event_id"] = doc
+        facts = wire["record"]["facts"]
+        facts["document_id"] = doc
+        facts["result_reference"] = "result-" + doc
+        link = T13MirrorReviewLink(
+            doc, facts["result_reference"], date(2026, 1, 1),
+            ReviewTarget(kind="annual_comparison"),
+            event["latest"]["event_digest"],
+        )
+        proof = current_t13_review_proof(database, reader, scope, link)
+        assert proof is not None
+        assert json.loads(proof)["issuance_authorized"] is False
+        assert json.loads(proof)["event_digest"] == event["latest"]["event_digest"]
+        assert b"actor_id" not in proof and b"professional_reference" not in proof
+        xml = archive(doc, FiscalArchiveKind.AUTHORIZED_XML, b"<synthetic/>", "application/xml")
+        review = archive(doc, FiscalArchiveKind.OTHER, proof, "application/json")
+        facts["archive_reference"] = evidence(xml)
+        facts["review_reference"] = evidence(review)
+        for line in facts["tax_lines"]:
+            line["evidence"] = evidence(xml)
+        wire["facts_sha256"] = erp_facts_digest(wire["record"])
+        projection = archive(
+            doc, FiscalArchiveKind.OTHER, canonical_erp_json(wire), PROJECTION_MEDIA_TYPE,
+        )
+        with database() as uow:
+            for entry in (xml, review, projection):
+                uow.archive.append(entry)
+            uow.commit()
+        authority.grants[doc] = ErpMirrorGrant(
+            selected, "mirror", doc, facts["result_reference"],
+            projection.entry_id, xml.entry_id,
+            frozenset({
+                "cBenef", "vICMSDeson_minor", "ibs_minor", "cbs_minor", "ibs_cbs_base_minor",
+                "cst_ibs_cbs", "cClassTrib",
+            }), True,
+        )
+        authority.links[doc] = link
+        return service.enqueue(scope, binding.installation_id, "mirror", doc, now=received)
+
+    class Transport:
+        values = {}
+        publish_count = 0
+
+        def transport(self, resolved, grant):
+            return self
+
+        def read_digest(self, key):
+            return self.values.get(key)
+
+        def publish_once(self, key, payload, digest):
+            assert hashlib.sha256(payload).hexdigest() == digest
+            wire = json.loads(payload)
+            line = wire["record"]["facts"]["tax_lines"][0]
+            assert line["cBenef"] == "SP000000" and line["ibs_minor"] == 20
+            self.values[key] = digest
+            self.publish_count += 1
+
+    transport = Transport()
+    first = prepare("erp06-t13-approved", now)
+    worker = build_erp_mirror_worker(service, database, transport, scope, lambda: now)
+    outcomes = worker.run_once(now=now)
+    assert len(outcomes) == 1 and outcomes[0].entry_id == first.entry.entry_id
+    assert outcomes[0].status is FiscalOutboxStatus.SUCCEEDED
+    assert transport.publish_count == 1
+    later = now + timedelta(seconds=1)
+    second = prepare("erp06-t13-before-revoke", later)
+
+    def after_revocation():
+        link = authority.links["erp06-t13-before-revoke"]
+        assert current_t13_review_proof(database, reader, scope, link) is None
+        with pytest.raises(ErpMirrorError):
+            service.enqueue(
+                scope, binding.installation_id, "mirror", link.document_id, now=later,
+            )
+        outcomes = build_erp_mirror_worker(
+            service, database, transport, scope, lambda: later,
+        ).run_once(now=later)
+        assert len(outcomes) == 1 and outcomes[0].entry_id == second.entry.entry_id
+        assert outcomes[0].status is FiscalOutboxStatus.DEAD_LETTER
+        assert transport.publish_count == 1
+
+    return after_revocation
+
+def _erp15_export(database, scope, web, event, step_up):
+    """Use the very same T12/T13 approval and session as the mirror journey."""
+    import json
+
+    from kordena_fiscal.application.accounting_dossier import AccountingDossierService
+    from kordena_fiscal.application.accounting_export import (
+        AccountingExport,
+        Batch,
+        MappingAuthority,
+        Model,
+    )
+    from kordena_fiscal.integrations.accounting_export import Entry, ExportError, Layout, digest
+    from kordena_fiscal.integrations.erp_contract import ErpInstallationBinding
+    from kordena_fiscal.web.human_auth import CSRF_COOKIE, SESSION_COOKIE
+
+    period = date(2026, 1, 1)
+    entries = (
+        Entry("01", "2026-01-02", "001", "D", 103, "Exemplo"),
+        Entry("01", "2026-01-02", "002", "C", 103, "Exemplo"),
+    )
+    expected = (b"01;02/01/2026;001;D;1,03;Exemplo\r\n"
+                b"01;02/01/2026;002;C;1,03;Exemplo\r\n")
+    layout = Layout("fortes", "test-v1", "csv", "0001", digest(expected))
+    model = Model(layout, layout.fingerprint(), period, entries, expected)
+    binding = ErpInstallationBinding(
+        scope, "accounting", "fortes", "test-v1", "instance", "0001", "12345678000195", "1",
+    )
+    authority = MappingAuthority(lambda s, i: binding, ((binding, model),))
+    dossiers = AccountingDossierService(database, web.app.state.erp15_identity, step_up)
+    export = AccountingExport(dossiers, authority)
+    batch = Batch("instance", period, entries)
+    args = web.cookies.get(SESSION_COOKIE), web.cookies.get(CSRF_COOKIE), scope.unit_id, batch
+    preview = export.review(*args)
+    assert preview.content is None
+    manifest = json.loads(preview.manifest)
+    assert manifest["evidence"]["t13"] == event["latest"]["event_digest"]
+    assert manifest["evidence"]["t12"] == event["subject"]["snapshot"]
+    assert manifest["evidence"]["result"] == event["subject"]["result_digest"]
+    assert manifest["posted"] is False and manifest["transmitted"] is False
+    assert manifest["debit_cents"] == manifest["credit_cents"] == 103
+    with pytest.raises(ExportError):
+        export.review(*args, approve_digest="0" * 64)
+    approved = export.review(*args, approve_digest=preview.approval_digest)
+    assert approved.content == expected
+    with pytest.raises(ExportError):
+        export.review(*args, approve_digest=preview.approval_digest, returned_file=expected[:-1])
+    assert export.review(
+        *args, approve_digest=preview.approval_digest, returned_file=expected,
+    ) == approved
+    receipt = "erp16-" + preview.approval_digest
+    with database.economy(scope, read_only=True) as store:
+        assert store.snapshot(receipt, 1) is not None
+        assert store.snapshot(receipt + "-verified", 1) is not None
+        assert store.snapshot(receipt, 2) is None
+    with database.economy(_scope(tenant="other", unit=scope.unit_id), read_only=True) as other:
+        assert other.snapshot(receipt, 1) is None
+
+    def verify_revoked():
+        with pytest.raises(ExportError, match="T13"):
+            export.review(*args, approve_digest=preview.approval_digest)
+        with database.economy(scope, read_only=True) as store:
+            assert store.snapshot(receipt, 1) is not None
+            assert store.snapshot(receipt, 2) is None
+    return verify_revoked
