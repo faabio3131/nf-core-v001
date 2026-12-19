@@ -75,7 +75,7 @@ Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, incis
 ## Parte 3 · O que a engenharia segue fazendo sem depender destas respostas
 
 - C3 e C5 foram concluídos na fase 2 (IA e ERP sem decidir tributo da reforma; linha do tempo da reforma por empresa na Central de Economia).
-- As três lacunas internas que restam (A8, A9, A15) dependem de dados oficiais que vêm com C2. A engenharia não pode preenchê-los por inferência:
+- Atualização de 19/12/2026: a V3 de 18/12 construiu a parte interna de A8, A9 e A15 (ver o relatório principal). A8 passou a demonstrado com ressalva; A9 e A15 passaram a bloqueio. Os dados oficiais abaixo continuam faltando e a engenharia não pode preenchê-los por inferência:
   - **A8:** a lista de NCM de cada anexo da LC 214 (cesta básica e reduções de 30% e 60%), em fonte oficial com hash.
   - **A9:** a tabela oficial de cCredPres e as regras de cálculo dos créditos presumidos (arts. 168 a 171).
   - **A15:** as alíquotas do Imposto Seletivo e as alíquotas específicas do regime monofásico, se já publicadas, e a tabela de benefícios da ZFM e das ALC.

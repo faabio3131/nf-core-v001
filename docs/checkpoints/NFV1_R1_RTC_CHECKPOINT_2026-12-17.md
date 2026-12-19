@@ -49,3 +49,9 @@ PR #708 aberta em rascunho. Sem merge, deploy ou monitoramento automático da CI
 - C5 (b75734f): rota somente leitura e aba “Linha do tempo da reforma” na Central de Economia, com jornada PostgreSQL real.
 - Cobertura 33/40. Lacunas restantes (A8, A9, A15) dependem de dados oficiais de C2. Parecer continua NO-GO interno.
 - Bloqueios e dúvidas para o supervisor: `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`.
+
+## Reconciliação (19/12/2026)
+
+- Base: PR #708 em `b2fc8b5`, com a V3 de 18/12 (A8, A9, A15, C2 parcial) e as correções E2E de `34cd6ad`. CI integral aprovada nesse SHA: Python 9924, Playwright 143.
+- Cobertura 34/40, sem lacuna interna: A8 com ressalva; A9, A13, A14, A15, C2 e D1 bloqueados por dado, norma ou decisão externa. Parecer continua NO-GO interno.
+- Acrescentados os 10 testes do regime do C5. A candidata local antiga (`f7966c7`) foi superada e não será publicada.
