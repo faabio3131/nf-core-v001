@@ -6368,6 +6368,8 @@ function renderEconomyCenter() {
     ["regimes", "Comparador de regimes"], ["reviews", "Governança contábil"],
     ["dossiers", "Dossiês contábeis"], ["icms-fund", "Fundo de Compensação do ICMS"],
     ["rtc-timeline", "Linha do tempo da reforma"],
+    ["presumed-credit-review", "Revisão de crédito presumido"],
+    ["cbenef-review", "Revisão de cBenef"],
   ];
   /** @param {string} id */
   function openTab(id) {
@@ -6416,6 +6418,10 @@ function renderEconomyCenter() {
       appendIcmsFund(section, scope);
     } else if (id === "rtc-timeline") {
       appendRtcTimeline(section, scope);
+    } else if (id === "presumed-credit-review") {
+      appendFiscalItemReview(section, scope);
+    } else if (id === "cbenef-review") {
+      appendFiscalItemReview(section, scope, true);
     }
     // The central filter sets all month controls. Existing individual screens
     // remain compatible; their query builders continue to use the same APIs.
@@ -6664,6 +6670,89 @@ function appendIcmsFund(parent, scope) {
     await refresh();
     if (active() && feedback.textContent === "Consultando registros do Fundo…") feedback.textContent = "";
     load.disabled = false;
+  });
+}
+
+/** @param {HTMLElement} parent @param {{unit_id:string,environment:string,competence:string}} scope
+ * @param {boolean} [cbenef] */
+function appendFiscalItemReview(parent, scope, cbenef = false) {
+  if (scope.environment !== "homologation") {
+    economyLine(parent, "A revisão fiscal está disponível só em homologação.", "empty-state");
+    return;
+  }
+  economyLine(parent, cbenef
+    ? "Informe uma NF-e emitida pela unidade e um item. A consulta lê o cBenef e o CST do XML arquivado e confere a vigência no ES ou RS. Não autoriza emissão."
+    : "Use o identificador de uma NF-e de aquisição arquivada e selecione o item. A consulta não reconhece crédito, não grava no ledger e não transmite.");
+  const form = document.createElement("form");
+  form.className = "economy-card";
+  const feedback = document.createElement("p");
+  feedback.setAttribute("role", "status");
+  const result = document.createElement("div");
+  const active = () => form.isConnected && selectedFiscalUnit === scope.unit_id &&
+    selectedFiscalEnvironment === scope.environment && economyMonth + "-01" === scope.competence;
+  /** @param {string} label @param {HTMLInputElement | HTMLSelectElement} input */
+  function field(label, input) {
+    const wrapper = document.createElement("label");
+    wrapper.append(label, input);
+    form.append(wrapper);
+    input.required = true;
+  }
+  const documentId = document.createElement("input");
+  documentId.maxLength = 128;
+  field("Identificador da NF-e no NFCore", documentId);
+  const item = document.createElement("input");
+  item.type = "number"; item.min = "1"; item.max = "990"; item.step = "1";
+  field("Número do item", item);
+  const code = document.createElement("input");
+  code.pattern = "[0-9]{2}"; code.maxLength = 2; code.inputMode = "numeric";
+  if (!cbenef) field("Código cCredPres", code);
+  const tax = document.createElement("select");
+  for (const taxId of ["CBS", "IBS"]) tax.add(new Option(taxId, taxId));
+  if (!cbenef) field("Tributo", tax);
+  const mode = document.createElement("select");
+  mode.add(new Option("Por evento", "evento"));
+  mode.add(new Option("Por documento", "documento"));
+  if (!cbenef) field("Modalidade", mode);
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.textContent = "Conferir operação arquivada";
+  form.append(submit);
+  parent.append(form, feedback, result);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    feedback.textContent = "Consultando a prova da operação…";
+    result.replaceChildren();
+    submit.disabled = true;
+    try {
+      const data = await economyRequest(cbenef ? "cbenef-review" : "presumed-credit-review",
+        {...scope, document_id: documentId.value.trim(), item_number: Number(item.value),
+          ...(cbenef ? {} : {code: code.value, tax: tax.value, appropriation: mode.value}),
+        }, active);
+      if (!active()) return;
+      if (cbenef) {
+        if (data?.review_required !== true || data?.transmission_authorized !== false) {
+          throw new Error("Resultado de revisão cBenef incompatível.");
+        }
+        economyLine(result, "Código, CST e vigência compatíveis com a tabela oficial consultada. Isso não autoriza emissão.");
+        economyLine(result, data.uf + " · " + data.code + " · CST " + data.icms_cst +
+          " · edição " + data.source_version + " · operação em " + data.operation_date);
+        feedback.textContent = "";
+        return;
+      }
+      if (data?.review_required !== true || data?.appropriation_authorized !== false ||
+          data?.transmission_authorized !== false) throw new Error("Resultado de revisão incompatível.");
+      economyLine(result, "NF-e e linha oficial compatíveis no recorte consultado. Crédito não reconhecido.");
+      economyLine(result, "Item " + data.item_number + " · " + data.tax + " · cCredPres " +
+        data.code + " · tabela " + data.table_version + " · operação em " + data.operation_date);
+      economyLine(result, "Faltam prova do enquadramento legal, base e alíquota aprovadas.");
+      if (data.payment_declaration_required !== false) {
+        economyLine(result, "A comprovação do pagamento ou da sua exigência ainda precisa de revisão.");
+      }
+      feedback.textContent = "";
+    } catch (error) {
+      if (active()) feedback.textContent = errorMessage(error);
+    } finally {
+      submit.disabled = false;
+    }
   });
 }
 

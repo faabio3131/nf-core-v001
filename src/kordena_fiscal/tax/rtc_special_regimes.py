@@ -193,8 +193,8 @@ def validate_nfe_rtc_special_regime(
     """Guarda vertical do fluxo NF-e para IS, Monofásico e ZFM/ALC (fail-closed)."""
     if special_regime == "seletivo":
         raise FiscalValidationError(
-            "Imposto Seletivo (IS) bloqueado em fail-closed: regulamentacao de aliquotas "
-            "e grupo XML IS nao vigentes/homologados para emissao em 2026"
+            "Imposto Seletivo (IS) bloqueado em fail-closed: tabela e schema IS aplicaveis "
+            "nao estao homologados nesta versao"
         )
     if special_regime == "monofasico":
         raise FiscalValidationError(

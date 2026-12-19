@@ -40,6 +40,9 @@ class _ScopedEconomyStoreDouble:
     def scope_identity(self) -> tuple[str, ...]:
         return self._scope
 
+    def lock_presumed_credit_record(self, record_id: str) -> None:
+        assert record_id.startswith("rtc-presumed-credit-")
+
     def append_snapshot(
         self,
         *,

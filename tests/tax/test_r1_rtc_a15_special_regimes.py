@@ -128,3 +128,13 @@ def test_a15_zfm_alc_requires_backend_verified_suframa_and_blocks_xml_until_xsd(
             rtc_special_regime="zfm_alc",
             rtc_suframa_evidence="200123456",  # type: ignore[arg-type]
         )
+
+
+@pytest.mark.parametrize("operation_date", [date(2027, 2, 1), date(2027, 2, 2)])
+def test_a15_published_effect_date_does_not_unlock_unverified_schema(operation_date: date) -> None:
+    with pytest.raises(FiscalValidationError, match="tabela e schema IS"):
+        validate_nfe_rtc_special_regime(
+            special_regime="seletivo",
+            operation_date=operation_date,
+            for_xml_emission=True,
+        )

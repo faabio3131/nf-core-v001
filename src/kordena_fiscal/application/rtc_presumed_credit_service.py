@@ -26,6 +26,8 @@ class PresumedCreditStore(Protocol):
     @property
     def scope_identity(self) -> tuple[str, ...]: ...
 
+    def lock_presumed_credit_record(self, record_id: str) -> None: ...
+
     def append_snapshot(
         self,
         *,
@@ -84,6 +86,7 @@ def record_presumed_credit_appropriation(
         tax_code=entry.tax_code,
         c_cred_pres=entry.c_cred_pres,
     )
+    store.lock_presumed_credit_record(record_id)
     existing = store.record("fm_economy_snapshots", record_id)
     if existing is not None:
         raise FiscalValidationError(
@@ -141,6 +144,7 @@ def record_presumed_credit_reversal(
     if type(competence) is not date or competence.day != 1:
         raise FiscalValidationError("estorno de credito presumido: competencia invalida")
     reversal.validate()
+    store.lock_presumed_credit_record(record_id)
     latest = store.record("fm_economy_snapshots", record_id)
     if latest is None or latest.get("issuer_cnpj") != issuer.value:
         raise FiscalValidationError(

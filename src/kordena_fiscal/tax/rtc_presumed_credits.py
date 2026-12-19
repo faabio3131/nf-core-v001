@@ -13,6 +13,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.tax.rtc_official_tables import load_official_rtc_table
 
 _CENT = Decimal("0.01")
 _HUNDRED = Decimal("100")
@@ -105,3 +106,65 @@ class PresumedCreditReversalInput:
                 raise FiscalValidationError(f"estorno de credito presumido exige {field_name}")
         if type(self.amount_cents) is not int or self.amount_cents <= 0:
             raise FiscalValidationError("valor do estorno deve ser inteiro positivo em centavos")
+
+
+@dataclass(frozen=True, slots=True)
+class OfficialCCredPresEntry:
+    """Registro oficial da tabela cCredPres (IT 2025.002 v.1.70 SVRS)."""
+
+    code: str
+    description: str
+    lc_214_2025: str
+    via_nf: bool
+    via_event: bool
+    allows_cbs: bool
+    allows_ibs: bool
+    ind_nfe: bool
+    ind_nfce: bool
+
+
+def load_official_ccredpres_catalog() -> dict[str, OfficialCCredPresEntry]:
+    """Consulta resumida; a mesma planilha verificada governa a consulta completa."""
+    rows = load_official_rtc_table("cCredPres", "1.70").sheets["cCredPres"]
+    return {
+        code: OfficialCCredPresEntry(
+            code=code,
+            description=str(row["Descrição"]),
+            lc_214_2025=str(row["LC 214/2025"]),
+            via_nf=row["Apropria via NF?"] == 1,
+            via_event=row["Apropria via evento?"] == 1,
+            allows_cbs=row["ind_gCBSCredPres"] == 1,
+            allows_ibs=row["ind_gIBSCredPres"] == 1,
+            ind_nfe=row["indNFe"] == 1,
+            ind_nfce=row["indNFCe"] == 1,
+        )
+        for code, row in rows.items()
+    }
+
+
+def get_official_ccredpres_entry(code: str) -> OfficialCCredPresEntry:
+    if not isinstance(code, str):
+        raise FiscalValidationError("codigo cCredPres deve ser texto")
+    catalog = load_official_ccredpres_catalog()
+    normalized = code.strip().zfill(2) if code.strip().isdigit() else code.strip()
+    entry = catalog.get(normalized)
+    if entry is None:
+        raise FiscalValidationError(
+            f"codigo cCredPres {code!r} nao consta na tabela oficial IT 2025.002 v1.70"
+        )
+    return entry
+
+
+def validate_official_ccredpres_eligibility(
+    c_cred_pres: str, tax_code: PresumedCreditTax
+) -> OfficialCCredPresEntry:
+    """Verifica existência/tributo; sem prova de vigência ou direito ao crédito."""
+    if tax_code not in ("IBS", "CBS"):
+        raise FiscalValidationError("tributo de credito presumido invalido")
+    entry = get_official_ccredpres_entry(c_cred_pres)
+    if (tax_code == "CBS" and not entry.allows_cbs) or (tax_code == "IBS" and not entry.allows_ibs):
+        raise FiscalValidationError(
+            f"cCredPres {entry.code} nao admite apropriacao de {tax_code} "
+            "na tabela oficial IT 2025.002 v1.70"
+        )
+    return entry

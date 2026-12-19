@@ -52,6 +52,8 @@ from .historical_audit_api import HistoricalAuditRunner
 from .icms_fund_api import ACTIONS as ICMS_FUND_ACTIONS
 from .icms_fund_api import IcmsFundRunner
 from .opportunity_radar_api import OpportunityRunner
+from .rtc_cbenef_api import CbenefReviewRunner
+from .rtc_presumed_credit_api import PresumedCreditReviewRunner
 from .rtc_timeline_api import RtcTimelineRunner
 from .service import CognitiveAdviceService
 from .simples_diagnostic_api import DiagnosticRunner
@@ -155,6 +157,8 @@ def create_cognitive_router(
     recovery_service: RecoveryCaseService | None = None,
     icms_fund_runner: IcmsFundRunner | None = None,
     rtc_timeline_runner: RtcTimelineRunner | None = None,
+    presumed_credit_review_runner: PresumedCreditReviewRunner | None = None,
+    cbenef_review_runner: CbenefReviewRunner | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal/cognitive", tags=["cognitive-advisory"])
 
@@ -709,6 +713,64 @@ def create_cognitive_router(
         return await run_in_threadpool(
             icms_fund_runner, auth, unit, environment, month, str(action), payload,
         )
+
+    @router.post("/economy/cbenef-review")
+    async def cbenef_review(
+        request: Request, body: Annotated[dict[str, Any], Body()],
+    ) -> JSONResponse:
+        _reject_browser_authority(body)
+        scope_keys = {"unit_id", "environment", "competence"}
+        if set(body) != scope_keys | {"document_id", "item_number"}:
+            raise _bad("INVALID_CBENEF_REQUEST", "Informe o documento e o item da NF-e.")
+        auth, unit, environment, month = authorized_month(
+            request, {key: body[key] for key in scope_keys},
+        )
+        if environment is not FiscalEnvironment.HOMOLOGATION:
+            raise _bad("CBENEF_HOMOLOGATION_REQUIRED", "Apenas em homologação.", 403)
+        document_id, item = body["document_id"], body["item_number"]
+        if (
+            not isinstance(document_id, str) or not 1 <= len(document_id) <= 128
+            or type(item) is not int or not 1 <= item <= 990
+        ):
+            raise _bad("INVALID_CBENEF_REQUEST", "Documento ou item inválido.")
+        if cbenef_review_runner is None:
+            raise _bad("CBENEF_REVIEW_UNAVAILABLE", "Consulta cBenef indisponível.", 503)
+        result = await run_in_threadpool(
+            cbenef_review_runner, auth, unit, environment, month, document_id, item,
+        )
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @router.post("/economy/presumed-credit-review")
+    async def presumed_credit_review(
+        request: Request, body: Annotated[dict[str, Any], Body()],
+    ) -> JSONResponse:
+        from kordena_fiscal.application.rtc_presumed_credit_review import (
+            PresumedCreditReviewSelection,
+        )
+
+        _reject_browser_authority(body)
+        scope_keys = {"unit_id", "environment", "competence"}
+        selection_keys = {"document_id", "item_number", "code", "tax", "appropriation"}
+        if set(body) != scope_keys | selection_keys:
+            raise _bad("INVALID_PRESUMED_CREDIT_REQUEST", "Informe documento, item e código.")
+        auth, unit, environment, month = authorized_month(
+            request, {key: body[key] for key in scope_keys},
+        )
+        if environment is not FiscalEnvironment.HOMOLOGATION:
+            raise _bad("PRESUMED_CREDIT_HOMOLOGATION_REQUIRED", "Apenas em homologação.", 403)
+        try:
+            choice = PresumedCreditReviewSelection(
+                document_id=body["document_id"], item_number=body["item_number"],
+                code=body["code"], tax=body["tax"], appropriation=body["appropriation"],
+            )
+        except FiscalValidationError:
+            raise _bad("INVALID_PRESUMED_CREDIT_REQUEST", "Seleção de crédito inválida.") from None
+        if presumed_credit_review_runner is None:
+            raise _bad("PRESUMED_CREDIT_REVIEW_UNAVAILABLE", "Consulta indisponível.", 503)
+        result = await run_in_threadpool(
+            presumed_credit_review_runner, auth, unit, environment, month, choice,
+        )
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
     @router.post("/economy/rtc-timeline")
     async def rtc_timeline(

@@ -36,6 +36,8 @@ from .portal_evidence import PortalSurfaceEvidenceProvider, SurfaceReader
 from .ports import AuditSinkPort
 from .quota_model import QuotaGovernedAdvisoryClient
 from .registry import default_baselines
+from .rtc_cbenef_api import CbenefReviewRunner
+from .rtc_presumed_credit_api import PresumedCreditReviewRunner
 from .rtc_timeline_api import RtcTimelineRunner
 from .service import CognitiveAdviceService
 from .simples_diagnostic_api import DiagnosticRunner
@@ -79,6 +81,8 @@ def build_cognitive_routers(
     recovery_service: RecoveryCaseService | None = None,
     icms_fund_runner: IcmsFundRunner | None = None,
     rtc_timeline_runner: RtcTimelineRunner | None = None,
+    presumed_credit_review_runner: PresumedCreditReviewRunner | None = None,
+    cbenef_review_runner: CbenefReviewRunner | None = None,
 ) -> list[APIRouter]:
     """Portal advisory route (opt-in) plus the Command read-only metrics route (always mounted).
 
@@ -169,6 +173,8 @@ def build_cognitive_routers(
             recovery_service=recovery_service,
             icms_fund_runner=icms_fund_runner,
             rtc_timeline_runner=rtc_timeline_runner,
+            presumed_credit_review_runner=presumed_credit_review_runner,
+            cbenef_review_runner=cbenef_review_runner,
         ),
         create_command_metrics_router(aggregates, environ, ai_enabled=model is not None),
     ]
@@ -200,6 +206,8 @@ def build_cognitive_router(
     recovery_service: RecoveryCaseService | None = None,
     icms_fund_runner: IcmsFundRunner | None = None,
     rtc_timeline_runner: RtcTimelineRunner | None = None,
+    presumed_credit_review_runner: PresumedCreditReviewRunner | None = None,
+    cbenef_review_runner: CbenefReviewRunner | None = None,
 ) -> APIRouter | None:
     """One router mounting the Portal advisory route and the Command metrics route."""
     routers = build_cognitive_routers(
@@ -225,6 +233,8 @@ def build_cognitive_router(
         recovery_service=recovery_service,
         icms_fund_runner=icms_fund_runner,
         rtc_timeline_runner=rtc_timeline_runner,
+        presumed_credit_review_runner=presumed_credit_review_runner,
+        cbenef_review_runner=cbenef_review_runner,
     )
     if not routers:
         return None

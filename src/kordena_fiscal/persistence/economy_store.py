@@ -604,6 +604,17 @@ class EconomyStore:
             "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,),
         )
 
+    def lock_presumed_credit_record(self, record_id: str) -> None:
+        """Serialize one presumed-credit stream before the current-version read."""
+        self._require_active()
+        self._identity(record_id, 1)
+        key = "nfcore:rtc-presumed-credit:" + json.dumps(
+            [*self._scope.identity_material, record_id], separators=(",", ":"),
+        )
+        self._conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,),
+        )
+
     def lock_state_review_import(self, snapshot_id: str, benefit_id: str) -> None:
         """Serialize same-scope imports across PostgreSQL transactions."""
         self._require_active()

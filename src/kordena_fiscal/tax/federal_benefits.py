@@ -149,10 +149,9 @@ class ReviewedFederalIssuer:
 
 # R1-RTC: what replaces each PIS/Cofins program after ADCT art. 126 (2027).
 # Never an automatic migration; a successor named here only opens a human review.
-_LC214_URL = (
-    "https://www2.camara.leg.br/legin/fed/leicom/2025/"
-    "leicomplementar-214-16-janeiro-2025-796905-normaatualizada-pl.html"
-)
+_LC214_URL = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm"
+_LC214_SHA256 = "3231d65e25816c6236a304acf3cd97c23c0d5a655166746e943f97179d9985ea"
+_DECRETO_12955_URL = "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm"
 _CGIBS_RES6_URL = (
     "https://www.cgibs.gov.br/upload/arquivos/202604/"
     "30084927-res-cgibs-n-6-30-abr-2026-regulamenta-o-ibs.pdf"
@@ -161,47 +160,58 @@ _PIS_COFINS_AFTER_2026: dict[str, tuple[str, dict[str, Any]]] = {
     "REIDI": ("reidi_pis_cofins_suspension_extinct_successor_review", {
         "legal_act": "LC 214/2025, art. 106",
         "regulation_reference": (
-            "Decreto 12.955/2026, art. 187 (CBS); Resolução CGIBS nº 6/2026, art. 187 (IBS)"
+            "Decreto 12.955/2026, art. 187 (CBS); Resolução CGIBS nº 6/2026 (IBS)"
         ),
         "source": _LC214_URL,
+        "primary_source_verified": True,
+        "primary_source_sha256": _LC214_SHA256,
+        "cbs_regulation_source": _DECRETO_12955_URL,
         "regulation_source": _CGIBS_RES6_URL,
         "rtc_cst": "550",
         "rtc_cclasstrib": "550016",
         "automatic_migration": False,
         "status": "review_required",
         "note": (
-            "suspensão de IBS/CBS em regime próprio (CST 550 / cClassTrib 550016); "
-            "exige nova habilitação e verificação normativa, sem migração automática"
+            "suspensão de IBS/CBS confirmada em fonte primária (LC 214/2025 art. 106; "
+            "Decreto 12.955/2026 art. 187; CST 550 / cClassTrib 550016). "
+            "Exige habilitação, vínculo com projeto/operação e revisão da condição transitória "
+            "do § 4º; sem migração automática"
         ),
     }),
     "RECAP": ("recap_successor_not_established_in_primary_source", {
         "legal_act": (
             "Lei 11.196/2005, arts. 12 a 16 "
-            "(base PIS/Cofins extinta pela EC 132/2023, ADCT art. 126)"
+            "(revogados expressamente pela LC 214/2025, art. 542, XXXIV, d; "
+            "base PIS/Cofins extinta pela EC 132/2023, ADCT art. 126)"
         ),
-        "source": None,
+        "source": _LC214_URL,
+        "primary_source_verified": True,
+        "primary_source_sha256": _LC214_SHA256,
+        "revocation_provision": "LC 214/2025, art. 542, XXXIV, d",
         "automatic_migration": False,
         "status": "not_established",
         "note": (
-            "sucessor em IBS/CBS não confirmado em fonte primária localizada; "
-            "ausência de fonte não implica afirmação de inexistência de regra "
-            "transitória — manter fail-closed"
+            "revogação expressa dos arts. 12 a 16 da Lei 11.196/2005 confirmada em fonte "
+            "primária (Planalto, 19/12/2026), sem regime sucessor em IBS/CBS — manter fail-closed"
         ),
     }),
     "REINTEGRA": ("reintegra_pis_cofins_credit_basis_extinct", {
         "legal_act": (
-            "Lei 13.043/2014 (base PIS/Cofins extinta em 01/01/2027 pela EC 132/2023, "
-            "ADCT art. 126, e LC 214/2025; ressalvada revisão humana de saldos "
-            "credores/disposições transitórias anteriores a 2027)"
+            "Lei 13.043/2014, art. 28-A (LC 216/2025, art. 3º); extinção condicionada "
+            "à cobrança da CBS e à extinção do PIS/Cofins; revisar saldos anteriores"
         ),
-        "source": _LC214_URL,
+        "source": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp216.htm#art3",
+        "historical_revocation_source": _LC214_URL,
+        "historical_revocation_source_verified": True,
+        "historical_revocation_source_sha256": _LC214_SHA256,
+        "revocation_provision": "LC 214/2025, art. 542, LI, a (Lei 12.546/2011, arts. 1º–3º)",
         "automatic_migration": False,
         "status": "not_established",
         "transition_disposition": "extinct_new_accrual_from_2027_review_transitional_balances",
         "note": (
-            "novas apurações sobre PIS/Cofins sem base a partir de 01/01/2027 com a "
-            "entrada da CBS; saldos credores apurados até 31/12/2026 exigem revisão "
-            "humana de transição, sem migração automática"
+            "não estender a revogação dos arts. 1º a 3º da Lei 12.546/2011 à Lei "
+            "13.043/2014; aplicar o gatilho próprio do art. 28-A e revisar saldos, "
+            "sem migração automática"
         ),
     }),
 }

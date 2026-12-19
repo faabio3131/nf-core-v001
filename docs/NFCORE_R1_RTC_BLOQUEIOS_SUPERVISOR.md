@@ -42,6 +42,10 @@ Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, incis
 
 ### A5 · Devolução em 2027 de venda de 2026
 
+**Atualização:** LC 214, art. 379, e Decreto 12.955, art. 603, fundamentam a trilha de
+crédito de CBS para devolução elegível. A apuração governada não foi integrada;
+o cálculo pela competência original e a revisão fiscal permanecem separados.
+
 - **Já feito:** a devolução usa a regra da competência da venda original (2026) e registra que atravessou a extinção do PIS/Cofins.
 - **Pergunta:** como se liquida o PIS/Cofins de uma devolução, cancelamento ou ajuste feito a partir de 01/01/2027 sobre venda de 2026? Há crédito, estorno na EFD-Contribuições do período original, compensação com CBS ou outra regra de transição?
 - **Fonte esperada:** LC 214/2025 (disposições de transição de PIS/Cofins para CBS) e eventual IN RFB de 2026.
@@ -72,13 +76,21 @@ Para cada resposta, pedimos: o dispositivo exato (lei, artigo, parágrafo, incis
 - **Pergunta 4:** os optantes do Simples recolhem ou destacam as alíquotas de teste de 2026 (arts. 343 a 348 da LC 214)? A cópia lida da lei não alcançou esses artigos.
 - **Comportamento atual:** a linha do tempo marca esses pontos como revisão obrigatória e não mostra alíquota.
 
+## Atualização da candidata local de 19/12/2026
+
+- **A9/C2:** XLSX SVRS cCredPres 1.70 e cClassTrib/CST 1.71 verificados. A evidência de pagamento/ato revisado, o cálculo e o transporte não são provados pela tabela; a integração ponta a ponta segue pendente.
+- **A13/A14:** fontes primárias localizadas; instrução consultiva corrigida, sem autorizar habilitação, migração ou tratamento de saldos por inferência.
+- **A15/IS:** Lei 15.588/2026, NT 2026.013 e IT 2026.004 são fontes novas. O bloqueio permanece por falta de snapshots/XSD e provas aplicáveis, não por ausência geral de publicação de alíquotas.
+- **A15/monofásico e ZFM/ALC:** CBS ad rem possui portarias específicas; IBS, exceções/cronograma e unidade têm regras distintas. Cadastro SUFRAMA ativo não substitui prova de projeto/operação quando exigida. Não foi habilitado XML.
+- O registro V3 a seguir é histórico. A [matriz normativa](rtc/MATRIZ_NORMATIVA_RTC_2026-12-19.md) contém as fontes atuais, sem alterar autorização fiscal.
+
 ## Parte 3 · O que a engenharia segue fazendo sem depender destas respostas
 
 - C3 e C5 foram concluídos na fase 2 (IA e ERP sem decidir tributo da reforma; linha do tempo da reforma por empresa na Central de Economia).
 - Atualização de 19/12/2026: a V3 de 18/12 construiu a parte interna de A8, A9 e A15 (ver o relatório principal). A8 passou a demonstrado com ressalva; A9 e A15 passaram a bloqueio. Os dados oficiais abaixo continuam faltando e a engenharia não pode preenchê-los por inferência:
   - **A8:** a lista de NCM de cada anexo da LC 214 (cesta básica e reduções de 30% e 60%), em fonte oficial com hash.
-  - **A9:** a tabela oficial de cCredPres e as regras de cálculo dos créditos presumidos (arts. 168 a 171).
-  - **A15:** as alíquotas do Imposto Seletivo e as alíquotas específicas do regime monofásico, se já publicadas, e a tabela de benefícios da ZFM e das ALC.
+  - **A9:** cCredPres verificada; faltam a comprovação governada e a integração das regras de cálculo dos créditos presumidos (arts. 168 a 171).
+  - **A15:** complementar fontes técnicas do IS, versionar regras e alíquotas por regime/vigência e comprovar a elegibilidade das operações da ZFM/ALC.
 
 O parecer continua **NO-GO interno** até a certificação efetiva.
 

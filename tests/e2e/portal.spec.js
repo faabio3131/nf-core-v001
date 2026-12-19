@@ -1241,3 +1241,69 @@ test("R1-RTC C5 reform timeline tab shows the company's years and next steps wit
   await expect(page.getByText("Concluir a triagem do Fundo de Compensação do ICMS (aba Fundo do ICMS).")).toBeVisible();
   await expect(page.locator(".economy-section").getByText(/R\$/)).toHaveCount(0);
 });
+
+test("A9 Portal requests only review selectors and never posts a credit", async ({page, context}) => {
+  await page.clock.setFixedTime(new Date("2027-02-18T12:00:00-03:00"));
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"a9-e2e", unit_ids:["unit-a"], role:"owner",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-a9",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  let queries = 0;
+  await page.route("**/v1/portal/cognitive/economy/presumed-credit-review", route => {
+    queries += 1;
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-a9");
+    expect(route.request().postDataJSON()).toEqual({unit_id:"unit-a", environment:"homologation",
+      competence:"2027-01-01", document_id:"a9-document", item_number:1,
+      code:"01", tax:"CBS", appropriation:"evento"});
+    return route.fulfill({json:{review_required:true, appropriation_authorized:false,
+      transmission_authorized:false, item_number:1, tax:"CBS", code:"01",
+      table_version:"1.70", operation_date:"2027-01-04", payment_declaration_required:true}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByRole("button",{name:"Revisão de crédito presumido"}).click();
+  expect(queries).toBe(0);
+  await page.getByLabel("Identificador da NF-e no NFCore").fill("a9-document");
+  await page.getByLabel("Número do item").fill("1");
+  await page.getByLabel("Código cCredPres").fill("01");
+  await page.getByRole("button",{name:"Conferir operação arquivada"}).click();
+  await expect(page.getByText(/Crédito não reconhecido/)).toBeVisible();
+  await expect(page.getByText(/Faltam prova do enquadramento/)).toBeVisible();
+  await expect(page.getByText(/comprovação do pagamento/)).toBeVisible();
+  await expect(page.getByRole("button",{name:/^Apropriar|^Transmitir/})).toHaveCount(0);
+  expect(queries).toBe(1);
+});
+
+test("cBenef Portal reads code and CST from the archived item, not from browser inputs", async ({page, context}) => {
+  await page.clock.setFixedTime(new Date("2026-05-19T12:00:00-03:00"));
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"cbenef-e2e", unit_ids:["unit-a"], role:"owner",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-cbenef",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  await page.route("**/v1/portal/cognitive/economy/cbenef-review", route => {
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-cbenef");
+    expect(route.request().postDataJSON()).toEqual({unit_id:"unit-a", environment:"homologation",
+      competence:"2026-04-01", document_id:"cbenef-doc", item_number:1});
+    return route.fulfill({json:{review_required:true, transmission_authorized:false,
+      uf:"ES", code:"ES100088", icms_cst:"40", source_version:"2026-11-12",
+      operation_date:"2026-04-30"}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByRole("button",{name:"Revisão de cBenef"}).click();
+  await expect(page.getByLabel("Código cCredPres")).toHaveCount(0);
+  await page.getByLabel("Identificador da NF-e no NFCore").fill("cbenef-doc");
+  await page.getByLabel("Número do item").fill("1");
+  await page.getByRole("button",{name:"Conferir operação arquivada"}).click();
+  await expect(page.getByText("ES · ES100088 · CST 40 · edição 2026-11-12 · operação em 2026-04-30")).toBeVisible();
+  await expect(page.getByText(/Isso não autoriza emissão/)).toBeVisible();
+});

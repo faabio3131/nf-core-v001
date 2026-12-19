@@ -119,6 +119,7 @@ def test_finding1_reidi_no_legacy_suggestion_after_pis_cofins_extinction(period)
     assert successor["legal_act"] == "LC 214/2025, art. 106"
     assert successor["automatic_migration"] is False
     assert successor["status"] == "review_required"
+    assert "§ 4º" in successor["note"]
     assert result["dirbi_review_required"] is False
 
 
@@ -136,6 +137,8 @@ def test_finding2_recap_and_reintegra_are_closed_individually_in_2027():
     assert recap["reason_codes"] != reintegra["reason_codes"]
     assert recap["rtc_successor"]["status"] == "not_established"
     assert reintegra["rtc_successor"]["status"] == "not_established"
+    assert "art. 542, XXXIV, d" in recap["rtc_successor"]["legal_act"]
+    assert "art. 28-A" in reintegra["rtc_successor"]["legal_act"]
 
 
 def test_finding2_ipi_exporter_suspension_is_not_closed_in_bloc_with_pis_cofins():
