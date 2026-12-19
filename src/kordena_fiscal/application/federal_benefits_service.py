@@ -18,6 +18,7 @@ from kordena_fiscal.tax.federal_benefits import (
     ReviewedFederalIssuer,
     assess_federal_program,
     decode_facts,
+    decode_lc224,
     decode_policy,
 )
 
@@ -79,6 +80,7 @@ def _evaluate(
             allowed_regimes=allowed, cnae_scope=cnae_scope, allowed_cnaes=cnaes,
             ncm_scope=ncm_scope, allowed_ncms=ncms,
             required_evidence=evidence_keys, evidence=evidence,
+            lc224=decode_lc224(policy, program, competence),
         )
         return {
             **result,

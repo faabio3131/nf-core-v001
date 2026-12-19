@@ -99,7 +99,13 @@ def income(irpj: int, csll: int) -> dict[str, int]:
 
 
 def simulate(quarter: date, facts: Quarter) -> dict[str, Any]:
-    if (quarter.year != 2026 or quarter.month not in (1, 4, 7, 10)
+    if quarter.year != 2026:
+        # R1-RTC finding 5: say why and what is missing, never extrapolate 2026.
+        raise FiscalValidationError(
+            f"simulação trimestral de {quarter.year} sem parâmetro oficial versionado; "
+            "só 2026 está publicado. Cadastre a norma oficial do ano antes de calcular"
+        )
+    if (quarter.month not in (1, 4, 7, 10)
             or quarter.day != 1 or facts.period_start != quarter.isoformat()):
         raise FiscalValidationError("unsupported quarterly period")
     ordinal = (quarter.month + 2) // 3

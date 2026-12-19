@@ -220,3 +220,14 @@ def test_annual_presumption_available_band():
         data[name]["quarters"][2]["irpj_ordinary_limit"] = 375000000
     with pytest.raises(FiscalValidationError, match="presumption uplift"):
         compare(AnnualComparison.model_validate(data))
+
+
+def test_year_after_2026_gets_a_useful_message_not_a_shape_error():
+    """F5/A6: the annual comparison only has reviewed 2026 parameters."""
+    data = bundle()
+    for scenario in ("baseline", "margin", "payroll"):
+        for month in data[scenario]["history"]:
+            year, rest = month["competence"].split("-", 1)
+            month["competence"] = f"{int(year) + 1}-{rest}"
+    with pytest.raises(FiscalValidationError, match="alíquotas de referência ainda não"):
+        compare(AnnualComparison.model_validate(data))

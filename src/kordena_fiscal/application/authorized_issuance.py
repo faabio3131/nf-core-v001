@@ -34,6 +34,7 @@ from kordena_fiscal.persistence.ports import (
 )
 from kordena_fiscal.security.human_identity import HumanAccount, PortalRole
 from kordena_fiscal.tax import TaxDecision
+from kordena_fiscal.tax.engine import enforce_legacy_tax_transition
 
 MEDIA_TYPE = "application/vnd.nfcore.t14-issuance-approval.v1+json"
 INPUT_MEDIA_TYPE = "application/vnd.nfcore.preparation-input.v1+json"
@@ -200,6 +201,10 @@ def _claim_line(
         or not rule.is_effective_at(now)
     ):
         raise IssuanceApprovalRequired("operation differs from reviewed issuance terms")
+    try:
+        enforce_legacy_tax_transition(rule, issued)
+    except FiscalValidationError as exc:
+        raise IssuanceApprovalRequired(str(exc)) from exc
     expected = TaxDecision(
         rule_id=rule.rule_id,
         rule_version=rule.version,

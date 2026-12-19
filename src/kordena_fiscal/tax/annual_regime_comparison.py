@@ -126,6 +126,11 @@ def _year(scenario: Scenario) -> dict[str, Any]:
              and opened <= date(2025, 1, 1), "established company opening required")
     expected = [date(year, month, 1).isoformat()
                 for year in (2025, 2026) for month in range(1, 13)]
+    later = [m.competence for m in scenario.history if m.competence[:4] > "2026"]
+    _require(not later,
+             "comparação anual só tem parâmetros oficiais revisados para 2026; de 2027 "
+             "em diante a CBS e o IBS dependem de alíquotas de referência ainda não "
+             "publicadas (EC 132/2023, ADCT arts. 125 a 127)")
     _require([m.competence for m in scenario.history] == expected,
              "complete ordered 2025-2026 history required")
     _require([m.competence for m in scenario.outside] == expected[12:],

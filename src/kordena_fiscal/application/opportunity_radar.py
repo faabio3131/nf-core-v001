@@ -9,6 +9,7 @@ from kordena_fiscal.application import state_benefits_service as state
 from kordena_fiscal.cognitive.economy_contract import LegalCitation
 from kordena_fiscal.persistence.economy_store import EconomyStore
 from kordena_fiscal.tax.federal_benefits import FACTS_SCHEMA as FEDERAL_FACTS
+from kordena_fiscal.tax.rtc_transition import adct128_tag, legacy_tax_position
 from kordena_fiscal.tax.state_benefits import FACTS_SCHEMA as STATE_FACTS
 
 ISS_FACTS = "nfcore.municipal-iss-facts/v1"
@@ -18,6 +19,15 @@ ISS_RULE = "nfcore.municipal-iss-rule/v1"
 def municipal_search(
     store: EconomyStore, snapshot: dict[str, Any], municipality: str, month: date,
 ) -> dict[str, Any]:
+    # R1-RTC: ISS is extinct from 2033 (ADCT art. 129); no new candidate then.
+    position = legacy_tax_position("ISS", month)
+    if position.status == "extinct":
+        return {"status": "not_applicable", "reason_codes": [position.reason_code],
+                "results": [], "coverage_truncated": False,
+                "rtc_transition": position.as_json()}
+    # In 2029-2032 amounts must declare the one ADCT art. 128 reduction of that
+    # year (applied on the rate fixed in law), so a doubled cut cannot pass.
+    expected_tag = adct128_tag(month.year) if position.status == "reduced" else None
     facts = snapshot["content"]
     if (facts.get("municipality_ibge_code") != municipality
             or facts.get("review_status") != "reviewed" or facts.get("schema_version") != ISS_FACTS
@@ -51,7 +61,8 @@ def municipal_search(
                     or assessment.get("iss_incidence_ibge_code") != municipality
                     or assessment.get("modality") != rule["modality"]
                     or not isinstance(assessment.get("review_reference"), str)
-                    or not assessment["review_reference"].strip()):
+                    or not assessment["review_reference"].strip()
+                    or assessment.get("rtc_transition") != expected_tag):
                 needs_review = True
                 continue
             before = assessment.get("ordinary_iss_cents")
@@ -71,6 +82,7 @@ def municipal_search(
                 "legal_source_references": [citation.source_url], "citation": citation.model_dump(),
                 "fact_review_reference": assessment["review_reference"],
                 "estimated_cents": estimated,
+                "rtc_transition": position.as_json(),
             })
         except (ValueError, TypeError, KeyError):
             needs_review = True

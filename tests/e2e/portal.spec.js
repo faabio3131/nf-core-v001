@@ -1008,7 +1008,11 @@ test("T21 central shares scope and operates the verified recovery and archive co
   await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
   await page.getByLabel("Competência da Central").fill("2026-01");
   const tabs=page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
-  await expect(tabs.getByRole("button")).toHaveCount(5);
+  await expect(tabs.getByRole("button")).toHaveText([
+    "Radar de oportunidades", "Recuperação e ledger", "Comparador de regimes",
+    "Governança contábil", "Dossiês contábeis", "Fundo de Compensação do ICMS",
+    "Linha do tempo da reforma", "Revisão de crédito presumido", "Revisão de cBenef",
+  ]);
   await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
   await expect(page.getByText("Federal — consultado")).toBeVisible();
   await tabs.getByRole("button",{name:"Recuperação e ledger"}).click();
@@ -1075,4 +1079,231 @@ test("T32 · prévia contábil e confirmação vinculada ao arquivo no Portal", 
   await post.click();
   await expect(page.getByText(/Lote registrado/)).toBeVisible();
   await expect(post).toBeDisabled();
+});
+
+test("R1-RTC B9 ICMS fund tab records triage and milestones with step-up and never transmits", async ({page, context}) => {
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"tenant-e2e", unit_ids:["unit-a"], role:"accountant",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["tax-reform","fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-e2e",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  const scope = {unit_id:"unit-a", environment:"homologation", competence:"2026-11-01"};
+  const labels = {triage:"Triagem registrada", habilitation_requested:"Habilitação requerida",
+    habilitation_decided:"Habilitação decidida", right_recognized:"Direito reconhecido",
+    amount_received:"Valor recebido", reconciled:"Conciliado"};
+  const record = {record_id:"icms-fund-abc", version:1, digest:"a".repeat(64),
+    competence:"2026-11-01", benefit_reference:"Decreto sintético 1/2020", uf:"SP",
+    status:"potential", stage:"triage", next_stage:"habilitation_requested"};
+  const view = {...record, result:{reason_codes:["revisão humana"], deadline_alert:null},
+    facts:{}, assessed_on:"2026-12-17", engine_version:"r1-rtc-fund-1", milestones:[],
+    history:[{version:1,digest:"a".repeat(64),stage:"triage",assessed_on:"2026-12-17",status:"potential"}],
+    history_truncated:false, stage_labels:labels, transmission_authorized:false, can_record:true};
+  let records = [];
+  let confirmed = false;
+  await page.route("**/v1/auth/mfa/step-up", route => {
+    confirmed = true;
+    return route.fulfill({json:{step_up_active:true}});
+  });
+  await page.route("**/v1/portal/cognitive/economy/icms-fund", route => {
+    const body = route.request().postDataJSON();
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-e2e");
+    const {action, ...rest} = body;
+    if (action === "list") {
+      expect(rest).toEqual(scope);
+      return route.fulfill({json:{records, truncated:false, transmission_authorized:false,
+        estimated_cents:null, can_record:true}});
+    }
+    if (action === "triage") {
+      expect(rest.facts).toEqual({tax:"ICMS", uf:"SP", benefit_reference:"Decreto sintético 1/2020",
+        granted_on:"2020-03-01", review_reference:"revisão sintética",
+        regularity:{rfb:true, cadin:null, fgts:null}, fixed_term:true, conditioned:true,
+        lc160_registration_deposit:true, lc160_art3_s2a:false, conditions_met_timely:true,
+        zfm_alc:false, economic_repercussion_evidence:null});
+      if (!confirmed) return route.fulfill({status:403, json:{detail:{code:"STEP_UP_REQUIRED"}}});
+      records = [record];
+      return route.fulfill({json:{...view, created:true}});
+    }
+    if (action === "view") {
+      expect(rest).toEqual({...scope, record_id:"icms-fund-abc"});
+      return route.fulfill({json:view});
+    }
+    expect(action).toBe("milestone");
+    expect(rest).toEqual({...scope, record_id:"icms-fund-abc", milestone:{
+      stage:"habilitation_requested", on:"2027-02-01", evidence_reference:"protocolo sintético"}});
+    const milestone = {stage:"habilitation_requested", on:"2027-02-01", evidence_reference:"protocolo sintético"};
+    records = [{...record, version:2, stage:"habilitation_requested", next_stage:"habilitation_decided"}];
+    return route.fulfill({json:{...view, version:2, stage:"habilitation_requested",
+      next_stage:"habilitation_decided", milestones:[milestone],
+      history:[{version:2,digest:"b".repeat(64),stage:"habilitation_requested",assessed_on:"2026-12-17",status:"potential"}, ...view.history]}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByLabel("Competência da Central").fill("2026-11");
+  const tabs = page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
+  await tabs.getByRole("button",{name:"Fundo de Compensação do ICMS"}).click();
+  await expect(page.getByText(/não transmite nada à RFB e não estima valores/)).toBeVisible();
+  await page.getByRole("button",{name:"Consultar registros do Fundo"}).click();
+  await expect(page.getByText("Nenhuma triagem registrada para este emitente.")).toBeVisible();
+  const triage = page.getByRole("form",{name:"Nova triagem do Fundo"});
+  await triage.getByLabel("UF").fill("sp");
+  await triage.getByLabel("Ato do benefício").fill("Decreto sintético 1/2020");
+  await triage.getByLabel("Concedido em").fill("2020-03-01");
+  for (const [label, value] of [["Benefício por prazo certo","true"],
+    ["Benefício oneroso (com condições)","true"], ["Registro e depósito da LC 160/2017","true"],
+    ["Hipótese do § 2º-A do art. 3º da LC 160/2017","false"], ["Condições cumpridas no prazo","true"],
+    ["Zona Franca ou ALC","false"], ["Regularidade RFB","true"]]) {
+    await triage.getByLabel(label).selectOption(value);
+  }
+  await triage.getByLabel("Referência da revisão").fill("revisão sintética");
+  await triage.getByRole("button",{name:"Registrar triagem"}).click();
+  await expect(page.locator("#step-up-dialog")).toBeVisible();
+  await page.locator("#step-up-code").fill("123456");
+  await page.locator("#step-up-form").evaluate(form => form.requestSubmit());
+  await expect(page.getByText("Triagem registrada. Revisão humana obrigatória.")).toBeVisible();
+  const indication = "Indício de enquadramento (revisão humana obrigatória)";
+  await expect(page.getByText(indication, {exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{
+    name:`Decreto sintético 1/2020 · SP · ${indication} · Triagem registrada`, exact:true,
+  })).toBeVisible();
+  const next = page.getByRole("form",{name:"Registrar próximo marco do Fundo"});
+  await expect(next.getByText("Próximo marco: Habilitação requerida")).toBeVisible();
+  await next.getByLabel("Data do marco").fill("2027-02-01");
+  await next.getByLabel("Referência da evidência do marco").fill("protocolo sintético");
+  await next.getByRole("button",{name:"Registrar marco"}).click();
+  await expect(page.getByText("Marco registrado com evidência. Nada foi transmitido.")).toBeVisible();
+  await expect(page.getByText(/Habilitação requerida · 2027-02-01 · evidência protocolo sintético/)).toBeVisible();
+  await expect(page.getByRole("button",{name:/Decreto sintético 1\/2020 · SP .* Habilitação requerida/})).toBeVisible();
+});
+
+test("R1-RTC C5 reform timeline tab shows the company's years and next steps without values", async ({page, context}) => {
+  await page.clock.setFixedTime(new Date("2026-12-18T12:00:00-03:00"));
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"tenant-e2e", unit_ids:["unit-a"], role:"owner",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["tax-reform","fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-e2e",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  const scope = {unit_id:"unit-a", environment:"homologation", competence:"2026-11-01"};
+  const pending = {state:null, municipal:null, status:"reference_rate_not_published"};
+  const years = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033].map(year => ({
+    year,
+    ibs_cbs_regime:{mode:"regular"},
+    ibs: year === 2026 ? {state:"0.1000", municipal:null} :
+      year < 2029 ? {state:"0.0500", municipal:"0.0500"} : pending,
+    cbs: year === 2026 ? {rate:"0.9000", status:"test_rate"} :
+      {rate:null, status:"reference_rate_not_published"},
+    pis_cofins: year < 2027 ? "in_force" : "extinct",
+    icms: year < 2029 ? "full_rate_fixed_in_law" : year === 2033 ? "extinct" :
+      (11 - (year - 2028)) - 1 + "/10_of_rate_fixed_in_law",
+    icms_fund: year <= 2028 ? "habilitation_window" : year <= 2032 ? "compensation_period" : null,
+  }));
+  let timelineRequests = 0;
+  await page.route("**/v1/portal/cognitive/economy/rtc-timeline", route => {
+    timelineRequests += 1;
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-e2e");
+    expect(route.request().postDataJSON()).toEqual(scope);
+    return route.fulfill({json:{engine_version:"nfcore.rtc-company-timeline/2026-12-18-v2",
+      schedule_version:"s", status:"informative", reason_codes:[], regime:"LUCRO_PRESUMIDO",
+      years, source:"https://www.planalto.gov.br/ccivil_03/constituicao/Emendas/Emc/Emc132.htm",
+      estimated_cents:null, realized_cents:null, human_review_required:true,
+      inputs:{competence:scope.competence, regime_source:"federal_regime_declaration",
+        taxes:["ICMS","PIS_COFINS"], taxes_source:"profile_registrations", icms_fund_records:1,
+        simples_election:null},
+      next_steps:[{code:"icms_fund_triage_open",
+        text:"Concluir a triagem do Fundo de Compensação do ICMS (aba Fundo do ICMS)."},
+      {code:"ipi_not_inferred", text:"Informar ao contador se a empresa recolhe IPI; o sistema não presume."}]}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  const month = page.getByLabel("Competência da Central");
+  await expect(month).toHaveAttribute("max", "2026-11");
+  await month.fill("2026-11");
+  // Dezembro continua aberto na data fixa: a Central deve preservar novembro.
+  await month.fill("2026-12");
+  await expect(month).toHaveValue("2026-11");
+  expect(timelineRequests).toBe(0);
+  const tabs = page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
+  await tabs.getByRole("button",{name:"Linha do tempo da reforma"}).click();
+  await expect(page.getByText(/nenhum valor é estimado/)).toBeVisible();
+  await page.getByRole("button",{name:"Ver a linha do tempo da empresa"}).click();
+  await expect(page.getByText("Regime: Lucro Presumido · fonte: declaração do regime federal")).toBeVisible();
+  expect(timelineRequests).toBe(1);
+  const table = page.getByRole("table",{name:"Linha do tempo da reforma por ano"});
+  await expect(table.getByRole("row")).toHaveCount(9);
+  await expect(table.getByRole("row",{name:/^2029 /})).toContainText("9/10 da alíquota da lei");
+  await expect(table.getByRole("row",{name:/^2029 /})).toContainText("Alíquota de referência ainda não publicada");
+  await expect(table.getByRole("row",{name:/^2033 /})).toContainText("Extinto");
+  await expect(page.getByText("Concluir a triagem do Fundo de Compensação do ICMS (aba Fundo do ICMS).")).toBeVisible();
+  await expect(page.locator(".economy-section").getByText(/R\$/)).toHaveCount(0);
+});
+
+test("A9 Portal requests only review selectors and never posts a credit", async ({page, context}) => {
+  await page.clock.setFixedTime(new Date("2027-02-18T12:00:00-03:00"));
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"a9-e2e", unit_ids:["unit-a"], role:"owner",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-a9",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  let queries = 0;
+  await page.route("**/v1/portal/cognitive/economy/presumed-credit-review", route => {
+    queries += 1;
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-a9");
+    expect(route.request().postDataJSON()).toEqual({unit_id:"unit-a", environment:"homologation",
+      competence:"2027-01-01", document_id:"a9-document", item_number:1,
+      code:"01", tax:"CBS", appropriation:"evento"});
+    return route.fulfill({json:{review_required:true, appropriation_authorized:false,
+      transmission_authorized:false, item_number:1, tax:"CBS", code:"01",
+      table_version:"1.70", operation_date:"2027-01-04", payment_declaration_required:true}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByRole("button",{name:"Revisão de crédito presumido"}).click();
+  expect(queries).toBe(0);
+  await page.getByLabel("Identificador da NF-e no NFCore").fill("a9-document");
+  await page.getByLabel("Número do item").fill("1");
+  await page.getByLabel("Código cCredPres").fill("01");
+  await page.getByRole("button",{name:"Conferir operação arquivada"}).click();
+  await expect(page.getByText(/Crédito não reconhecido/)).toBeVisible();
+  await expect(page.getByText(/Faltam prova do enquadramento/)).toBeVisible();
+  await expect(page.getByText(/comprovação do pagamento/)).toBeVisible();
+  await expect(page.getByRole("button",{name:/^Apropriar|^Transmitir/})).toHaveCount(0);
+  expect(queries).toBe(1);
+});
+
+test("cBenef Portal reads code and CST from the archived item, not from browser inputs", async ({page, context}) => {
+  await page.clock.setFixedTime(new Date("2026-05-19T12:00:00-03:00"));
+  await page.route("**/v1/portal/bootstrap", route => route.fulfill({json:{
+    tenant_id:"cbenef-e2e", unit_ids:["unit-a"], role:"owner",
+    permissions:["portal.read","audit.read"], supported_documents:["nfe"],
+    projection:{economy_center_available:true,available_surfaces:["fiscal-economy"],
+      authorized_units:[{unit_id:"unit-a",display_name:"unit-a",environments:["homologation"]}]},
+  }}));
+  await context.addCookies([{name:"nfcore_csrf",value:"csrf-cbenef",domain:"127.0.0.1",path:"/"}]);
+  await page.route("**/v1/portal/surfaces/**", route => route.fulfill({json:{rows:[]}}));
+  await page.route("**/v1/portal/cognitive/economy/cbenef-review", route => {
+    expect(route.request().headers()["x-csrf-token"]).toBe("csrf-cbenef");
+    expect(route.request().postDataJSON()).toEqual({unit_id:"unit-a", environment:"homologation",
+      competence:"2026-04-01", document_id:"cbenef-doc", item_number:1});
+    return route.fulfill({json:{review_required:true, transmission_authorized:false,
+      uf:"ES", code:"ES100088", icms_cst:"40", source_version:"2026-11-12",
+      operation_date:"2026-04-30"}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
+  await page.getByRole("button",{name:"Revisão de cBenef"}).click();
+  await expect(page.getByLabel("Código cCredPres")).toHaveCount(0);
+  await page.getByLabel("Identificador da NF-e no NFCore").fill("cbenef-doc");
+  await page.getByLabel("Número do item").fill("1");
+  await page.getByRole("button",{name:"Conferir operação arquivada"}).click();
+  await expect(page.getByText("ES · ES100088 · CST 40 · edição 2026-11-12 · operação em 2026-04-30")).toBeVisible();
+  await expect(page.getByText(/Isso não autoriza emissão/)).toBeVisible();
 });

@@ -138,3 +138,11 @@ Cada WP: auditar CURRENT e fonte oficial → mapear autoridade/camadas → conge
 ## Reconciliação RTC-RFB × Economia Fiscal T07 — 20/11/2026
 
 A reconciliação tem uma única autoridade documental: [cronograma central da Economia Fiscal — T07](NFCORE_CENTRAL_ECONOMIA_FISCAL_EXECUTION_SCHEDULE.md#reconciliação-rtc-rfb--economia-fiscal-t07--20112026). Consultar ali o estado e as evidências; este documento não replica o checkpoint.
+
+## R1-RTC — adequação à reforma tributária (17/12/2026)
+
+- **Base:** `main@10330c57`; branch `feat/nfcore-r1-rtc-adequacao`, PR #708 em rascunho. Frente ligada a RTC-05 (coexistência e transição) e à Central de Economia Fiscal; não renumera RTC-00..12.
+- **Entregue:** achados F1–F6 corrigidos com prova; cronograma versionado ADCT 125–129 (`tax/rtc_transition.py`); guardas no motor (ICMS recusado sem a redução do ano 2029–2032 e a partir de 2033); Fundo de Compensação do ICMS (triagem, prazos, dossiê, marcos persistidos); linha do tempo 2026–2033 sem alíquota inventada. Fase 2 (18/12/2026): devolução/estorno/ajuste pela competência original (A5); ICMS-ST 2029–2032 reduzido pelo fator do ano (A10, FCP e DIFAL seguem recusados); jornada do Fundo na API e no Portal (B9); linha do tempo por regime, com Simples dependente da prova da opção e MEI sem presunção (A6); NF-e de devolução finNFe 4 com referência à nota original (C1); IA e ERP sem decidir tributo da reforma (C3); linha do tempo da reforma por empresa na Central de Economia (C5). Cobertura 33/40.
+- **Estado:** IMPLEMENTED_NOT_CI_CERTIFIED (CI conferida à mão na PR #708). Parecer consolidado **NO-GO interno**; RTC-05 continua IMPLEMENTED_PARTIAL.
+- **Pendências:** em 19/12/2026, sem lacuna interna (cobertura 34/40). A8 demonstrado com ressalva pela V3; créditos presumidos (A9) e IS/monofásico/ZFM (A15) têm a parte interna pronta e dependem da tabela cCredPres e da regulamentação; notas de débito/crédito e eventos (C1) dependem de C2. Bloqueios para o supervisor em `docs/NFCORE_R1_RTC_BLOQUEIOS_SUPERVISOR.md`.
+- **Evidência:** `docs/NFCORE_R1_RTC_CONFORMIDADE.md` e `docs/checkpoints/NFV1_R1_RTC_CHECKPOINT_2026-12-17.md`.

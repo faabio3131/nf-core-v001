@@ -754,6 +754,11 @@ def _certify_t08_federal(database):
             "valid_from": "2026-01-01", "valid_until": "2027-01-01",
             "review_reference": "t08-review-policy",
         }],
+        # R1-RTC: since 2026 a federal program needs its reviewed LC 224/2025 framing.
+        "lc224": {
+            "applies": True, "modality": "reducao_base",
+            "effective_from": "2026-01-01", "review_reference": "t08-review-policy",
+        },
     }
 
     def verify(cnpj, competence):
