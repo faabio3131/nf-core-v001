@@ -1011,7 +1011,7 @@ test("T21 central shares scope and operates the verified recovery and archive co
   await expect(tabs.getByRole("button")).toHaveText([
     "Radar de oportunidades", "Recuperação e ledger", "Comparador de regimes",
     "Governança contábil", "Dossiês contábeis", "Fundo de Compensação do ICMS",
-    "Linha do tempo da reforma",
+    "Linha do tempo da reforma", "Revisão de crédito presumido", "Revisão de cBenef",
   ]);
   await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
   await expect(page.getByText("Federal — consultado")).toBeVisible();
