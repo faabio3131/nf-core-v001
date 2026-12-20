@@ -27,16 +27,17 @@ _UF_CATALOG_FILES: dict[str, tuple[str, Path, str]] = {
         "sefaz_go_in_1518_2022_cbenef", _OFFICIAL_DIR / "cbenef_go_in1518_2022.json",
         "c485a6510edc5e8a42cd95eecbdda62ca7d331230c30f5f16f8b3efd923ff31c",
     ),
+    "RJ": (
+        "sefaz_rj_cbenef_20261204", _OFFICIAL_DIR / "cbenef_rj_20261204.json",
+        "92abd3e4c5b37e2b57008472442c4b813014dcd618d8396aaab049b5c0b17763",
+    ),
 }
 
 
-def load_official_cbenef_codes(uf: str) -> frozenset[str]:
-    """Carrega os códigos cBenef oficiais verificados para a UF (fail-closed se ausente)."""
+def _load_uf_index(uf: str) -> tuple[str, frozenset[str], Mapping[str, str]]:
     if not isinstance(uf, str):
         raise FiscalValidationError("UF invalida para consulta cBenef")
     uf_norm = uf.strip().upper()
-    if uf_norm == "RJ":
-        require_artifact_verified("sefaz_rj_cbenef")
     spec = _UF_CATALOG_FILES.get(uf_norm)
     if spec is None:
         raise FiscalValidationError(
@@ -52,6 +53,8 @@ def load_official_cbenef_codes(uf: str) -> frozenset[str]:
         raise FiscalValidationError("integridade do indice derivado cBenef divergente")
     payload = json.loads(raw)
     codes = payload.get("codes")
+    # Código cuja linha de origem é inconsistente fica fora do uso até revisão humana.
+    blocked = payload.get("review_blocked", {})
     if (
         payload.get("schema") != "nfcore.rtc.cbenef-uf-official/v1"
         or payload.get("uf") != uf_norm
@@ -63,18 +66,34 @@ def load_official_cbenef_codes(uf: str) -> frozenset[str]:
         or any(not isinstance(code, str) or not re.fullmatch(rf"{uf_norm}[0-9]{{6}}", code)
                for code in codes)
         or len(set(codes)) != len(codes)
+        or not isinstance(blocked, dict)
+        or not set(blocked) <= set(codes)
+        or any(not isinstance(reason, str) or not reason.strip() for reason in blocked.values())
     ):
         raise FiscalValidationError("estrutura ou vinculo da fonte cBenef invalido")
-    return frozenset(codes)
+    return uf_norm, frozenset(codes), MappingProxyType(dict(blocked))
+
+
+def load_official_cbenef_codes(uf: str) -> frozenset[str]:
+    """Carrega os códigos cBenef oficiais verificados para a UF (fail-closed se ausente).
+
+    Códigos bloqueados para revisão não entram no conjunto utilizável.
+    """
+    _, codes, blocked = _load_uf_index(uf)
+    return codes - set(blocked)
 
 
 def validate_cbenef_for_uf(uf: str, cbenef: str) -> str:
-    """Confere presença no índice documental; não valida aplicabilidade fiscal."""
-    codes = load_official_cbenef_codes(uf)
-    uf_norm = uf.strip().upper()
+    """Confere presença no índice documental; não valida CST, vigência nem aplicabilidade."""
+    uf_norm, codes, blocked = _load_uf_index(uf)
     code = cbenef.strip() if isinstance(cbenef, str) else ""
     if not code:
         raise FiscalValidationError("codigo cBenef obrigatorio para validacao operacional")
+    if code in blocked:
+        raise FiscalValidationError(
+            f"codigo cBenef {code!r} bloqueado para revisao na fonte da UF {uf_norm}: "
+            f"{blocked[code]}"
+        )
     if code not in codes:
         raise FiscalValidationError(
             f"codigo cBenef {code!r} nao consta no indice documental da UF {uf_norm}"

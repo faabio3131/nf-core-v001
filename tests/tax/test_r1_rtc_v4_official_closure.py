@@ -48,14 +48,15 @@ def test_a13_a14_primary_source_proofs_are_recorded_without_auto_migration() -> 
     assert reintegra["automatic_migration"] is False
 
 
-def test_a15_c2_go_cbenef_validates_official_codes_and_rj_fails_closed() -> None:
+def test_a15_c2_go_cbenef_validates_official_codes_and_unloaded_uf_fails_closed() -> None:
     go_codes = load_official_cbenef_codes("GO")
     assert len(go_codes) == 303
     assert validate_cbenef_for_uf("GO", "GO800001") == "GO800001"
     with pytest.raises(FiscalValidationError, match="nao consta"):
         validate_cbenef_for_uf("GO", "GO999999")
-    with pytest.raises(FiscalValidationError, match="indisponivel"):
-        validate_cbenef_for_uf("RJ", "RJ801137")
+    # RJ tem índice próprio (test_r1_rtc_rj_cbenef_catalog.py); UF sem índice segue fechada.
+    with pytest.raises(FiscalValidationError, match="fail-closed"):
+        validate_cbenef_for_uf("MG", "MG000001")
 
 
 def test_go_derived_index_rejects_tampered_bytes(tmp_path, monkeypatch) -> None:
