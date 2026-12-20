@@ -22,6 +22,7 @@ _ACCESS_KEY_RE = re.compile(r"^[0-9]{44}$")
 _CCREDPRES_RE = re.compile(r"^[0-9]{2,6}$")
 
 PresumedCreditTax = Literal["IBS", "CBS"]
+PresumedCreditChannel = Literal["documento", "evento"]
 PresumedCreditStatus = Literal["appropriated", "partially_reversed", "fully_reversed"]
 
 
@@ -39,8 +40,15 @@ class PresumedCreditAppropriationInput:
     credit_rate_pct: Decimal
     reviewed_by: str
     approval_reference: str
+    # Canal da apropriacao: na propria NF (gCredPresOper) ou pelo evento 211110. A
+    # tabela oficial cCredPres diz qual canal cada codigo admite (NT 2025.002, UB122-12).
+    appropriation_channel: PresumedCreditChannel
 
     def validate(self) -> None:
+        if self.appropriation_channel not in ("documento", "evento"):
+            raise FiscalValidationError(
+                "credito presumido exige o canal de apropriacao: documento ou evento"
+            )
         if not isinstance(self.document_access_key, str) or not _ACCESS_KEY_RE.fullmatch(
             self.document_access_key
         ):

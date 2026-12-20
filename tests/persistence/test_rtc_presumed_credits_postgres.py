@@ -65,23 +65,24 @@ def test_real_postgres_presumed_credit_rls_and_immutability(
                 document_access_key=ACCESS_KEY,
                 item_number=1,
                 tax_code="CBS",
-                c_cred_pres="02",
-                table_version="fixture-ledger-v1",
+                c_cred_pres="01",
+                table_version="1.70",
                 normative_reference="fixture sintética: sem enquadramento fiscal",
                 base_amount=Decimal("500.00"),
                 credit_rate_pct=Decimal("4.0000"),
                 reviewed_by="auditor@fmtec",
                 approval_reference="APR-PG-001",
+                appropriation_channel="evento",
             )
             with database.economy(_scope("tenant-a")) as store:
                 created = record_presumed_credit_appropriation(
-                    store, ISSUER, date(2026, 12, 1), entry
+                    store, ISSUER, date(2027, 1, 1), entry
                 )
                 assert created["balance_cents"] == 2000
                 rev = record_presumed_credit_reversal(
                     store,
                     ISSUER,
-                    date(2026, 12, 1),
+                    date(2027, 1, 1),
                     created["record_id"],
                     PresumedCreditReversalInput(
                         reversal_reference="REV-PG-001",
@@ -101,7 +102,7 @@ def test_real_postgres_presumed_credit_rls_and_immutability(
                 assert bal["balance_cents"] == 1500
                 with pytest.raises(FiscalValidationError, match="ja apropriado"):
                     record_presumed_credit_appropriation(
-                        store, ISSUER, date(2026, 12, 1), entry
+                        store, ISSUER, date(2027, 1, 1), entry
                     )
                 original = store.record("fm_economy_snapshots", created["record_id"], version=1)
                 assert original is not None
@@ -109,6 +110,8 @@ def test_real_postgres_presumed_credit_rls_and_immutability(
                 persisted = store.record("fm_economy_snapshots", created["record_id"])
                 assert persisted is not None
                 assert persisted["content"]["transmission_authorized"] is False
+                assert persisted["content"]["official_table"]["version"] == "1.70"
+                assert persisted["content"]["appropriation_channel"] == "evento"
 
             # A leader owns the stream lock; the follower starts a competing
             # reversal before that transaction commits. Both would fit the old
@@ -126,7 +129,7 @@ def test_real_postgres_presumed_credit_rls_and_immutability(
             def reverse_contending(reference: str) -> dict[str, Any]:
                 with database.economy(_scope("tenant-a")) as store:
                     result = record_presumed_credit_reversal(
-                        store, ISSUER, date(2026, 12, 1), created["record_id"],
+                        store, ISSUER, date(2027, 1, 1), created["record_id"],
                         PresumedCreditReversalInput(
                             reversal_reference=reference, amount_cents=1000,
                             reason="estorno concorrente sintetico", reviewed_by="auditor@fmtec",
