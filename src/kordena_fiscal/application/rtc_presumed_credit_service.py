@@ -13,12 +13,18 @@ from typing import Any, Protocol
 
 from kordena_fiscal.cognitive.contracts import stable_hash
 from kordena_fiscal.domain import Cnpj, FiscalValidationError
+from kordena_fiscal.tax.rtc_official_tables import (
+    check_presumed_credit_metadata,
+    load_official_rtc_table,
+)
 from kordena_fiscal.tax.rtc_presumed_credits import (
     PresumedCreditAppropriationInput,
     PresumedCreditReversalInput,
 )
 
 RECORD_PREFIX = "rtc-presumed-credit-"
+# Modelo do documento na chave de acesso (posicoes 21-22) -> coluna da tabela cCredPres.
+_DOCUMENT_BY_MODEL = {"55": "NFe", "65": "NFCe", "57": "CTe"}
 SNAPSHOT_KIND = "rtc_presumed_credit_ledger"
 
 
@@ -78,6 +84,20 @@ def record_presumed_credit_appropriation(
     if type(competence) is not date or competence.day != 1:
         raise FiscalValidationError("credito presumido: competencia deve ser o primeiro dia do mes")
     credit_cents = entry.calculate_credit_cents()
+    # A apropriacao so e registrada se a tabela oficial cCredPres, na versao exata
+    # informada, admite o codigo para o tributo, o documento, o canal e a competencia
+    # (LC 214/2025, arts. 168 a 171, com efeitos a partir de 01/01/2027 pelo art. 544, III).
+    # Nao prova pagamento, base, aliquota nem direito ao credito: isso segue com a revisao.
+    table_version = entry.table_version.strip()
+    document = _DOCUMENT_BY_MODEL.get(entry.document_access_key[20:22])
+    if document is None:
+        raise FiscalValidationError("credito presumido: modelo de documento nao reconhecido")
+    official = check_presumed_credit_metadata(
+        code=entry.c_cred_pres, version=table_version, tax=entry.tax_code,
+        document=document, appropriation=entry.appropriation_channel,
+        operation_date=competence,
+    )
+    table = load_official_rtc_table("cCredPres", table_version)
     scope = list(store.scope_identity)
     record_id = presumed_credit_record_id(
         issuer,
@@ -101,7 +121,16 @@ def record_presumed_credit_appropriation(
         "item_number": entry.item_number,
         "tax_code": entry.tax_code,
         "c_cred_pres": entry.c_cred_pres,
-        "table_version": entry.table_version.strip(),
+        "table_version": table_version,
+        "official_table": {
+            "artifact_id": "tabela_ccredpres_nfe",
+            "version": table.version,
+            "sha256": table.sha256,
+        },
+        "appropriation_channel": entry.appropriation_channel,
+        "payment_declaration_required": (
+            None if official["indDecPag"] is None else official["indDecPag"] == 1
+        ),
         "normative_reference": entry.normative_reference.strip(),
         "base_amount": f"{entry.base_amount:.2f}",
         "credit_rate_pct": f"{entry.credit_rate_pct:.4f}",
