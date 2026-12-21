@@ -177,3 +177,9 @@ def test_new_sp_city_is_onboarded_without_code_change() -> None:
     })
     router = GovernedSpMunicipalProviderResolver(canonical_resolver=canonical)
     assert _resolve(router, _scope(), ibge=new_code) == "approved-next-city"
+
+
+def test_santos_current_candidate_label_is_giss_v2_not_registration() -> None:
+    assert SP_MUNICIPAL_CANDIDATES["3548500"] == (
+        "Santos", ("gissonline-v2", "nfse-nacional"),
+    )
