@@ -148,6 +148,15 @@ from .sqlite_inbox import SqliteFiscalInboxStore
 from .sqlite_outbox_archive import SqliteFiscalArchiveStore, SqliteFiscalOutboxStore
 from .sqlite_reconciliation import SqliteReconciliationRepository
 from .sqlite_secret_binding import SqliteSecretBindingStore
+from .tenant_rls_schema import (
+    ALL_TENANT_TABLES,
+    TENANT_RLS_BLING_SCHEMA,
+    TENANT_RLS_MFA_SCHEMA,
+    TENANT_RLS_NAME,
+    TENANT_RLS_SCHEMA,
+    TENANT_RLS_VERSION,
+    TENANT_SETTING,
+)
 
 _T = TypeVar("_T")
 
@@ -826,6 +835,7 @@ class PostgresFiscalDatabase:
     def initialize(
         self, *, enable_bling: bool = False, enable_mfa: bool = False,
         enable_economy: bool = False, economy_runtime_role: str | None = None,
+        enable_tenant_rls: bool = False, tenant_rls_runtime_role: str | None = None,
     ) -> tuple[int, ...]:
         with self._pool.connection() as raw:
             try:
@@ -1144,6 +1154,38 @@ class PostgresFiscalDatabase:
                         new_versions.append(RECOVERY_AUTHORITY_VERSION)
                     if economy_runtime_role is not None:
                         self._grant_economy_access(raw, economy_runtime_role)
+                installed = applied.union(new_versions)
+                if TENANT_RLS_VERSION in applied:
+                    # v27 already enforces tenant RLS: optional modules installed
+                    # afterwards receive their policies in the same transaction.
+                    if BLING_INSTALLATION_VERSION in new_versions:
+                        for statement in TENANT_RLS_BLING_SCHEMA:
+                            raw.execute(statement)
+                    if HUMAN_MFA_VERSION in new_versions:
+                        for statement in TENANT_RLS_MFA_SCHEMA:
+                            raw.execute(statement)
+                elif enable_tenant_rls:
+                    for statement in TENANT_RLS_SCHEMA:
+                        raw.execute(statement)
+                    if BLING_INSTALLATION_VERSION in installed:
+                        for statement in TENANT_RLS_BLING_SCHEMA:
+                            raw.execute(statement)
+                    if HUMAN_MFA_VERSION in installed:
+                        for statement in TENANT_RLS_MFA_SCHEMA:
+                            raw.execute(statement)
+                    raw.execute(
+                        "INSERT INTO fm_schema_migrations (version, name, applied_at) "
+                        "VALUES (%s, %s, %s)",
+                        (TENANT_RLS_VERSION, TENANT_RLS_NAME,
+                         datetime.now().astimezone().isoformat()),
+                    )
+                    new_versions.append(TENANT_RLS_VERSION)
+                if tenant_rls_runtime_role is not None:
+                    if TENANT_RLS_VERSION not in applied.union(new_versions):
+                        raise PersistenceStateError(
+                            "tenant RLS grants require the v27 tenant RLS migration"
+                        )
+                    self._grant_tenant_rls_access(raw, tenant_rls_runtime_role)
                 raw.commit()
                 return tuple(new_versions)
             except Exception:
@@ -1181,6 +1223,80 @@ class PostgresFiscalDatabase:
                 qualified, sql.Identifier(role),
             ))
 
+    @staticmethod
+    def _restricted_role_check(raw: Connection[Any], role: str, tables: Sequence[str]) -> None:
+        if not isinstance(role, str) or not role.strip() or len(role.encode("utf-8")) > 63:
+            raise FiscalValidationError("invalid tenant RLS runtime role")
+        record = raw.execute(
+            "SELECT rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb "
+            "FROM pg_roles WHERE rolname = %s",
+            (role,),
+        ).fetchone()
+        if record is None or record[0]:
+            raise FiscalValidationError(
+                "tenant RLS runtime role must be precreated and restricted"
+            )
+        owner = raw.execute(
+            "SELECT count(*) FROM pg_class WHERE oid = ANY("
+            "ARRAY(SELECT to_regclass(name)::oid FROM unnest(%s::text[]) AS name)) "
+            "AND pg_has_role(%s::name, relowner, 'MEMBER')", (list(tables), role),
+        ).fetchone()
+        if owner is None or owner[0]:
+            raise FiscalValidationError("tenant RLS runtime role must not own tenant tables")
+
+    @classmethod
+    def _grant_tenant_rls_access(cls, raw: Connection[Any], role: str) -> None:
+        """Grant DML on installed tenant tables to a restricted, non-owner role.
+
+        Table privileges never widen visibility: FORCE RLS still filters every
+        statement by the transaction-local tenant.
+        """
+        cls._restricted_role_check(raw, role, ALL_TENANT_TABLES)
+        schema = raw.execute("SELECT current_schema()").fetchone()
+        if schema is None or not isinstance(schema[0], str):
+            raise PersistenceStateError("tenant RLS grants require a current schema")
+        raw.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(
+            sql.Identifier(schema[0]), sql.Identifier(role),
+        ))
+        for table in ALL_TENANT_TABLES:
+            present = raw.execute("SELECT to_regclass(%s)", (table,)).fetchone()
+            if present is None or present[0] is None:
+                continue
+            raw.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(
+                sql.Identifier(schema[0], table), sql.Identifier(role),
+            ))
+
+    @contextmanager
+    def tenant_scope(
+        self, tenant_id: str, *, runtime_role: str | None = None,
+    ) -> Iterator[_PostgresCompatConnection]:
+        """One transaction confined by FORCE RLS to exactly one tenant.
+
+        ``app.tenant_id`` is set with ``set_config(..., true)`` (``SET LOCAL``),
+        so it never leaks to the next borrower of the pooled connection. The
+        transaction switches to a restricted role that can neither bypass RLS
+        nor own the tables; otherwise it fails closed before any tenant read.
+        """
+        if not isinstance(tenant_id, str) or not tenant_id.strip() or len(tenant_id) > 128:
+            raise FiscalValidationError("tenant RLS scope requires a tenant identifier")
+        role = (runtime_role or os.environ.get("NFCORE_TENANT_RLS_RUNTIME_ROLE", "")).strip()
+        if not role:
+            raise PersistenceStateError("restricted tenant RLS runtime role is required")
+        with self._pool.connection() as raw:
+            if raw.info.transaction_status.name != "IDLE":
+                raise PersistenceStateError("tenant RLS scope requires an idle connection")
+            with raw.transaction():
+                version = raw.execute(
+                    "SELECT 1 FROM fm_schema_migrations WHERE version = %s",
+                    (TENANT_RLS_VERSION,),
+                ).fetchone()
+                if version is None:
+                    raise PersistenceStateError("tenant RLS migration v27 is not installed")
+                self._restricted_role_check(raw, role, ALL_TENANT_TABLES)
+                raw.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
+                raw.execute("SELECT set_config(%s, %s, true)", (TENANT_SETTING, tenant_id))
+                yield _PostgresCompatConnection(raw)
+
     @contextmanager
     def economy(self, scope: ExecutionScope, *, read_only: bool = False) -> Iterator[EconomyStore]:
         """Use the existing canonical database, never an independent fiscal database."""
@@ -1210,6 +1326,7 @@ class PostgresFiscalDatabase:
         self, *, require_bling: bool = False, require_mfa: bool | None = None,
         require_economy: bool | None = None,
         allow_legacy_economy: bool = False,
+        require_tenant_rls: bool | None = None,
     ) -> tuple[int, ...]:
         """Check schema compatibility without DDL or migration side effects.
 
@@ -1253,6 +1370,16 @@ class PostgresFiscalDatabase:
             )
             if allow_legacy_economy:
                 ready_schemas += economy_schemas
+        if require_tenant_rls is None:
+            require_tenant_rls = os.environ.get("NFCORE_TENANT_RLS_ENABLED") == "true"
+        if require_tenant_rls:
+            # Additive v27 sits on top of the A1 schemas; without the explicit
+            # flag an installed v27 is drift and fails closed like MFA/economy.
+            delegation_boundary = a1_nfse_baseline[-1]
+            ready_schemas = tuple(
+                (*schema, TENANT_RLS_VERSION) for schema in ready_schemas
+                if delegation_boundary in schema
+            )
         if applied not in ready_schemas:
             raise PersistenceStateError(
                 "PostgreSQL schema is not at the certified migration version"
@@ -1353,6 +1480,8 @@ class PostgresFiscalDatabase:
                 raise
             except Exception as exc:
                 raise PersistenceStateError("economy schema is not ready") from exc
+        if require_tenant_rls:
+            self._require_tenant_rls_catalog()
         if not require_bling:
             return applied
         try:
@@ -1379,6 +1508,38 @@ class PostgresFiscalDatabase:
         except Exception as exc:
             raise PersistenceStateError("Bling installation schema is incomplete") from exc
         return applied
+
+    def _require_tenant_rls_catalog(self) -> None:
+        """Read-only: every installed tenant table enforces FORCE RLS on app.tenant_id."""
+        try:
+            with self.connection() as connection:
+                rows = connection.execute(
+                    "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity, "
+                    "count(p.policyname), bool_and(p.cmd = 'ALL' AND p.permissive = "
+                    "'PERMISSIVE' AND p.roles::text = '{public}' "
+                    "AND p.qual LIKE ? AND p.with_check = p.qual) "
+                    "FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace "
+                    "LEFT JOIN pg_policies AS p ON p.schemaname = n.nspname "
+                    "AND p.tablename = c.relname "
+                    "WHERE n.nspname = current_schema() AND c.relname = ANY(?::text[]) "
+                    "GROUP BY c.relname, c.relrowsecurity, c.relforcerowsecurity",
+                    (
+                        f"%NULLIF(current_setting('{TENANT_SETTING}'::text, true), ''::text)%",
+                        list(ALL_TENANT_TABLES),
+                    ),
+                ).fetchall()
+        except Exception as exc:
+            raise PersistenceStateError("tenant RLS schema is not ready") from exc
+        core = set(ALL_TENANT_TABLES) - {
+            table for table in ALL_TENANT_TABLES
+            if table.startswith(("fm_bling_", "fm_human_mfa_"))
+        }
+        enforced = {
+            str(row[0]) for row in rows
+            if row[1] is True and row[2] is True and row[3] == 1 and row[4] is True
+        }
+        if {str(row[0]) for row in rows} != enforced or not core <= enforced:
+            raise PersistenceStateError("tenant RLS isolation schema is incomplete")
 
     def unit_of_work(self) -> PostgresFiscalUnitOfWork:
         return PostgresFiscalUnitOfWork(self)
