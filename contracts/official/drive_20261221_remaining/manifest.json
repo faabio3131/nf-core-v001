@@ -1,0 +1,1661 @@
+{
+  "date": "2026-12-21",
+  "is_runtime_authority": false,
+  "source_manifest_head": "2214e0611132bc343d61054fec12debf0856057c",
+  "counts": {
+    "unique_remaining": 54,
+    "reviewed_or_inventoried": 49,
+    "quarantined": 5,
+    "priority_ocr_pages": 63,
+    "zip_members": 97,
+    "zip_unique": 87,
+    "zip_compiled": 78,
+    "zip_compile_failed": 19,
+    "zip_unique_not_in_main": 74,
+    "municipal_promotions": 0
+  },
+  "priority_decree": {
+    "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+    "municipality": {
+      "ibge": "3509205",
+      "uf": "SP",
+      "name": "Cajamar"
+    },
+    "filename": "decreto-6896-23.pdf",
+    "sha256": "45fc662400a92a9d1f510094ade0cbd2eb888ad941d3f44ff6315785c0ee71fb",
+    "status": "ocr_all_pages_documentary_review_only",
+    "pages": 63,
+    "nonblank_ocr_pages": 63,
+    "observation": "OCR com idioma eng disponível; primeira página identifica decreto 6.896/2023, atualização tributária histórica e anexo de lista de serviços ISSQN. Texto indexado em 63 páginas; OCR não é certeza de exatidão jurídica, não confirma vigência ou regras, alíquotas ou contratos fiscais."
+  },
+  "records": [
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo_viii-tabela-correlacao-v01-02-00-20261026.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "12cc80bc92687856b47e961b98cdbaa3f8cae568c099b3ef71994e73482ac7d0",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Planilha de correlação com tabela geral 1.662 linhas físicas/12 colunas; versão declarada no nome 01.02.00. Não ativar tabela fiscal."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo_ii_prodrest_v1.02.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Anexo II produção restrita 1.02: planilhas de tipos, regras e leiaute de eventos; dimensão física de uma aba extensa. Não promovido."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "schemas-assincrono-v01-1.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "1798da505cc182f0ae1717198227e74a5729163b3f2882bb8f144b1876005379",
+      "priority_group": "sp_mg_closed",
+      "status": "schema_inventory_only",
+      "is_runtime_authority": false,
+      "observation": "ZIP com 10 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "esquemas_xsd_prod_restrita_20261124.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0",
+      "priority_group": "shared_national",
+      "status": "schema_inventory_only",
+      "is_runtime_authority": false,
+      "observation": "ZIP com 10 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "schemas-v01-1.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "1dbff23c6a3acbb523904d0fbcd5174cb09ca41d07a3e759932746a1074e246a",
+      "priority_group": "sp_mg_closed",
+      "status": "schema_inventory_only",
+      "is_runtime_authority": false,
+      "observation": "ZIP com 33 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt009_se_cgnfse_v1_02.pdf",
+      "doc_type": "PDF",
+      "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "NT 009 versão 1.02, título Adequações NFS-e; referência ao padrão nacional."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+      "municipality": {
+        "ibge": "3548807",
+        "uf": "SP",
+        "name": "São Caetano do Sul"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "20d2eff9ec81252e0bb6ee59ddb873b8191eef4a891f7a038ad27516a8a7c528",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME São Caetano: homologação mTLS pendente, hostname produção e assinatura/operações por confirmar."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "24677d001b4f4841d5081f7dd7c88a404a477425c4f02a9ae53747f69e8d5e78",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Jandira inspecionado; sem nova prova de homologação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt007_se_cgnfse_v1_0.pdf",
+      "doc_type": "PDF",
+      "sha256": "24e46b39fcf73d40b8241147b2c0607159893fd5934f16f63f3103343972cf05",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "NT 007 v1.0, título Adequações NFS-e; não presume vigência."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+      "municipality": {
+        "ibge": "3552502",
+        "uf": "SP",
+        "name": "Suzano"
+      },
+      "filename": "CANCELA_NFS-E.pdf",
+      "doc_type": "PDF",
+      "sha256": "377eff5adbdde2f69d95754b39694516abb96b30d631ba7a6b83d409865ea8bb",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Formulário requerimento de cancelamento NFS-e; não prova janela, endpoint ou aceitação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt008_se_cgnfse_danfse.pdf",
+      "doc_type": "PDF",
+      "sha256": "3d1dd84ec118f8c732af2f8ec874a9df0399a5cf08a8a97fd83ef19a9e823bf5",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "NT 008 v1.0, especificações técnicas DANFSe; não altera geração PDF runtime."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "Decreto_5098_2026.pdf",
+      "doc_type": "PDF",
+      "sha256": "3e93003036446c8e35e8c4166b54828161fb64a204123a92af6675a3d46d4deb",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Decreto 5098/2026 de Jandira menciona NFS-e padrão nacional; escopo histórico/documental."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "4755fcb4970f18b85dbc4c6511abf50e9b1c6fb19095b62515abbf97b5b31839",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Arujá: recuperação de decreto original e validação de legado, HTTPS/schema/erros/autenticação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+      "municipality": {
+        "ibge": "3552502",
+        "uf": "SP",
+        "name": "Suzano"
+      },
+      "filename": "LC_039_1997_consolidada.pdf",
+      "doc_type": "PDF",
+      "sha256": "4801738363c6afc84c0318b0bb1368832c35eb3b7ab996aa060018c8a6578407",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LC 039/1997 consolidada contém disciplina ISSQN; sem extração de alíquotas."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "schemas-reformatributaria-v02-9.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "4e699915cbec2c5ac4c507f7fd28106edf620a959481cf8f69e634cbc90752e6",
+      "priority_group": "sp_mg_closed",
+      "status": "schema_inventory_only",
+      "is_runtime_authority": false,
+      "observation": "ZIP com 24 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_RS/05_SANTA_MARIA_4316907",
+      "municipality": {
+        "ibge": "4316907",
+        "uf": "RS",
+        "name": "Santa Maria"
+      },
+      "filename": "Orientações Integração 21-07-2026.pdf",
+      "doc_type": "manual",
+      "sha256": "53662f57e3203c57cd4e52c3f21139d231fac5bd1fb4a63870fee9a32ffb4220",
+      "priority_group": "other_ufs",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Orientações de Santa Maria: processo de integração NFS-e documentado; não comprova homologação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloConsulta.xml",
+      "doc_type": "XML",
+      "sha256": "5459bcb5741c0a243dd201aa804e0a6ab62808a370538af14173e328e00ff1ad",
+      "priority_group": "sp_mg_closed",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.01-20260122.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "5abe83d7e51023ffa979cc466c628399f3e4bbf03c293b5b1a0817e873eb428e",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Anexo II eventos v1.01: tipos de eventos, regras e leiaute; referência histórica separada de 1.02."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloSubstituicao.xml",
+      "doc_type": "XML",
+      "sha256": "5ce13d390db3d573c2c85345651df0b4a347263f62d9f1d60376c84be94bf783",
+      "priority_group": "sp_mg_closed",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
+      "municipality": {
+        "ibge": "3534401",
+        "uf": "SP",
+        "name": "Osasco"
+      },
+      "filename": "Emissao_de_NFe_Osasco.pdf",
+      "doc_type": "PDF",
+      "sha256": "5e416608996f08627b09dd88aa451de90fffa52afb279655f844629a3fd9dd53",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual Osasco orienta prestador na emissão NF-e; interface documental."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "Decreto_65628_2026.html",
+      "doc_type": "HTML",
+      "sha256": "60e90067c39f4146ede5126a7834c07530090ec291fed41a1d38518d6306fbf9",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "HTML catálogo de legislação São Paulo, Decreto 65.628 de 19/10/2026; não se afirma vigência."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "Decreto_53151_2012_consolidado.html",
+      "doc_type": "HTML",
+      "sha256": "61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "HTML consolidado Decreto 53.151/2012 São Paulo contém referências a NFS-e/RPS/cancelamento; sem ativar regras."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloEmissao.xml",
+      "doc_type": "XML",
+      "sha256": "6729b42041690cc451c3cfd8e99e11ab4e2f9e2195719636a753b380149d25cf",
+      "priority_group": "sp_mg_closed",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
+      "municipality": {
+        "ibge": "3534401",
+        "uf": "SP",
+        "name": "Osasco"
+      },
+      "filename": "Modelo_RTC_v1.0_Osasco_2026.pdf",
+      "doc_type": "PDF",
+      "sha256": "69919160a010d5256b4d914bf7931c291df3e31907178b667bf86678b2a149d8",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Modelo RTC Osasco v1.0: conversão RPS/NFS-e em conformidade RTC; sem pin de schema."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "Manual_Integracao_SIL.html",
+      "doc_type": "HTML",
+      "sha256": "6e736038d5d1632c7918e0f71f650daff83826d74aca3cb1fb88edf7ffb5b794",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "HTML Manual SIL Itapevi, NFS-e Nacional, contém referências a RPS, cancelamento e WS."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+      "municipality": {
+        "ibge": "3548807",
+        "uf": "SP",
+        "name": "São Caetano do Sul"
+      },
+      "filename": "Decreto_9867.pdf",
+      "doc_type": "PDF",
+      "sha256": "7e5f30564633cb66b8e38d29f56a5fe4bb0b6fb173c050d006e049503b1f0958",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Decreto 9867/2009 São Caetano do Sul disciplina NFS-e/ISSQN; vigência não revalidada."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "MANUAL_ISSWEB_ARUJA.pdf",
+      "doc_type": "manual",
+      "sha256": "84b50c51bcedcec39da52651cde5aee990204c77e6395f8b33764bd1e676cc2d",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual de instruções ISS WEB Arujá; não prova canal atual."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/18_CONGONHAS_3118007",
+      "municipality": {
+        "ibge": "3118007",
+        "uf": "MG",
+        "name": "Congonhas"
+      },
+      "filename": "decreto_nf_eletronica_Congonhas.pdf",
+      "doc_type": "PDF",
+      "sha256": "8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Decreto 8227/2025 Congonhas refere-se ao Emissor Nacional; não inferir produção."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo_i_prodrest_v1.02.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Anexo I produção restrita 1.02: abas de incidência, exportação, DPS/NFS-e e regras; somente referência."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloCancelamento.xml",
+      "doc_type": "XML",
+      "sha256": "8df8371ab62f14eb45e5928846c6ec4bb879d4ebd3f1c8c8891c3690b5c8b5a0",
+      "priority_group": "sp_mg_closed",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_GO/03_ANAPOLIS_5201108",
+      "municipality": {
+        "ibge": "5201108",
+        "uf": "GO",
+        "name": "Anápolis"
+      },
+      "filename": "Correlação entre Tributação Nacional X NBS X Classificação Tributária do IBS e da CBS X Situação Tributária do IBS e da CBS X Indicador de Operação - Final.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a",
+      "priority_group": "other_ufs",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Planilha Anápolis com 11.442 linhas físicas/11 colunas, correlação LC116/NBS/IBS/CBS indicada no nome; não importar parâmetros."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexovii-indop_ibscbs_v1-03-00-nt009.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Anexo VII cIndOp, 42 linhas físicas/10 colunas; não usar como autoridade vigente."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "DECRETO_8619_2025_OCR_Aruja.pdf",
+      "doc_type": "PDF",
+      "sha256": "987f1b3e1c1351ea7a9cde1ca354a6d25e050c83a2891b33cd95c3a02d72fe80",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Decreto 8619/2025 Arujá aborda obrigatoriedade do Emissor Nacional; não inferir escopo vigente."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "9b2dcfafc845daeb95e0e1c5d376f62edd88691d85e5389add18d8c4f2c3dac6",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Itapevi: versão/schema/erros, produção HTTPS, WSDL e prazo de substituição não confirmados."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "manual_emissor_publico_api_snnfse_v1.pdf",
+      "doc_type": "manual",
+      "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual API Emissor Público Nacional descreve DPS e emissão via Sefin; não contém prova de homologação local."
+    },
+    {
+      "package": "NFCORE_COBERTURA_RS/05_SANTA_MARIA_4316907",
+      "municipality": {
+        "ibge": "4316907",
+        "uf": "RS",
+        "name": "Santa Maria"
+      },
+      "filename": "Manual_integracao_v101.pdf",
+      "doc_type": "manual",
+      "sha256": "b33f4b0755fa6c4eecacacdca3d2a58fa64c4f3857656e3525a65cacb4b0cfca",
+      "priority_group": "other_ufs",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual de integração NFS-e padrão nacional de Santa Maria; versão conforme título do arquivo."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "nfe-layout-iss-web-v2.pdf",
+      "doc_type": "manual",
+      "sha256": "ca80b1b79823d36d5f86e3bb44469c15652bb7d9753333ee0e37f3d4b8360cde",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Layout ISS WEB Jandira descreve campo código de atividade; não declarar regra operacional."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt009_se_cgnfse_v1_01.pdf",
+      "doc_type": "PDF",
+      "sha256": "cc86c9402e317e84eb3a9f48bbd5e0b8e3dcd84f2645700190c84d45bf1ea58e",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "NT 009 v1.01: referência histórica distinta da versão 1.02."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MT/14_BARRA_DO_GARCAS_5101803",
+      "municipality": {
+        "ibge": "5101803",
+        "uf": "MT",
+        "name": "Barra do Garças"
+      },
+      "filename": "Integração WebService.pdf",
+      "doc_type": "PDF",
+      "sha256": "cef21816fba2505daa4c575c38b98f6fc0129dd0df86f3d455d2a314d914192e",
+      "priority_group": "other_ufs",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual operacional de integração Web Service Barra do Garças; nenhum teste de rede."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
+      "municipality": {
+        "ibge": "3534401",
+        "uf": "SP",
+        "name": "Osasco"
+      },
+      "filename": "Geracao_NFSe_WebService_2.1_Osasco.pdf",
+      "doc_type": "PDF",
+      "sha256": "cf4034fa2cc76e51b7730a20cf1f06f24bc0abf3117597873fc01cb7970cca2c",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual Osasco geração NFS-e via Web Service; não comprova integração autenticada."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "DECRETO_8563_2025_OCR.pdf",
+      "doc_type": "PDF",
+      "sha256": "d215f0c3fc149737694cf6a5bd33894211511b44c3bd79b0efc9934ba194bd8c",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Decreto 8563/2025 Arujá altera dispositivos sobre NFS-e; não revalidada vigência."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-i-sefin-adn-dps-nfse-snnfse-v1.01-20260209.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "de5bc492959eadc8bfa7540e16939995924f2188f743648eaf84d3b31e9eeb7c",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Anexo I DPS/NFS-e 1.01: abas de incidência, exportação e regras; não substituir pin atual."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloEmissaoIBSCBS.xml",
+      "doc_type": "XML",
+      "sha256": "df31eeea4b9a70dc04573b17d9c0103a0f4c3fc0fedab0144ea97c81507ded26",
+      "priority_group": "sp_mg_closed",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "e3bc30d018b97dd2148f95b1d75d11c266f3f8d0a6b9d23156824bf470a30dd1",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME São Paulo registra falhas de download/GET e impossibilidade de comprovar mTLS."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "LC_60_2023_Aruja_CTM_Oficial.pdf",
+      "doc_type": "PDF",
+      "sha256": "e57195616f6c3b5ec8b5bf7672b1e50d7f0a49c5d60e49e207e32d56aabc86eb",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LC 60/2023 Arujá, CTM, texto sobre regras tributárias e recursos; não extrapolar jurisdição."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-b-nbs2-lista-servico-nacional-snnfse-v1.01-20260122.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Listas nacionais de serviço e NBS: 581 e 1.211 linhas físicas; não aplicar códigos automaticamente."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "esquemas-xsd-v1.01-20260209.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072",
+      "priority_group": "shared_national",
+      "status": "schema_inventory_only",
+      "is_runtime_authority": false,
+      "observation": "ZIP com 20 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "nfe-manual-integracao-jandira-r2.pdf",
+      "doc_type": "manual",
+      "sha256": "ec0d45af72a5ae37a80101e70fd55c4825db885352f5e3991b788f546acba8bb",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual Jandira integração NFE, seção RPS; não prova ambiente de produção."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "manual-contribuintes-api-adn-snnfse-v1-1-20261103.pdf",
+      "doc_type": "manual",
+      "sha256": "f3c7cf067a51a768c1d60b94d4b13be2d505528885df576af1668832164f7212",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual contribuintes ADN: consulta de documentos e eventos NFS-e; evidência documental."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "Carta_Servicos_Aruja_87.html",
+      "doc_type": "HTML",
+      "sha256": "f5045e6c647b71b60a8c5505ed13a7344bffcbc3b182a7cfb49a93f2d6b2585f",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "HTML carta de serviço Arujá nº 87; informação administrativa, sem prova de contrato."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-c-indop-ibscbs-snnfse-v1.01.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Anexo C IndOp: 35 linhas físicas/8 colunas; evidência de versão, não regra de cálculo."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "manual_api_decisao_admin_judicial.pdf",
+      "doc_type": "manual",
+      "sha256": "f6d39849f57ed48893fa435f69069edfaa1154b067c286e73514ff870814ce69",
+      "priority_group": "shared_national",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual sobre decisão administrativa/judicial refere leiaute DPS e anexos; sem implementação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "NFe_Web_Service-1.pdf",
+      "doc_type": "PDF",
+      "sha256": "f97131a6d90239bc7d73245c6d828a24d993325dba82b960e9eda5bced05d10c",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual de utilização Web Service NFS-e São Paulo v3.4; referência histórica."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+      "municipality": {
+        "ibge": "3552502",
+        "uf": "SP",
+        "name": "Suzano"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "fba9824fbb1cf07c7b37ffd3b1791a61f68761db9ee509fe16615de43a5fe77a",
+      "priority_group": "sp_mg_closed",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Suzano: mTLS homologação e produção por município pendentes; contrato/assinatura por confirmar."
+    }
+  ],
+  "archives": [
+    {
+      "sha256": "1798da505cc182f0ae1717198227e74a5729163b3f2882bb8f144b1876005379",
+      "source_filename": "schemas-assincrono-v01-1.zip",
+      "members": [
+        {
+          "filename": "ConsultaGuia_v01.xsd",
+          "sha256": "44f53c5c7ab9f70a5146dc65059030202bcfc219dfc00f00b06c02602868b1ae",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "ConsultaSituacaoGuiaAsync_v01.xsd",
+          "sha256": "7fb8d50ceca1da64d6850421404ddbac1e50c4be1d038a50e0b2b880841fac5b",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "ConsultaSituacaoLoteAsync_v01.xsd",
+          "sha256": "3295938bb5c9ac24ad9431e9d75274dcda901af217279b00823f69794904c62a",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "EmissaoGuiaAsync_v01.xsd",
+          "sha256": "f53345e99ce660a2f96cac7e41cf3697c96b9169c1367c29058b7ac931e33cff",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoEnvioLoteRPS_v01.xsd",
+          "sha256": "770a7d6bc83bdf32d47c44d297679b732885466255a0da531e52a1181363cd0b",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoEnvioLoteRPSAsync_v01.xsd",
+          "sha256": "d28215f12ff3c455803262466061da845f08a113ac9306a72eed4fdc66ca8e3d",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoEnvioLoteRPS_v01.xsd",
+          "sha256": "cd5e0d89e0451f943f4527b407c225d0806e9284c234c47314cc941537e04fa3",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "TiposNFeAsync_v01.xsd",
+          "sha256": "bfd74be6e912f4c51d9113a8c99c9efef63f1a980e9d10d0d03abcb75c7ab7b6",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "TiposNFe_v01.xsd",
+          "sha256": "68523e018a2dc57300573da5c5c1d0b9f69565911403f7805f97214ed1b51bba",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "xmldsig-core-schema_v01.xsd",
+          "sha256": "a4d2873908765c0d856ba94f549524e70eefb0e2d1a7d28a691ab3a9b0a7f60c",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_PAULISTANA_02_7/xmldsig-core-schema_v02.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        }
+      ]
+    },
+    {
+      "sha256": "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0",
+      "source_filename": "esquemas_xsd_prod_restrita_20261124.zip",
+      "members": [
+        {
+          "filename": "CNC_v1.00.xsd",
+          "sha256": "7032188bb6f137d52b16512583b739a361e6b1434c42cb539a29b8efa32f8321",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/CNC_v1.00.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/CNC_v1.00.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "DPS_v1.01.xsd",
+          "sha256": "fe45e5250a48e519aba89fc6a472863b8e602ed957778fb64692804933a00d0c",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/DPS_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/DPS_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/DPS_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "evento_v1.01.xsd",
+          "sha256": "986d0a1c4d27454f712169849aa7c2380aaa4560bd9c920e0ff03ba6599ae28b",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/evento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/evento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/evento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/evento_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "NFSe_v1.01.xsd",
+          "sha256": "af0bd2d8c50acba3d9c3f3f515426eca083b3f66e3211ce8dd48a7cf101818b8",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/NFSe_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/NFSe_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/NFSe_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/NFSe_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "pedRegEvento_v1.01.xsd",
+          "sha256": "e90b6816d29cca0bd5ed8f86ad98d3b7b0d8bbfc11a7583e6ff8f98170fd4009",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/pedRegEvento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/pedRegEvento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/pedRegEvento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/pedRegEvento_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "tiposCnc_v1.00.xsd",
+          "sha256": "af606b7317824fa8fa7ad8e44bac2ad8530cd5d162ebcdec647205473c41d525",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/tiposCnc_v1.00.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "tiposComplexos_v1.01.xsd",
+          "sha256": "3e72f4d443dfefb6c9eb97c97719261e2c0bba7a1542193729a1799ac3abdb96",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "tiposEventos_v1.01.xsd",
+          "sha256": "1b32bea21089dc232d78b62d805e9c07382f440d4e0ea2cb3fb6b82ebde68c11",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/tiposEventos_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/tiposEventos_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "tiposSimples_v1.01.xsd",
+          "sha256": "e20074f552b2000227adcc89492ed9485b776ea96695b693444001d70c441e0c",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "xmldsig-core-schema.xsd",
+          "sha256": "8c9792a056aedcadfc95bf16f2d7448a35da40df71533e20aea37d0329980c48",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/xmldsig-core-schema.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        }
+      ]
+    },
+    {
+      "sha256": "1dbff23c6a3acbb523904d0fbcd5174cb09ca41d07a3e759932746a1074e246a",
+      "source_filename": "schemas-v01-1.zip",
+      "members": [
+        {
+          "filename": "schemasv02/nfse/PedidoCancelamentoLote_v01.xsd",
+          "sha256": "8ae49107f8611dd6e1168922422b1317f20652e796e2bacb6b00017e5f73faf2",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoCancelamentoNFe_v01.xsd",
+          "sha256": "d8fba866f3a63f0a0286505af1c7fec38c0b2ddc580bdcdb3fb9563e57761679",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaCNPJ_v01.xsd",
+          "sha256": "a14d7a0b9555efcc74ec0660f1d3e633589906e855b596e50991e95e627879e8",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaLote_v01.xsd",
+          "sha256": "6bbdf7bffee28f9850a6250b6fa856d0abad35336c8565ae19462438655e7aa0",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaNFePeriodo_v01.xsd",
+          "sha256": "3b8d09247471937e65d18ba7817c7e0b8328fed508e044c4863d24c4ff643dd5",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaNFe_v01.xsd",
+          "sha256": "ff2801437f2c90f3c8ad793c9344b7acd5fa1da9a6a878c7ddd1911a315fd96f",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoEnvioLoteRPS_v01.xsd",
+          "sha256": "01b0cad3b8a5340f17fc07e74ac3992a83f3a3b2e4f7ea427629861ac6ca212d",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoEnvioRPS_v01.xsd",
+          "sha256": "c374f5607f459b9145ccdc66cd6e1cc30635f2bad3949208f43d301d033c64ad",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoInformacoesLote_v01.xsd",
+          "sha256": "a1a9287e6343bde690b98086fe6510087e9ae0e09498667d4aa49de986cf0bef",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoCancelamentoNFe_v01.xsd",
+          "sha256": "b2c536dc1c995dc6cfd40598084ec5b4125660122e61a5c148ea61cea5eed951",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoConsultaCNPJ_v01.xsd",
+          "sha256": "56a9f8f1a9e141b0a4e1874f026ad7c12271cac0e1df57bffab4c2e27a265f79",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoConsulta_v01.xsd",
+          "sha256": "92379b99df659530ddf754cd04e113348191aad4990216291a3a37ff2bf903ba",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoEnvioLoteRPS_v01.xsd",
+          "sha256": "cd5e0d89e0451f943f4527b407c225d0806e9284c234c47314cc941537e04fa3",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoEnvioRPS_v01.xsd",
+          "sha256": "2be720a478a63f010c9f8b394b744faf9be2f5053dbc3cba2ed4b771039b4a1d",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoInformacoesLote_v01.xsd",
+          "sha256": "9b8a36610ede77adc52864b85992c4bd0b66738e9ef88b789513998c0ca012d1",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/TiposNFe_v01.xsd",
+          "sha256": "81ac5d67701afba73629ffd6b66da219961c13139762c3fafe4e1d4f7e15615b",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfse/xmldsig-core-schema_v01.xsd",
+          "sha256": "a4d2873908765c0d856ba94f549524e70eefb0e2d1a7d28a691ab3a9b0a7f60c",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_PAULISTANA_02_7/xmldsig-core-schema_v02.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoCancelamentoNFTS_v01.xsd",
+          "sha256": "0efa1afc66a6a2296450fa296a70304a8fa78c1583eab10a674414732451c604",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaCPOM_v01.xsd",
+          "sha256": "198b3f6ce375b6cde73c50b05f909a126466068ee2915414120614c47ca2498d",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaEmissaoNFSE_v01.xsd",
+          "sha256": "54bb871c49b3c9608f6f550a121c312c88a893b12a33b5688c646613f6f4db55",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaInformacoesLoteNFTS_v01.xsd",
+          "sha256": "8ff26a1b775898cebfae2cf52aa1d08ce54b156aa2dcd47bd2dfd2f428c9c3ad",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaLoteNFTS_v01.xsd",
+          "sha256": "41568e39a8c0191548e9468125d94b752e05c669777f21b3e40d797b6f569da8",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaNFTS_v01.xsd",
+          "sha256": "3096023759d76b3827a872af801d9eea8c8c65e813e2eef04a0f84125bb2cb95",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoEnvioLoteNFTS_v01.xsd",
+          "sha256": "8216f6b2a15b9b675c71eba03c12c69f590fb435c016b1e9cac0b2af77bdefbb",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoEnvioNFTS_v01.xsd",
+          "sha256": "776c0f6846c306616f5384708628f6a70d21dddd2e66e6344f547612cd6160d4",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoCancelamentoNFTS_v01.xsd",
+          "sha256": "a71fc1f69f967c5d795f8c6d9e3ea04ba8e3fbfce23a557c276b7d89a6c8e8d6",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaCPOM_v01.xsd",
+          "sha256": "f8aaff9160c8e9308fcd4b0d5bcc6b1538afb6ff0bc324cfe5b251af37b489cf",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaEmissaoNFSE_v01.xsd",
+          "sha256": "85ce00ae9b05dd23a9b824a22344a5d7e19c14742805a7bfc5eb553499423799",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaInformacoesLoteNFTS_v01.xsd",
+          "sha256": "871594ab3bf96a45b471a70a13c31a53641f1fa1ee68a39bf148e8ecd0dc3545",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaNFTS_v01.xsd",
+          "sha256": "91f4d99a8adf920581b62b9142d86a2e7039e459601df7d76c07d6816911b116",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoEnvioLoteNFTS_v01.xsd",
+          "sha256": "9b9c724ad2dd0d972feef8a35c1e103b2d53e28f97efe6413ed853c0677a0dfd",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoEnvioNFTS_v01.xsd",
+          "sha256": "e76b174c89178bdb8771f7ad0303eed8ddb1f2d4ace05ec22a6a8637b7bc6c44",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "schemasv02/nfts/TiposNFTS_v01.xsd",
+          "sha256": "f3a4b2364ac6a5dd229bbf13305817ebcb190e5c22d913d97a62b34590489452",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        }
+      ]
+    },
+    {
+      "sha256": "4e699915cbec2c5ac4c507f7fd28106edf620a959481cf8f69e634cbc90752e6",
+      "source_filename": "schemas-reformatributaria-v02-9.zip",
+      "members": [
+        {
+          "filename": "RetornoConsulta_v02.xsd",
+          "sha256": "886e7c24fee43bcec1d06a5de6e6d5eab07e047f7dad8859c72e54cc644a7d53",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoConsultaCNPJ_v02.xsd",
+          "sha256": "90f576f6da4b7a7f6fd53432f53361ecd1e20f4bbf298265a12fd97af0b2f9ac",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoEnvioLoteRPS_v02.xsd",
+          "sha256": "6d34e9944281dce594d6c6be2be7e51ea8b277fe3109532b2a78bce455120d9e",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoEnvioLoteRPSAsync_v02.xsd",
+          "sha256": "53fb8a0f7cb97d227fa15be9e01a0651f344070f615738c69bd2ab616ba410b8",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoEnvioRPS_v02.xsd",
+          "sha256": "ad934b6f7932b083e8f6606923c119cce30a69fbeb4011f29f355929fc82581f",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoInformacoesLote_v02.xsd",
+          "sha256": "7088f69b605fc545d30c1dd4dccdd01d500bdb2d3e71103f0084b2cb5514af3f",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "TiposNFe_v02.xsd",
+          "sha256": "2353253b59b666e1764f937baa050e94baa42ac3a83d16c4a50698daf5f5933a",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "TiposNFeAsync_v02.xsd",
+          "sha256": "685d3afc4e4082ab11fee086309718045a2627cc803b294ffd1e997bbd90114f",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "xmldsig-core-schema_v02.xsd",
+          "sha256": "a4d2873908765c0d856ba94f549524e70eefb0e2d1a7d28a691ab3a9b0a7f60c",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_PAULISTANA_02_7/xmldsig-core-schema_v02.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "ConsultaGuia_v02.xsd",
+          "sha256": "f8d12f1096b3dd8e24d8fdbd5d6c248b20a0caa6876c86b7971aeb1c1d57c864",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "ConsultaSituacaoGuiaAsync_v02.xsd",
+          "sha256": "76a21c3830ccc7701be901173bcdde817c50dad4f8de4fb52661f650c201fa1f",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "ConsultaSituacaoLoteAsync_v02.xsd",
+          "sha256": "1900e81d881cd7442d88ebe9d11dafaa80be624ceb5d8f7c86dd982822ed5ff1",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "EmissaoGuiaAsync_v02.xsd",
+          "sha256": "00db0f41a1903c9710f507925189212583931929c427f3536dc0228391a0fd9d",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoCancelamentoLote_v02.xsd",
+          "sha256": "3519729aefa860e914750dc81fa5a52e483ee9ebcb310f36caded432052d9794",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoCancelamentoNFe_v02.xsd",
+          "sha256": "fb14e8efed486f01c32c15571c32d3191a35549089877df8763091741b442a53",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoConsultaCNPJ_v02.xsd",
+          "sha256": "cf46c06fa18127ca91951b82d7a8cee82ee25ced2bfe578b62af2a4a48286e3f",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoConsultaLote_v02.xsd",
+          "sha256": "b97341dc06764e0edbd32a1e7ae93113a73cc9824053428a085ab868b3b4ed92",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoConsultaNFe_v02.xsd",
+          "sha256": "8c8d783fa6cf6e12998a47ddb865cb2e9bf9df4e3d5d9d25be9aa7da94553f6a",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoConsultaNFePeriodo_v02.xsd",
+          "sha256": "1e58431476060f71e6a5a4a88abc2c293756fa1a672d93e0fd98b7c50d443a27",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoEnvioLoteRPS_v02.xsd",
+          "sha256": "a3317ef2e2a82b7a484b5c8681543f34fa7c9069e3866a408cc6b267fbd8699c",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_PAULISTANA_02_7/PedidoEnvioLoteRPS_v02.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoEnvioLoteRPSAsync_v02.xsd",
+          "sha256": "ec6eba812313aa737341c0568f667232b979cb273705fe49a7e339539864df92",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoEnvioRPS_v02.xsd",
+          "sha256": "25616482c8ecf4b91bb59b5bd53b120e200ae1542d35613d25dddf0bd7de6bdc",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "PedidoInformacoesLote_v02.xsd",
+          "sha256": "633f447e048d589aebd5919f3575f5ddb7d16b610916eb1ba746055025ca7bb5",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "RetornoCancelamentoNFe_v02.xsd",
+          "sha256": "9ce6abb433a5c3aa90abde1b32669acd9abb85f4a8f6bae2907dbb3824011421",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        }
+      ]
+    },
+    {
+      "sha256": "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072",
+      "source_filename": "esquemas-xsd-v1.01-20260209.zip",
+      "members": [
+        {
+          "filename": "Schemas/1.00/CNC_v1.00.xsd",
+          "sha256": "9aa2f8bff12530e3fc3ee839c2768c3f78990ca33557e20e0416ed4e40b291ec",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/DPS_v1.00.xsd",
+          "sha256": "35b1efecd3a1a7eeea218f62a65becc3d27522ded22b7614e676bbf222cae651",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/evento_v1.00.xsd",
+          "sha256": "3c34425d9b46b58628ecde8818f65b8c11bac958c3fc71ee1af4e9980e8bc08c",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/evento_v1.00_anexo_i_ii_iv.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/NFSe_v1.00.xsd",
+          "sha256": "2c78fa25f38345209f2dbd0b5f2bd1be224fd92404f6c86af219c1294af455ba",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/pedRegEvento_v1.00.xsd",
+          "sha256": "ded678013de82b489f19d340824e07a45b2a01995af15ef56f7d2cdd27a5b317",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/pedRegEvento_v1.00_anexo_i_ii_iv.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/tiposCnc_v1.00.xsd",
+          "sha256": "9632fde4654d17ba5f130e9163155e44085799e8147e584effd2de8632efb36b",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/tiposComplexos_v1.00.xsd",
+          "sha256": "52ecf2a78ffea4cb7f35c30d5c4b6dab8a8e7e84aa4565074eef22b2ab3669e1",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/tiposEventos_v1.00.xsd",
+          "sha256": "6743a30763b087f1a5da036ea2864c8798ba4d3c48a293d00ecafefe31770bdf",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/tiposSimples_v1.00.xsd",
+          "sha256": "9e35101b2a29b7b09f656ee4d83ed3752bd84d4b7ae370823f24efac744d0f04",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.00/xmldsig-core-schema.xsd",
+          "sha256": "d87432c5f6ebb2bd61a1de357797401c203f14daefde834b73946f25f926a216",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/CNC_v1.00.xsd",
+          "sha256": "7032188bb6f137d52b16512583b739a361e6b1434c42cb539a29b8efa32f8321",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/CNC_v1.00.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/CNC_v1.00.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/DPS_v1.01.xsd",
+          "sha256": "fe45e5250a48e519aba89fc6a472863b8e602ed957778fb64692804933a00d0c",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/DPS_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/DPS_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/DPS_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/evento_v1.01.xsd",
+          "sha256": "986d0a1c4d27454f712169849aa7c2380aaa4560bd9c920e0ff03ba6599ae28b",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/evento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/evento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/evento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/evento_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/NFSe_v1.01.xsd",
+          "sha256": "af0bd2d8c50acba3d9c3f3f515426eca083b3f66e3211ce8dd48a7cf101818b8",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/NFSe_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/NFSe_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/NFSe_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/NFSe_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/pedRegEvento_v1.01.xsd",
+          "sha256": "e90b6816d29cca0bd5ed8f86ad98d3b7b0d8bbfc11a7583e6ff8f98170fd4009",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/pedRegEvento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/pedRegEvento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/pedRegEvento_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/pedRegEvento_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/tiposCnc_v1.00.xsd",
+          "sha256": "af606b7317824fa8fa7ad8e44bac2ad8530cd5d162ebcdec647205473c41d525",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/tiposCnc_v1.00.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/tiposComplexos_v1.01.xsd",
+          "sha256": "e8e09d525574cc224ca6d1f8d8eb0366043ab2a3aa8d0d234058e6244d60e371",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/tiposEventos_v1.01.xsd",
+          "sha256": "1b32bea21089dc232d78b62d805e9c07382f440d4e0ea2cb3fb6b82ebde68c11",
+          "existing_repository_paths": [
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/tiposEventos_v1.01.xsd",
+            "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/tiposEventos_v1.01.xsd"
+          ],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/tiposSimples_v1.01.xsd",
+          "sha256": "830ea116c34d7310699e34b214b7214a65f7e5d3b1f09aeaa702f7e3f4283b17",
+          "existing_repository_paths": [],
+          "xml_schema": true,
+          "offline_compilation": "offline_compiled",
+          "is_runtime_authority": false
+        },
+        {
+          "filename": "Schemas/1.01/xmldsig-core-schema.xsd",
+          "sha256": "49848f732663aecb618d72ad6130c5c3240f0a10f3a1a8544b7d48a6c726046f",
+          "existing_repository_paths": [
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/xmldsig-core-schema.xsd",
+            "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/xmldsig-core-schema_anexo_i_ii_iv.xsd",
+            "src/kordena_fiscal/xml/official/SANTANA_SIMPLISS_2026/xmldsig-core-schema.xsd"
+          ],
+          "xml_schema": false,
+          "offline_compilation": "compile_failed:ValueError",
+          "is_runtime_authority": false
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Revisão documental de títulos, estrutura, trechos e metadados; não é auditoria de vigência ou homologação.",
+    "Cinco exemplos XML não publicados, preserva quarentena anterior.",
+    "97 membros XSD inventariados, 78 compilados offline e 19 falharam; não corrige nem promove originais; 74 hashes únicos não presentes na main ainda não publicados.",
+    "Não foram publicados os originais PDF/HTML/XLSX/MD/ZIP."
+  ]
+}
