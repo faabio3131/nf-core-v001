@@ -105,7 +105,10 @@ def test_municipal_evidence_completeness_and_queues() -> None:
     }
     assert all(r["is_runtime_authority"] is False for r in rows)
     assert all(r["rounding_rule"] is None for r in rows)
-    assert all(r["rps_series"] is None and r["rps_type"] is None for r in rows)
+    assert all(
+        r["rps_series"] is None and r["rps_type"] is None
+        for r in rows if r["ibge"] != "3505708"
+    )
     by_code = {r["ibge"]: r for r in rows}
     assert by_code["3545209"]["provider_nfse"] == "Emissor Nacional"
     assert by_code["3527306"]["dual_routing"] is None
@@ -130,3 +133,24 @@ def test_reject_invalid_municipal_evidence(case: str) -> None:
         rows[0]["dual_routing"] = True
     with pytest.raises(ValueError):
         _validate_municipal_evidence(json.dumps(data).encode(), national_expansion_catalog())
+
+
+def test_sp_mg_scoped_documentary_observations() -> None:
+    rows = json.loads(_evidence_raw())["municipalities"]
+    by_code = {r["ibge"]: r for r in rows}
+    assert sum(r["uf"] == "MG" and bool(r["channel_hints"]) for r in rows) == 20
+    assert by_code["3118007"]["provider_nfse"] == "Emissor Nacional"
+    assert by_code["3118007"]["dual_routing"] is False
+    assert by_code["3151800"]["provider_nfse"] == "NFe-cidades"
+    assert by_code["3151800"]["dual_routing"] is None
+    assert by_code["3118601"]["provider_nfse"] is None
+    assert by_code["3505708"]["rps_type"] == "RPS"
+    assert "4 posições" in by_code["3505708"]["rps_series"]
+    assert "leiaute textual" in by_code["3505708"]["verified_field_scope"]
+    assert by_code["3534401"]["cancellation_window"] is None
+    assert by_code["3551009"]["provider_nfse"] is None
+    assert by_code["3127701"]["reported_dual_routing"] is None
+    assert by_code["3125101"]["provider_nfse"] is None
+    for code in ("3118007", "3151800", "3118601", "3505708", "3534401"):
+        assert all("SHA-256 do PDF arquivado:" in s for s in by_code[code]["primary_evidence"])
+    assert all(r["is_runtime_authority"] is False for r in rows)
