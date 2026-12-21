@@ -10,8 +10,11 @@ import pytest
 from kordena_fiscal.control_plane.national_expansion_catalog import (
     CATALOG_RESOURCE,
     CATALOG_SHA256,
+    EVIDENCE_RESOURCE,
+    EVIDENCE_SHA256,
     DocumentaryStatus,
     _parse_catalog,
+    _validate_municipal_evidence,
     national_expansion_catalog,
 )
 from kordena_fiscal.control_plane.national_priority_inventory import NAT_PRIORITY_PILOTS
@@ -41,7 +44,7 @@ def test_catalog_integrity_and_scope() -> None:
 def test_documentary_blocks_and_waves() -> None:
     groups = {(g.uf, g.wave): g for g in national_expansion_catalog()}
     assert groups["GO", 2].document_status is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
-    for uf in ("PI", "RO", "AC", "RR", "AP"):
+    for uf in ("PI", "RO", "AC", "RR", "AP", "DF", "SP"):
         assert groups[uf, 1].document_status is DocumentaryStatus.REQUIRES_BR_NETWORK_CHECK
     for uf in ("BA", "CE", "ES", "GO", "MS", "MT", "PE", "PR", "RJ", "RS", "SC"):
         assert len(groups[uf, 1].municipality_codes) == 6
@@ -79,3 +82,51 @@ def test_reject_invalid_snapshot(case: str) -> None:
         ] = "docs_audited"
     with pytest.raises(ValueError):
         _parse_catalog(json.dumps(data).encode())
+
+
+def _evidence_raw() -> bytes:
+    return files("kordena_fiscal.runtime").joinpath(EVIDENCE_RESOURCE).read_bytes()
+
+
+def test_municipal_evidence_completeness_and_queues() -> None:
+    raw = _evidence_raw()
+    assert hashlib.sha256(raw).hexdigest() == EVIDENCE_SHA256
+    groups = national_expansion_catalog()
+    _validate_municipal_evidence(raw, groups)
+    rows = json.loads(raw)["municipalities"]
+    assert len(rows) == len({r["ibge"] for r in rows}) == 298
+    network = [r for r in rows if r["document_status"] == "requires_br_network_check"]
+    pending = [r for r in rows if r["document_status"] == "docs_ready_audit_pending"]
+    assert len(network) == 54
+    assert {r["uf"] for r in network} == {"AC", "AP", "DF", "PI", "RO", "RR", "SP"}
+    assert len(pending) == 116
+    assert {r["uf"] for r in pending} == {
+        "AM", "CE", "ES", "GO", "MG", "MS", "MT", "PA", "PE",
+    }
+    assert all(r["is_runtime_authority"] is False for r in rows)
+    assert all(r["rounding_rule"] is None for r in rows)
+    assert all(r["rps_series"] is None and r["rps_type"] is None for r in rows)
+    by_code = {r["ibge"]: r for r in rows}
+    assert by_code["3545209"]["provider_nfse"] == "Emissor Nacional"
+    assert by_code["3527306"]["dual_routing"] is None
+    assert by_code["3548500"]["provider_nfse"] is None
+
+
+@pytest.mark.parametrize("case", ["missing", "duplicate", "authority", "source", "value", "flag"])
+def test_reject_invalid_municipal_evidence(case: str) -> None:
+    data = json.loads(_evidence_raw())
+    rows = data["municipalities"]
+    if case == "missing":
+        rows.pop()
+    elif case == "duplicate":
+        rows.append(rows[0])
+    elif case == "authority":
+        rows[0]["is_runtime_authority"] = True
+    elif case == "source":
+        rows[0]["source_documents"] = []
+    elif case == "value":
+        rows[0]["provider_nfse"] = "unverified"
+    else:
+        rows[0]["dual_routing"] = True
+    with pytest.raises(ValueError):
+        _validate_municipal_evidence(json.dumps(data).encode(), national_expansion_catalog())

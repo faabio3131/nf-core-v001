@@ -1,0 +1,71 @@
+# NFCore — fila municipal de evidências operacionais (21/12/2026)
+
+Base main `61f954b86c55c17efbb0f990426278ae20b12119`; candidata #715.
+Escopo consultivo: 298 códigos IBGE, 27 UFs, 38 grupos. Nenhum provider ativado.
+CI do HEAD anterior #4149 e Governança #3547 PASS; os novos arquivos exigem CI própria.
+
+## Reconciliação de contagem
+
+- `docs_ready_audit_pending`: 9 UFs, 13 grupos, 116 municípios.
+  A referência a oito UFs não corresponde ao catálogo real: ES e PE têm onda 1
+  auditada e onda 2 pendente, assim como os demais grupos pendentes abaixo.
+  Não promover nem rebaixar células para forçar uma contagem.
+- `requires_br_network_check`: 7 UFs, 7 grupos, 54 municípios.
+- `docs_audited`: 18 grupos, 128 municípios (auditoria documental não implica
+  contrato operacional, autenticação, assinatura, homologação ou comercialização).
+- A fila de verificação dos cinco campos operacionais ainda abrange todos os 298,
+  inclusive grupos auditados, pois não há prova integral de todos os campos.
+
+## Evidência por campo
+
+O JSON consultivo `runtime/official/national_municipal_evidence_20261221.json`
+é anexado ao catálogo canônico por nome e SHA-256, sem alterar o tipo
+de retorno do catálogo ou o resolver durável. Há um registro por código IBGE.
+Foram lidos 76 resumos/pendências de cobertura no Drive, confrontados com os
+códigos; a fonte SP-22 está no GitHub. Cajamar usa dossiê canônico de operação.
+A presença do código no documento prova rastreabilidade, não validade do contrato.
+
+- 72 municípios têm pistas de canal documental, inclusive os novos polos Onda 2
+  e as referências SP anteriores. São pistas **não verificadas operacionalmente**;
+  divergências permanecem sem decisão; `reported_dual_routing` é somente relato.
+- Salto: comunicado municipal arquivado confirma canal Nacional desde 01/01/2026;
+  Decreto 319/2025 integral não localizado; recorte temporal explícito.
+- Louveira: recorte PJ/CNPJ, prazo até 15 do mês seguinte, conforme transcrição
+  arquivada da Lei 3023/2025 e dossiê canônico. A fonte integral e o canal PF
+  seguem pendentes, sem inferir roteamento duplo por regime.
+- Santos: PDF do Decreto 10324/2024 art. 21 lido, prazo até dia 10 do mês seguinte;
+  vigência posterior e operação municipal não certificadas.
+- Série/tipo RPS e arredondamento não preenchidos por ausência de evidência
+  específica conferida nesta rodada. Nenhum default presumido.
+- As observações têm escopo e fonte explícitos. `null` indica não comprovado
+  neste levantamento. Todos os 298 registros mantêm `is_runtime_authority: false`.
+  Res. CGSN 191/2026 é contexto de pesquisa por regime/competência, não seleção
+  automática de provedor ou autorização fiscal. Nenhuma alíquota ou URL inventada.
+
+## Lista exata de pendências por grupo
+
+### Auditoria documental pendente
+
+- **AM (6):** Manaus (1302603); Coari (1301209); Itacoatiara (1301902); Manacapuru (1302504); Parintins (1303403); Tefé (1304203).
+- **CE (16):** Fortaleza (2304400); Caucaia (2303709); Maracanaú (2307650); Juazeiro do Norte (2307304); Sobral (2312908); Eusébio (2304285); Crato (2304202); Aquiraz (2301000); Iguatu (2305506); Itapipoca (2306405); Horizonte (2305233); Tianguá (2313401); Maranguape (2307700); Aracati (2301109); Russas (2311801); São Gonçalo do Amarante (2312403).
+- **ES (10):** Aracruz (3200607); Viana (3205101); Colatina (3201506); São Mateus (3204906); Guarapari (3202405); Nova Venécia (3203908); Santa Maria de Jetibá (3204559); Castelo (3201407); Barra de São Francisco (3200904); Domingos Martins (3201902).
+- **GO (16):** Goiânia (5208707); Aparecida de Goiânia (5201405); Anápolis (5201108); Rio Verde (5218805); Luziânia (5212501); Valparaíso de Goiás (5221858); Catalão (5205109); Jataí (5211909); Itumbiara (5211503); Senador Canedo (5220454); Trindade (5221403); Formosa (5208004); Águas Lindas de Goiás (5200258); Caldas Novas (5204508); Cristalina (5206206); Mineiros (5213103).
+- **MG (20):** Belo Horizonte (3106200); Betim (3106705); Contagem (3118601); Nova Lima (3144805); Uberlândia (3170206); Uberaba (3170107); Juiz de Fora (3136702); Ipatinga (3131307); Pouso Alegre (3152501); Poços de Caldas (3151800); Varginha (3170701); Sete Lagoas (3167202); Montes Claros (3143302); Divinópolis (3122306); Araxá (3104007); Governador Valadares (3127701); Patos de Minas (3148004); Congonhas (3118007); Itabira (3131703); Extrema (3125101).
+- **MS (16):** Campo Grande (5002704); Dourados (5003702); Três Lagoas (5008305); Corumbá (5003207); Ponta Porã (5006606); Naviraí (5005707); Maracaju (5005400); Nova Andradina (5006200); Rio Brilhante (5007208); Selvíria (5007802); Costa Rica (5003256); Sidrolândia (5007901); Aparecida do Taboado (5001003); Nova Alvorada do Sul (5006002); Chapadão do Sul (5002951); São Gabriel do Oeste (5007695).
+- **MT (16):** Cuiabá (5103403); Várzea Grande (5108402); Rondonópolis (5107602); Sinop (5107909); Sorriso (5107925); Lucas do Rio Verde (5105259); Primavera do Leste (5107040); Nova Mutum (5106224); Tangará da Serra (5107958); Campo Novo do Parecis (5102637); Campo Verde (5102678); Pontes e Lacerda (5106752); Sapezal (5107875); Barra do Garças (5101803); Diamantino (5103502); Cáceres (5102504).
+- **PA (6):** Belém (1501402); Ananindeua (1500800); Santarém (1506807); Marabá (1504208); Parauapebas (1505536); Barcarena (1501303).
+- **PE (10):** Ipojuca (2607208); Goiana (2606200); Paulista (2610707); Vitória de Santo Antão (2616407); Igarassu (2606804); Belo Jardim (2601706); Garanhuns (2606002); Itapissuma (2607752); Camaragibe (2603454); Abreu e Lima (2600054).
+
+### Confirmação em rede BR
+
+- **AC (6):** Rio Branco (1200401); Cruzeiro do Sul (1200203); Epitaciolândia (1200252); Brasiléia (1200104); Tarauacá (1200609); Sena Madureira (1200500).
+- **AP (6):** Macapá (1600303); Santana (1600600); Laranjal do Jari (1600279); Oiapoque (1600501); Mazagão (1600402); Porto Grande (1600535).
+- **DF (1):** Brasília (5300108).
+- **PI (6):** Teresina (2211001); Parnaíba (2207702); Picos (2208007); Floriano (2203909); Piripiri (2208403); Campo Maior (2202208).
+- **RO (6):** Porto Velho (1100205); Ji-Paraná (1100122); Vilhena (1100304); Ariquemes (1100023); Cacoal (1100049); Jaru (1100114).
+- **RR (6):** Boa Vista (1400100); Rorainópolis (1400472); Alto Alegre (1400050); Bonfim (1400159); Caracaraí (1400209); Mucajaí (1400308).
+- **SP (23):** Barueri (3505708); Santana de Parnaíba (3547304); Osasco (3534401); Jundiaí (3525904); Itu (3523909); Guarujá (3518701); Santos (3548500); Guarulhos (3518800); São Vicente (3551009); Valinhos (3556206); Louveira (3527306); Salto (3545209); Monte Mor (3531803); São Paulo (3550308); Campinas (3509502); Sorocaba (3552205); São Caetano do Sul (3548807); Suzano (3552502); Itapevi (3522505); Jandira (3525003); Mairiporã (3528502); Arujá (3503901); Cajamar (3509205).
+
+## Gates
+
+Validação isolada do parser e anexo PASS (298 registros, SHA do JSON e IBGE, grupos anteriores inalterados, sete recusas negativas, sintaxe dos testes). Pytest/Ruff indisponíveis no executor; CI integral no novo HEAD e T2 efetiva pendentes. Sem alteração nos caminhos protegidos, deploy, homologação ou monitoramento automático.
