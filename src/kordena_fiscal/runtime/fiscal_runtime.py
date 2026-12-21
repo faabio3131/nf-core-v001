@@ -49,6 +49,7 @@ from kordena_fiscal.security.s2s import (
     WorkloadAuthorizationError,
     WorkloadRateLimitError,
 )
+from kordena_fiscal.tenant_access import bind_tenant, system_access
 from kordena_fiscal.web.app import (
     AuthorizedBridgeContext,
     BridgeExecutionResult,
@@ -312,15 +313,18 @@ class CanonicalBridgeSecurityBoundary:
             ) from exc
 
         try:
-            authorized = self._authorizer.authorize(
-                caller=caller,
-                host_scope=host_scope,
-                environment=environment,
-                capability=capability,
-                correlation_id=context.correlation_id,
-                causation_id=context.causation_id,
-                now=now,
-            )
+            # The host tenant becomes the fiscal tenant only through the exact
+            # binding: resolve it as a named system path, then act as that tenant.
+            with system_access("binding_resolution"):
+                authorized = self._authorizer.authorize(
+                    caller=caller,
+                    host_scope=host_scope,
+                    environment=environment,
+                    capability=capability,
+                    correlation_id=context.correlation_id,
+                    causation_id=context.causation_id,
+                    now=now,
+                )
         except WorkloadRateLimitError as exc:
             raise HttpContractError(
                 429,
@@ -343,6 +347,7 @@ class CanonicalBridgeSecurityBoundary:
                 context.correlation_id,
             ) from exc
 
+        bind_tenant(authorized.scope.tenant_id)
         return AuthorizedBridgeContext(
             authority=authorized,
             correlation_id=authorized.correlation_id,

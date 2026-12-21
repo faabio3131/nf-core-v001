@@ -33,6 +33,7 @@ from kordena_fiscal.runtime.observability import (
 from kordena_fiscal.security.human_identity import HumanIdentityService
 from kordena_fiscal.security.human_mfa import HumanMfaService
 from kordena_fiscal.security.human_recovery import PasswordRecoveryService
+from kordena_fiscal.tenant_access import request_access
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 from kordena_fiscal.web.cakto_checkout import create_cakto_checkout_router
 from kordena_fiscal.web.commercial_release import create_commercial_release_router
@@ -318,6 +319,14 @@ def create_app(
             StructuredLogger(service="nfcore-api", environment="unspecified")
         )
     )
+
+    @app.middleware("http")
+    async def scope_database_access(
+        request: Request, call_next: Callable[[Request], Awaitable[Any]]
+    ) -> Any:
+        # Fresh, unbound database access per request (see kordena_fiscal.tenant_access).
+        with request_access(request.url.path):
+            return await call_next(request)
 
     @app.middleware("http")
     async def trace_http_request(

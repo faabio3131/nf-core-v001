@@ -14,9 +14,9 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
-IRON_A1_DELEGATION_VERSION = 23
-IRON_A1_DELEGATION_NAME = "iron_a1_one_time_delegated_upload"
-IRON_A1_DELEGATION_SCHEMA = (
+A1_DELEGATION_VERSION = 23
+A1_DELEGATION_NAME = "iron_a1_one_time_delegated_upload"
+A1_DELEGATION_SCHEMA = (
     """CREATE TABLE fm_iron_a1_delegations (
         token_sha256 TEXT PRIMARY KEY,
         host_namespace TEXT NOT NULL,
@@ -31,6 +31,27 @@ IRON_A1_DELEGATION_SCHEMA = (
         consumed_at TEXT
     )""",
     "CREATE INDEX fm_iron_a1_delegations_expires_idx ON fm_iron_a1_delegations(expires_at)",
+)
+
+# Additive v28: the v23 table keeps its rows, columns and index and only takes a
+# host-neutral name (ADR-UIR-001). RENAME is not destructive; runtime SQL below
+# uses the new name only.
+A1_DELEGATION_TABLE = "fm_a1_delegations"
+A1_DELEGATION_RENAME_VERSION = 28
+A1_DELEGATION_RENAME_NAME = "a1_delegations_host_neutral_name"
+A1_DELEGATION_RENAME_SCHEMA = (
+    "ALTER TABLE fm_iron_a1_delegations RENAME TO fm_a1_delegations",
+    "ALTER INDEX fm_iron_a1_delegations_expires_idx RENAME TO fm_a1_delegations_expires_idx",
+)
+# Read-only catalog probes used by the schema gate: the v28 names, and the v23
+# names a governed upgrade source still carries before v28 is applied.
+A1_DELEGATION_CATALOG_SQL = (
+    "SELECT to_regclass('public.fm_a1_delegations'), "
+    "to_regclass('public.fm_a1_delegations_expires_idx')"
+)
+A1_DELEGATION_PRE_RENAME_CATALOG_SQL = (
+    "SELECT to_regclass('public.fm_iron_a1_delegations'), "
+    "to_regclass('public.fm_iron_a1_delegations_expires_idx')"
 )
 
 class _Executor(Protocol):
@@ -84,7 +105,7 @@ class IronA1DelegationStore:
             row = conn.execute(
                 """SELECT host_namespace,fiscal_tenant_id,fiscal_unit_id,
                           environment,issuer_cnpj
-                   FROM fm_iron_a1_delegations
+                   FROM fm_a1_delegations
                    WHERE token_sha256=? AND allowed_origin=? AND consumed_at IS NULL""",
                 (self._digest(token), origin),
             ).fetchone()
@@ -122,7 +143,7 @@ class IronA1DelegationStore:
                 conn.commit()
                 return False
             conn.execute(
-                """UPDATE fm_iron_a1_delegations SET consumed_at=?
+                """UPDATE fm_a1_delegations SET consumed_at=?
                    WHERE host_namespace=? AND fiscal_tenant_id=? AND fiscal_unit_id=?
                    AND environment=? AND issuer_cnpj=? AND consumed_at IS NULL""",
                 (now, host_namespace, tenant_id, unit_id, environment, issuer_cnpj),
@@ -142,7 +163,7 @@ class IronA1DelegationStore:
         expires = instant + timedelta(minutes=5)
         with self._connection() as conn:
             conn.execute(
-                """INSERT INTO fm_iron_a1_delegations
+                """INSERT INTO fm_a1_delegations
                    (token_sha256,host_namespace,fiscal_tenant_id,fiscal_unit_id,
                     environment,issuer_cnpj,allowed_origin,issued_by,issued_at,expires_at)
                    VALUES (?,?,?,?,?,?,?,?,?,?)""",
@@ -163,7 +184,7 @@ class IronA1DelegationStore:
             raise ValueError("Timezone-aware consumption required")
         with self._connection() as conn:
             row = conn.execute(
-                """UPDATE fm_iron_a1_delegations SET consumed_at=?
+                """UPDATE fm_a1_delegations SET consumed_at=?
                    WHERE token_sha256=? AND allowed_origin=? AND consumed_at IS NULL
                      AND expires_at>? AND environment='homologation'
                    RETURNING host_namespace,fiscal_tenant_id,fiscal_unit_id,

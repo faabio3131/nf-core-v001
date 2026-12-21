@@ -618,11 +618,17 @@ class CaktoSqlUnitOfWork:
 class CaktoCommercialDatabase:
     """Schema owner and unit-of-work factory over any certified DB-API-like connection."""
 
-    def __init__(self, acquire: ConnectionContextFactory) -> None:
+    def __init__(
+        self, acquire: ConnectionContextFactory,
+        schema_acquire: ConnectionContextFactory | None = None,
+    ) -> None:
         self._acquire = acquire
+        # DDL runs as the schema owner when the canonical database separates it
+        # from tenant-scoped runtime access (tenant RLS v27); otherwise the same.
+        self._schema_acquire = schema_acquire or acquire
 
     def initialize(self) -> bool:
-        context = self._acquire()
+        context = self._schema_acquire()
         connection = context.__enter__()
         try:
             connection.execute(
@@ -718,4 +724,8 @@ def postgres_cakto_commercial_database(database: object) -> CaktoCommercialDatab
     connection_method = getattr(database, "connection", None)
     if not callable(connection_method):
         raise CaktoStateConflictError("database does not expose a connection context")
-    return CaktoCommercialDatabase(cast(ConnectionContextFactory, connection_method))
+    schema_method = getattr(database, "schema_connection", None)
+    return CaktoCommercialDatabase(
+        cast(ConnectionContextFactory, connection_method),
+        cast(ConnectionContextFactory, schema_method) if callable(schema_method) else None,
+    )

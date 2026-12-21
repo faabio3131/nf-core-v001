@@ -18,6 +18,7 @@ from threading import Lock
 from typing import Protocol, runtime_checkable
 
 from kordena_fiscal.domain.errors import FiscalDomainError
+from kordena_fiscal.tenant_access import bind_principal
 
 
 class HumanIdentityError(FiscalDomainError):
@@ -518,6 +519,7 @@ class HumanIdentityService:
             raise HumanAuthenticationError("invalid email or password")
 
         self._login_limiter.reset(normalized_email, now)
+        bind_principal(tenant_id=account.tenant_id, platform_admin=account.platform_admin)
         return account
 
     def issue_session(self, account: HumanAccount, *, now: datetime) -> IssuedWebSession:
@@ -555,6 +557,8 @@ class HumanIdentityService:
         account = self._accounts.by_id(session.account_id)
         if account is None or not account.enabled or account.session_epoch != session.session_epoch:
             raise HumanAuthenticationError("web session is not usable")
+        # The request now acts for this principal under tenant RLS.
+        bind_principal(tenant_id=account.tenant_id, platform_admin=account.platform_admin)
         return AuthenticatedHuman(
             account=account,
             session_id=session.session_id,
