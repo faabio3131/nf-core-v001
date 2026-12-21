@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 import psycopg
 import pytest
+from support.tenant_rls import with_tenant_rls
 
 from kordena_fiscal.control_plane.commercial_release import (
     CommercialReleaseAdministrationService,
@@ -35,7 +36,7 @@ def database() -> PostgresFiscalDatabase:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
     database = PostgresFiscalDatabase(dsn)
-    assert database.initialize() == (*range(1, 20), 22, 23)
+    assert database.initialize() == with_tenant_rls((*range(1, 20), 22, 23, 28))
     try:
         yield database
     finally:

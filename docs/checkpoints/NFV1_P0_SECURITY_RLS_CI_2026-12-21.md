@@ -23,6 +23,8 @@ promovido por esta entrega.
   instalados antes ou depois da v27.
   Total: 44 tabelas.
 - Economy (v25) e folha (`payroll.py`) já tinham FORCE RLS e não foram tocados.
+- **Atualização:** resolvido pela migração aditiva v28 (`fm_a1_delegations`, com FORCE
+  RLS); ver `NFV1_P0_TENANT_RLS_RUNTIME_2026-12-21.md`.
 - **Não coberta, decisão pendente:** `fm_iron_a1_delegations` (v23, coluna
   `fiscal_tenant_id`). Citar essa tabela em `src/` aumenta a contagem de nome de
   SaaS no motor e o teste `tests/hardening/test_uir_001_host_neutral_engine.py`

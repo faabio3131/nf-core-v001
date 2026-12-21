@@ -11,10 +11,12 @@ from uuid import uuid4
 import psycopg
 import pytest
 from psycopg.sql import SQL, Identifier
+from support.tenant_rls import skip_when_rebuilding_pre_rls_schema
 
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 
 
+@skip_when_rebuilding_pre_rls_schema
 def test_bling_upgrade_19_to_21_keeps_existing_data_and_partition_lock() -> None:
     dsn = os.getenv("NFCORE_TEST_POSTGRES_DSN", "")
     if not dsn:
@@ -47,8 +49,8 @@ def test_bling_upgrade_19_to_21_keeps_existing_data_and_partition_lock() -> None
             isolated_dsn, min_pool_size=1, max_pool_size=4,
         )
         assert database.applied_migrations() == tuple(range(1, 20))
-        assert database.initialize(enable_bling=True) == (20, 21, 22, 23)
-        assert database.applied_migrations() == tuple(range(1, 24))
+        assert database.initialize(enable_bling=True) == (20, 21, 22, 23, 28)
+        assert database.applied_migrations() == (*range(1, 24), 28)
         # Second invocation must be idempotent; no schema rewrite or drop.
         assert database.initialize(enable_bling=True) == ()
 

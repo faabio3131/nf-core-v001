@@ -16,6 +16,7 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from support.tenant_rls import with_tenant_rls
 from test_bling_a02_oauth import FakeOAuthClient
 
 from kordena_fiscal.application.bling_operations import (
@@ -104,7 +105,7 @@ def database_fixture(tmp_path: Path, backend: str):
     try:
         db = PostgresFiscalDatabase(isolated, min_pool_size=1, max_pool_size=4)
         db.initialize(enable_bling=True)
-        assert db.applied_migrations() == (*range(1, 22), 22, 23)
+        assert db.applied_migrations() == with_tenant_rls((*range(1, 22), 22, 23, 28))
         yield db
     finally:
         if db is not None:
