@@ -268,7 +268,7 @@ SP_MUNICIPAL_CANDIDATES: dict[str, tuple[str, tuple[str, ...]]] = {
     "3509502": ("Campinas", ("dsf", "nfse-nacional")),
     "3552205": ("Sorocaba", ("dsf", "nfse-nacional")),
     "3518800": ("Guarulhos", ("gissonline-v2", "nfse-nacional")),
-    "3548500": ("Santos", ("ginfes", "nfse-nacional")),
+    "3548500": ("Santos", ("gissonline-v2", "nfse-nacional")),
     "3548807": ("São Caetano do Sul", ("ginfes", "nfse-nacional")),
     "3525904": ("Jundiaí", ("gissonline", "nfse-nacional")),
     "3552502": ("Suzano", ("ginfes", "nfse-nacional")),
