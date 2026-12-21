@@ -1,0 +1,2455 @@
+{
+  "date": "2026-12-21",
+  "scope": "Documentary evidence only; not runtime configuration, not homologation.",
+  "is_runtime_authority": false,
+  "source": "Google Drive NFCore municipal packages prepared by owner and Gemini",
+  "inventory": {
+    "root_folders": 30,
+    "subfolders": 331,
+    "empty_subfolders_visible": 295,
+    "native_reports_read": 78,
+    "originals_hashed": 165,
+    "distinct_original_sha256": 126
+  },
+  "national_archive": {
+    "sha256": "1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3",
+    "source_filenames": [
+      "esquemas-xsd-producao-restrita-20261208.zip",
+      "esquemas-xsd-v1.02-20261208.zip"
+    ],
+    "status": "documentary_only",
+    "files": [
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/CNC_v1.00.xsd",
+        "sha256": "eec2bfbf7b00e1b098f72d097a2d7a1bb103340ccd760bdfea1d539a5f7b6826"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/DPS_v1.02.xsd",
+        "sha256": "9a63a03fc220eb1859075354fd32e7acd96c0903ee905c5dd0ca928074c25a07"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/NFSe_v1.02.xsd",
+        "sha256": "c0ff9343af22ba9672882eddffa1f0c8a5718da6aa00e644dfbb436088898d90"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/evento_v1.02.xsd",
+        "sha256": "72152f2610bc515d3b7a7ea51def03b2786c09c3c8d57487e7c62493e5de9e38"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/pedRegEvento_v1.02.xsd",
+        "sha256": "4577cd8b7ecfa97cf7feb48b34be9c03c67732895768528cc7d7833f37357a03"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/tiposCnc_v1.02.xsd",
+        "sha256": "9c71b0764f40c4e0265ce4175e31b8f1654880fbd2f5739fc7c2b44981b709f8"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/tiposComplexos_v1.02.xsd",
+        "sha256": "e54883863f2add2dd7e14586cfc56519e2a79422e0d8bca113e962b921effe77"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/tiposEventos_v1.02.xsd",
+        "sha256": "4e9ddebf9b88fc1841bda6658d8fce74a86041609372eb73b2add73bfc20faf0"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/tiposSimples_v1.02.xsd",
+        "sha256": "62b3de90b9678a587b00da737866399157c11368e3a673686d6ea65f275b9a6a"
+      },
+      {
+        "path": "contracts/official/drive_20261221/national_1_02/xmldsig-core-schema.xsd",
+        "sha256": "8c9792a056aedcadfc95bf16f2d7448a35da40df71533e20aea37d0329980c48"
+      }
+    ]
+  },
+  "municipal_sources": [
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "08_JANDIRA_3525003",
+      "filename": "jandira_sil_producao_NotaFiscalNacional.wsdl",
+      "sha256": "961d5b62b2e0161a5c9934eefafa1cda298ebf6ca58f5a57d250552752e8fc14",
+      "path": "contracts/official/drive_20261221/municipal/3525003/jandira_sil_producao_NotaFiscalNacional.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "08_JANDIRA_3525003",
+      "filename": "jandira_sil_homologacao_NotaFiscalNacional.wsdl",
+      "sha256": "59e2ac072e8198f139631c0b311a7744b6362d7b044cd05908df65e0ff4e4278",
+      "path": "contracts/official/drive_20261221/municipal/3525003/jandira_sil_homologacao_NotaFiscalNacional.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "07_ITAPEVI_3522505",
+      "filename": "itapevi_sil_homologacao_NotaFiscalNacional.wsdl",
+      "sha256": "342ec7b910d14977d1347ba28b8d89732df476581f20b8047418cd1741db43bd",
+      "path": "contracts/official/drive_20261221/municipal/3522505/itapevi_sil_homologacao_NotaFiscalNacional.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "07_ITAPEVI_3522505",
+      "filename": "itapevi_sil_homologacao_WSInterface.wsdl",
+      "sha256": "2061ff5411b1a41a2d12ec53617385bcf68eb00b4bf337c85201240c95a0fe0f",
+      "path": "contracts/official/drive_20261221/municipal/3522505/itapevi_sil_homologacao_WSInterface.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "07_ITAPEVI_3522505",
+      "filename": "itapevi_sil_producao_WSInterface.wsdl",
+      "sha256": "53ca8891bd5a9f70040e3cb0d08ccfc59a425f69cf71830e6c4f4e817d93694a",
+      "path": "contracts/official/drive_20261221/municipal/3522505/itapevi_sil_producao_WSInterface.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "07_ITAPEVI_3522505",
+      "filename": "itapevi_sil_producao_NotaFiscalNacional.wsdl",
+      "sha256": "33eb6ba9d2a4cdc56fecfbf55574e50cb9e9a37cd1b13cf2fb802fdfa61bf83d",
+      "path": "contracts/official/drive_20261221/municipal/3522505/itapevi_sil_producao_NotaFiscalNacional.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "05_SAO_CAETANO_DO_SUL_3548807",
+      "filename": "giss_homologacao_rtc.wsdl",
+      "sha256": "3ccecfee5c2c0c5da2f89d4b977891288b84ab7003d3bfb9c6ac7faa07488c3f",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_homologacao_rtc.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "05_SAO_CAETANO_DO_SUL_3548807",
+      "filename": "giss_scs_producao.wsdl",
+      "sha256": "3a98522ab8008dc197ac2963d27f07721efe71d0e28911626d341f7471314d83",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_scs_producao.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "05_SAO_CAETANO_DO_SUL_3548807",
+      "filename": "giss_v2_import_nfse.wsdl",
+      "sha256": "e14c21f1a7c41057e4acfe9c7a0d69c31a3c074b246373f61d4312924cecd053",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_v2_import_nfse.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "05_SAO_CAETANO_DO_SUL_3548807",
+      "filename": "giss_v2_homologacao_nfse.wsdl",
+      "sha256": "32aab69a1bfffb2add53348c20be5ec7ebb6e4c8105629e41f6a5efb409ed582",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_v2_homologacao_nfse.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "02_SAO_PAULO_3550308",
+      "filename": "lotenfe.wsdl",
+      "sha256": "351f04be3ab1cb469bed632fbbd4504c20d494aa96fa18abaee470e896e29a25",
+      "path": "contracts/official/drive_20261221/municipal/3550308/lotenfe.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "02_SAO_PAULO_3550308",
+      "filename": "lotenfeasync.wsdl",
+      "sha256": "0007c0d159a184ae06b96728747cc979ae65866bc1f31c8491d03ba25d64801a",
+      "path": "contracts/official/drive_20261221/municipal/3550308/lotenfeasync.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "06_SUZANO_3552502",
+      "filename": "giss_v2_import_nfse.wsdl",
+      "sha256": "e14c21f1a7c41057e4acfe9c7a0d69c31a3c074b246373f61d4312924cecd053",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_v2_import_nfse.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "06_SUZANO_3552502",
+      "filename": "giss_homologacao_rtc.wsdl",
+      "sha256": "3ccecfee5c2c0c5da2f89d4b977891288b84ab7003d3bfb9c6ac7faa07488c3f",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_homologacao_rtc.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "06_SUZANO_3552502",
+      "filename": "giss_suzano_producao.wsdl",
+      "sha256": "113509d177c8faca32709f68b735ec603b50b5a41d6dd6c42e29641d7682d07c",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_suzano_producao.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "06_SUZANO_3552502",
+      "filename": "giss_v2_homologacao_nfse.wsdl",
+      "sha256": "32aab69a1bfffb2add53348c20be5ec7ebb6e4c8105629e41f6a5efb409ed582",
+      "path": "contracts/official/drive_20261221/municipal/giss_shared/giss_v2_homologacao_nfse.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13",
+      "municipality": "03_OSASCO_3534401",
+      "filename": "osasco_homol.wsdl",
+      "sha256": "426a35c87c34a71fbf47e1ea19e06102fb16cc28ac47fecbfc37f3bb0ed16aa4",
+      "path": "contracts/official/drive_20261221/municipal/3534401/osasco_homol.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13",
+      "municipality": "03_OSASCO_3534401",
+      "filename": "osasco_prod.wsdl",
+      "sha256": "a1ea4c040d2b7a8b5e14766095860fc2f67a60d104f1aaa3f4b71ee70feda392",
+      "path": "contracts/official/drive_20261221/municipal/3534401/osasco_prod.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20",
+      "municipality": "06_UBERABA_3170107",
+      "filename": "uberaba_webiss_prod.wsdl",
+      "sha256": "c69eb755d84bbc7589a6f7206d912476dfce4fd2c0bffe7a882e9e9573be6748",
+      "path": "contracts/official/drive_20261221/municipal/3170107/uberaba_webiss_prod.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20",
+      "municipality": "06_UBERABA_3170107",
+      "filename": "uberaba_webiss_homol.wsdl",
+      "sha256": "ea0d38dfea5c32b7e58cf990b80505e1cca0b4c010f3f243daa7f94c594d76b0",
+      "path": "contracts/official/drive_20261221/municipal/3170107/uberaba_webiss_homol.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_PR",
+      "municipality": "04_PONTA_GROSSA_4119905",
+      "filename": "PontaGrossa_nfse203.wsdl",
+      "sha256": "57b32a4c25bb9bebe27832121de4ab8a4fa3d36b327c830b7d433f8847d47436",
+      "path": "contracts/official/drive_20261221/municipal/4119905/PontaGrossa_nfse203.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "04_SOROCABA_3552205",
+      "filename": "sorocaba_legado_abrasf203.wsdl",
+      "sha256": "f0e9401c38029b1138fe6cddffcf63826d8f05c8c81e67487625c080a5a0a27a",
+      "path": "contracts/official/drive_20261221/municipal/3552205/sorocaba_legado_abrasf203.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "01_CAJAMAR_3509205",
+      "filename": "GeisWeb_Cajamar_Legado.wsdl",
+      "sha256": "2932710dac5f1d5dec12a37803b8f629644be29e46205b6c0a05f4eac7a43136",
+      "path": "contracts/official/drive_20261221/municipal/3509205/GeisWeb_Cajamar_Legado.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10",
+      "municipality": "09_MAIRIPORA_3528502",
+      "filename": "mairipora_conam.wsdl",
+      "sha256": "7e90a9a04330b51867aa045a3e59f0debdbc7b2af7d51b78f48d10bb6ecb1f3f",
+      "path": "contracts/official/drive_20261221/municipal/3528502/mairipora_conam.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13",
+      "municipality": "09_SAO_VICENTE_3551009",
+      "filename": "sao_vicente_issnet_prod_abrasf204.wsdl",
+      "sha256": "0e3534cc645b95b58d090bb2b6cf95f5188d153485803f4008af37ebb6b0cbfa",
+      "path": "contracts/official/drive_20261221/municipal/3551009/sao_vicente_issnet_prod_abrasf204.wsdl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13",
+      "municipality": "10_VALINHOS_3556206",
+      "filename": "sigissweb_homol.wadl",
+      "sha256": "0aca4570d65e58f41268a195d3625439dc57e9e29ef71d94b50c49d7cdc15a58",
+      "path": "contracts/official/drive_20261221/municipal/3556206/sigissweb_homol.wadl",
+      "is_runtime_authority": false
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13",
+      "municipality": "02_SANTANA_DE_PARNAIBA_3547304",
+      "filename": "simpliss_homologacao.wsdl",
+      "sha256": "61d8439b8fe46cec7791691f53102d44de7f64ba64b5b0672abb0f9c2d99c870",
+      "path": "contracts/official/drive_20261221/municipal/3547304/simpliss_homologacao.wsdl",
+      "is_runtime_authority": false
+    }
+  ],
+  "other_original_hashes": [
+    "00a7e4ba7caae30156301d9914188ade560553815ac7cfc8634f6adba4c7d31c",
+    "0319e79368a47c8c091449199699c25d8b890b79f4a0a2601e57dc4f579b4d55",
+    "1126f7af514c3616be40ddc3adaf756eac32a75414987e64547b50a0dcea28cf",
+    "12cc80bc92687856b47e961b98cdbaa3f8cae568c099b3ef71994e73482ac7d0",
+    "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c",
+    "1746a04be06c7dd0976b5a86dfeb2ed69dd612f6210b851089d5d2937fa53654",
+    "17570cdecbec4dcedd4f2c04544cacdb122cd2fabe2e06d1fb2d90f15d1bee47",
+    "1798da505cc182f0ae1717198227e74a5729163b3f2882bb8f144b1876005379",
+    "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
+    "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0",
+    "1dbff23c6a3acbb523904d0fbcd5174cb09ca41d07a3e759932746a1074e246a",
+    "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0",
+    "20d2eff9ec81252e0bb6ee59ddb873b8191eef4a891f7a038ad27516a8a7c528",
+    "2352311d9d070a8322af022d3aca3d3bdb76cdbefc775d2dca3d7e093d0800fa",
+    "24677d001b4f4841d5081f7dd7c88a404a477425c4f02a9ae53747f69e8d5e78",
+    "24e46b39fcf73d40b8241147b2c0607159893fd5934f16f63f3103343972cf05",
+    "26045f88ca96eacf0e8cea9d01b85cb66788b94daf2a652a80eb52066def7856",
+    "28eb986cdf415c0bc999783f31aad232691e2ad5452304024fe940d3b5667a42",
+    "2acb24965ba6a5f8a519def7e0280e7a41316f934ee2602152ccf38fd7c164b5",
+    "3529dd8cc8a534fdcb059d05b7acc0997374e17e7b2e42af5f9e0730488c3a7e",
+    "377eff5adbdde2f69d95754b39694516abb96b30d631ba7a6b83d409865ea8bb",
+    "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
+    "3ba33414eb42da645f7b6ef7e3c030df6378a7f2f0e0b69d023daf7833f11053",
+    "3bf777f2541cbfb71d1eb42b571c733a280c2a4c9754b223b2224f4ddb92844b",
+    "3d1dd84ec118f8c732af2f8ec874a9df0399a5cf08a8a97fd83ef19a9e823bf5",
+    "3e93003036446c8e35e8c4166b54828161fb64a204123a92af6675a3d46d4deb",
+    "453766636259a32b1f830e96a1ac074bb2edecf3b76727d8570a398a966fa02c",
+    "45fc662400a92a9d1f510094ade0cbd2eb888ad941d3f44ff6315785c0ee71fb",
+    "4755fcb4970f18b85dbc4c6511abf50e9b1c6fb19095b62515abbf97b5b31839",
+    "4801738363c6afc84c0318b0bb1368832c35eb3b7ab996aa060018c8a6578407",
+    "484117e66d53d08945868cfbfa76d963c5b1069166ee7fe52a7cf59f4aa09943",
+    "4d58e8430a39c3c98482f440d2151eea132e1b1cbc5352f9de7f4c85eb876891",
+    "4e699915cbec2c5ac4c507f7fd28106edf620a959481cf8f69e634cbc90752e6",
+    "53662f57e3203c57cd4e52c3f21139d231fac5bd1fb4a63870fee9a32ffb4220",
+    "5459bcb5741c0a243dd201aa804e0a6ab62808a370538af14173e328e00ff1ad",
+    "5ab4d667bfc8db84edb551e7f7ac42857fa2b5d24f9c111b5411682aa6496482",
+    "5abe83d7e51023ffa979cc466c628399f3e4bbf03c293b5b1a0817e873eb428e",
+    "5ce13d390db3d573c2c85345651df0b4a347263f62d9f1d60376c84be94bf783",
+    "5e416608996f08627b09dd88aa451de90fffa52afb279655f844629a3fd9dd53",
+    "60e90067c39f4146ede5126a7834c07530090ec291fed41a1d38518d6306fbf9",
+    "61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f",
+    "6729b42041690cc451c3cfd8e99e11ab4e2f9e2195719636a753b380149d25cf",
+    "69919160a010d5256b4d914bf7931c291df3e31907178b667bf86678b2a149d8",
+    "6b63cce745f0f9429eafb68712696bca8d8e5c521cb88fbbba380db5742c651b",
+    "6e736038d5d1632c7918e0f71f650daff83826d74aca3cb1fb88edf7ffb5b794",
+    "700a0d8da4f286e6381241e8393619a15afd4b4c213dc1265235de44db47c486",
+    "70df52accdd26c9614b5a2076ccf9084c180adcfd53009da06be442fd7dc6f1a",
+    "74b959994b8073081fa268ff6812e3891eba064affb7d1ca2f2d47df4c42eb51",
+    "75a7f931185cc652e26d9e438c71927b61b1f5496059e2101aa1aca9e294817e",
+    "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
+    "7a2cddc817047666b0be10061c8ef8809c2ad9c4451d9ba8bebaac978c580c3f",
+    "7a7277e4f0d370251d022fa759ac5a4dbfa395187acbcdbb221e6f271b914768",
+    "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
+    "7e5f30564633cb66b8e38d29f56a5fe4bb0b6fb173c050d006e049503b1f0958",
+    "84b50c51bcedcec39da52651cde5aee990204c77e6395f8b33764bd1e676cc2d",
+    "8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464",
+    "8becda8d0a97a34fe938baef6709dd8bee7867c40cc4defc54b775d670fd0db1",
+    "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a",
+    "8df8371ab62f14eb45e5928846c6ec4bb879d4ebd3f1c8c8891c3690b5c8b5a0",
+    "8e9f050b85238ab85eb40f9cee9fa12e4251aef71f29cec056327e1666f0ee18",
+    "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a",
+    "925b6a6b490293f6d49c8dbefe89588aa02c3e9dcbfeb6ad8118c1c0e3705439",
+    "9563e85b4e8699172cf78ab79670861bb26c131d4cf34b6b5b21917e946b2e09",
+    "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa",
+    "987f1b3e1c1351ea7a9cde1ca354a6d25e050c83a2891b33cd95c3a02d72fe80",
+    "9b2dcfafc845daeb95e0e1c5d376f62edd88691d85e5389add18d8c4f2c3dac6",
+    "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
+    "a3e1ecf57639ba2ce3ba32c41ac675b248d48b13c3fccb3be82703acfede21dc",
+    "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581",
+    "b33f4b0755fa6c4eecacacdca3d2a58fa64c4f3857656e3525a65cacb4b0cfca",
+    "b5521fd1428d6ea0450f6203ed766b1ee45bbb5f90e17b50551aaf88afd4ee1a",
+    "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
+    "bcb1eba98af65d38001b7e0b59e60d01a990f1d51002b7891b0a9c42e87764bc",
+    "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+    "c63d473156eb4ca48c1240f1ec1f1fcf033bf08f6af403432ffc6384eb4aa785",
+    "ca80b1b79823d36d5f86e3bb44469c15652bb7d9753333ee0e37f3d4b8360cde",
+    "cc86c9402e317e84eb3a9f48bbd5e0b8e3dcd84f2645700190c84d45bf1ea58e",
+    "cdf8095944bbe0308d7df11a9632da78cba85b1daa3973dfdd51a86f9b4b58fd",
+    "cef21816fba2505daa4c575c38b98f6fc0129dd0df86f3d455d2a314d914192e",
+    "cf4034fa2cc76e51b7730a20cf1f06f24bc0abf3117597873fc01cb7970cca2c",
+    "d16b567ead9e596d0214b4361124e644dc47d1a127724b49ec846b24f532bdfc",
+    "d215f0c3fc149737694cf6a5bd33894211511b44c3bd79b0efc9934ba194bd8c",
+    "d55b125bfd2102f21bc3a761b801a807fa846027a841a90782d003b6e4b44e0f",
+    "d6ac7c1237a9064042df63bb7af2b539676f8b3589bdfb3fea8378a1b2f10bb9",
+    "de55c018eec6665b717dcabbcda6eb1ee23fd9c917405841c9a22273d84bd971",
+    "de5bc492959eadc8bfa7540e16939995924f2188f743648eaf84d3b31e9eeb7c",
+    "df31eeea4b9a70dc04573b17d9c0103a0f4c3fc0fedab0144ea97c81507ded26",
+    "e3bc30d018b97dd2148f95b1d75d11c266f3f8d0a6b9d23156824bf470a30dd1",
+    "e57195616f6c3b5ec8b5bf7672b1e50d7f0a49c5d60e49e207e32d56aabc86eb",
+    "e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a",
+    "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072",
+    "ec0d45af72a5ae37a80101e70fd55c4825db885352f5e3991b788f546acba8bb",
+    "ecfb4cb34c07a70a2ecadc2b9b2734b8d0ac8c13f1c29752aeff7774fee72a4d",
+    "f01b5de60d72e624cff3dc58c41f5e1e1e2df010e68fb0c98a2a842f0974ab15",
+    "f2286085e5b9c1535400bfdf035a507588666168a9558f39aa8c35f68016ebee",
+    "f3c7cf067a51a768c1d60b94d4b13be2d505528885df576af1668832164f7212",
+    "f5045e6c647b71b60a8c5505ed13a7344bffcbc3b182a7cfb49a93f2d6b2585f",
+    "f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15",
+    "f6d39849f57ed48893fa435f69069edfaa1154b067c286e73514ff870814ce69",
+    "f97131a6d90239bc7d73245c6d828a24d993325dba82b960e9eda5bced05d10c",
+    "fba9824fbb1cf07c7b37ffd3b1791a61f68761db9ee509fe16615de43a5fe77a"
+  ],
+  "drive_documentary_closure": {
+    "sp": [
+      "São Paulo",
+      "São Caetano do Sul",
+      "Suzano",
+      "Itapevi",
+      "Jandira",
+      "Arujá",
+      "Osasco"
+    ],
+    "mg": [
+      "Extrema",
+      "Belo Horizonte",
+      "Betim",
+      "Nova Lima",
+      "Uberlândia",
+      "Juiz de Fora",
+      "Sete Lagoas",
+      "Montes Claros",
+      "Divinópolis",
+      "Araxá",
+      "Patos de Minas",
+      "Congonhas"
+    ],
+    "sp_pending": [
+      "Cajamar",
+      "Mairiporã",
+      "Sorocaba",
+      "Campinas",
+      "Barueri",
+      "Santana de Parnaíba",
+      "Jundiaí",
+      "Itu",
+      "Guarujá",
+      "Santos",
+      "Guarulhos",
+      "São Vicente",
+      "Valinhos",
+      "Louveira",
+      "Salto",
+      "Monte Mor"
+    ],
+    "mg_pending": [
+      "Contagem",
+      "Uberaba",
+      "Ipatinga",
+      "Pouso Alegre",
+      "Poços de Caldas",
+      "Varginha",
+      "Governador Valadares",
+      "Itabira"
+    ],
+    "note": "Drive classification only; external correspondence, network BR, mTLS and homologation remain pending where applicable. SP requires_br_network_check; MG docs_ready_audit_pending. Existing runtime pins unaffected."
+  },
+  "other_original_records": [
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "Autorizacao_emissao_municipal.pdf",
+      "doc_type": "PDF",
+      "sha256": "00a7e4ba7caae30156301d9914188ade560553815ac7cfc8634f6adba4c7d31c",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
+      "municipality": {
+        "ibge": "3505708",
+        "uf": "SP",
+        "name": "Barueri"
+      },
+      "filename": "Guia_Conversao_RPS_Lote_v107.pdf",
+      "doc_type": "manual",
+      "sha256": "0319e79368a47c8c091449199699c25d8b890b79f4a0a2601e57dc4f579b4d55",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Guia de conversão 1.07 descreve conversão e cancelamento em lote por layout predefinido; não é comprovação de envio SOAP atual."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "NFSe_Manual_Usuario_2025.pdf",
+      "doc_type": "manual",
+      "sha256": "1126f7af514c3616be40ddc3adaf756eac32a75414987e64547b50a0dcea28cf",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo_viii-tabela-correlacao-v01-02-00-20261026.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "12cc80bc92687856b47e961b98cdbaa3f8cae568c099b3ef71994e73482ac7d0",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo_ii_prodrest_v1.02.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+          "municipality": null,
+          "filename": "anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.02-20261208.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "Cancelar_Nota.pdf",
+      "doc_type": "PDF",
+      "sha256": "1746a04be06c7dd0976b5a86dfeb2ed69dd612f6210b851089d5d2937fa53654",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Manual de cancelamento descreve interface com motivo e observações; não estabelece prazo ou aceitação de integração WS."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "Diario_Oficial_1292_Decreto_7311_2024.pdf",
+      "doc_type": "PDF",
+      "sha256": "17570cdecbec4dcedd4f2c04544cacdb122cd2fabe2e06d1fb2d90f15d1bee47",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 7.311/2024, alteração do art. 15 do Decreto 4.527/2011: autoatendimento até dia 10 do mês subsequente à competência; art. 15-A trata limite de 90 dias. Fonte histórica, exceções e vigência ainda a auditar; não habilita cancelamento."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "schemas-assincrono-v01-1.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "1798da505cc182f0ae1717198227e74a5729163b3f2882bb8f144b1876005379",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Schemas_XSD-Servicos_Tomados.rar",
+      "doc_type": "XSD_archive",
+      "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Schemas_XSD-Servicos_Tomados.rar",
+          "doc_type": "XSD_archive",
+          "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Schemas_XSD-Servicos_Tomados.rar",
+          "doc_type": "XSD_archive",
+          "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Schemas_XSD-Servicos_Tomados.rar",
+          "doc_type": "XSD_archive",
+          "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "esquemas_xsd_prod_restrita_20261124.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "schemas-v01-1.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "1dbff23c6a3acbb523904d0fbcd5174cb09ca41d07a3e759932746a1074e246a",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt009_se_cgnfse_v1_02.pdf",
+      "doc_type": "PDF",
+      "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+          "municipality": null,
+          "filename": "nt-009-se-cgnfse-v1-02.pdf",
+          "doc_type": "PDF",
+          "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+      "municipality": {
+        "ibge": "3548807",
+        "uf": "SP",
+        "name": "São Caetano do Sul"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "20d2eff9ec81252e0bb6ee59ddb873b8191eef4a891f7a038ad27516a8a7c528",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "GeisWeb_Reforma_ret-envio.xml",
+      "doc_type": "XML",
+      "sha256": "2352311d9d070a8322af022d3aca3d3bdb76cdbefc775d2dca3d7e093d0800fa",
+      "status": "excluido_sensivel",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "24677d001b4f4841d5081f7dd7c88a404a477425c4f02a9ae53747f69e8d5e78",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt007_se_cgnfse_v1_0.pdf",
+      "doc_type": "PDF",
+      "sha256": "24e46b39fcf73d40b8241147b2c0607159893fd5934f16f63f3103343972cf05",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "NFS-e_Manual_de_Integração_-_V_2.03.pdf",
+      "doc_type": "manual",
+      "sha256": "26045f88ca96eacf0e8cea9d01b85cb66788b94daf2a652a80eb52066def7856",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Manual integração 2.03 descreve recepção e processamento de lote RPS e envio síncrono; não substituir contrato vigente."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "DOM_IN_DRM_SMF_02_2025.pdf",
+      "doc_type": "PDF",
+      "sha256": "28eb986cdf415c0bc999783f31aad232691e2ad5452304024fe940d3b5667a42",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/04_SOROCABA_3552205",
+      "municipality": {
+        "ibge": "3552205",
+        "uf": "SP",
+        "name": "Sorocaba"
+      },
+      "filename": "Diario_2957_31_03_2022.pdf",
+      "doc_type": "PDF",
+      "sha256": "2acb24965ba6a5f8a519def7e0280e7a41316f934ee2602152ccf38fd7c164b5",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "Comunicado_001_2025.pdf",
+      "doc_type": "PDF",
+      "sha256": "3529dd8cc8a534fdcb059d05b7acc0997374e17e7b2e42af5f9e0730488c3a7e",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Comunicado 001/2025 descreve manutenção do emissor próprio de Campinas, portal e integração Web Service/API; não inferir vigência atual."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+      "municipality": {
+        "ibge": "3552502",
+        "uf": "SP",
+        "name": "Suzano"
+      },
+      "filename": "CANCELA_NFS-E.pdf",
+      "doc_type": "PDF",
+      "sha256": "377eff5adbdde2f69d95754b39694516abb96b30d631ba7a6b83d409865ea8bb",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Exemplo_XML-Servicos_Tomados_20260420.rar",
+      "doc_type": "RAR",
+      "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Exemplo_XML-Servicos_Tomados_20260420.rar",
+          "doc_type": "RAR",
+          "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Exemplo_XML-Servicos_Tomados_20260420.rar",
+          "doc_type": "RAR",
+          "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Exemplo_XML-Servicos_Tomados_20260420.rar",
+          "doc_type": "RAR",
+          "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
+      "municipality": {
+        "ibge": "3505708",
+        "uf": "SP",
+        "name": "Barueri"
+      },
+      "filename": "RPS_Layout_v4.4.pdf",
+      "doc_type": "manual",
+      "sha256": "3ba33414eb42da645f7b6ef7e3c030df6378a7f2f0e0b69d023daf7833f11053",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Layout texto RPS v4.4 identifica tipo RPS de cinco posições e série de quatro posições; não confundir layout texto com contrato XML nem presumir valores."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "3bf777f2541cbfb71d1eb42b571c733a280c2a4c9754b223b2224f4ddb92844b",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt008_se_cgnfse_danfse.pdf",
+      "doc_type": "PDF",
+      "sha256": "3d1dd84ec118f8c732af2f8ec874a9df0399a5cf08a8a97fd83ef19a9e823bf5",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "Decreto_5098_2026.pdf",
+      "doc_type": "PDF",
+      "sha256": "3e93003036446c8e35e8c4166b54828161fb64a204123a92af6675a3d46d4deb",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "453766636259a32b1f830e96a1ac074bb2edecf3b76727d8570a398a966fa02c",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "decreto-6896-23.pdf",
+      "doc_type": "PDF",
+      "sha256": "45fc662400a92a9d1f510094ade0cbd2eb888ad941d3f44ff6315785c0ee71fb",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "4755fcb4970f18b85dbc4c6511abf50e9b1c6fb19095b62515abbf97b5b31839",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+      "municipality": {
+        "ibge": "3552502",
+        "uf": "SP",
+        "name": "Suzano"
+      },
+      "filename": "LC_039_1997_consolidada.pdf",
+      "doc_type": "PDF",
+      "sha256": "4801738363c6afc84c0318b0bb1368832c35eb3b7ab996aa060018c8a6578407",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/12_SALTO_3545209",
+      "municipality": {
+        "ibge": "3545209",
+        "uf": "SP",
+        "name": "Salto"
+      },
+      "filename": "CTM_Salto_Lei_3196_2013_Consolidada.pdf",
+      "doc_type": "PDF",
+      "sha256": "484117e66d53d08945868cfbfa76d963c5b1069166ee7fe52a7cf59f4aa09943",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "COMUNICADO-MEI-EMISSAO-NOTA-FISCAL-2.pdf",
+      "doc_type": "PDF",
+      "sha256": "4d58e8430a39c3c98482f440d2151eea132e1b1cbc5352f9de7f4c85eb876891",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Comunicado de MEI orienta emissão exclusivamente no Emissor Nacional; não extrapolar para ME/EPP."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "schemas-reformatributaria-v02-9.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "4e699915cbec2c5ac4c507f7fd28106edf620a959481cf8f69e634cbc90752e6",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_RS/05_SANTA_MARIA_4316907",
+      "municipality": {
+        "ibge": "4316907",
+        "uf": "RS",
+        "name": "Santa Maria"
+      },
+      "filename": "Orientações Integração 21-07-2026.pdf",
+      "doc_type": "manual",
+      "sha256": "53662f57e3203c57cd4e52c3f21139d231fac5bd1fb4a63870fee9a32ffb4220",
+      "status": "pendente_outras_ufs",
+      "priority_group": "other_ufs",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloConsulta.xml",
+      "doc_type": "XML",
+      "sha256": "5459bcb5741c0a243dd201aa804e0a6ab62808a370538af14173e328e00ff1ad",
+      "status": "excluido_sensivel",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "GeisWeb_Reforma_ret-retorno.xml",
+      "doc_type": "XML",
+      "sha256": "5ab4d667bfc8db84edb551e7f7ac42857fa2b5d24f9c111b5411682aa6496482",
+      "status": "excluido_sensivel",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.01-20260122.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "5abe83d7e51023ffa979cc466c628399f3e4bbf03c293b5b1a0817e873eb428e",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloSubstituicao.xml",
+      "doc_type": "XML",
+      "sha256": "5ce13d390db3d573c2c85345651df0b4a347263f62d9f1d60376c84be94bf783",
+      "status": "excluido_sensivel",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
+      "municipality": {
+        "ibge": "3534401",
+        "uf": "SP",
+        "name": "Osasco"
+      },
+      "filename": "Emissao_de_NFe_Osasco.pdf",
+      "doc_type": "PDF",
+      "sha256": "5e416608996f08627b09dd88aa451de90fffa52afb279655f844629a3fd9dd53",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "Decreto_65628_2026.html",
+      "doc_type": "HTML",
+      "sha256": "60e90067c39f4146ede5126a7834c07530090ec291fed41a1d38518d6306fbf9",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "Decreto_53151_2012_consolidado.html",
+      "doc_type": "HTML",
+      "sha256": "61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloEmissao.xml",
+      "doc_type": "XML",
+      "sha256": "6729b42041690cc451c3cfd8e99e11ab4e2f9e2195719636a753b380149d25cf",
+      "status": "excluido_sensivel",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
+      "municipality": {
+        "ibge": "3534401",
+        "uf": "SP",
+        "name": "Osasco"
+      },
+      "filename": "Modelo_RTC_v1.0_Osasco_2026.pdf",
+      "doc_type": "PDF",
+      "sha256": "69919160a010d5256b4d914bf7931c291df3e31907178b667bf86678b2a149d8",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/10_POCOS_DE_CALDAS_3151800",
+      "municipality": {
+        "ibge": "3151800",
+        "uf": "MG",
+        "name": "Poços de Caldas"
+      },
+      "filename": "Decreto_14932_2025_Pocos.pdf",
+      "doc_type": "PDF",
+      "sha256": "6b63cce745f0f9429eafb68712696bca8d8e5c521cb88fbbba380db5742c651b",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 14.932/2025 registra adoção de leiaute padronizado nacional, entrada em vigor indicada em 12/01/2026; não infere canal operacional."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "Manual_Integracao_SIL.html",
+      "doc_type": "HTML",
+      "sha256": "6e736038d5d1632c7918e0f71f650daff83826d74aca3cb1fb88edf7ffb5b794",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Exemplo_JSON-Modulo_Escola_Novo.rar",
+      "doc_type": "RAR",
+      "sha256": "700a0d8da4f286e6381241e8393619a15afd4b4c213dc1265235de44db47c486",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Exemplo_JSON-Modulo_Escola_Novo.rar",
+          "doc_type": "RAR",
+          "sha256": "700a0d8da4f286e6381241e8393619a15afd4b4c213dc1265235de44db47c486",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/04_SOROCABA_3552205",
+      "municipality": {
+        "ibge": "3552205",
+        "uf": "SP",
+        "name": "Sorocaba"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "70df52accdd26c9614b5a2076ccf9084c180adcfd53009da06be442fd7dc6f1a",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Decreto_10324_2024_Santos.pdf",
+      "doc_type": "PDF",
+      "sha256": "74b959994b8073081fa268ff6812e3891eba064affb7d1ca2f2d47df4c42eb51",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 10.324/2024 contém disposições sobre definição de NFS-e em Santos; não atesta vigência atual ou janela de cancelamento."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
+      "municipality": {
+        "ibge": "3505708",
+        "uf": "SP",
+        "name": "Barueri"
+      },
+      "filename": "RPS_ListaErros_v54.pdf",
+      "doc_type": "PDF",
+      "sha256": "75a7f931185cc652e26d9e438c71927b61b1f5496059e2101aa1aca9e294817e",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Lista de erros texto RPS v5.4 referencia layout PMB004 e tipos RPS/RPS-C; escopo histórico do documento, não parâmetro runtime."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Exemplo_XML-Servicos_Prestados_20260420.rar",
+      "doc_type": "RAR",
+      "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Exemplo_XML-Servicos_Prestados_20260420.rar",
+          "doc_type": "RAR",
+          "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Exemplo_XML-Servicos_Prestados_20260420.rar",
+          "doc_type": "RAR",
+          "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Exemplo_XML-Servicos_Prestados_20260420.rar",
+          "doc_type": "RAR",
+          "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "ed-490-30-05-2015-1.pdf",
+      "doc_type": "PDF",
+      "sha256": "7a2cddc817047666b0be10061c8ef8809c2ad9c4451d9ba8bebaac978c580c3f",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "Comunicado_003_2025_Campinas.pdf",
+      "doc_type": "PDF",
+      "sha256": "7a7277e4f0d370251d022fa759ac5a4dbfa395187acbcdbb221e6f271b914768",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Comunicado 003/2025 trata adequação RTC e NT 004/2025 v2.0; não promove NT ou schema runtime."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Técnico_-_Cadastro_de_Serviço_de_Terceiros_-_CST_-_V2.5.pdf",
+      "doc_type": "manual",
+      "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Manual_Técnico_-_Cadastro_de_Serviço_de_Terceiros_-_CST_-_V2.5.pdf",
+          "doc_type": "manual",
+          "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Manual Técnico - Cadastro de Serviço de Terceiros - CST - V2.5.pdf",
+          "doc_type": "manual",
+          "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Manual Técnico - Cadastro de Serviço de Terceiros - CST - V2.5.pdf",
+          "doc_type": "manual",
+          "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+      "municipality": {
+        "ibge": "3548807",
+        "uf": "SP",
+        "name": "São Caetano do Sul"
+      },
+      "filename": "Decreto_9867.pdf",
+      "doc_type": "PDF",
+      "sha256": "7e5f30564633cb66b8e38d29f56a5fe4bb0b6fb173c050d006e049503b1f0958",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "MANUAL_ISSWEB_ARUJA.pdf",
+      "doc_type": "manual",
+      "sha256": "84b50c51bcedcec39da52651cde5aee990204c77e6395f8b33764bd1e676cc2d",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/18_CONGONHAS_3118007",
+      "municipality": {
+        "ibge": "3118007",
+        "uf": "MG",
+        "name": "Congonhas"
+      },
+      "filename": "decreto_nf_eletronica_Congonhas.pdf",
+      "doc_type": "PDF",
+      "sha256": "8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Técnico_-_Serviços_Prestados_-_Retorno_-_V1.0.pdf",
+      "doc_type": "manual",
+      "sha256": "8becda8d0a97a34fe938baef6709dd8bee7867c40cc4defc54b775d670fd0db1",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Manual_Técnico_-_Serviços_Prestados_-_Retorno_-_V1.0.pdf",
+          "doc_type": "manual",
+          "sha256": "8becda8d0a97a34fe938baef6709dd8bee7867c40cc4defc54b775d670fd0db1",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Manual Técnico - Serviços Prestados - Retorno -  V1.0.pdf",
+          "doc_type": "manual",
+          "sha256": "8becda8d0a97a34fe938baef6709dd8bee7867c40cc4defc54b775d670fd0db1",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Manual Técnico - Serviços Prestados - Retorno -  V1.0.pdf",
+          "doc_type": "manual",
+          "sha256": "8becda8d0a97a34fe938baef6709dd8bee7867c40cc4defc54b775d670fd0db1",
+          "status": "duplicado"
+        }
+      ],
+      "documentary_observation": "Manual retorno 1.0 diferencia Web Service e Portal Web e ciclo RPS; sem prova de execução."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo_i_prodrest_v1.02.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+          "municipality": null,
+          "filename": "anexo-i-sefin-adn-dps-nfse-snnfse-v1-02-20261210.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloCancelamento.xml",
+      "doc_type": "XML",
+      "sha256": "8df8371ab62f14eb45e5928846c6ec4bb879d4ebd3f1c8c8891c3690b5c8b5a0",
+      "status": "excluido_sensivel",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Técnico_-_PISCOFINSCSLL_-_V1.0.pdf",
+      "doc_type": "manual",
+      "sha256": "8e9f050b85238ab85eb40f9cee9fa12e4251aef71f29cec056327e1666f0ee18",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Manual_Técnico_-_PISCOFINSCSLL_-_V1.0.pdf",
+          "doc_type": "manual",
+          "sha256": "8e9f050b85238ab85eb40f9cee9fa12e4251aef71f29cec056327e1666f0ee18",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_GO/03_ANAPOLIS_5201108",
+      "municipality": {
+        "ibge": "5201108",
+        "uf": "GO",
+        "name": "Anápolis"
+      },
+      "filename": "Correlação entre Tributação Nacional X NBS X Classificação Tributária do IBS e da CBS X Situação Tributária do IBS e da CBS X Indicador de Operação - Final.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a",
+      "status": "pendente_outras_ufs",
+      "priority_group": "other_ufs",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
+      "municipality": {
+        "ibge": "3505708",
+        "uf": "SP",
+        "name": "Barueri"
+      },
+      "filename": "XML_RPS_Versao_01.pdf",
+      "doc_type": "PDF",
+      "sha256": "925b6a6b490293f6d49c8dbefe89588aa02c3e9dcbfeb6ad8118c1c0e3705439",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Manual Web Services 1.00 descreve envio de arquivo RPS; sem validação de transporte ou autenticação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/10_POCOS_DE_CALDAS_3151800",
+      "municipality": {
+        "ibge": "3151800",
+        "uf": "MG",
+        "name": "Poços de Caldas"
+      },
+      "filename": "NFe_cidades_Manual_WS_PN.pdf",
+      "doc_type": "manual",
+      "sha256": "9563e85b4e8699172cf78ab79670861bb26c131d4cf34b6b5b21917e946b2e09",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Manual WS PN descreve alteração de tipo de pedido de cancelamento para ambiente nacional e códigos de motivo; não demonstra janela de cancelamento ou homologação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexovii-indop_ibscbs_v1-03-00-nt009.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "DECRETO_8619_2025_OCR_Aruja.pdf",
+      "doc_type": "PDF",
+      "sha256": "987f1b3e1c1351ea7a9cde1ca354a6d25e050c83a2891b33cd95c3a02d72fe80",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "9b2dcfafc845daeb95e0e1c5d376f62edd88691d85e5389add18d8c4f2c3dac6",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "correlacaoitemnbsindopcclasstrib_ibscbs_v1-01-00.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "correlacaoitemnbsindopcclasstrib_ibscbs_v1-01-00.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "correlacaoitemnbsindopcclasstrib_ibscbs_v1-01-00.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "correlacaoitemnbsindopcclasstrib_ibscbs_v1-01-00.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "NFS-e_Modelo_Conceitual_-_V_2.03.pdf",
+      "doc_type": "PDF",
+      "sha256": "a3e1ecf57639ba2ce3ba32c41ac675b248d48b13c3fccb3be82703acfede21dc",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Modelo conceitual 2.03 descreve geração NFS-e e fluxo de RPS; documento conceitual, não prova de runtime."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "manual_emissor_publico_api_snnfse_v1.pdf",
+      "doc_type": "manual",
+      "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+          "municipality": null,
+          "filename": "manual-contribuintes-emissor-publico-api-snnfse-v1.0-20250317.pdf",
+          "doc_type": "manual",
+          "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_RS/05_SANTA_MARIA_4316907",
+      "municipality": {
+        "ibge": "4316907",
+        "uf": "RS",
+        "name": "Santa Maria"
+      },
+      "filename": "Manual_integracao_v101.pdf",
+      "doc_type": "manual",
+      "sha256": "b33f4b0755fa6c4eecacacdca3d2a58fa64c4f3857656e3525a65cacb4b0cfca",
+      "status": "pendente_outras_ufs",
+      "priority_group": "other_ufs",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/03_CONTAGEM_3118601",
+      "municipality": {
+        "ibge": "3118601",
+        "uf": "MG",
+        "name": "Contagem"
+      },
+      "filename": "Portaria_04_2026_Contagem.pdf",
+      "doc_type": "PDF",
+      "sha256": "b5521fd1428d6ea0450f6203ed766b1ee45bbb5f90e17b50551aaf88afd4ee1a",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Portaria 04/2026 documenta transição ISS Digital/NFS-e para competência janeiro de 2026 e prazo excepcional; não usar prazo excepcional como regra geral."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Erros_e_Alertas.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Erros_e_Alertas.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Erros_e_Alertas.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Erros_e_Alertas.xlsx",
+          "doc_type": "XLSX",
+          "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
+      "municipality": {
+        "ibge": "3505708",
+        "uf": "SP",
+        "name": "Barueri"
+      },
+      "filename": "nfe_manual_Barueri.pdf",
+      "doc_type": "manual",
+      "sha256": "bcb1eba98af65d38001b7e0b59e60d01a990f1d51002b7891b0a9c42e87764bc",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Manual NF-e versão 1 contém capítulos de cancelamento e conversão de RPS; janela e vigência não confirmadas."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Schemas_XSD-Servicos_Prestados.rar",
+      "doc_type": "XSD_archive",
+      "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Schemas_XSD-Servicos_Prestados.rar",
+          "doc_type": "XSD_archive",
+          "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Schemas_XSD-Servicos_Prestados.rar",
+          "doc_type": "XSD_archive",
+          "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Schemas_XSD-Servicos_Prestados.rar",
+          "doc_type": "XSD_archive",
+          "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "c63d473156eb4ca48c1240f1ec1f1fcf033bf08f6af403432ffc6384eb4aa785",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "nfe-layout-iss-web-v2.pdf",
+      "doc_type": "manual",
+      "sha256": "ca80b1b79823d36d5f86e3bb44469c15652bb7d9753333ee0e37f3d4b8360cde",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "nt009_se_cgnfse_v1_01.pdf",
+      "doc_type": "PDF",
+      "sha256": "cc86c9402e317e84eb3a9f48bbd5e0b8e3dcd84f2645700190c84d45bf1ea58e",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Técnico_-_Serviços_Prestados_-_V1.8.pdf",
+      "doc_type": "manual",
+      "sha256": "cdf8095944bbe0308d7df11a9632da78cba85b1daa3973dfdd51a86f9b4b58fd",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Manual_Técnico_-_Serviços_Prestados_-_V1.8.pdf",
+          "doc_type": "manual",
+          "sha256": "cdf8095944bbe0308d7df11a9632da78cba85b1daa3973dfdd51a86f9b4b58fd",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
+          "municipality": {
+            "ibge": "3548807",
+            "uf": "SP",
+            "name": "São Caetano do Sul"
+          },
+          "filename": "Manual Técnico - Serviços Prestados - V1.8.pdf",
+          "doc_type": "manual",
+          "sha256": "cdf8095944bbe0308d7df11a9632da78cba85b1daa3973dfdd51a86f9b4b58fd",
+          "status": "duplicado"
+        },
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+          "municipality": {
+            "ibge": "3552502",
+            "uf": "SP",
+            "name": "Suzano"
+          },
+          "filename": "Manual Técnico - Serviços Prestados - V1.8.pdf",
+          "doc_type": "manual",
+          "sha256": "cdf8095944bbe0308d7df11a9632da78cba85b1daa3973dfdd51a86f9b4b58fd",
+          "status": "duplicado"
+        }
+      ],
+      "documentary_observation": "Manual serviços prestados v1.8 descreve CancelarNfse, RecepcionarLoteRps, ConsultarLoteRps e ConsultarNfsePorFaixa; referência GISS compartilhada sem ativação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MT/14_BARRA_DO_GARCAS_5101803",
+      "municipality": {
+        "ibge": "5101803",
+        "uf": "MT",
+        "name": "Barra do Garças"
+      },
+      "filename": "Integração WebService.pdf",
+      "doc_type": "PDF",
+      "sha256": "cef21816fba2505daa4c575c38b98f6fc0129dd0df86f3d455d2a314d914192e",
+      "status": "pendente_outras_ufs",
+      "priority_group": "other_ufs",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
+      "municipality": {
+        "ibge": "3534401",
+        "uf": "SP",
+        "name": "Osasco"
+      },
+      "filename": "Geracao_NFSe_WebService_2.1_Osasco.pdf",
+      "doc_type": "PDF",
+      "sha256": "cf4034fa2cc76e51b7730a20cf1f06f24bc0abf3117597873fc01cb7970cca2c",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
+      "municipality": {
+        "ibge": "3505708",
+        "uf": "SP",
+        "name": "Barueri"
+      },
+      "filename": "XML_PMB_Versao_01.pdf",
+      "doc_type": "PDF",
+      "sha256": "d16b567ead9e596d0214b4361124e644dc47d1a127724b49ec846b24f532bdfc",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Manual Web Services 1.02 descreve consulta de serviços tomados; sem homologação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "DECRETO_8563_2025_OCR.pdf",
+      "doc_type": "PDF",
+      "sha256": "d215f0c3fc149737694cf6a5bd33894211511b44c3bd79b0efc9934ba194bd8c",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "Apresentacao_NFSe_Campinas_V3_Sindicato_02-2025.pdf",
+      "doc_type": "PDF",
+      "sha256": "d55b125bfd2102f21bc3a761b801a807fa846027a841a90782d003b6e4b44e0f",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "NFS-e_Manual_de_Orientação_do_Contribuinte_-_2.04.pdf",
+      "doc_type": "manual",
+      "sha256": "d6ac7c1237a9064042df63bb7af2b539676f8b3589bdfb3fea8378a1b2f10bb9",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Tecnico_-_Modulo_Educacao_-_V1.1.pdf",
+      "doc_type": "manual",
+      "sha256": "de55c018eec6665b717dcabbcda6eb1ee23fd9c917405841c9a22273d84bd971",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_V1_NFSe_Documentacao/02_GUARULHOS",
+          "municipality": {
+            "ibge": "3518800",
+            "uf": "SP",
+            "name": "Guarulhos"
+          },
+          "filename": "Manual_Tecnico_-_Modulo_Educacao_-_V1.1.pdf",
+          "doc_type": "manual",
+          "sha256": "de55c018eec6665b717dcabbcda6eb1ee23fd9c917405841c9a22273d84bd971",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-i-sefin-adn-dps-nfse-snnfse-v1.01-20260209.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "de5bc492959eadc8bfa7540e16939995924f2188f743648eaf84d3b31e9eeb7c",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
+      "municipality": {
+        "ibge": "3522505",
+        "uf": "SP",
+        "name": "Itapevi"
+      },
+      "filename": "xmlNacionalModeloEmissaoIBSCBS.xml",
+      "doc_type": "XML",
+      "sha256": "df31eeea4b9a70dc04573b17d9c0103a0f4c3fc0fedab0144ea97c81507ded26",
+      "status": "excluido_sensivel",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "e3bc30d018b97dd2148f95b1d75d11c266f3f8d0a6b9d23156824bf470a30dd1",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "LC_60_2023_Aruja_CTM_Oficial.pdf",
+      "doc_type": "PDF",
+      "sha256": "e57195616f6c3b5ec8b5bf7672b1e50d7f0a49c5d60e49e207e32d56aabc86eb",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-b-nbs2-lista-servico-nacional-snnfse-v1.01-20260122.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "esquemas-xsd-v1.01-20260209.zip",
+      "doc_type": "XSD_archive",
+      "sha256": "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+      "municipality": {
+        "ibge": "3525003",
+        "uf": "SP",
+        "name": "Jandira"
+      },
+      "filename": "nfe-manual-integracao-jandira-r2.pdf",
+      "doc_type": "manual",
+      "sha256": "ec0d45af72a5ae37a80101e70fd55c4825db885352f5e3991b788f546acba8bb",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": [
+        {
+          "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
+          "municipality": {
+            "ibge": "3525003",
+            "uf": "SP",
+            "name": "Jandira"
+          },
+          "filename": "nfe-manual-integracao-jandira-r2.pdf",
+          "doc_type": "manual",
+          "sha256": "ec0d45af72a5ae37a80101e70fd55c4825db885352f5e3991b788f546acba8bb",
+          "status": "duplicado"
+        }
+      ]
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/11_VARGINHA_3170701",
+      "municipality": {
+        "ibge": "3170701",
+        "uf": "MG",
+        "name": "Varginha"
+      },
+      "filename": "PL_79_2025_Varginha.pdf",
+      "doc_type": "PDF",
+      "sha256": "ecfb4cb34c07a70a2ecadc2b9b2734b8d0ac8c13f1c29752aeff7774fee72a4d",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Documento identificado como projeto de lei; não constitui comprovação de lei sancionada, vigente ou roteamento efetivo."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "Manual_WebService_GeisWeb_Reforma_v11.2_2026-11-17.pdf",
+      "doc_type": "manual",
+      "sha256": "f01b5de60d72e624cff3dc58c41f5e1e1e2df010e68fb0c98a2a842f0974ab15",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "duplicate_sources": [],
+      "documentary_observation": "Manual GeisWeb Reforma v11.2 descreve envio e processamento de lote de RPS, inclusive assíncrono; sem prova de endpoint atual ou homologação."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "ImprensaOficial_EDICAO_1233_assinado.pdf",
+      "doc_type": "PDF",
+      "sha256": "f2286085e5b9c1535400bfdf035a507588666168a9558f39aa8c35f68016ebee",
+      "status": "pendente_sp_mg",
+      "priority_group": "pending_sp_mg",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "manual-contribuintes-api-adn-snnfse-v1-1-20261103.pdf",
+      "doc_type": "manual",
+      "sha256": "f3c7cf067a51a768c1d60b94d4b13be2d505528885df576af1668832164f7212",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
+      "municipality": {
+        "ibge": "3503901",
+        "uf": "SP",
+        "name": "Arujá"
+      },
+      "filename": "Carta_Servicos_Aruja_87.html",
+      "doc_type": "HTML",
+      "sha256": "f5045e6c647b71b60a8c5505ed13a7344bffcbc3b182a7cfb49a93f2d6b2585f",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
+      "municipality": null,
+      "filename": "anexo-c-indop-ibscbs-snnfse-v1.01.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
+      "municipality": null,
+      "filename": "manual_api_decisao_admin_judicial.pdf",
+      "doc_type": "manual",
+      "sha256": "f6d39849f57ed48893fa435f69069edfaa1154b067c286e73514ff870814ce69",
+      "status": "pendente_sp_mg",
+      "priority_group": "shared_national",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
+      "municipality": {
+        "ibge": "3550308",
+        "uf": "SP",
+        "name": "São Paulo"
+      },
+      "filename": "NFe_Web_Service-1.pdf",
+      "doc_type": "PDF",
+      "sha256": "f97131a6d90239bc7d73245c6d828a24d993325dba82b960e9eda5bced05d10c",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
+      "municipality": {
+        "ibge": "3552502",
+        "uf": "SP",
+        "name": "Suzano"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "fba9824fbb1cf07c7b37ffd3b1791a61f68761db9ee509fe16615de43a5fe77a",
+      "status": "pendente_sp_mg",
+      "priority_group": "sp_mg_closed",
+      "curation_status": "awaiting_curation",
+      "is_runtime_authority": false,
+      "duplicate_sources": []
+    }
+  ],
+  "other_original_records_summary": {
+    "unique_records": 101,
+    "source_records": 136,
+    "priority_pending_sp": 43,
+    "priority_pending_mg": 4,
+    "sp_mg_closed": 33,
+    "shared_national": 17,
+    "other_ufs": 4,
+    "documentary_reviewed_priority": 21,
+    "quarantined_priority": 2,
+    "by_status": {
+      "pendente_sp_mg": 90,
+      "excluido_sensivel": 7,
+      "pendente_outras_ufs": 4
+    },
+    "semantics": "Status tracks file curation, not municipality closure. pendente_sp_mg includes document backlog from SP/MG packages and shared national references; null municipality is intentional for shared national material; priority_group differentiates scope. Duplicates are provenance aliases, not additional unique originals. excluido_sensivel is precautionary quarantine, not a finding of real personal data."
+  }
+}
