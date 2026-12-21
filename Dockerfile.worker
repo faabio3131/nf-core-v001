@@ -1,4 +1,6 @@
-FROM python:3.11-slim-bookworm AS runtime
+# Base image pinned by digest: builds are reproducible and OS security
+# fixes arrive only through a reviewed digest bump, never apt-get upgrade.
+FROM python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254 AS runtime
 ARG NFCORE_RELEASE_SHA=unrecorded
 LABEL org.opencontainers.image.revision=$NFCORE_RELEASE_SHA
 
@@ -7,15 +9,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
-# Refresh base OS packages so fixable Debian security advisories do not ship in runtime images.
-RUN apt-get update \
-    && apt-get upgrade -y \
-    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 nfcore && useradd --uid 10001 --gid 10001 --no-create-home nfcore
 
 COPY pyproject.toml README.md ./
+COPY requirements/runtime.lock.txt requirements/image-tooling.lock.txt ./requirements/
 COPY src ./src
-RUN python -m pip install --upgrade pip && python -m pip install ".[postgres,telemetry,web,erp]"
+# Hash-pinned dependencies exported from uv.lock; the project itself adds none.
+# image-tooling pins the fixed setuptools that replaces the base image copy.
+RUN python -m pip install --require-hashes \
+        -r requirements/image-tooling.lock.txt -r requirements/runtime.lock.txt \
+    && python -m pip install --no-deps .
 
 USER 10001:10001
 STOPSIGNAL SIGTERM

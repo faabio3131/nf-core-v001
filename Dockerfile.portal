@@ -1,17 +1,28 @@
-FROM node:22-alpine AS build
+# Base images pinned by digest for reproducible builds.
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 WORKDIR /build
-COPY package.json ./
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY portal ./portal
 COPY scripts ./scripts
 RUN npm run build:frontend
 
-FROM python:3.11-alpine AS runtime
+FROM python:3.11-alpine@sha256:66efe2080936ef8bc36355278e0df15159d1287a020af34176d0079e9b8d4586 AS runtime
 ARG NFCORE_RELEASE_SHA=unrecorded
 LABEL org.opencontainers.image.revision=$NFCORE_RELEASE_SHA
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv/portal
 RUN addgroup -g 10001 nfcore && adduser -D -u 10001 -G nfcore nfcore
+# Targeted, minimum-version security fixes (Trivy HIGH, fixable) for packages
+# still vulnerable in the pinned base: busybox/ssl_client CVE-2026-124747 and
+# sqlite-libs CVE-2026-119586. No blanket upgrade; drop once the base digest
+# ships these versions.
+RUN apk add --no-cache --upgrade \
+        'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12' \
+        'sqlite-libs>=3.54.1-r1'
+COPY requirements/image-tooling.lock.txt /tmp/image-tooling.lock.txt
+RUN python -m pip install --no-cache-dir --require-hashes -r /tmp/image-tooling.lock.txt \
+    && rm /tmp/image-tooling.lock.txt
 COPY --from=build --chown=10001:10001 /build/dist/portal /srv/portal
 COPY --chown=10001:10001 scripts/serve_portal.py /srv/serve_portal.py
 USER 10001:10001
