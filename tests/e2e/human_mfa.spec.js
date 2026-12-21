@@ -38,10 +38,12 @@ test("login asks for the app, enrolls, shows recovery codes and remembers nothin
   await page.locator("#mfa-code").fill("000000");
   await page.locator("#mfa-submit").click();
   await expect(page.getByText(/Código incorreto ou já usado/)).toBeVisible();
+  expect(confirmed).toEqual({challenge: "c".repeat(43), code: "000000", remember_device: false});
   await page.locator("#mfa-code").fill("123 456");
   await page.locator("#mfa-submit").click();
-  expect(confirmed).toEqual({challenge: "c".repeat(43), code: "123456", remember_device: false});
+  // The click can finish before the asynchronous route has captured the request.
   await expect(page.getByText("ABCDE-FGHJK")).toBeVisible();
+  expect(confirmed).toEqual({challenge: "c".repeat(43), code: "123456", remember_device: false});
   await page.getByRole("button", {name: "Já guardei os códigos"}).click();
   await expect(page.locator("#app-shell")).toBeVisible();
 });
