@@ -1,0 +1,626 @@
+{
+  "schema": "nfcore.national-expansion-documentary/v1",
+  "as_of": "2026-12-21",
+  "is_runtime_authority": false,
+  "groups": [
+    {
+      "uf": "AC",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1200401",
+        "1200203",
+        "1200252",
+        "1200104",
+        "1200609",
+        "1200500"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AC.md",
+        "00_PENDENCIAS_AC.md"
+      ]
+    },
+    {
+      "uf": "AL",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2704302",
+        "2700300",
+        "2704708",
+        "2707701",
+        "2706307",
+        "2708600"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AL.md",
+        "00_PENDENCIAS_AL.md"
+      ]
+    },
+    {
+      "uf": "AM",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "1302603",
+        "1301209",
+        "1301902",
+        "1302504",
+        "1303403",
+        "1304203"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AM.md",
+        "00_PENDENCIAS_AM.md"
+      ]
+    },
+    {
+      "uf": "AP",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1600303",
+        "1600600",
+        "1600279",
+        "1600501",
+        "1600402",
+        "1600535"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AP.md",
+        "00_PENDENCIAS_AP.md"
+      ]
+    },
+    {
+      "uf": "BA",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2927408",
+        "2910800",
+        "2933307",
+        "2905701",
+        "2918407",
+        "2919207"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_BA.md",
+        "00_PENDENCIAS_BA.md"
+      ]
+    },
+    {
+      "uf": "BA",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2929206",
+        "2919553",
+        "2930709",
+        "2906501",
+        "2903201",
+        "2913606",
+        "2924009",
+        "2900702",
+        "2914802",
+        "2925303"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_BA_ONDA2.md",
+        "00_PENDENCIAS_BA_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "CE",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "2304400",
+        "2303709",
+        "2307650",
+        "2307304",
+        "2312908",
+        "2304285"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_CE.md",
+        "00_PENDENCIAS_CE.md"
+      ]
+    },
+    {
+      "uf": "DF",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "5300108"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_DF_5300108.md",
+        "00_PENDENCIAS_DF_5300108.md"
+      ]
+    },
+    {
+      "uf": "ES",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "3205002",
+        "3205309",
+        "3205200",
+        "3201308",
+        "3203205",
+        "3201209"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_ES.md",
+        "00_PENDENCIAS_ES.md"
+      ]
+    },
+    {
+      "uf": "GO",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5208707",
+        "5201405",
+        "5201108",
+        "5218805",
+        "5212501",
+        "5221858"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_GO.md",
+        "00_PENDENCIAS_GO.md"
+      ]
+    },
+    {
+      "uf": "GO",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5205109",
+        "5211909",
+        "5211503",
+        "5220454",
+        "5221403",
+        "5208004",
+        "5200258",
+        "5204508",
+        "5206206",
+        "5213103"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+        "00_PENDENCIAS_GO_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "MA",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2111300",
+        "2105302",
+        "2101400",
+        "2100055",
+        "2111201",
+        "2112209"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MA.md",
+        "00_PENDENCIAS_MA.md"
+      ]
+    },
+    {
+      "uf": "MG",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "3106200",
+        "3106705",
+        "3118601",
+        "3144805",
+        "3170206",
+        "3170107",
+        "3136702",
+        "3131307",
+        "3152501",
+        "3151800",
+        "3170701",
+        "3167202",
+        "3143302",
+        "3122306",
+        "3104007",
+        "3127701",
+        "3148004",
+        "3118007",
+        "3131703",
+        "3125101"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MG_20.md",
+        "00_PENDENCIAS_MG_20.md"
+      ]
+    },
+    {
+      "uf": "MS",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5002704",
+        "5003702",
+        "5008305",
+        "5003207",
+        "5006606",
+        "5005707"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MS.md",
+        "00_PENDENCIAS_MS.md"
+      ]
+    },
+    {
+      "uf": "MT",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5103403",
+        "5108402",
+        "5107602",
+        "5107909",
+        "5107925",
+        "5105259"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MT.md",
+        "00_PENDENCIAS_MT.md"
+      ]
+    },
+    {
+      "uf": "PA",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "1501402",
+        "1500800",
+        "1506807",
+        "1504208",
+        "1505536",
+        "1501303"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PA.md",
+        "00_PENDENCIAS_PA.md"
+      ]
+    },
+    {
+      "uf": "PB",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2507507",
+        "2504009",
+        "2503209",
+        "2513703",
+        "2510808",
+        "2501807"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PB.md",
+        "00_PENDENCIAS_PB.md"
+      ]
+    },
+    {
+      "uf": "PE",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2611606",
+        "2607901",
+        "2609600",
+        "2604106",
+        "2611101",
+        "2602902"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PE.md",
+        "00_PENDENCIAS_PE.md"
+      ]
+    },
+    {
+      "uf": "PI",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "2211001",
+        "2207702",
+        "2208007",
+        "2203909",
+        "2208403",
+        "2202208"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PI.md",
+        "00_PENDENCIAS_PI.md"
+      ]
+    },
+    {
+      "uf": "PR",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4106902",
+        "4113700",
+        "4115200",
+        "4119905",
+        "4104808",
+        "4125506"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PR.md",
+        "00_PENDENCIAS_PR.md"
+      ]
+    },
+    {
+      "uf": "PR",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4101804",
+        "4108304",
+        "4118204",
+        "4109401",
+        "4119152",
+        "4127700",
+        "4105805",
+        "4104204",
+        "4103701",
+        "4127106"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+        "00_PENDENCIAS_PR_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "RJ",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "3304557",
+        "3303302",
+        "3301702",
+        "3304904",
+        "3303500",
+        "3302403"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RJ.md",
+        "00_PENDENCIAS_RJ.md"
+      ]
+    },
+    {
+      "uf": "RJ",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "3301009",
+        "3303906",
+        "3300704",
+        "3306305",
+        "3304201",
+        "3300100",
+        "3305109",
+        "3302007",
+        "3300456",
+        "3303401"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+        "00_PENDENCIAS_RJ_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "RN",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2408102",
+        "2408003",
+        "2403251",
+        "2412005",
+        "2407104",
+        "2402600"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RN.md",
+        "00_PENDENCIAS_RN.md"
+      ]
+    },
+    {
+      "uf": "RO",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1100205",
+        "1100122",
+        "1100304",
+        "1100023",
+        "1100049",
+        "1100114"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RO.md",
+        "00_PENDENCIAS_RO.md"
+      ]
+    },
+    {
+      "uf": "RR",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1400100",
+        "1400472",
+        "1400050",
+        "1400159",
+        "1400209",
+        "1400308"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RR.md",
+        "00_PENDENCIAS_RR.md"
+      ]
+    },
+    {
+      "uf": "RS",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4314902",
+        "4305108",
+        "4304606",
+        "4314407",
+        "4316907",
+        "4309209"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RS.md",
+        "00_PENDENCIAS_RS.md"
+      ]
+    },
+    {
+      "uf": "RS",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4315602",
+        "4314100",
+        "4316808",
+        "4313409",
+        "4318705",
+        "4302105",
+        "4309308",
+        "4307005",
+        "4303103",
+        "4311403"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+        "00_PENDENCIAS_RS_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "SC",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4205407",
+        "4209102",
+        "4202404",
+        "4216602",
+        "4208203",
+        "4204202"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SC.md",
+        "00_PENDENCIAS_SC.md"
+      ]
+    },
+    {
+      "uf": "SC",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4208906",
+        "4204608",
+        "4202909",
+        "4211900",
+        "4216206",
+        "4201307",
+        "4209300",
+        "4202008",
+        "4211306",
+        "4215802"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+        "00_PENDENCIAS_SC_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "SE",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2800308",
+        "2804805",
+        "2802908",
+        "2803500",
+        "2802106",
+        "2806701"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SE.md",
+        "00_PENDENCIAS_SE.md"
+      ]
+    },
+    {
+      "uf": "SP",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "3505708",
+        "3547304",
+        "3534401",
+        "3525904",
+        "3523909",
+        "3518701",
+        "3548500",
+        "3518800",
+        "3551009",
+        "3556206",
+        "3527306",
+        "3545209",
+        "3531803",
+        "3550308",
+        "3509502",
+        "3552205",
+        "3548807",
+        "3552502",
+        "3522505",
+        "3525003",
+        "3528502",
+        "3503901",
+        "3509205"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SP_RESTANTE_13.md",
+        "00_PENDENCIAS_SP_RESTANTE_13.md",
+        "NFCORE_SP22_OPERATION_READINESS_2026-11-12.json"
+      ]
+    },
+    {
+      "uf": "TO",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "1721000",
+        "1702109",
+        "1709500",
+        "1718204",
+        "1716109",
+        "1705508"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_TO.md",
+        "00_PENDENCIAS_TO.md"
+      ]
+    }
+  ],
+  "national_documents": [
+    "00_RESUMO_EXECUTIVO_NFE_NFCE_2026.md",
+    "01_SCHEMAS_NTS_REFORMA_TRIBUTARIA_2026.md",
+    "02_MAPA_AUTORIZADORES_WS_27_UFS.md",
+    "03_EVENTOS_CONTINGENCIA_E_REGRAS_UF.md",
+    "04_DANFE_QRCODE_E_CASOS_DE_TESTE.md"
+  ]
+}
