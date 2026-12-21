@@ -1,0 +1,8 @@
+# Image tooling pin: base python images ship setuptools 79.0.1, whose vendored
+# jaraco.context 5.3.0 (CVE-2026-23949) and wheel 0.45.1 (CVE-2026-24049) are
+# HIGH and fixed in setuptools 84.2.1. Regenerate with:
+#    echo setuptools==<version> | uv pip compile - --generate-hashes --python-version 3.11 --no-header
+setuptools==84.2.1 \
+    --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc \
+    --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+    # via image tooling pin

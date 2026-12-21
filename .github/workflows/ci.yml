@@ -62,7 +62,22 @@ jobs:
         run: python scripts/ci/check_repository_secrets.py
 
       - name: Install Python
-        run: python -m pip install -e ".[dev,telemetry]"
+        # Hash-pinned dependencies exported from uv.lock; the project adds none.
+        run: |
+          python -m pip install --require-hashes -r requirements/ci.lock.txt
+          python -m pip install --no-deps -e .
+
+      - name: Verify Python lockfiles match pyproject
+        run: |
+          python -m pip install "uv==0.11.32"
+          uv lock --check
+          for target in runtime ci; do
+            if [ "$target" = runtime ]; then extras="--extra web --extra postgres --extra telemetry --extra erp"; else extras="--extra dev --extra telemetry"; fi
+            # shellcheck disable=SC2086
+            uv export --frozen --no-emit-project --no-dev $extras --format requirements-txt \
+              --no-header -o "$RUNNER_TEMP/$target.lock.txt"
+            diff <(grep -v '^#' "requirements/$target.lock.txt") <(grep -v '^#' "$RUNNER_TEMP/$target.lock.txt")
+          done
 
       - name: Validate canonical execution plan
         run: python3 scripts/check_nfcore_plan.py
@@ -157,7 +172,7 @@ jobs:
           node-version: "22"
 
       - name: Install frontend
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Node dependency audit
         run: npm audit --audit-level=high
@@ -387,7 +402,7 @@ jobs:
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
               aquasec/trivy:0.74.0 image \
-              --quiet --exit-code 1 --ignore-unfixed --severity CRITICAL "$image"
+              --quiet --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL "$image"
           done
 
       - name: Generate image SBOMs

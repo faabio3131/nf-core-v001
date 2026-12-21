@@ -93,6 +93,13 @@ from kordena_fiscal.persistence.secret_binding_schema import (
     SECRET_BINDING_VERSION,
 )
 from kordena_fiscal.persistence.sqlite import _MIGRATIONS
+from kordena_fiscal.persistence.tenant_rls_schema import (
+    TENANT_RLS_BLING_SCHEMA,
+    TENANT_RLS_MFA_SCHEMA,
+    TENANT_RLS_NAME,
+    TENANT_RLS_SCHEMA,
+    TENANT_RLS_VERSION,
+)
 
 _DESTRUCTIVE = re.compile(
     r"\b(?:DROP\s+(?:TABLE|SCHEMA|DATABASE|COLUMN)|TRUNCATE|DELETE\s+FROM)\b",
@@ -150,6 +157,7 @@ def validate_policy() -> tuple[int, ...]:
         HUMAN_MFA_VERSION,
         ECONOMY_VERSION,
         RECOVERY_AUTHORITY_VERSION,
+        TENANT_RLS_VERSION,
     )
     if versions != tuple(range(1, max(versions) + 1)):
         raise RuntimeError(f"migration versions must be contiguous from 1: {versions!r}")
@@ -260,6 +268,11 @@ def validate_policy() -> tuple[int, ...]:
         name=RECOVERY_AUTHORITY_NAME,
         statements=RECOVERY_AUTHORITY_SCHEMA,
     )
+    _reject_unapproved_destructive(
+        version=TENANT_RLS_VERSION,
+        name=TENANT_RLS_NAME,
+        statements=(*TENANT_RLS_SCHEMA, *TENANT_RLS_BLING_SCHEMA, *TENANT_RLS_MFA_SCHEMA),
+    )
     print(
         "migration policy: PASS "
         f"versions={','.join(str(item) for item in versions)} "
@@ -289,11 +302,16 @@ def _economy_enabled() -> bool:
     return os.getenv("NFCORE_ECONOMY_ENABLED") == "true"
 
 
+def _tenant_rls_enabled() -> bool:
+    return os.getenv("NFCORE_TENANT_RLS_ENABLED") == "true"
+
+
 def _active_versions(versions: tuple[int, ...]) -> tuple[int, ...]:
     optional = {
         HUMAN_MFA_VERSION: _mfa_enabled(),
         ECONOMY_VERSION: _economy_enabled(),
         RECOVERY_AUTHORITY_VERSION: _economy_enabled(),
+        TENANT_RLS_VERSION: _tenant_rls_enabled(),
     }
     return tuple(v for v in versions if optional.get(v, True))
 
@@ -304,6 +322,10 @@ def _check_installed_schema(
     # During approved upgrades, validate the installed source rather than
     # demanding an optional target migration before it has been applied.
     bling = BLING_WORKER_POLICY_VERSION in installed
+    # Validate the installed tenant RLS state, never the optional target v27.
+    rls: dict[str, bool] = {}
+    if _tenant_rls_enabled() or TENANT_RLS_VERSION in installed:
+        rls["require_tenant_rls"] = TENANT_RLS_VERSION in installed
     if _mfa_enabled() or _economy_enabled():
         database.require_current_schema(
             require_bling=bling,
@@ -312,9 +334,10 @@ def _check_installed_schema(
             allow_legacy_economy=(
                 ECONOMY_VERSION in installed and RECOVERY_AUTHORITY_VERSION not in installed
             ),
+            **rls,
         )
     else:
-        database.require_current_schema(require_bling=bling)
+        database.require_current_schema(require_bling=bling, **rls)
 
 
 def _known_fiscal_schemas() -> tuple[tuple[int, ...], ...]:
@@ -342,6 +365,13 @@ def _known_fiscal_schemas() -> tuple[tuple[int, ...], ...]:
                 (*a1, HUMAN_MFA_VERSION, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION),
                 (*a1_bling, HUMAN_MFA_VERSION, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION),
             )
+    if _tenant_rls_enabled():
+        # Additive tenant RLS v27 on top of every A1-based boundary, keeping
+        # the (plain, Bling) pair order so the release boundary stays last.
+        known = (*known, *(
+            (*schema, TENANT_RLS_VERSION) for schema in known
+            if IRON_A1_DELEGATION_VERSION in schema
+        ))
     return known
 
 
@@ -428,7 +458,7 @@ def plan_production_bling() -> None:
     if not dsn:
         raise RuntimeError("Bling production plan requires DATABASE_URL")
     expected = _active_versions(expected)
-    if expected != _active_versions(tuple(range(1, RECOVERY_AUTHORITY_VERSION + 1))):
+    if expected != _active_versions(tuple(range(1, TENANT_RLS_VERSION + 1))):
         raise RuntimeError("Bling production migration policy changed unexpectedly")
     database = PostgresFiscalDatabase(dsn)
     try:
@@ -517,6 +547,11 @@ def apply() -> None:
                 )
             _check_installed_schema(database, before)
             _assert_cakto_current(database)
+        rls_role: str | None = None
+        if _tenant_rls_enabled():
+            rls_role = os.getenv("NFCORE_TENANT_RLS_RUNTIME_ROLE", "").strip() or None
+            if rls_role is None:
+                raise RuntimeError("tenant RLS migration requires a restricted runtime role")
         if _economy_enabled():
             runtime_role = os.getenv("NFCORE_ECONOMY_RUNTIME_ROLE", "").strip()
             if not runtime_role:
@@ -524,9 +559,13 @@ def apply() -> None:
             applied = database.initialize(
                 enable_bling=enable_bling, enable_mfa=_mfa_enabled(),
                 enable_economy=True, economy_runtime_role=runtime_role,
+                enable_tenant_rls=_tenant_rls_enabled(), tenant_rls_runtime_role=rls_role,
             )
         else:
-            applied = database.initialize(enable_bling=enable_bling, enable_mfa=_mfa_enabled())
+            applied = database.initialize(
+                enable_bling=enable_bling, enable_mfa=_mfa_enabled(),
+                enable_tenant_rls=_tenant_rls_enabled(), tenant_rls_runtime_role=rls_role,
+            )
         after = database.require_current_schema(
             require_bling=enable_bling or BLING_WORKER_POLICY_VERSION in before
         )

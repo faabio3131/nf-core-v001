@@ -247,8 +247,9 @@ def test_policy_manifest_includes_and_checks_delegation_v23(monkeypatch) -> None
         original(**kwargs)
 
     monkeypatch.setattr(guard, "_reject_unapproved_destructive", check)
-    assert guard.validate_policy() == tuple(range(1, 27))
+    assert guard.validate_policy() == tuple(range(1, 28))
     assert guard.IRON_A1_DELEGATION_VERSION in checked
+    assert guard.TENANT_RLS_VERSION in checked
     assert guard.HUMAN_MFA_VERSION in checked
     assert guard.ECONOMY_VERSION in checked
     assert guard.RECOVERY_AUTHORITY_VERSION in checked

@@ -37,8 +37,28 @@ _BLING_WEBHOOK_PATH = re.compile(r"/webhooks/bling/installations/[0-9a-f]{32}")
 # Narrow, audited operator paths exposed without a general /internal/ proxy.
 _SPECIAL_PROXY_PATHS = {
     "/runtime/profile": frozenset({"GET", "HEAD"}),
-    "/internal/staging/commercial-trial-binding": frozenset({"POST"}),
 }
+# Staging-only operator ingress. Never proxied unless the portal process is
+# explicitly configured for staging AND the route is explicitly enabled; any
+# other value (unset, production, typo) keeps it closed with a plain 404.
+_STAGING_TRIAL_BINDING_PATH = "/internal/staging/commercial-trial-binding"
+_STAGING_TRIAL_BINDING_FLAG = "NFCORE_PORTAL_STAGING_TRIAL_BINDING"
+# Browsers only honour HSTS over HTTPS; the TLS edge in front of the portal
+# serves it. No preload: that is a separate, owner-approved DNS decision.
+_HSTS = "max-age=31536000; includeSubDomains"
+
+
+def _staging_trial_binding_enabled() -> bool:
+    return (
+        os.getenv(_STAGING_TRIAL_BINDING_FLAG, "").strip() == "enabled"
+        and os.getenv("NFCORE_ENVIRONMENT", "").strip().casefold() == "staging"
+    )
+
+
+def _special_proxy_methods(path: str) -> frozenset[str]:
+    if path == _STAGING_TRIAL_BINDING_PATH:
+        return frozenset({"POST"}) if _staging_trial_binding_enabled() else frozenset()
+    return _SPECIAL_PROXY_PATHS.get(path, frozenset())
 _MAX_PROXY_REQUEST_BYTES = 1024 * 1024
 _MAX_PROXY_RESPONSE_BYTES = 2 * 1024 * 1024
 _PROXY_TIMEOUT_SECONDS = 15
@@ -161,13 +181,15 @@ class SecurePortalHandler(SimpleHTTPRequestHandler):
         self.send_header("Referrer-Policy", policy)
         self.send_header("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Strict-Transport-Security", _HSTS)
         super().end_headers()
 
     def _is_api_request(self) -> bool:
         path = urlsplit(self.path).path
         return (
             path.startswith(_API_PREFIX)
-            or self.command in _SPECIAL_PROXY_PATHS.get(path, frozenset())
+            or self.command in _special_proxy_methods(path)
             or (self.command == "POST" and _BLING_WEBHOOK_PATH.fullmatch(path) is not None)
         )
 
