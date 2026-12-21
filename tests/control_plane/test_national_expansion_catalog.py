@@ -143,7 +143,7 @@ def test_sp_mg_scoped_documentary_observations() -> None:
     assert by_code["3118007"]["dual_routing"] is False
     assert by_code["3151800"]["provider_nfse"] == "NFe-cidades"
     assert by_code["3151800"]["dual_routing"] is None
-    assert by_code["3118601"]["provider_nfse"] is None
+    assert "Cidade360 ISS Digital" in by_code["3118601"]["provider_nfse"]
     assert by_code["3505708"]["rps_type"] == "RPS"
     assert "4 posições" in by_code["3505708"]["rps_series"]
     assert "leiaute textual" in by_code["3505708"]["verified_field_scope"]
@@ -160,8 +160,8 @@ def test_sp_mg_regulatory_reconciliation_is_consultative() -> None:
     rows = json.loads(_evidence_raw())["municipalities"]
     scope = [r for r in rows if r["uf"] in {"SP", "MG"}]
     assert len(scope) == 43
-    assert sum(r["provider_nfse"] is not None for r in scope) == 22
-    assert sum(r["cancellation_window"] is not None for r in scope) == 6
+    assert sum(r["provider_nfse"] is not None for r in scope) == 26
+    assert sum(r["cancellation_window"] is not None for r in scope) == 7
     assert sum(r["dual_routing"] is not None for r in scope) == 11
     assert all(r["is_runtime_authority"] is False for r in scope)
     assert all(
@@ -183,3 +183,28 @@ def test_sp_mg_regulatory_reconciliation_is_consultative() -> None:
     assert by_code["3509502"]["dual_routing"] is None
     assert by_code["3531803"]["dual_routing"] is False
     assert by_code["3548500"]["provider_nfse"] is None
+
+
+def test_sp_mg_contract_delta_preserves_historical_scope() -> None:
+    rows = json.loads(_evidence_raw())["municipalities"]
+    by_code = {r["ibge"]: r for r in rows}
+    assert "01/11/2026" in by_code["3118601"]["verified_field_scope"]
+    assert by_code["3118601"]["dual_routing"] is None
+    gv = by_code["3127701"]
+    assert "NOBE" in gv["provider_nfse"]
+    assert "E&L Cloud" in gv["verified_field_scope"]
+    assert "análise fiscal" in gv["cancellation_window"]["scope"]
+    assert gv["rps_type"] is None and gv["rps_series"] is None
+    assert "SIGCORP" in by_code["3131307"]["provider_nfse"]
+    assert "municipal referido" in by_code["3552205"]["provider_nfse"]
+    for code in ("3152501", "3131703", "3170107"):
+        assert by_code[code]["provider_nfse"] is None
+        assert by_code[code]["primary_evidence"]
+    for code in ("3118601", "3127701", "3131307", "3552205",
+                 "3152501", "3131703", "3170107"):
+        assert by_code[code]["is_runtime_authority"] is False
+        assert by_code[code]["dual_routing"] is None
+        assert (
+            "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
+            in by_code[code]["source_documents"]
+        )

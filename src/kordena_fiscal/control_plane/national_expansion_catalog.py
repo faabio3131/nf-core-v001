@@ -14,10 +14,10 @@ from kordena_fiscal.runtime.ibge_municipality_catalog import municipality_catalo
 
 from .national_priority_inventory import NAT_PRIORITY_PILOTS
 
-CATALOG_SHA256 = "a0ffdcbda14059b5acc768ea5f91383f64b41b75dd2af5256f72f580dc1f9cfe"
+CATALOG_SHA256 = "617d2640465c518de3349e0c3c8b67e6fbc90161332c4bb304184926319bb3e2"
 CATALOG_RESOURCE = "official/national_expansion_20261221.json"
 EVIDENCE_RESOURCE = "official/national_municipal_evidence_20261221.json"
-EVIDENCE_SHA256 = "9dfbd4ab2177afda35b263aa0b4ed26971b6a94f3412aaf339b6e9469170e50f"
+EVIDENCE_SHA256 = "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996"
 
 
 class DocumentaryStatus(StrEnum):
