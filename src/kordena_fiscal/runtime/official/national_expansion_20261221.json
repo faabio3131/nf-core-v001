@@ -127,6 +127,27 @@
       ]
     },
     {
+      "uf": "CE",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "2304202",
+        "2301000",
+        "2305506",
+        "2306405",
+        "2305233",
+        "2313401",
+        "2307700",
+        "2301109",
+        "2311801",
+        "2312403"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+        "00_PENDENCIAS_CE_ONDA2.md"
+      ]
+    },
+    {
       "uf": "DF",
       "wave": 1,
       "document_status": "requires_br_network_check",
@@ -153,6 +174,27 @@
       "source_documents": [
         "00_RESUMO_EXECUTIVO_ES.md",
         "00_PENDENCIAS_ES.md"
+      ]
+    },
+    {
+      "uf": "ES",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "3200607",
+        "3205101",
+        "3201506",
+        "3204906",
+        "3202405",
+        "3203908",
+        "3204559",
+        "3201407",
+        "3200904",
+        "3201902"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+        "00_PENDENCIAS_ES_ONDA2.md"
       ]
     },
     {
@@ -259,6 +301,27 @@
       ]
     },
     {
+      "uf": "MS",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5005400",
+        "5006200",
+        "5007208",
+        "5007802",
+        "5003256",
+        "5007901",
+        "5001003",
+        "5006002",
+        "5002951",
+        "5007695"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+        "00_PENDENCIAS_MS_ONDA2.md"
+      ]
+    },
+    {
       "uf": "MT",
       "wave": 1,
       "document_status": "docs_ready_audit_pending",
@@ -273,6 +336,27 @@
       "source_documents": [
         "00_RESUMO_EXECUTIVO_MT.md",
         "00_PENDENCIAS_MT.md"
+      ]
+    },
+    {
+      "uf": "MT",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5107040",
+        "5106224",
+        "5107958",
+        "5102637",
+        "5102678",
+        "5106752",
+        "5107875",
+        "5101803",
+        "5103502",
+        "5102504"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+        "00_PENDENCIAS_MT_ONDA2.md"
       ]
     },
     {
@@ -324,6 +408,27 @@
       "source_documents": [
         "00_RESUMO_EXECUTIVO_PE.md",
         "00_PENDENCIAS_PE.md"
+      ]
+    },
+    {
+      "uf": "PE",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "2607208",
+        "2606200",
+        "2610707",
+        "2616407",
+        "2606804",
+        "2601706",
+        "2606002",
+        "2607752",
+        "2603454",
+        "2600054"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+        "00_PENDENCIAS_PE_ONDA2.md"
       ]
     },
     {

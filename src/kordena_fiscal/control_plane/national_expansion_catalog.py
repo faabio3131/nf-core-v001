@@ -14,7 +14,7 @@ from kordena_fiscal.runtime.ibge_municipality_catalog import municipality_catalo
 
 from .national_priority_inventory import NAT_PRIORITY_PILOTS
 
-CATALOG_SHA256 = "ec717f44d9a98bfeb69da032eac538ff951c54a2a1ca7efb8557109e75b6614c"
+CATALOG_SHA256 = "5bf13471da146ffa1d44eda02517b8a238ef2393a072e84dbb77b181fb5d6d43"
 CATALOG_RESOURCE = "official/national_expansion_20261221.json"
 
 
@@ -102,7 +102,7 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
         groups.append(DocumentaryGroup(uf, wave, status, tuple(codes), _sources(
             row["source_documents"],
         )))
-    if len(groups) != 33 or len(seen) != 248 or len({g.uf for g in groups}) != 27:
+    if len(groups) != 38 or len(seen) != 298 or len({g.uf for g in groups}) != 27:
         raise ValueError("snapshot completeness")
     if any(pilot.municipality_ibge not in seen for pilot in NAT_PRIORITY_PILOTS):
         raise ValueError("existing priority pilot missing")

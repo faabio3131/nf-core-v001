@@ -26,9 +26,9 @@ def test_catalog_integrity_and_scope() -> None:
     assert hashlib.sha256(_raw()).hexdigest() == CATALOG_SHA256
     groups = national_expansion_catalog()
     codes = [code for group in groups for code in group.municipality_codes]
-    assert len(groups) == 33
+    assert len(groups) == 38
     assert len({group.uf for group in groups}) == 27
-    assert len(codes) == len(set(codes)) == 248
+    assert len(codes) == len(set(codes)) == 298
     assert all(pilot.municipality_ibge in codes for pilot in NAT_PRIORITY_PILOTS)
     assert all(
         municipality_catalog()[code][0] == group.uf
@@ -43,9 +43,11 @@ def test_documentary_blocks_and_waves() -> None:
     assert groups["GO", 2].document_status is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
     for uf in ("PI", "RO", "AC", "RR", "AP"):
         assert groups[uf, 1].document_status is DocumentaryStatus.REQUIRES_BR_NETWORK_CHECK
-    for uf in ("BA", "GO", "PR", "RJ", "RS", "SC"):
+    for uf in ("BA", "CE", "ES", "GO", "MS", "MT", "PE", "PR", "RJ", "RS", "SC"):
         assert len(groups[uf, 1].municipality_codes) == 6
         assert len(groups[uf, 2].municipality_codes) == 10
+    for uf in ("CE", "ES", "MS", "MT", "PE"):
+        assert groups[uf, 2].document_status is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
     assert len(groups["SP", 1].municipality_codes) == 23
     assert len(groups["MG", 1].municipality_codes) == 20
     assert groups["DF", 1].municipality_codes == ("5300108",)
