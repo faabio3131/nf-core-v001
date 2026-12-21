@@ -39,3 +39,16 @@ atos fiscais nem comprovação de emissão/autorização em qualquer município.
 ## Evidencia local
 
 30 passed in 7.63s (catalogo novo + NAT-01 + IBGE); Ruff direcionado PASS; plano 59 tarefas PASS. Mypy, regressao integral, PostgreSQL, E2E e CI final nao certificados nesta etapa. A colisao preexistente de nomes dos templates GitHub em Windows foi excluida do diff.
+
+## Certificação interna pós-merge — 21/12/2026
+
+PR #713 integrada em `bc222afe4e48d55deb10a9b25b7a3364b65cfb2e`.
+HEAD da candidata: `6c8234f4a289989e5ce33b74edb3e519e0733800`;
+comparação de árvores sem diferença. CI da candidata #4146 e T2 efetiva
+#2044 aprovadas. CI pós-merge [#4147](https://github.com/faabio3131/nf-core-v001/actions/runs/50796143601)
+e Governança [#3545](https://github.com/faabio3131/nf-core-v001/actions/runs/50796143581) PASS.
+Pytest: 10.015 PASS, 7 skips; Playwright: 145 PASS; Mypy: 610 fontes.
+Classificação atual: `CERTIFIED_INTERNAL` somente para ingresso documental;
+nenhuma promoção de ID global, readiness operacional ou homologação externa.
+GO Onda 2, PI/RO/AC/RR/AP e demais bloqueios preservados.
+Próximo bloco: [curadoria SP-13](NFV1_SP13_DOCUMENTARY_CONTRACT_CURATION_2026-12-21.md).

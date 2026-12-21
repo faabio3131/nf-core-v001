@@ -1,0 +1,151 @@
+{
+  "schema": "nfcore.sp.documentary-contract-evidence/v1",
+  "as_of": "2026-12-21",
+  "is_runtime_authority": false,
+  "scope": "SP remaining 13 (documentary scope only)",
+  "source_documents": [
+    "00_RESUMO_EXECUTIVO_SP_RESTANTE_13.md",
+    "00_PENDENCIAS_SP_RESTANTE_13.md"
+  ],
+  "related_dossier": "NFCORE_V1_NFSe_Documentacao",
+  "municipalities": [
+    {
+      "ibge": "3505708",
+      "channel_hint": "PMB próprio 004",
+      "folder_file_count": 6,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [],
+      "external_pending": "WSDL de produção e homologação em rede BR; confirmar contrato autenticado e homologação por operação."
+    },
+    {
+      "ibge": "3547304",
+      "channel_hint": "SimplissWeb",
+      "folder_file_count": 1,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [
+        {
+          "filename": "simpliss_homologacao.wsdl",
+          "bytes": 3803,
+          "sha256": "61d8439b8fe46cec7791691f53102d44de7f64ba64b5b0672abb0f9c2d99c870",
+          "xml_root": "definitions"
+        }
+      ],
+      "external_pending": "WSDL de produção em rede BR; manuais internos protegidos por JS."
+    },
+    {
+      "ibge": "3534401",
+      "channel_hint": "EissnfeWebApp / RTC",
+      "folder_file_count": 5,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [
+        {
+          "filename": "osasco_homol.wsdl",
+          "bytes": 42270,
+          "sha256": "426a35c87c34a71fbf47e1ea19e06102fb16cc28ac47fecbfc37f3bb0ed16aa4",
+          "xml_root": "definitions"
+        },
+        {
+          "filename": "osasco_prod.wsdl",
+          "bytes": 42214,
+          "sha256": "a1ea4c040d2b7a8b5e14766095860fc2f67a60d104f1aaa3f4b71ee70feda392",
+          "xml_root": "definitions"
+        }
+      ],
+      "external_pending": "WSDLs locais disponíveis; comparar versão/contrato autenticado e comprovar homologação por operação."
+    },
+    {
+      "ibge": "3525904",
+      "channel_hint": "GissOnline V2",
+      "folder_file_count": 0,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [],
+      "external_pending": "WSDL de produção com mTLS; obter manual/guia específico e verificar contrato municipal."
+    },
+    {
+      "ibge": "3523909",
+      "channel_hint": "GissOnline V2",
+      "folder_file_count": 0,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [],
+      "external_pending": "WSDL de produção municipal mTLS; validar contrato específico."
+    },
+    {
+      "ibge": "3518701",
+      "channel_hint": "GissOnline V2",
+      "folder_file_count": 0,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [],
+      "external_pending": "WSDL de produção municipal mTLS e publicação municipal de 01/10/2025 para regra de cancelamento."
+    },
+    {
+      "ibge": "3548500",
+      "channel_hint": "GissOnline V2",
+      "folder_file_count": 0,
+      "related_dossier_file_count": 16,
+      "verified_xml_artifacts": [],
+      "external_pending": "WSDL de produção municipal mTLS e contrato por operação; preservar caminho nacional existente."
+    },
+    {
+      "ibge": "3518800",
+      "channel_hint": "GissOnline V2",
+      "folder_file_count": 0,
+      "related_dossier_file_count": 12,
+      "verified_xml_artifacts": [],
+      "external_pending": "WSDL de produção municipal mTLS; PDF oficial do decreto 44.243/2026 referido no dossiê, revisão de prazo."
+    },
+    {
+      "ibge": "3551009",
+      "channel_hint": "ISS.Net Online / Nota Control",
+      "folder_file_count": 2,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [
+        {
+          "filename": "sao_vicente_issnet_prod_abrasf204.wsdl",
+          "bytes": 11577,
+          "sha256": "0e3534cc645b95b58d090bb2b6cf95f5188d153485803f4008af37ebb6b0cbfa",
+          "xml_root": "definitions"
+        }
+      ],
+      "external_pending": "Manual v1.01 em rede BR; validar compatibilidade do WSDL armazenado com contrato e operações."
+    },
+    {
+      "ibge": "3556206",
+      "channel_hint": "SIGISSWeb 4.0 + Nacional",
+      "folder_file_count": 1,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [
+        {
+          "filename": "sigissweb_homol.wadl",
+          "bytes": 7537,
+          "sha256": "0aca4570d65e58f41268a195d3625439dc57e9e29ef71d94b50c49d7cdc15a58",
+          "xml_root": "application"
+        }
+      ],
+      "external_pending": "PDFs e XSDs internos via navegador BR; confirmar escopo do canal próprio por regime."
+    },
+    {
+      "ibge": "3527306",
+      "channel_hint": "Nacional PJ/CNPJ; canal municipal PF a confirmar",
+      "folder_file_count": 1,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [],
+      "external_pending": "PDF oficial da Lei 3.023/2025; canal PF sem API documentada. Não ampliar escopo PJ."
+    },
+    {
+      "ibge": "3545209",
+      "channel_hint": "Nacional (canal indicado)",
+      "folder_file_count": 1,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [],
+      "external_pending": "PDF primário do Decreto 319/2025; homologação individual e contrato vigente."
+    },
+    {
+      "ibge": "3531803",
+      "channel_hint": "Nacional (canal indicado)",
+      "folder_file_count": 0,
+      "related_dossier_file_count": null,
+      "verified_xml_artifacts": [],
+      "external_pending": "Confirmar decreto/portaria e escopo oficial; pasta específica vazia."
+    }
+  ]
+}
