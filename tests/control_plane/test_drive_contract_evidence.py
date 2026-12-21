@@ -47,3 +47,32 @@ def test_drive_documentary_closure_preserves_pending_municipalities():
     assert len(status["mg_pending"]) == 8
     assert not set(status["sp"]) & set(status["sp_pending"])
     assert not set(status["mg"]) & set(status["mg_pending"])
+
+def test_unpublished_originals_have_traceable_metadata():
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    records = data["other_original_records"]
+    assert len(records) == 101
+    assert {row["sha256"] for row in records} == set(data["other_original_hashes"])
+    assert len({row["sha256"] for row in records}) == len(records)
+    priorities = {}
+    for row in records:
+        group = row["priority_group"]
+        priorities[group] = priorities.get(group, 0) + 1
+        assert row["package"] and row["filename"] and row["doc_type"]
+        assert row["is_runtime_authority"] is False
+        assert row["status"] in {
+            "pendente_sp_mg", "pendente_outras_ufs", "excluido_sensivel"
+        }
+        if group != "shared_national":
+            assert len(row["municipality"]["ibge"]) == 7
+            assert row["municipality"]["name"]
+        for alias in row["duplicate_sources"]:
+            assert alias["status"] == "duplicado"
+            assert alias["sha256"] == row["sha256"]
+    assert priorities == {
+        "pending_sp_mg": 47,
+        "sp_mg_closed": 33,
+        "shared_national": 17,
+        "other_ufs": 4,
+    }
+    assert sum(len(row["duplicate_sources"]) for row in records) == 35
