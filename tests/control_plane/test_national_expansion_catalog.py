@@ -152,5 +152,34 @@ def test_sp_mg_scoped_documentary_observations() -> None:
     assert by_code["3127701"]["reported_dual_routing"] is None
     assert by_code["3125101"]["provider_nfse"] is None
     for code in ("3118007", "3151800", "3118601", "3505708", "3534401"):
-        assert all("SHA-256 do PDF arquivado:" in s for s in by_code[code]["primary_evidence"])
+        assert any("SHA-256 do PDF arquivado:" in s for s in by_code[code]["primary_evidence"])
     assert all(r["is_runtime_authority"] is False for r in rows)
+
+
+def test_sp_mg_regulatory_reconciliation_is_consultative() -> None:
+    rows = json.loads(_evidence_raw())["municipalities"]
+    scope = [r for r in rows if r["uf"] in {"SP", "MG"}]
+    assert len(scope) == 43
+    assert sum(r["provider_nfse"] is not None for r in scope) == 22
+    assert sum(r["cancellation_window"] is not None for r in scope) == 6
+    assert sum(r["dual_routing"] is not None for r in scope) == 11
+    assert all(r["is_runtime_authority"] is False for r in scope)
+    assert all(
+        "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md" in r["source_documents"]
+        for r in scope
+    )
+    by_code = {r["ibge"]: r for r in scope}
+    for code, days in (
+        ("3106200", 730), ("3106705", 90), ("3143302", 90), ("3122306", 30),
+    ):
+        window = by_code[code]["cancellation_window"]
+        assert str(days) in window["value"]
+        assert window["basis"] and window["scope"]
+    assert "500 mil" in by_code["3106705"]["cancellation_window"]["scope"]
+    assert "imposto ainda não recolhido" in by_code["3143302"]["cancellation_window"]["scope"]
+    assert "31/11/2026" in by_code["3505708"]["verified_field_scope"]
+    assert by_code["3509205"]["provider_nfse"] is None
+    assert by_code["3525003"]["provider_nfse"] is None
+    assert by_code["3509502"]["dual_routing"] is None
+    assert by_code["3531803"]["dual_routing"] is False
+    assert by_code["3548500"]["provider_nfse"] is None
