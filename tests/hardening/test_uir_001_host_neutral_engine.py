@@ -20,8 +20,8 @@ PRODUCT_NAME = re.compile(
 
 # Chaves relativas a src/. Remova a chave quando o saldo chegar a zero.
 BASELINE = {
-    "kordena_fiscal/persistence/iron_a1_delegation.py": 17,
-    "kordena_fiscal/persistence/postgres.py": 16,
+    "kordena_fiscal/persistence/iron_a1_delegation.py": 14,
+    "kordena_fiscal/persistence/postgres.py": 1,
     "kordena_fiscal/product/command_operational_usage_snapshot_api.py": 1,
     "kordena_fiscal/runtime/api.py": 3,
     "kordena_fiscal/web/app.py": 7,

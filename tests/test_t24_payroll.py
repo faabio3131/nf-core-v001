@@ -223,7 +223,7 @@ def test_end_to_end_automatic_feed(session, database, tmp_path):
     assert action(other, req, "factor-r").status_code == 409
     assert other.get(URL + "?unit_id=other").status_code == 403
     assert c.post(URL + "/close?unit_id=unit", json=jan).status_code == 403
-    with database._pool.connection() as db:
+    with database._raw_pool.connection() as db:
         assert db.execute("SELECT count(*) FROM fm_dp_monthly").fetchone() == (3,)
 
 

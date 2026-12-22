@@ -12,6 +12,7 @@ import pytest
 from google.api_core import exceptions
 from google.auth.credentials import AnonymousCredentials
 from google.cloud import secretmanager_v1
+from support.tenant_rls import skip_when_rebuilding_pre_rls_schema
 
 from kordena_fiscal.control_plane import SecretReference as FiscalReference
 from kordena_fiscal.control_plane import SecretReferenceKind
@@ -414,6 +415,7 @@ def test_no_ambient_identity_alias_or_unbounded_payload():
         replace(BINDING, not_after=NOW.replace(tzinfo=None))
 
 
+@skip_when_rebuilding_pre_rls_schema
 def test_migration17_upgrade_preserves_binding_and_is_idempotent(database):
     put(database)
     assert database.initialize() == ()

@@ -16,7 +16,8 @@ import json
 import os
 import sqlite3
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from types import TracebackType
 from typing import Any, TypeVar, cast
@@ -54,6 +55,7 @@ from kordena_fiscal.security.human_identity import (
     WebSessionRecord,
 )
 from kordena_fiscal.security.human_recovery import PasswordResetRecord
+from kordena_fiscal.tenant_access import TenantAccessError, current_access, system_access
 
 from .bling_installation_schema import (
     BLING_INSTALLATION_NAME,
@@ -103,9 +105,14 @@ from .human_mfa_schema import (
     PostgresHumanMfaStore,
 )
 from .iron_a1_delegation import (
-    IRON_A1_DELEGATION_NAME,
-    IRON_A1_DELEGATION_SCHEMA,
-    IRON_A1_DELEGATION_VERSION,
+    A1_DELEGATION_CATALOG_SQL,
+    A1_DELEGATION_NAME,
+    A1_DELEGATION_PRE_RENAME_CATALOG_SQL,
+    A1_DELEGATION_RENAME_NAME,
+    A1_DELEGATION_RENAME_SCHEMA,
+    A1_DELEGATION_RENAME_VERSION,
+    A1_DELEGATION_SCHEMA,
+    A1_DELEGATION_VERSION,
 )
 from .nfse_dps_numbering_schema import (
     NFSE_DPS_NUMBERING_NAME,
@@ -149,7 +156,10 @@ from .sqlite_outbox_archive import SqliteFiscalArchiveStore, SqliteFiscalOutboxS
 from .sqlite_reconciliation import SqliteReconciliationRepository
 from .sqlite_secret_binding import SqliteSecretBindingStore
 from .tenant_rls_schema import (
+    A1_DELEGATION_TABLES,
     ALL_TENANT_TABLES,
+    TENANT_POLICY,
+    TENANT_RLS_A1_DELEGATION_SCHEMA,
     TENANT_RLS_BLING_SCHEMA,
     TENANT_RLS_MFA_SCHEMA,
     TENANT_RLS_NAME,
@@ -157,6 +167,8 @@ from .tenant_rls_schema import (
     TENANT_RLS_VERSION,
     TENANT_SETTING,
 )
+
+SYSTEM_POLICY = "system_access"
 
 _T = TypeVar("_T")
 
@@ -760,6 +772,101 @@ _COMMERCIAL_LIFECYCLE_SCHEMA = (
 )
 
 
+_SCHEMA_OWNER: ContextVar[bool] = ContextVar("nfcore_schema_owner", default=False)
+_ACCESS_SETTINGS = (TENANT_SETTING, "app.system_purpose")
+
+
+@contextmanager
+def schema_maintenance() -> Iterator[None]:
+    """Governed schema tooling (migration_guard, tests) acts as the schema owner.
+
+    Never entered by a running service: requests and workers always act for a
+    tenant or a named system purpose. With FORCE RLS the owner itself reads no
+    tenant rows unless it bypasses RLS, so this is a DDL path, not a data path.
+    """
+    token = _SCHEMA_OWNER.set(True)
+    try:
+        yield
+    finally:
+        _SCHEMA_OWNER.reset(token)
+
+
+def tenant_rls_enforced() -> bool:
+    return os.environ.get("NFCORE_TENANT_RLS_ENABLED") == "true"
+
+
+def _tenant_rls_roles() -> tuple[str, str]:
+    tenant = os.environ.get("NFCORE_TENANT_RLS_RUNTIME_ROLE", "").strip()
+    system = os.environ.get("NFCORE_TENANT_RLS_SYSTEM_ROLE", "").strip()
+    if not tenant or not system or tenant == system:
+        raise PersistenceStateError(
+            "tenant RLS requires distinct NFCORE_TENANT_RLS_RUNTIME_ROLE and "
+            "NFCORE_TENANT_RLS_SYSTEM_ROLE"
+        )
+    return tenant, system
+
+
+def _reset_access(raw: Connection[Any]) -> None:
+    """Pool reset hook: a returned connection never keeps a role or tenant."""
+    raw.execute("RESET ROLE")
+    for name in _ACCESS_SETTINGS:
+        raw.execute("SELECT set_config(%s, '', false)", (name,))
+    raw.commit()
+
+
+class _AccessPool:
+    """Lend pooled connections that act for exactly one tenant or system purpose.
+
+    Disabled (default): identical to the plain pool. Enforced: each checkout
+    switches to the restricted tenant role with ``app.tenant_id`` or to the
+    dedicated system role with ``app.system_purpose``; a checkout without a bound
+    access fails closed. The pool's reset hook clears role and settings before
+    the connection can be lent again (a failing reset discards it).
+    """
+
+    def __init__(self, raw: ConnectionPool[Any], *, enforce: bool) -> None:
+        self._raw = raw
+        self._enforce = enforce
+        self._roles = _tenant_rls_roles() if enforce else None
+
+    @property
+    def enforced(self) -> bool:
+        return self._enforce
+
+    @property
+    def roles(self) -> tuple[str, str] | None:
+        return self._roles
+
+    @contextmanager
+    def connection(self) -> Iterator[Connection[Any]]:
+        if not self._enforce or _SCHEMA_OWNER.get():
+            with self._raw.connection() as raw:
+                yield raw
+            return
+        access = current_access()
+        if access is None:
+            raise TenantAccessError(
+                "database access requires a bound tenant or a named system purpose"
+            )
+        assert self._roles is not None
+        role = self._roles[1] if access.is_system else self._roles[0]
+        with self._raw.connection() as raw:
+            raw.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(role)))
+            raw.execute(
+                "SELECT set_config(%s, %s, false), set_config(%s, %s, false)",
+                (TENANT_SETTING, access.tenant_id or "",
+                 "app.system_purpose", access.purpose or ""),
+            )
+            raw.commit()
+            yield raw
+
+    def open(self, *, wait: bool = False) -> None:
+        self._raw.open(wait=wait)
+
+    def close(self) -> None:
+        self._raw.close()
+
+
 def _translate_ddl(statement: str) -> str:
     return statement.replace(" BLOB ", " BYTEA ").replace(" BLOB\n", " BYTEA\n")
 
@@ -788,6 +895,7 @@ class PostgresFiscalDatabase:
         *,
         min_pool_size: int = 1,
         max_pool_size: int = 10,
+        enforce_tenant_rls: bool | None = None,
     ) -> None:
         normalized = dsn.strip()
         if not normalized:
@@ -797,13 +905,16 @@ class PostgresFiscalDatabase:
         if min_pool_size < 1 or max_pool_size < min_pool_size:
             raise FiscalValidationError("invalid PostgreSQL pool size")
         self._dsn = normalized
-        self._pool: ConnectionPool[Any] = ConnectionPool(
+        enforce = tenant_rls_enforced() if enforce_tenant_rls is None else enforce_tenant_rls
+        self._raw_pool: ConnectionPool[Any] = ConnectionPool(
             conninfo=normalized,
             min_size=min_pool_size,
             max_size=max_pool_size,
             open=False,
+            reset=_reset_access if enforce else None,
         )
-        self._pool.open(wait=True)
+        self._pool = _AccessPool(self._raw_pool, enforce=enforce)
+        self._raw_pool.open(wait=True)
 
     @property
     def dsn_redacted(self) -> str:
@@ -812,7 +923,7 @@ class PostgresFiscalDatabase:
     def initialize_payroll(self, role: str) -> None:
         """Separate opt-in module migration. Never run during API startup."""
         from .payroll import migrate
-        with self._pool.connection() as raw:
+        with self._raw_pool.connection() as raw:
             migrate(raw, role)
 
     @contextmanager
@@ -821,11 +932,55 @@ class PostgresFiscalDatabase:
         role = os.environ.get("NFCORE_PAYROLL_RUNTIME_ROLE", "").strip()
         if not role or scope.environment.value != "homologation":
             raise RuntimeError("Payroll unavailable")
-        with self._pool.connection() as raw, raw.transaction():
+        with self._raw_pool.connection() as raw, raw.transaction():
             yield Payroll(raw, role, scope, actor)
 
     def close(self) -> None:
-        self._pool.close()
+        self._raw_pool.close()
+
+    @property
+    def tenant_rls_enforced(self) -> bool:
+        return self._pool.enforced
+
+    def schema_maintenance(self) -> AbstractContextManager[None]:
+        """Governed migration tooling only: act as the schema owner, never at runtime."""
+        return schema_maintenance()
+
+    @contextmanager
+    def _system_raw(self, purpose: str) -> Iterator[Connection[Any]]:
+        """Named cross-tenant path (identity lookups before the tenant is known)."""
+        with system_access(purpose), self._pool.connection() as raw:
+            yield raw
+
+    @contextmanager
+    def _auth_connection(self) -> Iterator[_PostgresCompatConnection]:
+        with self._system_raw("auth") as raw:
+            yield _PostgresCompatConnection(raw)
+
+    @contextmanager
+    def schema_connection(self) -> Iterator[_PostgresCompatConnection]:
+        """Schema DDL for co-located modules (e.g. Cakto migrations) as the owner.
+
+        Under FORCE RLS the owner reads no tenant rows; this is for DDL only.
+        """
+        with self._owner_connection() as connection:
+            yield connection
+
+    def _catalog_connection(self) -> AbstractContextManager[_PostgresCompatConnection]:
+        """Read-only schema/catalog checks.
+
+        With access enforced the catalog is read as the schema owner (no tenant is
+        bound at start-up); otherwise the ordinary connection is used unchanged.
+        """
+        pool = getattr(self, "_pool", None)
+        if isinstance(pool, _AccessPool) and pool.enforced:
+            return self._owner_connection()
+        return self.connection()
+
+    @contextmanager
+    def _owner_connection(self) -> Iterator[_PostgresCompatConnection]:
+        with self._raw_pool.connection() as raw:
+            yield _PostgresCompatConnection(raw)
 
     @contextmanager
     def connection(self) -> Iterator[_PostgresCompatConnection]:
@@ -835,9 +990,16 @@ class PostgresFiscalDatabase:
     def initialize(
         self, *, enable_bling: bool = False, enable_mfa: bool = False,
         enable_economy: bool = False, economy_runtime_role: str | None = None,
-        enable_tenant_rls: bool = False, tenant_rls_runtime_role: str | None = None,
+        enable_tenant_rls: bool | None = None, tenant_rls_runtime_role: str | None = None,
+        tenant_rls_system_role: str | None = None,
     ) -> tuple[int, ...]:
-        with self._pool.connection() as raw:
+        if enable_tenant_rls is None:
+            # An enforcing handle cannot run on a schema without v27 and grants.
+            enable_tenant_rls = self._pool.enforced
+            if self._pool.roles is not None:
+                tenant_rls_runtime_role = tenant_rls_runtime_role or self._pool.roles[0]
+                tenant_rls_system_role = tenant_rls_system_role or self._pool.roles[1]
+        with self._raw_pool.connection() as raw:
             try:
                 raw.execute(
                     """
@@ -1109,16 +1271,16 @@ class PostgresFiscalDatabase:
                         ),
                     )
                     new_versions.append(NFSE_DPS_NUMBERING_VERSION)
-                if IRON_A1_DELEGATION_VERSION not in applied:
-                    for statement in IRON_A1_DELEGATION_SCHEMA:
+                if A1_DELEGATION_VERSION not in applied:
+                    for statement in A1_DELEGATION_SCHEMA:
                         raw.execute(statement)
                     raw.execute(
                         "INSERT INTO fm_schema_migrations (version, name, applied_at) "
                         "VALUES (%s, %s, %s)",
-                        (IRON_A1_DELEGATION_VERSION, IRON_A1_DELEGATION_NAME,
+                        (A1_DELEGATION_VERSION, A1_DELEGATION_NAME,
                          datetime.now().astimezone().isoformat()),
                     )
-                    new_versions.append(IRON_A1_DELEGATION_VERSION)
+                    new_versions.append(A1_DELEGATION_VERSION)
                 if enable_mfa and HUMAN_MFA_VERSION not in applied:
                     for statement in HUMAN_MFA_SCHEMA:
                         raw.execute(statement)
@@ -1167,6 +1329,9 @@ class PostgresFiscalDatabase:
                 elif enable_tenant_rls:
                     for statement in TENANT_RLS_SCHEMA:
                         raw.execute(statement)
+                    if A1_DELEGATION_RENAME_VERSION in installed:
+                        for statement in TENANT_RLS_A1_DELEGATION_SCHEMA:
+                            raw.execute(statement)
                     if BLING_INSTALLATION_VERSION in installed:
                         for statement in TENANT_RLS_BLING_SCHEMA:
                             raw.execute(statement)
@@ -1180,12 +1345,39 @@ class PostgresFiscalDatabase:
                          datetime.now().astimezone().isoformat()),
                     )
                     new_versions.append(TENANT_RLS_VERSION)
-                if tenant_rls_runtime_role is not None:
+                installed = applied.union(new_versions)
+                if (
+                    A1_DELEGATION_VERSION in installed
+                    and A1_DELEGATION_RENAME_VERSION not in installed
+                ):
+                    # Additive v28: host-neutral name for the delegated A1 table,
+                    # covered by FORCE RLS whenever v27 is installed.
+                    for statement in A1_DELEGATION_RENAME_SCHEMA:
+                        raw.execute(statement)
+                    if TENANT_RLS_VERSION in installed:
+                        for statement in TENANT_RLS_A1_DELEGATION_SCHEMA:
+                            raw.execute(statement)
+                    raw.execute(
+                        "INSERT INTO fm_schema_migrations (version, name, applied_at) "
+                        "VALUES (%s, %s, %s)",
+                        (A1_DELEGATION_RENAME_VERSION, A1_DELEGATION_RENAME_NAME,
+                         datetime.now().astimezone().isoformat()),
+                    )
+                    new_versions.append(A1_DELEGATION_RENAME_VERSION)
+                if tenant_rls_runtime_role is not None or tenant_rls_system_role is not None:
                     if TENANT_RLS_VERSION not in applied.union(new_versions):
                         raise PersistenceStateError(
                             "tenant RLS grants require the v27 tenant RLS migration"
                         )
-                    self._grant_tenant_rls_access(raw, tenant_rls_runtime_role)
+                    if tenant_rls_runtime_role is not None:
+                        self._grant_tenant_rls_access(raw, tenant_rls_runtime_role)
+                    if tenant_rls_system_role is not None:
+                        if tenant_rls_system_role == tenant_rls_runtime_role:
+                            raise FiscalValidationError(
+                                "tenant and system RLS roles must be distinct"
+                            )
+                        self._grant_tenant_rls_access(raw, tenant_rls_system_role)
+                        self._grant_system_policies(raw, tenant_rls_system_role)
                 raw.commit()
                 return tuple(new_versions)
             except Exception:
@@ -1258,12 +1450,47 @@ class PostgresFiscalDatabase:
         raw.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(
             sql.Identifier(schema[0]), sql.Identifier(role),
         ))
+        # Runtime principals use every application table; RLS, not privileges,
+        # confines tenant rows. The migration ledger stays read-only to them.
+        tables = raw.execute(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = %s AND c.relkind IN ('r', 'p') ORDER BY c.relname",
+            (schema[0],),
+        ).fetchall()
+        for (table,) in tables:
+            privileges = "SELECT" if table == "fm_schema_migrations" else (
+                "SELECT, INSERT, UPDATE, DELETE"
+            )
+            raw.execute(sql.SQL("GRANT " + privileges + " ON {} TO {}").format(
+                sql.Identifier(schema[0], str(table)), sql.Identifier(role),
+            ))
+        raw.execute(sql.SQL("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA {} TO {}").format(
+            sql.Identifier(schema[0]), sql.Identifier(role),
+        ))
+        # Tables the owner creates later (co-located module migrations) get the
+        # same DML grant; RLS still confines every tenant row.
+        raw.execute(sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} "
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {}"
+        ).format(sql.Identifier(schema[0]), sql.Identifier(role)))
+        raw.execute(sql.SQL(
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT USAGE, SELECT ON SEQUENCES TO {}"
+        ).format(sql.Identifier(schema[0]), sql.Identifier(role)))
+
+    @classmethod
+    def _grant_system_policies(cls, raw: Connection[Any], role: str) -> None:
+        """Dedicated system role: named cross-tenant paths only, never BYPASSRLS."""
         for table in ALL_TENANT_TABLES:
             present = raw.execute("SELECT to_regclass(%s)", (table,)).fetchone()
             if present is None or present[0] is None:
                 continue
-            raw.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(
-                sql.Identifier(schema[0], table), sql.Identifier(role),
+            raw.execute(sql.SQL("DROP POLICY IF EXISTS {} ON {}").format(
+                sql.Identifier(SYSTEM_POLICY), sql.Identifier(table),
+            ))
+            raw.execute(sql.SQL(
+                "CREATE POLICY {} ON {} FOR ALL TO {} USING (true) WITH CHECK (true)"
+            ).format(
+                sql.Identifier(SYSTEM_POLICY), sql.Identifier(table), sql.Identifier(role),
             ))
 
     @contextmanager
@@ -1282,7 +1509,7 @@ class PostgresFiscalDatabase:
         role = (runtime_role or os.environ.get("NFCORE_TENANT_RLS_RUNTIME_ROLE", "")).strip()
         if not role:
             raise PersistenceStateError("restricted tenant RLS runtime role is required")
-        with self._pool.connection() as raw:
+        with self._raw_pool.connection() as raw:
             if raw.info.transaction_status.name != "IDLE":
                 raise PersistenceStateError("tenant RLS scope requires an idle connection")
             with raw.transaction():
@@ -1305,14 +1532,14 @@ class PostgresFiscalDatabase:
         role = os.environ.get("NFCORE_ECONOMY_RUNTIME_ROLE", "").strip()
         if not role:
             raise PersistenceStateError("restricted economy runtime role is required")
-        with self._pool.connection() as raw:
+        with self._raw_pool.connection() as raw:
             with EconomyStore.transaction(
                 raw, scope, runtime_role=role, read_only=read_only,
             ) as store:
                 yield store
 
     def applied_migrations(self) -> tuple[int, ...]:
-        with self._pool.connection() as raw:
+        with self._raw_pool.connection() as raw:
             try:
                 rows = raw.execute(
                     "SELECT version FROM fm_schema_migrations ORDER BY version"
@@ -1327,6 +1554,7 @@ class PostgresFiscalDatabase:
         require_economy: bool | None = None,
         allow_legacy_economy: bool = False,
         require_tenant_rls: bool | None = None,
+        allow_pending_a1_rename: bool = False,
     ) -> tuple[int, ...]:
         """Check schema compatibility without DDL or migration side effects.
 
@@ -1339,8 +1567,8 @@ class PostgresFiscalDatabase:
         bling_ready = tuple(range(1, BLING_WORKER_POLICY_VERSION + 1))
         nfse_baseline = (*baseline, NFSE_DPS_NUMBERING_VERSION)
         nfse_bling = (*bling_ready, NFSE_DPS_NUMBERING_VERSION)
-        a1_nfse_baseline = (*nfse_baseline, IRON_A1_DELEGATION_VERSION)
-        a1_nfse_bling = (*nfse_bling, IRON_A1_DELEGATION_VERSION)
+        a1_nfse_baseline = (*nfse_baseline, A1_DELEGATION_VERSION)
+        a1_nfse_bling = (*nfse_bling, A1_DELEGATION_VERSION)
         # Optional Bling 20/21 and additive DPS 22 can be independently
         # installed. Partial Bling installation remains forbidden.
         ready_schemas: tuple[tuple[int, ...], ...] = (
@@ -1358,12 +1586,12 @@ class PostgresFiscalDatabase:
         if require_mfa:
             ready_schemas = tuple(
                 (*schema, HUMAN_MFA_VERSION) for schema in ready_schemas
-                if IRON_A1_DELEGATION_VERSION in schema
+                if A1_DELEGATION_VERSION in schema
             )
         if require_economy:
             economy_schemas = tuple(
                 (*schema, ECONOMY_VERSION) for schema in ready_schemas
-                if IRON_A1_DELEGATION_VERSION in schema
+                if A1_DELEGATION_VERSION in schema
             )
             ready_schemas = tuple(
                 (*schema, RECOVERY_AUTHORITY_VERSION) for schema in economy_schemas
@@ -1371,7 +1599,10 @@ class PostgresFiscalDatabase:
             if allow_legacy_economy:
                 ready_schemas += economy_schemas
         if require_tenant_rls is None:
-            require_tenant_rls = os.environ.get("NFCORE_TENANT_RLS_ENABLED") == "true"
+            pool = getattr(self, "_pool", None)
+            require_tenant_rls = tenant_rls_enforced() or (
+                isinstance(pool, _AccessPool) and pool.enforced
+            )
         if require_tenant_rls:
             # Additive v27 sits on top of the A1 schemas; without the explicit
             # flag an installed v27 is drift and fails closed like MFA/economy.
@@ -1380,6 +1611,17 @@ class PostgresFiscalDatabase:
                 (*schema, TENANT_RLS_VERSION) for schema in ready_schemas
                 if delegation_boundary in schema
             )
+        # Additive v28 renames the v23 table and is required wherever v23 is
+        # installed. Only the governed migration planner may validate a source
+        # that still waits for it (allow_pending_a1_rename); services never do.
+        pending_rename = tuple(
+            schema for schema in ready_schemas if A1_DELEGATION_VERSION in schema
+        )
+        ready_schemas = (
+            *(s for s in ready_schemas if A1_DELEGATION_VERSION not in s),
+            *((*schema, A1_DELEGATION_RENAME_VERSION) for schema in pending_rename),
+            *(pending_rename if allow_pending_a1_rename else ()),
+        )
         if applied not in ready_schemas:
             raise PersistenceStateError(
                 "PostgreSQL schema is not at the certified migration version"
@@ -1388,7 +1630,7 @@ class PostgresFiscalDatabase:
         # The fiscal ledger alone is insufficient: migration 19 also requires
         # both durable quota tables. This check must remain read-only.
         try:
-            with self.connection() as connection:
+            with self._catalog_connection() as connection:
                 tables = connection.execute(
                     "SELECT to_regclass('public.fm_cognitive_token_counters'), "
                     "to_regclass('public.fm_cognitive_token_reservations')"
@@ -1405,7 +1647,7 @@ class PostgresFiscalDatabase:
             ) from exc
         if NFSE_DPS_NUMBERING_VERSION in applied:
             try:
-                with self.connection() as connection:
+                with self._catalog_connection() as connection:
                     numbered = connection.execute(
                         "SELECT to_regclass('public.fm_nfse_dps_counters'), "
                         "to_regclass('public.fm_nfse_dps_reservations')"
@@ -1416,13 +1658,16 @@ class PostgresFiscalDatabase:
                 raise
             except Exception as exc:
                 raise PersistenceStateError("DPS serial schema is not ready") from exc
-        if IRON_A1_DELEGATION_VERSION in applied:
+        if A1_DELEGATION_VERSION in applied:
+            # v28 renamed the table and its index; a pre-v28 source (planner only)
+            # still carries the v23 names.
+            delegation_catalog = (
+                A1_DELEGATION_CATALOG_SQL if A1_DELEGATION_RENAME_VERSION in applied
+                else A1_DELEGATION_PRE_RENAME_CATALOG_SQL
+            )
             try:
-                with self.connection() as connection:
-                    delegation = connection.execute(
-                        "SELECT to_regclass('public.fm_iron_a1_delegations'), "
-                        "to_regclass('public.fm_iron_a1_delegations_expires_idx')"
-                    ).fetchone()
+                with self._catalog_connection() as connection:
+                    delegation = connection.execute(delegation_catalog).fetchone()
                 if delegation is None or len(delegation) != 2 or not all(delegation):
                     raise PersistenceStateError("A1 delegation schema is incomplete")
             except PersistenceStateError:
@@ -1431,7 +1676,7 @@ class PostgresFiscalDatabase:
                 raise PersistenceStateError("A1 delegation schema is not ready") from exc
         if require_economy:
             try:
-                with self.connection() as connection:
+                with self._catalog_connection() as connection:
                     if RECOVERY_AUTHORITY_VERSION in applied:
                         barrier = connection.execute(
                             RECOVERY_AUTHORITY_CHECK_SQL,
@@ -1485,7 +1730,7 @@ class PostgresFiscalDatabase:
         if not require_bling:
             return applied
         try:
-            with self.connection() as connection:
+            with self._catalog_connection() as connection:
                 tables = connection.execute(
                     "SELECT to_regclass('public.fm_bling_installations'), "
                     "to_regclass('public.fm_bling_oauth_flows'), "
@@ -1510,36 +1755,78 @@ class PostgresFiscalDatabase:
         return applied
 
     def _require_tenant_rls_catalog(self) -> None:
-        """Read-only: every installed tenant table enforces FORCE RLS on app.tenant_id."""
+        """Read-only: every installed tenant table enforces FORCE RLS on app.tenant_id.
+
+        Allowed policies per table: exactly one ``tenant_isolation`` for PUBLIC on
+        ``app.tenant_id`` and, when enforced at runtime, one ``system_access`` for
+        the configured dedicated system role. Anything else is drift.
+        """
         try:
-            with self.connection() as connection:
+            with self._catalog_connection() as connection:
                 rows = connection.execute(
-                    "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity, "
-                    "count(p.policyname), bool_and(p.cmd = 'ALL' AND p.permissive = "
-                    "'PERMISSIVE' AND p.roles::text = '{public}' "
-                    "AND p.qual LIKE ? AND p.with_check = p.qual) "
+                    "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity "
                     "FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace "
-                    "LEFT JOIN pg_policies AS p ON p.schemaname = n.nspname "
-                    "AND p.tablename = c.relname "
-                    "WHERE n.nspname = current_schema() AND c.relname = ANY(?::text[]) "
-                    "GROUP BY c.relname, c.relrowsecurity, c.relforcerowsecurity",
-                    (
-                        f"%NULLIF(current_setting('{TENANT_SETTING}'::text, true), ''::text)%",
-                        list(ALL_TENANT_TABLES),
-                    ),
+                    "WHERE n.nspname = current_schema() AND c.relname = ANY(?::text[])",
+                    (list(ALL_TENANT_TABLES),),
+                ).fetchall()
+                policies = connection.execute(
+                    "SELECT tablename, policyname, cmd, permissive, roles::text, qual, "
+                    "with_check FROM pg_policies WHERE schemaname = current_schema() "
+                    "AND tablename = ANY(?::text[])",
+                    (list(ALL_TENANT_TABLES),),
+                ).fetchall()
+                roles = connection.execute(
+                    "SELECT rolname, rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb, "
+                    "(SELECT count(*) FROM pg_class c JOIN pg_namespace n "
+                    "ON n.oid = c.relnamespace WHERE n.nspname = current_schema() "
+                    "AND c.relname = ANY(?::text[]) "
+                    "AND pg_has_role(r.rolname, c.relowner, 'MEMBER')) "
+                    "FROM pg_roles r WHERE rolname = ANY(?::text[])",
+                    (list(ALL_TENANT_TABLES), list(self._pool.roles or ())),
                 ).fetchall()
         except Exception as exc:
             raise PersistenceStateError("tenant RLS schema is not ready") from exc
-        core = set(ALL_TENANT_TABLES) - {
+        tenant_qual = f"NULLIF(current_setting('{TENANT_SETTING}'::text, true), ''::text)"
+        installed = {str(row[0]) for row in rows}
+        # Optional groups are checked whenever installed: Bling, MFA and the
+        # delegated A1 table (its v28 name; require_current_schema proves it exists).
+        core = set(ALL_TENANT_TABLES) - set(A1_DELEGATION_TABLES) - {
             table for table in ALL_TENANT_TABLES
             if table.startswith(("fm_bling_", "fm_human_mfa_"))
         }
-        enforced = {
-            str(row[0]) for row in rows
-            if row[1] is True and row[2] is True and row[3] == 1 and row[4] is True
-        }
-        if {str(row[0]) for row in rows} != enforced or not core <= enforced:
+        system_role = self._pool.roles[1] if self._pool.roles else None
+        by_table: dict[str, list[tuple[object, ...]]] = {}
+        for policy in policies:
+            by_table.setdefault(str(policy[0]), []).append(tuple(policy))
+        for row in rows:
+            table = str(row[0])
+            entries = by_table.get(table, [])
+            tenant = [
+                e for e in entries
+                if e[1] == TENANT_POLICY and e[2] == "ALL" and e[3] == "PERMISSIVE"
+                and e[4] == "{public}" and isinstance(e[5], str) and tenant_qual in e[5]
+                and e[6] == e[5]
+            ]
+            system = [
+                e for e in entries
+                if e[1] == SYSTEM_POLICY and e[2] == "ALL" and e[3] == "PERMISSIVE"
+                and system_role is not None and e[4] == "{" + system_role + "}"
+                and e[5] == "true" and e[6] == "true"
+            ]
+            if (
+                row[1] is not True or row[2] is not True or len(tenant) != 1
+                or len(entries) != len(tenant) + len(system)
+                or (system_role is not None and len(system) != 1)
+            ):
+                raise PersistenceStateError("tenant RLS isolation schema is incomplete")
+        if not core <= installed:
             raise PersistenceStateError("tenant RLS isolation schema is incomplete")
+        if self._pool.roles is not None:
+            found = {str(row[0]): (row[1], row[2]) for row in roles}
+            if set(found) != set(self._pool.roles) or any(
+                privileged or owned for privileged, owned in found.values()
+            ):
+                raise PersistenceStateError("tenant RLS runtime roles are not restricted")
 
     def unit_of_work(self) -> PostgresFiscalUnitOfWork:
         return PostgresFiscalUnitOfWork(self)
@@ -1554,7 +1841,8 @@ class PostgresFiscalDatabase:
         return PostgresHumanAdministrationStore(self)
 
     def human_mfa(self) -> PostgresHumanMfaStore:
-        return PostgresHumanMfaStore(self.connection)
+        # MFA challenges and step-ups are resolved from the session, by account.
+        return PostgresHumanMfaStore(self._auth_connection)
 
     def web_sessions(self) -> PostgresWebSessionRepository:
         return PostgresWebSessionRepository(self)
@@ -1687,7 +1975,7 @@ class PostgresHumanAccountRepository:
 
     def by_email(self, email: str) -> HumanAccount | None:
         normalized = email.strip().casefold()
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             row = raw.execute(
                 """
                 SELECT account_id, email, password_hash, tenant_id, role,
@@ -1700,7 +1988,7 @@ class PostgresHumanAccountRepository:
 
     def by_id(self, account_id: str) -> HumanAccount | None:
         normalized = account_id.strip()
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             row = raw.execute(
                 """
                 SELECT account_id, email, password_hash, tenant_id, role,
@@ -1715,7 +2003,7 @@ class PostgresHumanAccountRepository:
         if not isinstance(account, HumanAccount):
             raise ValueError("account must be HumanAccount")
         units_json = None if account.unit_ids is None else json.dumps(sorted(account.unit_ids))
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             try:
                 raw.execute(
                     """
@@ -2026,7 +2314,7 @@ class PostgresWebSessionRepository:
         )
 
     def by_token_digest(self, session_token_sha256: str) -> WebSessionRecord | None:
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             row = raw.execute(
                 """
                 SELECT session_id, account_id, session_token_sha256, csrf_token_sha256,
@@ -2040,7 +2328,7 @@ class PostgresWebSessionRepository:
     def save(self, session: WebSessionRecord) -> None:
         if not isinstance(session, WebSessionRecord):
             raise ValueError("session must be WebSessionRecord")
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             raw.execute(
                 """
                 INSERT INTO fm_web_sessions (
@@ -2070,7 +2358,7 @@ class PostgresWebSessionRepository:
             raw.commit()
 
     def revoke(self, session_id: str) -> None:
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             raw.execute(
                 "UPDATE fm_web_sessions SET revoked = 1 WHERE session_id = %s",
                 (session_id.strip(),),
@@ -2078,7 +2366,7 @@ class PostgresWebSessionRepository:
             raw.commit()
 
     def revoke_account(self, account_id: str) -> None:
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             raw.execute(
                 "UPDATE fm_web_sessions SET revoked = 1 WHERE account_id = %s",
                 (account_id.strip(),),
@@ -2102,7 +2390,7 @@ class PostgresPasswordResetRepository:
         )
 
     def by_token_digest(self, token_sha256: str) -> PasswordResetRecord | None:
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             row = raw.execute(
                 """
                 SELECT reset_id, account_id, token_sha256, created_at, expires_at, used
@@ -2115,7 +2403,7 @@ class PostgresPasswordResetRepository:
     def save(self, record: PasswordResetRecord) -> None:
         if not isinstance(record, PasswordResetRecord):
             raise ValueError("record must be PasswordResetRecord")
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             raw.execute(
                 """
                 INSERT INTO fm_password_resets (
@@ -2140,7 +2428,7 @@ class PostgresPasswordResetRepository:
             raw.commit()
 
     def mark_used(self, reset_id: str) -> None:
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             raw.execute(
                 "UPDATE fm_password_resets SET used = 1 WHERE reset_id = %s",
                 (reset_id.strip(),),
@@ -2148,7 +2436,7 @@ class PostgresPasswordResetRepository:
             raw.commit()
 
     def invalidate_account(self, account_id: str) -> None:
-        with self._database._pool.connection() as raw:
+        with self._database._system_raw("auth") as raw:
             raw.execute(
                 """
                 UPDATE fm_password_resets

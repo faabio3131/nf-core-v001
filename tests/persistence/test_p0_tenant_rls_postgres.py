@@ -68,12 +68,16 @@ def test_migration_guard_registers_v27_contiguously(monkeypatch: pytest.MonkeyPa
 
     script = Path(__file__).resolve().parents[2] / "scripts" / "ci" / "migration_guard.py"
     guard = runpy.run_path(str(script))
-    assert guard["validate_policy"]()[-1] == TENANT_RLS_VERSION
+    # v27 stays registered; the additive v28 (A1 delegation rename) follows it.
+    assert guard["validate_policy"]()[-2:] == (TENANT_RLS_VERSION, 28)
     monkeypatch.delenv("NFCORE_TENANT_RLS_ENABLED", raising=False)
     assert TENANT_RLS_VERSION not in guard["_active_versions"]((25, 26, 27))
     monkeypatch.setenv("NFCORE_TENANT_RLS_ENABLED", "true")
     assert TENANT_RLS_VERSION in guard["_active_versions"]((25, 26, 27))
-    assert all(schema[-1] == TENANT_RLS_VERSION for schema in guard["_known_fiscal_schemas"]()[-2:])
+    assert all(
+        schema[-2:] == (TENANT_RLS_VERSION, 28)
+        for schema in guard["_known_fiscal_schemas"]()[-2:]
+    )
 
 
 def _sandbox_dsn(dsn: str, schema_name: str) -> str:
@@ -96,7 +100,11 @@ def rls_database() -> Iterator[tuple[PostgresFiscalDatabase, str, str]]:
         admin.execute(sql.SQL("CREATE ROLE {} NOLOGIN NOSUPERUSER NOBYPASSRLS").format(
             sql.Identifier(role)
         ))
-        database = PostgresFiscalDatabase(_sandbox_dsn(dsn, schema_name), max_pool_size=1)
+        # Migration-layer proof with a sandboxed role; runtime enforcement through the
+        # access-scoped pool is proven in tests/runtime/test_p0_tenant_rls_runtime_postgres.py.
+        database = PostgresFiscalDatabase(
+            _sandbox_dsn(dsn, schema_name), max_pool_size=1, enforce_tenant_rls=False,
+        )
         try:
             yield database, schema_name, role
         finally:
@@ -165,6 +173,14 @@ def _seed_tenant(conn, tenant: str) -> None:
         "VALUES (?, 1, 'owner', '2026-12-21T00:00:00Z')",
         (tenant,),
     )
+    # v28 host-neutral delegated A1 grant table (digest only, synthetic values).
+    conn.execute(
+        "INSERT INTO fm_a1_delegations (token_sha256, host_namespace, fiscal_tenant_id, "
+        "fiscal_unit_id, environment, issuer_cnpj, allowed_origin, issued_by, issued_at, "
+        "expires_at) VALUES (?, 'host', ?, 'unit', 'homologation', '11222333000181', "
+        "'https://example.test', 'owner', '2026-12-21T00:00:00Z', '2026-12-21T00:05:00Z')",
+        (f"digest-{tenant}", tenant),
+    )
 
 
 _VISIBLE = {
@@ -178,6 +194,7 @@ _VISIBLE = {
     "fm_bling_installations": "tenant_id",
     "fm_bling_credentials": "installation_id",
     "fm_human_mfa_tenant_policy": "tenant_id",
+    "fm_a1_delegations": "fiscal_tenant_id",
 }
 
 
@@ -202,7 +219,7 @@ def test_real_postgres_force_rls_isolates_tenant_a_and_tenant_b(rls_database) ->
         enable_tenant_rls=True, tenant_rls_runtime_role=role,
     ) == (TENANT_RLS_VERSION,)
     assert database.initialize(enable_bling=True, enable_mfa=True, enable_tenant_rls=True) == ()
-    assert database.applied_migrations()[-1] == TENANT_RLS_VERSION
+    assert database.applied_migrations()[-2:] == (TENANT_RLS_VERSION, 28)
     database._require_tenant_rls_catalog()
 
     with database.connection() as conn:
@@ -328,7 +345,7 @@ def test_tenant_scope_refuses_roles_that_bypass_rls(rls_database) -> None:
 
 def test_optional_modules_installed_after_v27_receive_policies(rls_database) -> None:
     database, schema_name, role = rls_database
-    assert database.initialize(enable_tenant_rls=True)[-1] == TENANT_RLS_VERSION
+    assert database.initialize(enable_tenant_rls=True)[-2:] == (TENANT_RLS_VERSION, 28)
     with database.connection() as conn:
         assert conn.execute(
             "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
@@ -363,11 +380,14 @@ class _CatalogReached(Exception):
 
 
 @pytest.mark.parametrize(("installed", "required", "accepted"), (
-    ((*range(1, 24), TENANT_RLS_VERSION), True, True),
-    ((*range(1, 24), TENANT_RLS_VERSION), False, False),
-    (tuple(range(1, 24)), True, False),
-    (tuple(range(1, 24)), False, True),
-    ((*range(1, 25), TENANT_RLS_VERSION), True, True),
+    ((*range(1, 24), TENANT_RLS_VERSION, 28), True, True),
+    ((*range(1, 24), TENANT_RLS_VERSION, 28), False, False),
+    ((*range(1, 24), 28), True, False),
+    ((*range(1, 24), 28), False, True),
+    ((*range(1, 25), TENANT_RLS_VERSION, 28), True, True),
+    # v23 without the additive v28 rename is never current for a service.
+    ((*range(1, 24), TENANT_RLS_VERSION), True, False),
+    (tuple(range(1, 24)), False, False),
 ))
 def test_schema_boundary_requires_v27_only_with_explicit_flag(
     monkeypatch: pytest.MonkeyPatch, installed, required, accepted,
@@ -388,3 +408,50 @@ def test_schema_boundary_requires_v27_only_with_explicit_flag(
     # Accepted boundaries proceed to the read-only catalog checks (stubbed here);
     # rejected ones stop at the version boundary before touching the database.
     assert isinstance(error.value.__cause__, _CatalogReached) is accepted
+
+
+def test_v28_renames_the_delegation_table_in_place_and_v27_then_covers_it(
+    rls_database,
+) -> None:
+    """Upgrade source at v23 (old name, live row) -> v27 + v28 in one governed run."""
+    database, schema_name, role = rls_database
+    assert database.initialize()[-2:] == (23, 28)
+    with database._raw_pool.connection() as raw:
+        # Rebuild the exact pre-v28 source in this disposable sandbox schema.
+        raw.execute("ALTER TABLE fm_a1_delegations RENAME TO fm_iron_a1_delegations")
+        raw.execute(
+            "ALTER INDEX fm_a1_delegations_expires_idx RENAME TO "
+            "fm_iron_a1_delegations_expires_idx"
+        )
+        raw.execute("DELETE FROM fm_schema_migrations WHERE version = 28")
+        raw.execute(
+            "INSERT INTO fm_iron_a1_delegations (token_sha256, host_namespace, "
+            "fiscal_tenant_id, fiscal_unit_id, environment, issuer_cnpj, allowed_origin, "
+            "issued_by, issued_at, expires_at) VALUES ('legacy-digest', 'host', %s, 'unit', "
+            "'homologation', '11222333000181', 'https://example.test', 'owner', "
+            "'2026-12-21T00:00:00Z', '2026-12-21T00:05:00Z')",
+            (TENANT_A,),
+        )
+        raw.commit()
+
+    assert database.initialize(
+        enable_tenant_rls=True, tenant_rls_runtime_role=role,
+    ) == (TENANT_RLS_VERSION, 28)
+    with database._raw_pool.connection() as raw:
+        assert raw.execute(
+            "SELECT to_regclass('fm_iron_a1_delegations'), "
+            "to_regclass('fm_a1_delegations'), to_regclass('fm_a1_delegations_expires_idx')"
+        ).fetchone() == (None, "fm_a1_delegations", "fm_a1_delegations_expires_idx")
+        forced = raw.execute(
+            "SELECT relforcerowsecurity FROM pg_class c JOIN pg_namespace n "
+            "ON n.oid = c.relnamespace WHERE n.nspname = %s AND relname = 'fm_a1_delegations'",
+            (schema_name,),
+        ).fetchone()
+    assert forced == (True,)
+    database._require_tenant_rls_catalog()
+    with database.tenant_scope(TENANT_A, runtime_role=role) as conn:
+        assert conn.execute("SELECT token_sha256 FROM fm_a1_delegations").fetchall() == [
+            ("legacy-digest",)
+        ]
+    with database.tenant_scope(TENANT_B, runtime_role=role) as conn:
+        assert conn.execute("SELECT count(*) FROM fm_a1_delegations").fetchone() == (0,)

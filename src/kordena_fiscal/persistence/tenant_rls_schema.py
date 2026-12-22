@@ -95,16 +95,21 @@ MFA_CHILD_TABLES: tuple[tuple[str, str, str, str, str], ...] = tuple(
     )
 )
 
-# The v23 delegated-upload table is NOT covered here: naming it in the engine is
-# reprovado by ADR-UIR-001 (tests/hardening/test_uir_001_host_neutral_engine.py);
-# its coverage is an open decision recorded in the P0 checkpoint.
+# The v23 delegated-upload table is not in v27: additive v28 gives it the
+# host-neutral name fm_a1_delegations (ADR-UIR-001, no baseline exception) and
+# A1_DELEGATION_DIRECT_TABLES below puts it under FORCE RLS.
 #
 # Deliberately NOT tenant-scoped (no tenant key; documented in the P0 checkpoint):
 # fm_schema_migrations, fm_commercial_pricing_catalog_versions,
 # fm_commercial_release_versions, fm_commercial_event_receipts,
 # fm_commercial_acquisitions (pre-tenant buyer funnel), fm_command_* (FM Command
 # platform), fm_commercial_workload_credentials (host-level), fm_public_trial_rate_windows,
-# fm_idempotency_attempts (scope only embedded in the key). Economy v25 and the
+# fm_idempotency_attempts (evaluated: every key is a SHA-256 over tenant, unit,
+# environment and host -- lifecycle.idempotency.build_issuance_key and
+# issuance.nfe_nfse.build_nfse_issuance_key -- and each reservation is checked
+# against the tenant-scoped fm_fiscal_lifecycle; the attempt is inserted before
+# its lifecycle row, so a child policy cannot apply, and a tenant column needs
+# its own backfill migration). Economy v25 and the
 # payroll module already enforce their own FORCE RLS and are untouched.
 NON_TENANT_TABLES: tuple[str, ...] = (
     "fm_schema_migrations",
@@ -153,6 +158,13 @@ def tenant_rls_statements(
 TENANT_RLS_SCHEMA = tenant_rls_statements(
     DIRECT_TENANT_TABLES, CHILD_TENANT_TABLES, EXPRESSION_TENANT_TABLES,
 )
+# Delegated A1 upload grants, under the host-neutral name given by additive v28
+# (ADR-UIR-001). v28 applies this policy when v27 is installed; v27 applies it when
+# v28 is already installed. There is no baseline exception for the old name.
+A1_DELEGATION_DIRECT_TABLES: tuple[tuple[str, str], ...] = (
+    ("fm_a1_delegations", "fiscal_tenant_id"),
+)
+TENANT_RLS_A1_DELEGATION_SCHEMA = tenant_rls_statements(A1_DELEGATION_DIRECT_TABLES)
 TENANT_RLS_BLING_SCHEMA = tenant_rls_statements(BLING_DIRECT_TABLES, BLING_CHILD_TABLES)
 TENANT_RLS_MFA_SCHEMA = tenant_rls_statements(MFA_DIRECT_TABLES, MFA_CHILD_TABLES)
 
@@ -162,4 +174,7 @@ CORE_TABLES: tuple[str, ...] = tuple(
 BLING_TABLES: tuple[str, ...] = tuple(item[0] for item in (*BLING_DIRECT_TABLES,
                                                            *BLING_CHILD_TABLES))
 MFA_TABLES: tuple[str, ...] = tuple(item[0] for item in (*MFA_DIRECT_TABLES, *MFA_CHILD_TABLES))
-ALL_TENANT_TABLES: tuple[str, ...] = (*CORE_TABLES, *BLING_TABLES, *MFA_TABLES)
+A1_DELEGATION_TABLES: tuple[str, ...] = tuple(item[0] for item in A1_DELEGATION_DIRECT_TABLES)
+ALL_TENANT_TABLES: tuple[str, ...] = (
+    *CORE_TABLES, *A1_DELEGATION_TABLES, *BLING_TABLES, *MFA_TABLES,
+)

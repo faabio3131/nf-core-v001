@@ -11,6 +11,7 @@ from unittest.mock import Mock
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from support.tenant_rls import skip_when_rebuilding_pre_rls_schema
 
 from kordena_fiscal.application import (
     DurableFiscalOutboxWorker,
@@ -707,6 +708,7 @@ def test_socket_connects_numeric_ip_and_tls_verifies_original_hostname(monkeypat
     tls_mock.wrap_socket.assert_called_once_with(raw, server_hostname="consumer.example.test")
 
 
+@skip_when_rebuilding_pre_rls_schema
 def test_additive_migration_14_preserves_legacy_and_defaults_to_pending(database):
     # Reconstruct the exact previous schema in an isolated synthetic database.
     with database() as uow:

@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 import pytest
+from support.tenant_rls import with_tenant_rls
 
 from kordena_fiscal.security.human_identity import (
     HumanAccount,
@@ -45,7 +46,7 @@ def test_postgres_mfa_store_migration_and_atomic_transitions() -> None:
         applied = database.initialize()
         assert 24 not in applied  # opt-in: the v23 release boundary is unchanged
         assert database.initialize(enable_mfa=True) == (24,)
-        assert database.applied_migrations()[-1] == 24
+        assert database.applied_migrations() == tuple(sorted((*applied, 24)))
 
         accounts = database.human_accounts()
         owner = HumanAccount(
@@ -128,13 +129,13 @@ def test_schema_gate_treats_24_as_drift_unless_mfa_is_enabled(monkeypatch) -> No
         def connection(self):
             raise RuntimeError("catalog reached")
 
-    with_mfa = Probe((*range(1, 20), 22, 23, 24))
+    with_mfa = Probe(with_tenant_rls((*range(1, 20), 22, 23, 24, 28)))
     monkeypatch.delenv("NFCORE_HUMAN_MFA", raising=False)
     with pytest.raises(Exception, match="certified migration"):
         with_mfa.require_current_schema()
     monkeypatch.setenv("NFCORE_HUMAN_MFA", "enabled")
     with pytest.raises(Exception, match="certified migration"):
-        Probe((*range(1, 20), 22, 23)).require_current_schema()
+        Probe(with_tenant_rls((*range(1, 20), 22, 23, 28))).require_current_schema()
     with pytest.raises(Exception) as reached:
         with_mfa.require_current_schema()  # passes the ledger, then reads catalogs
     assert "certified migration" in str(reached.value)

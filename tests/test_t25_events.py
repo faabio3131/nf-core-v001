@@ -254,7 +254,7 @@ def test_issue_and_reprint(client, database, event, heading):
     item = issue(event)
     preview = call(client, item, op="preview")
     assert preview.status_code == 200, preview.text
-    with database._pool.connection() as db:
+    with database._raw_pool.connection() as db:
         assert db.execute("SELECT count(*) FROM fm_dp_events").fetchone() == (0,)
     for _ in range(2):
         r = call(client, item)
@@ -264,7 +264,7 @@ def test_issue_and_reprint(client, database, event, heading):
         assert heading in text and "Trabalhador ou representante" in text
         assert preview.json()["rows"][0]["digest"] in text
     assert call(client, issue(event, salary=301000)).status_code == 409
-    with database._pool.connection() as db:
+    with database._raw_pool.connection() as db:
         payloads = db.execute("SELECT payload,actor FROM fm_dp_events").fetchall()
         assert len(payloads) == 1 and payloads[0][1] == "operator"
         assert IDENTITY["cpf"] not in str(payloads)
@@ -275,7 +275,7 @@ def test_collective_atomic(client, database):
     first = issue(v)
     second = issue(v, key="second", code="D", worker="Y")
     assert call(client, first, second).status_code == 409
-    with database._pool.connection() as db:
+    with database._raw_pool.connection() as db:
         assert db.execute("SELECT count(*) FROM fm_dp_events").fetchone() == (0,)
     assert send(client, dict(WORKER, code="Y", name="Outro trabalhador")).status_code == 200
     assert send(client, dict(LINK, code="D", worker="Y", start="2024-01-01")).status_code == 200

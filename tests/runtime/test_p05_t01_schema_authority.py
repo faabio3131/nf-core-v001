@@ -282,13 +282,14 @@ def test_cakto_schema_guard_is_read_only(tmp_path) -> None:
 
 
 @pytest.mark.parametrize("delegation", [
-    ("fm_iron_a1_delegations", "fm_iron_a1_delegations_expires_idx"),
-    (None, "fm_iron_a1_delegations_expires_idx"),
-    ("fm_iron_a1_delegations", None),
+    ("fm_a1_delegations", "fm_a1_delegations_expires_idx"),
+    (None, "fm_a1_delegations_expires_idx"),
+    ("fm_a1_delegations", None),
 ])
 def test_v23_ledger_requires_delegation_table_and_index(monkeypatch, delegation):
     database = object.__new__(PostgresFiscalDatabase)
-    versions = (*range(1, 20), 22, 23)
+    # v28 gives the v23 table its host-neutral name; the gate checks that name.
+    versions = (*range(1, 20), 22, 23, 28)
     monkeypatch.setattr(
         PostgresFiscalDatabase, "applied_migrations", lambda _self: versions,
     )
@@ -305,7 +306,7 @@ def test_v23_ledger_requires_delegation_table_and_index(monkeypatch, delegation)
         def execute(self, sql):
             queries.append(sql)
             assert sql.startswith("SELECT to_regclass(")
-            if "fm_iron_a1_delegations" in sql:
+            if "fm_a1_delegations" in sql:
                 return Cursor(delegation)
             if "fm_nfse_dps_counters" in sql:
                 return Cursor(("fm_nfse_dps_counters", "fm_nfse_dps_reservations"))

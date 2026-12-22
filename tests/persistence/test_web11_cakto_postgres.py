@@ -99,7 +99,7 @@ def test_cakto_schema_upgrades_existing_v1_to_v2_without_dropping_history() -> N
         core.initialize()
         cakto = postgres_cakto_commercial_database(core)
         cakto.initialize()
-        with core.connection() as connection:
+        with core.schema_maintenance(), core.connection() as connection:
             connection.execute(
                 "DELETE FROM fm_cakto_schema_migrations WHERE version = 2"
             )

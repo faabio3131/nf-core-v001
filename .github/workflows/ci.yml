@@ -473,3 +473,122 @@ jobs:
           git fetch --no-tags --depth=1 origin ea4bdd3bcb9b61e6522081a14e5cc9ad1ced9599
           bash -n scripts/ci/rehearse_v21_v23_cutover.sh
           bash scripts/ci/rehearse_v21_v23_cutover.sh
+
+  tenant-rls:
+    # P0 runtime proof: the application, its migrations and its containers run
+    # with NFCORE_TENANT_RLS_ENABLED=true under restricted, non-owner roles.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nfcore_test
+          POSTGRES_USER: nfcore
+          POSTGRES_PASSWORD: nfcore_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nfcore -d nfcore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NFCORE_TEST_POSTGRES_DSN: postgresql://nfcore:nfcore_test_password@127.0.0.1:5432/nfcore_test
+      NFCORE_TENANT_RLS_RUNTIME_ROLE: nfcore_tenant_rt
+      NFCORE_TENANT_RLS_SYSTEM_ROLE: nfcore_system_rt
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Python
+        run: |
+          python -m pip install --require-hashes -r requirements/ci.lock.txt
+          python -m pip install --no-deps -e .
+
+      - name: Provision restricted tenant and system roles
+        # NOLOGIN, NOSUPERUSER, NOBYPASSRLS and not owners: the application logs in
+        # as the schema owner and acts through SET ROLE for every connection.
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+          from psycopg import sql
+
+          with psycopg.connect(os.environ["NFCORE_TEST_POSTGRES_DSN"], autocommit=True) as db:
+              for name in ("NFCORE_TENANT_RLS_RUNTIME_ROLE", "NFCORE_TENANT_RLS_SYSTEM_ROLE"):
+                  db.execute(sql.SQL("CREATE ROLE {} NOLOGIN NOSUPERUSER NOBYPASSRLS").format(
+                      sql.Identifier(os.environ[name])
+                  ))
+          PY
+
+      - name: PostgreSQL suites with tenant RLS enforced
+        env:
+          NFCORE_TEST_TENANT_RLS: "true"
+        run: |
+          mapfile -t suites < <(grep -rl NFCORE_TEST_POSTGRES_DSN tests --include='*.py' \
+            | grep -v '^tests/support/' | grep -v 'conftest.py' | sort)
+          pytest -ra "${suites[@]}"
+
+      - name: Governed migration with tenant RLS on a fresh database
+        env:
+          NFCORE_ENVIRONMENT: staging
+          NFCORE_SCHEMA_MIGRATION_APPROVED: "true"
+          NFCORE_TENANT_RLS_ENABLED: "true"
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+
+          with psycopg.connect(os.environ["NFCORE_TEST_POSTGRES_DSN"], autocommit=True) as db:
+              db.execute("CREATE DATABASE nfcore_rls_smoke")
+          PY
+          export DATABASE_URL="${NFCORE_TEST_POSTGRES_DSN%/nfcore_test}/nfcore_rls_smoke"
+          python scripts/ci/migration_guard.py --apply | tee /tmp/rls-apply-1.log
+          grep -F 'applied=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 27, 28)' /tmp/rls-apply-1.log
+          python scripts/ci/migration_guard.py --apply | tee /tmp/rls-apply-2.log
+          grep -F 'applied=()' /tmp/rls-apply-2.log
+
+      - name: Build runtime images
+        run: |
+          docker build -f Dockerfile.api -t nfcore-api:test .
+          docker build -f Dockerfile.worker -t nfcore-worker:test .
+
+      - name: API and worker containers with tenant RLS enforced
+        run: |
+          rls_url="${NFCORE_TEST_POSTGRES_DSN%/nfcore_test}/nfcore_rls_smoke"
+          rls_env=(
+            -e NFCORE_ENVIRONMENT=staging
+            -e NFCORE_PERSISTENCE_BACKEND=postgres
+            -e DATABASE_URL="$rls_url"
+            -e NFCORE_SECRET_BACKEND=external
+            -e NFCORE_REQUIRE_HTTPS=true
+            -e NFCORE_TENANT_RLS_ENABLED=true
+            -e NFCORE_TENANT_RLS_RUNTIME_ROLE
+            -e NFCORE_TENANT_RLS_SYSTEM_ROLE
+          )
+          docker run -d --name nfcore-api-rls --network host "${rls_env[@]}" nfcore-api:test
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/health/ready; then break; fi
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:8080/health/ready
+          curl --fail --silent http://127.0.0.1:8080/runtime/profile | jq -e '.environment == "staging"'
+          # Portal data without a session stays closed under enforced RLS.
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            http://127.0.0.1:8080/v1/portal/bootstrap)" != 200
+          test "$(docker inspect nfcore-api-rls --format '{{.State.Running}}')" = "true"
+          if docker logs nfcore-api-rls 2>&1 | grep -F 'TenantAccessError'; then
+            echo 'unbound database access while serving requests'
+            exit 1
+          fi
+          docker stop --time 10 nfcore-api-rls
+          docker rm nfcore-api-rls
+          docker run --rm --network host "${rls_env[@]}" -e NFCORE_WORKER_ONESHOT=true \
+            nfcore-worker:test

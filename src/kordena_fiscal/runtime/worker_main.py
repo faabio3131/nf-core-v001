@@ -16,6 +16,7 @@ from threading import Event
 
 from kordena_fiscal.contingency import FiscalOutboxHandler
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
+from kordena_fiscal.tenant_access import system_access
 
 from .bling_multi_worker import BlingMultiTenantWorkerComposition
 from .config import RuntimeConfigurationError, RuntimeSettings
@@ -46,6 +47,18 @@ def run(
     handler_factory: WorkerHandlerFactory | None = None,
     webhook: WorkerWebhookDependencies | None = None,
     health_path: Path = HEALTH_PATH,
+) -> int:
+    # The worker drains every tenant's outbox: it is the named cross-tenant
+    # "worker" path under tenant RLS, never the table owner.
+    with system_access("worker"):
+        return _run(handler_factory=handler_factory, webhook=webhook, health_path=health_path)
+
+
+def _run(
+    *,
+    handler_factory: WorkerHandlerFactory | None,
+    webhook: WorkerWebhookDependencies | None,
+    health_path: Path,
 ) -> int:
     stop = Event()
     publisher = WorkerHealthPublisher(stop, path=health_path)

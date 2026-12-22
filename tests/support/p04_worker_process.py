@@ -21,6 +21,7 @@ from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.runtime.worker_health import HEALTH_PATH
 from kordena_fiscal.runtime.worker_main import run
+from kordena_fiscal.tenant_access import system_access
 
 OPERATION = "p04_process_proof"
 SCOPE = ExecutionScope(
@@ -43,35 +44,45 @@ def main():
                 connection.execute("DROP SCHEMA public CASCADE")
                 connection.execute("CREATE SCHEMA public")
             return 0
-        db = PostgresFiscalDatabase(dsn)
-        try:
-            db.initialize()
-            if mode == "prepare":
-                return 0
-            with db() as uow:
-                if mode == "seed":
-                    for i in range(13):
-                        FiscalOutboxService(uow.outbox).enqueue(
-                            scope=SCOPE,
-                            operation=OPERATION,
-                            deduplication_key=f"p04-process-{i}",
-                            payload=b'{"proof":"synthetic"}',
-                            created_at=datetime.now(UTC),
-                        )
-                    uow.commit()
-                else:
-                    counts = uow.outbox.counts_by_status()
-                    expected_done = 10 if mode == "verify_drained" else 13
-                    assert counts[FiscalOutboxStatus.SUCCEEDED] == expected_done, counts
-                    assert counts[FiscalOutboxStatus.PENDING] == 13 - expected_done, counts
-                    for entry in uow.outbox.list_for_scope(SCOPE):
-                        if entry.status is FiscalOutboxStatus.SUCCEEDED:
-                            assert entry.attempt_count == 1
-                            assert len(uow.delivery_audit.list_for_entry(entry.entry_id)) == 1
-        finally:
-            db.close()
-        return 0
+        # Proof fixture seeding/verification acts like process start-up (a named
+        # purpose); the worker modes act through run()'s own system_access("worker").
+        with system_access("bootstrap"):
+            return _database_mode(mode, dsn)
+    return _worker_mode(mode, health, state)
 
+
+def _database_mode(mode, dsn):
+    db = PostgresFiscalDatabase(dsn)
+    try:
+        db.initialize()
+        if mode == "prepare":
+            return 0
+        with db() as uow:
+            if mode == "seed":
+                for i in range(13):
+                    FiscalOutboxService(uow.outbox).enqueue(
+                        scope=SCOPE,
+                        operation=OPERATION,
+                        deduplication_key=f"p04-process-{i}",
+                        payload=b'{"proof":"synthetic"}',
+                        created_at=datetime.now(UTC),
+                    )
+                uow.commit()
+            else:
+                counts = uow.outbox.counts_by_status()
+                expected_done = 10 if mode == "verify_drained" else 13
+                assert counts[FiscalOutboxStatus.SUCCEEDED] == expected_done, counts
+                assert counts[FiscalOutboxStatus.PENDING] == 13 - expected_done, counts
+                for entry in uow.outbox.list_for_scope(SCOPE):
+                    if entry.status is FiscalOutboxStatus.SUCCEEDED:
+                        assert entry.attempt_count == 1
+                        assert len(uow.delivery_audit.list_for_entry(entry.entry_id)) == 1
+    finally:
+        db.close()
+    return 0
+
+
+def _worker_mode(mode, health, state):
     class SyntheticHandler:
         def dispatch(self, entry):
             if mode == "drain":

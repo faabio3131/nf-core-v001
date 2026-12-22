@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# CI only: exact legacy source -> v21 -> candidate v23 -> isolated v21 recovery.
+# CI only: exact legacy source -> v21 -> candidate v23 (+ additive v28 A1 rename)
+# -> isolated v21 recovery.
 # No host production database, credentials, volumes, ports, or fiscal traffic.
 set -Eeuo pipefail
 umask 077
@@ -118,11 +119,11 @@ docker exec -e DATABASE_URL="postgresql://nfcore:$PW@127.0.0.1:5432/$SRC_DB" \
   "$DB_CID" sh /tmp/nfcore-cutover-backup.sh /tmp/cutover-v21.dump
 guard nfcore-api:test "$SRC_DB" production false --plan-production-bling
 guard nfcore-api:test "$SRC_DB" production false --apply
-[[ "$(ledger "$SRC_DB")" == "$(seq -s, 1 23)" ]]
+[[ "$(ledger "$SRC_DB")" == "$(seq -s, 1 23),28" ]]
 guard nfcore-api:test "$SRC_DB" production false --assert-current-production
 # Repeat the same approved synthetic apply: migrations must be idempotent.
 guard nfcore-api:test "$SRC_DB" production false --apply
-[[ "$(ledger "$SRC_DB")" == "$(seq -s, 1 23)" ]]
+[[ "$(ledger "$SRC_DB")" == "$(seq -s, 1 23),28" ]]
 [[ "$(sql "$SRC_DB" "SELECT value FROM cutover_rehearsal_sentinel WHERE id=1")" == preserve-v21 ]]
 sql "$SRC_DB" "$TABLES" | LC_ALL=C sort > "$TMP/after-tables"
 [[ -z "$(LC_ALL=C comm -23 "$TMP/before-tables" "$TMP/after-tables")" ]]
@@ -146,7 +147,7 @@ cmp "$TMP/before-tables" "$TMP/restored-tables"
 guard "$OLD_API" "$RESTORE_DB" production true --assert-current-production
 probe "$OLD_API" "$OLD_WORKER" "$RESTORE_DB"
 # Recovery never overwrites the upgraded database.
-[[ "$(ledger "$SRC_DB")" == "$(seq -s, 1 23)" ]]
+[[ "$(ledger "$SRC_DB")" == "$(seq -s, 1 23),28" ]]
 echo 'PRE_CUTOVER_RECOVERY_V21_PASS'
 echo "LEGACY_SHA=$LEGACY_SHA"
 echo "CANDIDATE_SHA=$(git -C "$ROOT" rev-parse HEAD)"
