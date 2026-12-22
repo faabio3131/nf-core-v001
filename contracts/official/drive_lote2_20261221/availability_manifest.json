@@ -1,0 +1,2241 @@
+{
+  "schema": "nfcore.drive-southeast-south-documentary-reconciliation/v1",
+  "as_of": "2026-12-21",
+  "base_sha": "dce68a904759ba8e0ea3a850970bb97f02054afd",
+  "is_runtime_authority": false,
+  "scope": "Lote 2 consolidated: ES RJ PR SC RS; documentary only",
+  "catalog_counts": {
+    "municipalities": 298,
+    "ufs": 27,
+    "groups": 38
+  },
+  "summary": {
+    "municipalities": 80,
+    "ufs": 5,
+    "municipal_folders_without_direct_files": 78,
+    "common_folders_without_direct_files": 5,
+    "visible_original_occurrences": 3,
+    "native_reports": 20,
+    "document_status_docs_audited": 70,
+    "document_status_docs_ready_audit_pending": 10,
+    "municipalities_newly_closed": 0,
+    "residual_evidences": 11,
+    "residual_materialized": 11,
+    "residual_pending": 0
+  },
+  "municipalities": [
+    {
+      "ibge": "3205002",
+      "municipality": "Serra",
+      "uf": "ES",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_ES/01_SERRA_3205002",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3205309",
+      "municipality": "Vitória",
+      "uf": "ES",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_ES/02_VITORIA_3205309",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3205200",
+      "municipality": "Vila Velha",
+      "uf": "ES",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_ES/03_VILA_VELHA_3205200",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3201308",
+      "municipality": "Cariacica",
+      "uf": "ES",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_ES/04_CARIACICA_3201308",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3203205",
+      "municipality": "Linhares",
+      "uf": "ES",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_ES/05_LINHARES_3203205",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3201209",
+      "municipality": "Cachoeiro de Itapemirim",
+      "uf": "ES",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_ES/06_CACHOEIRO_DE_ITAPEMIRIM_3201209",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_ES.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3200607",
+      "municipality": "Aracruz",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/07_ARACRUZ_3200607",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3205101",
+      "municipality": "Viana",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/08_VIANA_3205101",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3201506",
+      "municipality": "Colatina",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/09_COLATINA_3201506",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3204906",
+      "municipality": "São Mateus",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/10_SAO_MATEUS_3204906",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3202405",
+      "municipality": "Guarapari",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/11_GUARAPARI_3202405",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3203908",
+      "municipality": "Nova Venécia",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/12_NOVA_VENECIA_3203908",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3204559",
+      "municipality": "Santa Maria de Jetibá",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/13_SANTA_MARIA_DE_JETIBA_3204559",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3201407",
+      "municipality": "Castelo",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/14_CASTELO_3201407",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3200904",
+      "municipality": "Barra de São Francisco",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/15_BARRA_DE_SAO_FRANCISCO_3200904",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3201902",
+      "municipality": "Domingos Martins",
+      "uf": "ES",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_ES/16_DOMINGOS_MARTINS_3201902",
+      "document_status": "docs_ready_audit_pending",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4106902",
+      "municipality": "Curitiba",
+      "uf": "PR",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_PR/01_CURITIBA_4106902",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4113700",
+      "municipality": "Londrina",
+      "uf": "PR",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_PR/02_LONDRINA_4113700",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4115200",
+      "municipality": "Maringá",
+      "uf": "PR",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_PR/03_MARINGA_4115200",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4119905",
+      "municipality": "Ponta Grossa",
+      "uf": "PR",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_PR/04_PONTA_GROSSA_4119905",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [
+        {
+          "filename": "PontaGrossa_nfse203.wsdl",
+          "size_bytes": 113575,
+          "previous_sha256": "57b32a4c25bb9bebe27832121de4ab8a4fa3d36b327c830b7d433f8847d47436",
+          "previous_path": "contracts/official/drive_20261221/municipal/4119905/PontaGrossa_nfse203.wsdl",
+          "match": "name_and_municipal_code_prior_manifest_not_rehashed"
+        }
+      ],
+      "folder_listing_status": "visible_originals_previously_inventoried",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4104808",
+      "municipality": "Cascavel",
+      "uf": "PR",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_PR/05_CASCAVEL_4104808",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4125506",
+      "municipality": "São José dos Pinhais",
+      "uf": "PR",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_PR/06_SAO_JOSE_DOS_PINHAIS_4125506",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4101804",
+      "municipality": "Araucária",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/07_ARAUCARIA_4101804",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4108304",
+      "municipality": "Foz do Iguaçu",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/08_FOZ_DO_IGUACU_4108304",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4118204",
+      "municipality": "Paranaguá",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/09_PARANAGUA_4118204",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4109401",
+      "municipality": "Guarapuava",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/10_GUARAPUAVA_4109401",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4119152",
+      "municipality": "Pinhais",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/11_PINHAIS_4119152",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4127700",
+      "municipality": "Toledo",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/12_TOLEDO_4127700",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4105805",
+      "municipality": "Colombo",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/13_COLOMBO_4105805",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4104204",
+      "municipality": "Campo Largo",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/14_CAMPO_LARGO_4104204",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4103701",
+      "municipality": "Cambé",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/15_CAMBE_4103701",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4127106",
+      "municipality": "Telêmaco Borba",
+      "uf": "PR",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_PR/16_TELEMACO_BORBA_4127106",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3304557",
+      "municipality": "Rio de Janeiro",
+      "uf": "RJ",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RJ/01_RIO_DE_JANEIRO_3304557",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3303302",
+      "municipality": "Niterói",
+      "uf": "RJ",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RJ/02_NITEROI_3303302",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3301702",
+      "municipality": "Duque de Caxias",
+      "uf": "RJ",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RJ/03_DUQUE_DE_CAXIAS_3301702",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3304904",
+      "municipality": "São Gonçalo",
+      "uf": "RJ",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RJ/04_SAO_GONCALO_3304904",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3303500",
+      "municipality": "Nova Iguaçu",
+      "uf": "RJ",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RJ/05_NOVA_IGUACU_3303500",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3302403",
+      "municipality": "Macaé",
+      "uf": "RJ",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RJ/06_MACAE_3302403",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3301009",
+      "municipality": "Campos dos Goytacazes",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/07_CAMPOS_DOS_GOYTACAZES_3301009",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3303906",
+      "municipality": "Petrópolis",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/08_PETROPOLIS_3303906",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3300704",
+      "municipality": "Cabo Frio",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/09_CABO_FRIO_3300704",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3306305",
+      "municipality": "Volta Redonda",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/10_VOLTA_REDONDA_3306305",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3304201",
+      "municipality": "Resende",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/11_RESENDE_3304201",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3300100",
+      "municipality": "Angra dos Reis",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/12_ANGRA_DOS_REIS_3300100",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3305109",
+      "municipality": "São João de Meriti",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/13_SAO_JOAO_DE_MERITI_3305109",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3302007",
+      "municipality": "Itaguaí",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/14_ITAGUAI_3302007",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3300456",
+      "municipality": "Belford Roxo",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/15_BELFORD_ROXO_3300456",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "3303401",
+      "municipality": "Nova Friburgo",
+      "uf": "RJ",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RJ/16_NOVA_FRIBURGO_3303401",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_PENDENCIAS_RJ_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4314902",
+      "municipality": "Porto Alegre",
+      "uf": "RS",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RS/01_PORTO_ALEGRE_4314902",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4305108",
+      "municipality": "Caxias do Sul",
+      "uf": "RS",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RS/02_CAXIAS_DO_SUL_4305108",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4304606",
+      "municipality": "Canoas",
+      "uf": "RS",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RS/03_CANOAS_4304606",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4314407",
+      "municipality": "Pelotas",
+      "uf": "RS",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RS/04_PELOTAS_4314407",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4316907",
+      "municipality": "Santa Maria",
+      "uf": "RS",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RS/05_SANTA_MARIA_4316907",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [
+        {
+          "filename": "Manual_integracao_v101.pdf",
+          "size_bytes": 3516260,
+          "previous_sha256": "b33f4b0755fa6c4eecacacdca3d2a58fa64c4f3857656e3525a65cacb4b0cfca",
+          "previous_path": "contracts/official/drive_20261221_remaining/manifest.json",
+          "match": "name_and_municipal_code_prior_manifest_not_rehashed"
+        },
+        {
+          "filename": "Orientações Integração 21-07-2026.pdf",
+          "size_bytes": 506938,
+          "previous_sha256": "53662f57e3203c57cd4e52c3f21139d231fac5bd1fb4a63870fee9a32ffb4220",
+          "previous_path": "contracts/official/drive_20261221_remaining/manifest.json",
+          "match": "name_and_municipal_code_prior_manifest_not_rehashed"
+        }
+      ],
+      "folder_listing_status": "visible_originals_previously_inventoried",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4309209",
+      "municipality": "Gravataí",
+      "uf": "RS",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_RS/06_GRAVATAI_4309209",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4315602",
+      "municipality": "Rio Grande",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/07_RIO_GRANDE_4315602",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4314100",
+      "municipality": "Passo Fundo",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/08_PASSO_FUNDO_4314100",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4316808",
+      "municipality": "Santa Cruz do Sul",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/09_SANTA_CRUZ_DO_SUL_4316808",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4313409",
+      "municipality": "Novo Hamburgo",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/10_NOVO_HAMBURGO_4313409",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4318705",
+      "municipality": "São Leopoldo",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/11_SAO_LEOPOLDO_4318705",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4302105",
+      "municipality": "Bento Gonçalves",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/12_BENTO_GONCALVES_4302105",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4309308",
+      "municipality": "Guaíba",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/13_GUAIBA_4309308",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4307005",
+      "municipality": "Erechim",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/14_ERECHIM_4307005",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4303103",
+      "municipality": "Cachoeirinha",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/15_CACHOEIRINHA_4303103",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4311403",
+      "municipality": "Lajeado",
+      "uf": "RS",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_RS/16_LAJEADO_4311403",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4205407",
+      "municipality": "Florianópolis",
+      "uf": "SC",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_SC/01_FLORIANOPOLIS_4205407",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4209102",
+      "municipality": "Joinville",
+      "uf": "SC",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_SC/02_JOINVILLE_4209102",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4202404",
+      "municipality": "Blumenau",
+      "uf": "SC",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_SC/03_BLUMENAU_4202404",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4216602",
+      "municipality": "São José",
+      "uf": "SC",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_SC/04_SAO_JOSE_4216602",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4208203",
+      "municipality": "Itajaí",
+      "uf": "SC",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_SC/05_ITAJAI_4208203",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4204202",
+      "municipality": "Chapecó",
+      "uf": "SC",
+      "wave": 1,
+      "folder": "NFCORE_COBERTURA_SC/06_CHAPECO_4204202",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4208906",
+      "municipality": "Jaraguá do Sul",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/07_JARAGUA_DO_SUL_4208906",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4204608",
+      "municipality": "Criciúma",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/08_CRICIUMA_4204608",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4202909",
+      "municipality": "Brusque",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/09_BRUSQUE_4202909",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4211900",
+      "municipality": "Palhoça",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/10_PALHOCA_4211900",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4216206",
+      "municipality": "São Francisco do Sul",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/11_SAO_FRANCISCO_DO_SUL_4216206",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4201307",
+      "municipality": "Araquari",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/12_ARAQUARI_4201307",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4209300",
+      "municipality": "Lages",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/13_LAGES_4209300",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4202008",
+      "municipality": "Balneário Camboriú",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/14_BALNEARIO_CAMBORIU_4202008",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4211306",
+      "municipality": "Navegantes",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/15_NAVEGANTES_4211306",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    },
+    {
+      "ibge": "4215802",
+      "municipality": "São Bento do Sul",
+      "uf": "SC",
+      "wave": 2,
+      "folder": "NFCORE_COBERTURA_SC/16_SAO_BENTO_DO_SUL_4215802",
+      "document_status": "docs_audited",
+      "source_reports": [
+        {
+          "filename": "00_PENDENCIAS_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        },
+        {
+          "filename": "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+          "ibge_mentioned": true,
+          "municipality_name_mentioned": true
+        }
+      ],
+      "direct_files": [],
+      "folder_listing_status": "no_direct_files_visible",
+      "external_requests": "preserve_existing_and_pending_report; no closure inferred from delivery or report audit",
+      "primary_evidence_count_existing": 0,
+      "is_runtime_authority": false
+    }
+  ],
+  "common_folders": [
+    {
+      "uf": "ES",
+      "folder": "NFCORE_COBERTURA_ES/00_SEFAZ_ES_NFE_NFCE",
+      "visible_files": 0
+    },
+    {
+      "uf": "RJ",
+      "folder": "NFCORE_COBERTURA_RJ/00_SEFAZ_RJ_SVRS_NFE_NFCE",
+      "visible_files": 0
+    },
+    {
+      "uf": "PR",
+      "folder": "NFCORE_COBERTURA_PR/00_SEFAZ_PR_NFE_NFCE",
+      "visible_files": 0
+    },
+    {
+      "uf": "SC",
+      "folder": "NFCORE_COBERTURA_SC/00_SEFAZ_SC_SVRS_NFE_NFCE",
+      "visible_files": 0
+    },
+    {
+      "uf": "RS",
+      "folder": "NFCORE_COBERTURA_RS/00_SEFAZ_RS_NFE_NFCE",
+      "visible_files": 0
+    }
+  ],
+  "source_archives": [
+    {
+      "filename": "NFCORE_ACHADOS_PC_LIMPO.zip",
+      "sha256": "bf86ed3a167bdb1b7e0408a45b901a37743c7af655ed7894dcdaf7ced7e6a2c7",
+      "status": "revalidated_bytes"
+    },
+    {
+      "filename": "NFCORE_FALTANTES_BR.zip",
+      "sha256": "479018143321ab1e37d677295369dcfc957ef4020da2ca610cae072b63756628",
+      "status": "revalidated_bytes"
+    }
+  ],
+  "quarantine": [
+    {
+      "filename": "NFSe_XSD_RTC_v1-00-20251210.zip",
+      "sha256": "9cda61fd261753e78296efc09b377cf06f0286e980ddc133330d220561721a6e",
+      "reason": "invalid HTML; excluded from ingestion; source not deleted"
+    },
+    {
+      "filename": "SubstituirNfseEnvio.xml",
+      "sha256": "e95c317961a6bdc3a01cd816b766ba634b7e626889eec863f3de4d4acb8c1066",
+      "reason": "sample excluded"
+    }
+  ],
+  "notes": [
+    "No direct files visible does not establish empty folders or complete evidence. Native reports are summaries and not original official artifacts.",
+    "No e-mail or personal contact data copied; no runtime fields promoted. Existing SP/MG and all BR network flags are preserved.",
+    "No new municipality closure until original documentary evidence is verified."
+  ],
+  "residual_evidences": [
+    {
+      "filename": "nfse_abrasf_v2.04.wsdl",
+      "sha256": "ef24465f8ef05d466f6f2e6d226b7fe937e90bb727e4c4f372f762a389e25769",
+      "size_bytes": 9963,
+      "scope": "MG/Belo Horizonte 3106200; not Jundiai",
+      "doc_type": "WSDL",
+      "archive": "NFCORE_ACHADOS_PC_LIMPO.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/nfse_abrasf_v2.04.wsdl",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "schema_abrasf_v2.04.xsd",
+      "sha256": "3ba59f309ac02d7a4b41712bec75974f201823fa4e31444d27062e4de37673de",
+      "size_bytes": 59942,
+      "scope": "ABRASF shared",
+      "doc_type": "XSD",
+      "archive": "NFCORE_ACHADOS_PC_LIMPO.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/schema_abrasf_v2.04.xsd",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "Manual de Integração - ABRASF 2.02 - IBSCBS - Adaptações do Padrão Nacional - V5.0.pdf",
+      "sha256": "6b772a4d43ad61dcec24f01f5c1a2aecb55c98cf1d9549769a98148d6da5e04a",
+      "size_bytes": 1274566,
+      "scope": "Extrema/MG; cover reports v5.2",
+      "doc_type": "PDF",
+      "archive": "NFCORE_ACHADOS_PC_LIMPO.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/Manual de Integração - ABRASF 2.02 - IBSCBS - Adaptações do Padrão Nacional - V5.0.pdf",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "NFSe_NT003_1_2_novo_layout_RTC.pdf",
+      "sha256": "2b88fd94638cb9a4dedcc8374220f013bd7a1131990364257a1e4e96be7812d7",
+      "size_bytes": 675825,
+      "scope": "National/RTC",
+      "doc_type": "PDF",
+      "archive": "NFCORE_ACHADOS_PC_LIMPO.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFSe_NT003_1_2_novo_layout_RTC.pdf",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "Comunicado_RPS_WS_2026_03_CG.pdf",
+      "sha256": "3cc84af8cf543e517904765ed19fef9fbdf14e5a0f1fafffcc6148e6394dbfc3",
+      "size_bytes": 4329278,
+      "scope": "MS/Campo Grande; cross-lot Lote 3",
+      "doc_type": "PDF",
+      "archive": "NFCORE_FALTANTES_BR.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/Comunicado_RPS_WS_2026_03_CG.pdf",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "NFCeAutorizacao4_homol_PR.wsdl",
+      "sha256": "53eb597b5e7ab1c6d20407ede751d13a098ec74809d3fe0469b9f2cf19b69063",
+      "size_bytes": 3762,
+      "scope": "SEFAZ-PR NFCe homol",
+      "doc_type": "WSDL",
+      "archive": "NFCORE_FALTANTES_BR.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFCeAutorizacao4_homol_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "NFCeAutorizacao4_prod_PR.wsdl",
+      "sha256": "687d89787512cc13b0bea5dd038f8c4b5a86d2a07852182a79ad6aef5051e531",
+      "size_bytes": 3750,
+      "scope": "SEFAZ-PR NFCe prod",
+      "doc_type": "WSDL",
+      "archive": "NFCORE_FALTANTES_BR.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFCeAutorizacao4_prod_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "NFeAutorizacao4_homol_PR.wsdl",
+      "sha256": "85ae70a1053af2e771dd3fdfabd050c2bdfd5c2b070b032e3738312ff9bee2b0",
+      "size_bytes": 3755,
+      "scope": "SEFAZ-PR NFe homol",
+      "doc_type": "WSDL",
+      "archive": "NFCORE_FALTANTES_BR.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFeAutorizacao4_homol_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "NFeAutorizacao4_prod_PR.wsdl",
+      "sha256": "68bfd6233b2b451fe5da14ef85eceab2e9e6af327e5d0116f9557eae33866350",
+      "size_bytes": 3743,
+      "scope": "SEFAZ-PR NFe prod",
+      "doc_type": "WSDL",
+      "archive": "NFCORE_FALTANTES_BR.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFeAutorizacao4_prod_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "NT_2025_001_QRCode_v3.pdf",
+      "sha256": "19a36e270756d613c573c6e0ae94782935b7ca7eead48d64cef87737374d29ea",
+      "size_bytes": 577941,
+      "scope": "National/NFCe",
+      "doc_type": "PDF",
+      "archive": "NFCORE_FALTANTES_BR.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NT_2025_001_QRCode_v3.pdf",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    },
+    {
+      "filename": "NT_2025_002_RTC_v151.pdf",
+      "sha256": "a4aaaa181522b43cd90b502f8ccb9e4bdabea30fed838e2d0790be5ba77254a4",
+      "size_bytes": 2182361,
+      "scope": "National/RTC",
+      "doc_type": "PDF",
+      "archive": "NFCORE_FALTANTES_BR.zip",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NT_2025_002_RTC_v151.pdf",
+      "hash_basis": "recomputed_current_bytes",
+      "is_runtime_authority": false
+    }
+  ]
+}
