@@ -4,7 +4,7 @@
 /** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean, isCurrent?:()=>boolean}} ApiOptions */
 
 const navigation = [
-  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"]] },
+  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["coverage", "Cobertura Municipal"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"]] },
   { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
   { label: "Plataforma", items: [["webhooks", "Webhooks"], ["webhook-egress", "Aprovação de saída"], ["integrations", "Integrações"], ["usage", "Uso"], ["billing", "Cobrança"], ["plans", "Planos"], ["pricing-admin", "Catálogo comercial"], ["commercial-release", "Liberação comercial"], ["checkout-admin", "Canais de venda e pagamento"], ["audit", "Auditoria"], ["support", "Suporte"], ["settings", "Configurações"]] },
 ];
@@ -24,6 +24,7 @@ const descriptions = {
   inutilizations: "Solicitação governada de inutilização de faixa e acompanhamento do processamento interno.",
   errors: "Falhas operacionais sem exposição de segredo.",
   reconciliation: "Convergência segura entre estado interno e provedor.",
+  coverage: "Cobertura municipal 2026 por UF e município.",
   "tax-reform": "Enquadramento do emitente e estado de adequação à Reforma Tributária, lidos da fonte fiscal canônica.",
   "fiscal-economy": "Oportunidades, recuperação, regimes, pareceres e dossiês em um único escopo fiscal autorizado.",
   onboarding: "Configuração inicial por organização e unidade.",
@@ -1821,6 +1822,48 @@ function appendExtremaSubstitution(article) {
   });
 }
 
+/** Camada visual opcional (portal/ui/*.js). Sem ela, o portal funciona como antes.
+ * @returns {any} */
+function nfui() {
+  return /** @type {any} */ (window).NFUI || null;
+}
+
+/** Abre o diálogo de operação existente já preenchido a partir de uma linha.
+ * Usa as mesmas opções habilitadas por appendFiscalActions; nada é enviado sem o "Executar".
+ * @param {string} operation @param {Record<string, unknown>} row */
+function openFiscalOperationFor(operation, row) {
+  const option = Array.from(operationId.options).find((item) => item.value === operation && !item.disabled);
+  if (!option) return false;
+  operationId.value = operation;
+  operationUnit.value = selectedFiscalUnit;
+  configureOperationForm();
+  if (typeof row.document_id === "string" && !operationDocument.disabled) operationDocument.value = row.document_id;
+  if (typeof row.access_key === "string" && /^[0-9]{44}$/.test(row.access_key)) operationAccessKey.value = row.access_key;
+  operationDialog.showModal();
+  return true;
+}
+
+/** Funções de rótulo e permissão que a camada visual reutiliza sem duplicar regras. */
+function nfuiHelpers() {
+  const canAudit = bootstrapState?.permissions.includes("audit.read") === true
+    && bootstrapState?.projection.economy_center_available === true;
+  return {
+    fieldLabel, displayField, productionStateLabel,
+    bootstrap: bootstrapState,
+    unit: selectedFiscalUnit,
+    environment: selectedFiscalEnvironment,
+    canOperate: (/** @type {string} */ operation) =>
+      Array.from(operationId.options).some((item) => item.value === operation && !item.disabled),
+    openOperation: openFiscalOperationFor,
+    rtcTimeline: canAudit && selectedFiscalUnit
+      ? (/** @type {string} */ competence) => {
+        const scope = {unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment, competence};
+        return economyRequest("rtc-timeline", scope, () => currentView === "tax-reform");
+      }
+      : undefined,
+  };
+}
+
 /** @param {HTMLElement} article */
 function appendFiscalActions(article) {
   const recoveryNotice = document.createElement("p");
@@ -2580,6 +2623,7 @@ function renderOverview() {
   );
   identity.append(identityGrid);
   workspace.append(article, identity);
+  nfui()?.views?.overview(workspace, nfuiHelpers());
 }
 
 /** @param {HTMLElement} article */
@@ -3119,6 +3163,7 @@ function appendA1UploadForm(article) {
         status.textContent = "A1 recuperável no cofre desta unidade. Validade: "
           + evidence.expires_at + ". SHA-256: " + evidence.fingerprint_sha256
           + ". Persistência após reinício e backup ainda exigem comprovação.";
+        nfui()?.views?.a1Validity(status, evidence.expires_at);
       } else if (evidence.status === "absent") {
         status.textContent = "Não há A1 cadastrado neste escopo de empresa/unidade e ambiente."
           + " Confira o escopo antes de qualquer novo envio.";
@@ -3178,6 +3223,7 @@ function appendA1UploadForm(article) {
         status.textContent = "A1 gravado e recuperado nesta unidade. Validade: "
           + readback.expires_at + ". SHA-256: " + readback.fingerprint_sha256
           + ". Persistência após reinício e backup ainda não comprovados.";
+        nfui()?.views?.a1Validity(status, readback.expires_at);
       } else {
         status.textContent = "O envio foi aceito, mas a leitura posterior do A1 não foi comprovada."
           + " Não repita o envio até verificar o cofre.";
@@ -4094,6 +4140,8 @@ async function renderSurface(viewId) {
   appShell.classList.toggle("is-operational-view", viewId !== "overview");
   const label = navigation.flatMap((group) => group.items).find(([id]) => id === viewId)?.[1] || viewId;
   title.textContent = label;
+  const groupLabel = navigation.find((group) => group.items.some(([id]) => id === viewId))?.label || "";
+  nfui()?.shell?.setRoute(viewId, groupLabel, label);
   document.querySelectorAll(".nav-button").forEach((element) => {
     const button = /** @type {HTMLElement} */ (element);
     if (button.dataset.view === viewId) button.setAttribute("aria-current", "page");
@@ -4126,6 +4174,11 @@ async function renderSurface(viewId) {
   }
   if (viewId === "fiscal-registry") {
     renderFiscalRegistry();
+    return;
+  }
+  if (viewId === "coverage") {
+    workspace.replaceChildren();
+    nfui()?.views?.coverage(workspace);
     return;
   }
   workspace.replaceChildren();
@@ -4189,6 +4242,7 @@ async function renderSurface(viewId) {
     } else {
       article.append(grid);
     }
+    nfui()?.views?.enhance(viewId, {article, anchor: grid.isConnected ? grid : null, rows, helpers: nfuiHelpers()});
     if (viewId === "support") {
       const notice = document.createElement("p"); notice.className = "empty-state";
       notice.textContent = "Esta página mostra configuração do escopo autorizado. Atendimento, SLA, incidentes e saúde operacional externa ainda não estão certificados. Não envie senha, token, certificado ou conteúdo fiscal em solicitações de suporte.";
@@ -4907,7 +4961,7 @@ function buildNavigation() {
   const allowed = availableSurfaces();
   for (const group of navigation) {
     const visibleItems = group.items.filter(([id]) =>
-      (allowed === null || allowed.has(id)) && (id !== "fiscal-economy" ||
+      (allowed === null || allowed.has(id) || (id === "coverage" && allowed.has("capabilities"))) && (id !== "fiscal-economy" ||
         (bootstrapState?.projection.economy_center_available === true &&
          bootstrapState.permissions.includes("audit.read"))));
     if (!visibleItems.length) continue;
@@ -4928,6 +4982,7 @@ function buildNavigation() {
     }
     nav.append(section);
   }
+  nfui()?.shell?.afterNavigation({nav, navigate: (/** @type {string} */ id) => void renderSurface(id)});
 }
 
 /** @param {unknown} value */
@@ -4955,7 +5010,9 @@ function applyBootstrap(state) {
     : "Produção permanece bloqueada: a emissão real só é liberada depois que o sistema comprovar as condições necessárias e houver aprovação humana.";
   buildNavigation();
   appShell.classList.remove("is-operational-view");
-  renderOverview();
+  const routed = nfui()?.shell?.initialRoute(nav);
+  if (typeof routed === "string") void renderSurface(routed);
+  else renderOverview();
 }
 
 async function bootstrap() {
