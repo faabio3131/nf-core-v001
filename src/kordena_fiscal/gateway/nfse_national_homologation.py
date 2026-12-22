@@ -37,6 +37,7 @@ from kordena_fiscal.vault import EphemeralCertificateMaterial
 from kordena_fiscal.xml.nfse_nacional_schema import national_dps_validator
 from kordena_fiscal.xml.nfse_national_profiles import (
     PRODUCTION_PROFILE,
+    SCHEMA_VERSION_1_01,
     select_national_dps_profile,
 )
 
@@ -209,6 +210,13 @@ class NfseNationalHomologationTransport:
         """Send only homologation DPS, without changing business authorization."""
         info = parse_signed_dps_info(signed_dps_xml)
         version = info.getroottree().getroot().get("versao", "")
+        if version != SCHEMA_VERSION_1_01:
+            # 1.02 is read-only (offline receipt/event/query validation) until the
+            # external homologation of the NT 009/2026 Release 4 package; nothing
+            # other than the pinned dispatch layout reaches the SEFIN endpoint.
+            raise OfficialNfseTransportError(
+                "Leiaute da DPS não autorizado para envio à NFS-e Nacional"
+            )
         profile = select_national_dps_profile(
             environment=FiscalEnvironment.HOMOLOGATION, schema_version=version,
             effective_on=datetime.now(UTC).date(),

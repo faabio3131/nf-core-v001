@@ -104,12 +104,24 @@ def nfse_preaudit(request: NfseAuthorizationRequest) -> None:
     # only when ISS is actually being charged, to avoid false rejections of
     # a legitimately untaxed line.
     if taxable > 0 and iss_amount > 0:
-        rate = (iss_amount / taxable * 100).quantize(_CENT, rounding=ROUND_HALF_UP)
-        if rate < ISS_RATE_FLOOR or rate > ISS_RATE_CEILING:
+        if not iss_within_statutory_band(taxable, iss_amount):
+            rate = (iss_amount / taxable * 100).quantize(_CENT, rounding=ROUND_HALF_UP)
             raise NfsePreauditRejection(
                 f"Sentinela Normativo: aliquota ISS efetiva {rate}% fora da "
                 f"faixa legal {ISS_RATE_FLOOR}%-{ISS_RATE_CEILING}% (LC 116/2003)"
             )
+
+def iss_within_statutory_band(taxable: Decimal, iss_amount: Decimal) -> bool:
+    """ISS inside [base x 2%, base x 5%], bounds rounded once (LC 116/2003, arts. 8 e 8-A).
+
+    The bounds are compared in money, not as a rounded effective rate: rounding the
+    rate first accepts 1,995% on R$ 1.000,00 and rejects a legitimate 5% ISS of
+    R$ 0,02 on R$ 0,30. Rounding mode is the NFS-e builders' (half-up), applied once.
+    """
+    floor = (taxable * ISS_RATE_FLOOR / 100).quantize(_CENT, rounding=ROUND_HALF_UP)
+    ceiling = (taxable * ISS_RATE_CEILING / 100).quantize(_CENT, rounding=ROUND_HALF_UP)
+    return floor <= iss_amount <= ceiling
+
 
 def extrema_nfse_preaudit(request: NfseAuthorizationRequest) -> None:
     """Deterministic Sentinela for one Extrema municipal 2.02/RTC request.
@@ -139,10 +151,9 @@ def extrema_nfse_preaudit(request: NfseAuthorizationRequest) -> None:
     ):
         raise NfsePreauditRejection("Extrema tax basis or reviewed service is invalid")
     if service.iss_amount.amount > 0:
-        rate = (
-            service.iss_amount.amount / service.taxable_amount.amount * 100
-        ).quantize(_CENT, rounding=ROUND_HALF_UP)
-        if not ISS_RATE_FLOOR <= rate <= ISS_RATE_CEILING:
+        if not iss_within_statutory_band(
+            service.taxable_amount.amount, service.iss_amount.amount
+        ):
             raise NfsePreauditRejection("Extrema ISS rate is outside approved statutory limits")
 
 

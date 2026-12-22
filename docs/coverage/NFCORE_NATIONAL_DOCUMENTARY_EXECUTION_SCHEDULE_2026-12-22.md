@@ -1,6 +1,6 @@
 # NFCore — cronograma de execução documental da cobertura nacional
 
-CURRENT em 22/12/2026: main `654bbd5a4c399dc13f9acb2bf06d3f206c02845b`; referência subordinada à Master v4.2. Escopo exclusivamente documental, sem autoridade de runtime, sem alterar a ordem de implementação/homologação comercial da Master, sem promover IDs do ledger.
+CURRENT em 22/12/2026: main `5b8cea5cfd3277a32e6a072a1e34dfcea43af01b` (após #736); referência subordinada à Master v4.2. Escopo exclusivamente documental, sem autoridade de runtime, sem alterar a ordem de implementação/homologação comercial da Master, sem promover IDs do ledger.
 
 ## Controle único dos seis lotes
 
@@ -9,8 +9,8 @@ CURRENT em 22/12/2026: main `654bbd5a4c399dc13f9acb2bf06d3f206c02845b`; referên
 | 1 | SP, MG | 43 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #728 merge `dce68a904759ba8e0ea3a850970bb97f02054afd`; CI #4178, gov #3576, T2 #2088, pós #4181 PASS. [Checkpoint](../checkpoints/NFV1_DRIVE_SP_MG_CONSOLIDATED_AVAILABILITY_2026-12-21.md). 19 encerramentos declarados pelo proprietário, 24 pendências externas; nenhuma homologação ou promoção. |
 | 2 | ES, RJ, PR, SC, RS | 80 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #730 merge `5ca114115771cc7a3abf89eb86e1faf4fffc41cf`; CI #4187, gov #3585, T2 #2097, pós #4189, gov #3587 PASS. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE2_CONSOLIDATED_2026-12-21.md). 11/11 residuais materializados; nenhuma promoção. |
 | 3 | GO, MT, MS, DF | 49 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #732 merge `1d96cddb2060d364fe0a1d91782fad88517fdddb`; CI #4193, gov #3591, T2 #2105 PASS; pós #4195 e gov #3593 PASS. Delta de oito blobs idêntico ao diff da PR sobre a main anterior. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE3_CONSOLIDATED_2026-12-22.md). |
-| 4 | Nordeste: AL, BA, CE, MA, PB, PE, PI, RN, SE | 84 | CERTIFIED_DOCUMENTARY_RECONCILIATION | 93 subpastas listadas, 24 relatórios lidos, dois testes documentais PASS; 52 auditados, 26 pendentes, seis PI rede BR preservados. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE4_CONSOLIDATED_2026-12-22.md). #733 integrada em `a81ed25aec67ddc2c90c33c4d2ec07f7bd792c77`; CI #4196, gov #3594, T2 #2109 PASS; pós #4199 e gov #3596 PASS; árvore idêntica à candidata. |
-| 5 | Norte: AC, AM, AP, PA, RO, RR, TO | 42 | DRAFT_CI_PENDING | 49 subpastas sem arquivos diretos visíveis, 14 relatórios lidos; 6 TO auditados, 12 AM/PA pendentes e 24 AC/AP/RO/RR rede BR preservados; [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE5_CONSOLIDATED_2026-12-22.md). Gate #4199 satisfeito; candidata Draft, CI integral pendente. |
+| 4 | Nordeste: AL, BA, CE, MA, PB, PE, PI, RN, SE | 84 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #733 merge `a81ed25aec67ddc2c90c33c4d2ec07f7bd792c77`; CI #4196, gov #3594, T2 #2109 PASS no HEAD `cde69b4`; pós #4199 e gov #3596 PASS. A execução T2 anterior no mesmo HEAD reprovou porque a PR saiu de Draft sem a seção E2E; a descrição foi completada antes do merge. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE4_CONSOLIDATED_2026-12-22.md). 52 auditados, 26 pendentes, seis PI rede BR preservados. |
+| 5 | Norte: AC, AM, AP, PA, RO, RR, TO | 42 | READY_RECONCILED_CI_PENDING | 49 subpastas sem arquivos diretos visíveis, 14 relatórios lidos; 6 TO auditados, 12 AM/PA pendentes e 24 AC/AP/RO/RR rede BR preservados; [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE5_CONSOLIDATED_2026-12-22.md). #735: CI #4201, gov #3598, T2 #2115 PASS no HEAD anterior; candidata reconciliada com #736, nova CI/T2 obrigatórias. |
 | 6 | Reconciliação transversal nacional, resíduos e evidências compartilhadas | 0 adicionais | PLANEJADO | Conferir 298 códigos sem duplicação; matriz de pendências, provas, documentação e preparação da atualização dos sites para aprovação posterior; sem publicação de cobertura operacional não comprovada. |
 
 A divisão regional dos lotes 4–6 é a organização proposta de continuidade dos seis lotes aprovados; não é nova decisão de ativação ou data de entrega. Lotes 1–5 particionam exatamente os 298 IBGE em 27 UFs, sem sobreposição; lote 6 não adiciona códigos.
@@ -18,10 +18,10 @@ A divisão regional dos lotes 4–6 é a organização proposta de continuidade 
 ## Indicadores — escopo documental, não comercial
 
 - Catálogo: 298 códigos, 27 UFs, 38 grupos.
-- Reconciliação de disponibilidade integrada e certificada: 256/298 (85,91%), lotes 1–4. Lote 5 candidata: 42 adicionais, não integrados; 298/298 incluindo a candidata, sem antecipar certificação. Cinco manifestos comparados ao catálogo: zero código faltante/extra/duplicado, zero divergência de status/UF e autoridade runtime falsa. Após o Lote 5, consolidar transversalmente no Lote 6.
+- Reconciliação de disponibilidade integrada e certificada: 256/298 (85,91%), lotes 1–4. Lote 5 candidata: 42 adicionais; 298/298 incluindo a candidata sem certificação antecipada. Cinco manifestos comparados ao catálogo: zero código faltante/extra/duplicado, zero divergência de status/UF e autoridade runtime falsa. Lote 6 preparado em branch separada, aguardando gates.
 - Status do catálogo inalterado: 128 municípios (18 grupos) docs_audited; 116 (13 grupos, 9 UFs) docs_ready_audit_pending; 54 (7 grupos, 7 UFs) requires_br_network_check. Os 298 mantêm a necessidade de comprovação operacional dos cinco campos; catalogado/reconciliado não significa homologado.
 - Sete UFs em rede BR: AC, AP, DF, PI, RO, RR, SP. Nenhum provedor ativado. PI e as UFs do Norte preservam a classificação vigente. GO Onda 2 continua docs_ready_audit_pending.
-- Fila nominal e evidência por campo: [fila municipal canônica](NFCORE_NATIONAL_MUNICIPAL_EVIDENCE_QUEUE_2026-12-21.md). Não duplicar status nem lista IBGE do catálogo.
+- Fila nominal e evidência por campo: [fila municipal canônica](NFCORE_NATIONAL_MUNICIPAL_EVIDENCE_QUEUE_2026-12-21.md). Não duplicar status nem lista IBGE do catálogo. Confirmações oficiais por e-mail de 22/12 integradas pela #736 (pós #4203 em execução na consulta, governança #3600 PASS): [registro próprio](NFCORE_MUNICIPAL_OFFICIAL_CONFIRMATIONS_2026-12-22.md).
 
 ## Procedimento de atualização obrigatório por incremento
 
