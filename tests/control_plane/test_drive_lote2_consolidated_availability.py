@@ -55,6 +55,10 @@ def test_lote2_residual_materialization_and_quarantine():
     materialized = sum(row["path"] is not None for row in rows)
     assert data["summary"]["residual_materialized"] == materialized
     assert data["summary"]["residual_pending"] == 11 - materialized
+    assert materialized == 11
+    assert data["summary"]["residual_pending"] == 0
+    assert all(row["hash_basis"] == "recomputed_current_bytes" for row in rows)
+    assert all(item["status"] == "revalidated_bytes" for item in data["source_archives"])
     assert any(
         item["filename"] == "NFSe_XSD_RTC_v1-00-20251210.zip"
         for item in data["quarantine"]

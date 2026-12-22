@@ -20,8 +20,8 @@
     "document_status_docs_ready_audit_pending": 10,
     "municipalities_newly_closed": 0,
     "residual_evidences": 11,
-    "residual_materialized": 4,
-    "residual_pending": 7
+    "residual_materialized": 11,
+    "residual_pending": 0
   },
   "municipalities": [
     {
@@ -2084,7 +2084,7 @@
     {
       "filename": "NFCORE_FALTANTES_BR.zip",
       "sha256": "479018143321ab1e37d677295369dcfc957ef4020da2ca610cae072b63756628",
-      "status": "previous_audit_hash_current_download_transport_error"
+      "status": "revalidated_bytes"
     }
   ],
   "quarantine": [
@@ -2160,9 +2160,9 @@
       "scope": "MS/Campo Grande; cross-lot Lote 3",
       "doc_type": "PDF",
       "archive": "NFCORE_FALTANTES_BR.zip",
-      "status": "pending_original_materialization",
-      "path": null,
-      "hash_basis": "previous_audit_not_revalidated_currently",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/Comunicado_RPS_WS_2026_03_CG.pdf",
+      "hash_basis": "recomputed_current_bytes",
       "is_runtime_authority": false
     },
     {
@@ -2172,9 +2172,9 @@
       "scope": "SEFAZ-PR NFCe homol",
       "doc_type": "WSDL",
       "archive": "NFCORE_FALTANTES_BR.zip",
-      "status": "pending_original_materialization",
-      "path": null,
-      "hash_basis": "previous_audit_not_revalidated_currently",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFCeAutorizacao4_homol_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
       "is_runtime_authority": false
     },
     {
@@ -2184,9 +2184,9 @@
       "scope": "SEFAZ-PR NFCe prod",
       "doc_type": "WSDL",
       "archive": "NFCORE_FALTANTES_BR.zip",
-      "status": "pending_original_materialization",
-      "path": null,
-      "hash_basis": "previous_audit_not_revalidated_currently",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFCeAutorizacao4_prod_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
       "is_runtime_authority": false
     },
     {
@@ -2196,9 +2196,9 @@
       "scope": "SEFAZ-PR NFe homol",
       "doc_type": "WSDL",
       "archive": "NFCORE_FALTANTES_BR.zip",
-      "status": "pending_original_materialization",
-      "path": null,
-      "hash_basis": "previous_audit_not_revalidated_currently",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFeAutorizacao4_homol_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
       "is_runtime_authority": false
     },
     {
@@ -2208,9 +2208,9 @@
       "scope": "SEFAZ-PR NFe prod",
       "doc_type": "WSDL",
       "archive": "NFCORE_FALTANTES_BR.zip",
-      "status": "pending_original_materialization",
-      "path": null,
-      "hash_basis": "previous_audit_not_revalidated_currently",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NFeAutorizacao4_prod_PR.wsdl",
+      "hash_basis": "recomputed_current_bytes",
       "is_runtime_authority": false
     },
     {
@@ -2220,9 +2220,9 @@
       "scope": "National/NFCe",
       "doc_type": "PDF",
       "archive": "NFCORE_FALTANTES_BR.zip",
-      "status": "pending_original_materialization",
-      "path": null,
-      "hash_basis": "previous_audit_not_revalidated_currently",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NT_2025_001_QRCode_v3.pdf",
+      "hash_basis": "recomputed_current_bytes",
       "is_runtime_authority": false
     },
     {
@@ -2232,9 +2232,9 @@
       "scope": "National/RTC",
       "doc_type": "PDF",
       "archive": "NFCORE_FALTANTES_BR.zip",
-      "status": "pending_original_materialization",
-      "path": null,
-      "hash_basis": "previous_audit_not_revalidated_currently",
+      "status": "materialized_documentary",
+      "path": "contracts/official/drive_lote2_20261221/originals/NT_2025_002_RTC_v151.pdf",
+      "hash_basis": "recomputed_current_bytes",
       "is_runtime_authority": false
     }
   ]
