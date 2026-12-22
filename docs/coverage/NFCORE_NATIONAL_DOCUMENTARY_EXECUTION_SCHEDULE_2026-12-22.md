@@ -1,6 +1,6 @@
 # NFCore — cronograma de execução documental da cobertura nacional
 
-CURRENT em 22/12/2026: main `9f193835ef90086e8ae39395a13afd601bda6844` (após #735); referência subordinada à Master v4.2. Escopo exclusivamente documental, sem autoridade de runtime, sem alterar a ordem de implementação/homologação comercial da Master, sem promover IDs do ledger.
+CURRENT em 22/12/2026: main `580abd1d5a47fa15e3be731a92b8690bd124bb8e` (após #738; lote 5 certificado no SHA integrado); referência subordinada à Master v4.2. Escopo exclusivamente documental, sem autoridade de runtime, sem alterar a ordem de implementação/homologação comercial da Master, sem promover IDs do ledger.
 
 ## Controle único dos seis lotes
 
@@ -11,7 +11,7 @@ CURRENT em 22/12/2026: main `9f193835ef90086e8ae39395a13afd601bda6844` (após #7
 | 3 | GO, MT, MS, DF | 49 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #732 merge `1d96cddb2060d364fe0a1d91782fad88517fdddb`; CI #4193, gov #3591, T2 #2105 PASS; pós #4195 e gov #3593 PASS. Delta de oito blobs idêntico ao diff da PR sobre a main anterior. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE3_CONSOLIDATED_2026-12-22.md). |
 | 4 | Nordeste: AL, BA, CE, MA, PB, PE, PI, RN, SE | 84 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #733 merge `a81ed25aec67ddc2c90c33c4d2ec07f7bd792c77`; CI #4196, gov #3594, T2 #2109 PASS no HEAD `cde69b4`; pós #4199 e gov #3596 PASS. A execução T2 anterior no mesmo HEAD reprovou porque a PR saiu de Draft sem a seção E2E; a descrição foi completada antes do merge. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE4_CONSOLIDATED_2026-12-22.md). 52 auditados, 26 pendentes, seis PI rede BR preservados. |
 | 5 | Norte: AC, AM, AP, PA, RO, RR, TO | 42 | CERTIFIED_DOCUMENTARY_RECONCILIATION | 49 subpastas sem arquivos diretos visíveis, 14 relatórios lidos; 6 TO auditados, 12 AM/PA pendentes e 24 AC/AP/RO/RR rede BR preservados; [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE5_CONSOLIDATED_2026-12-22.md). #735 integrada em `9f193835ef90086e8ae39395a13afd601bda6844`; CI #4204, gov #3601, T2 #2118 PASS; pós #4208 e gov #3605 PASS; árvore idêntica. |
-| 6 | Reconciliação transversal nacional, resíduos e evidências compartilhadas | 0 adicionais | DRAFT_CI_PENDING | Cinco manifestos reconciliados; 298 códigos distintos, três testes de consolidação PASS; teste de integridade de bytes pendente em checkout integral. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE6_CONSOLIDATED_2026-12-22.md). Gate #4208 satisfeito, candidata para PR Draft. |
+| 6 | Reconciliação transversal nacional, resíduos e evidências compartilhadas | 0 adicionais | DRAFT_CI_PENDING | Cinco manifestos reconciliados; 298 códigos distintos, três testes de consolidação PASS; teste de integridade de bytes pendente em checkout integral. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE6_CONSOLIDATED_2026-12-22.md). Gate #4208 satisfeito; #739 Draft, CI #4209 reprovada no Ruff I001; importação corrigida, nova CI pendente. |
 
 A divisão regional dos lotes 4–6 é a organização proposta de continuidade dos seis lotes aprovados; não é nova decisão de ativação ou data de entrega. Lotes 1–5 particionam exatamente os 298 IBGE em 27 UFs, sem sobreposição; lote 6 não adiciona códigos.
 
