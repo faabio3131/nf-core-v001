@@ -117,14 +117,47 @@ reproduzem** na `main` 1d96cdd: Mypy estrito limpo (617 arquivos) com o Mypy 1.2
 lockfile, com o Mypy 2.3.1 e com Python 3.13 e dependências mais novas, também com
 `--no-incremental`. Eram do ambiente local antigo (cache incremental). Nada foi alterado na folha.
 
-## 5. Verificações
+## 5. Verificações locais (HEAD da PR, Linux, Python 3.11, PostgreSQL 16)
 
-Preenchido no fechamento da PR (seção 7).
+| Gate | Resultado |
+|---|---|
+| `pytest -ra` completo com PostgreSQL | 10.305 aprovados, 10 pulados, 2 falhas **só de ambiente** (ver abaixo) |
+| mesmos 2 testes em checkout limpo da branch | aprovados |
+| `main` 1d96cdd, mesma máquina, checkout limpo | 10.155 aprovados, 9 pulados, 0 falhas |
+| passada tenant-RLS (66 suítes, `NFCORE_TEST_TENANT_RLS=true`, papéis restritos) | 1.508 aprovados, 9 pulados, 0 falhas |
+| Ruff | limpo |
+| Mypy estrito (`--no-incremental`) | limpo, 619 arquivos |
+| `check_nfcore_plan.py` | OK, 59 IDs, próximo `NFV1-P05-T03` |
+| `migration_guard.py --check-policy` | PASS (v1–v28, Cakto 3) |
+| `check_repository_secrets.py` | PASS |
 
-## 6. Evidência do smoke (ensaio local)
+As 2 falhas de ambiente (`test_v2_12_closure` e `test_v2_14_closure`) varrem o diretório do
+repositório atrás de arquivos de certificado e acharam os `cacert.pem`/`roots.pem` do
+ambiente virtual criado dentro do clone (`.venv`). Em checkout limpo, sem `.venv`, passam.
+Os pulados novos: 1 teste do smoke que só roda na passada tenant-RLS (lá aprovado).
+Os demais pulados são os mesmos da `main` (eSocial XSD e V0073 montados só na CI; composição
+produtiva). Playwright/E2E e imagens Docker não rodaram nesta máquina (sem Docker); ficam
+com a CI da PR.
 
-Preenchido no fechamento da PR.
+## 6. Evidência do smoke (ensaio local, HEAD da PR)
 
-## 7. Resultado dos gates
+Execução de 22/12/2026 13:53:56 UTC, 2,5 s no total, resultado **PASS**:
 
-Preenchido no fechamento da PR.
+| Verificação | Resultado | Detalhe |
+|---|---|---|
+| 1 saúde da API | PASS | live 200, ready 200 |
+| 2 perfil | PASS | staging, postgres, produção fiscal desligada, HTTPS exigido, segredos externos |
+| 3 Portal e bootstrap anônimo | PASS | 200 e 401 |
+| 4 login A e B | PASS | bootstrap 200 nos dois, tenants distintos, 0 unidade compartilhada |
+| 5 recuperação | PASS | 202/202, respostas idênticas |
+| 6 onboarding | PASS | sem CSRF 403; criada 200; reenvio 200; invisível em B |
+| 7 Worker | PASS | ONESHOT saída 0; item do smoke `succeeded`, 1 tentativa, ciclo seguinte vazio |
+| 8 banco | PASS | v28 aplicada, catálogo FORCE RLS ok, pool sem tenant recusado, papel sem tenant vê 0 linhas |
+
+Um ensaio anterior, com as variáveis do Worker e do banco ausentes por engano, reprovou as
+verificações 7 e 8 (comando de saúde com código 1; banco não informado): o smoke não
+pula verificação silenciosamente. A API reiniciada ficou pronta em 1,3 s.
+
+## 7. Resultado dos gates remotos
+
+Registrados na descrição da PR (CI, governança e completude no SHA exato).
