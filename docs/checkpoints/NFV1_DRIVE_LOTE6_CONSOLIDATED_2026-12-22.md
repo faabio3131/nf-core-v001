@@ -1,5 +1,5 @@
-# NFCore NAT — Lote 6: consolidação transversal nacional (preparação)
-Data-base 22/12/2026. Main 9f193835ef90086e8ae39395a13afd601bda6844, merge #735 com árvore idêntica à candidata f83a2789cece5088c7aceedf9f52999ea5b34ac2; CI #4204, governança #3601 e T2 #2118 PASS. Pós #4208 em execução, governança #3605 PASS. Abertura de PR condicionada ao pós-merge verde. #736 integrada e pós #4203/governança #3600 PASS; cinco confirmações preservadas no registro canônico. Master, cronograma e fila sincronizados nesta preparação.
+# NFCore NAT — Lote 6: consolidação transversal nacional (candidata)
+Data-base 22/12/2026. Main 9f193835ef90086e8ae39395a13afd601bda6844, merge #735 com árvore idêntica à candidata f83a2789cece5088c7aceedf9f52999ea5b34ac2; CI #4204, governança #3601 e T2 #2118 PASS. Pós #4208 e governança #3605 PASS. Gate pós-merge do Lote 5 satisfeito; candidata para PR Draft, CI integral pendente. #736 integrada e pós #4203/governança #3600 PASS; cinco confirmações preservadas no registro canônico. Master, cronograma e fila sincronizados nesta candidata.
 
 ## Current → Target
 Consolidar os cinco manifestos regionais como controle derivado, sem duplicar a autoridade do catálogo, sem incluir novos IBGE, sem alterar runtime. A união dos manifestos corresponde exatamente ao catálogo e ao recurso de evidência municipal: 298 códigos distintos, 27 UFs, 38 grupos; nenhum código faltante, excedente, duplicado ou divergência de UF/classificação; nenhuma autoridade runtime. Nenhum novo encerramento municipal.
