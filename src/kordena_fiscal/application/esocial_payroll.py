@@ -19,12 +19,12 @@ from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.payroll_events import (
-    INTERMITTENT_AVERAGE_POLICIES,
     Convocation,
     Day,
     Event,
     IntermittentTermination,
     Termination,
+    average_policy,
 )
 
 Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -450,6 +450,9 @@ def _personal(
         "agreement": "33",
         "resignation": "07",
         "expiry": "06",
+        # R1-FOLHA-022: Tabela 19 (S-1.3), motivos 41 e 42 for the apprentice.
+        "apprentice_performance": "41",
+        "apprentice_school": "42",
     }
     intermittent = contract.kind is EngagementKind.INTERMITTENT
     if intermittent:
@@ -457,7 +460,7 @@ def _personal(
         # computed under a reviewed average policy (R1-FOLHA-034, art. 37).
         if not isinstance(term, IntermittentTermination):
             raise Conflict(REVIEW)
-        if term.policy not in INTERMITTENT_AVERAGE_POLICIES:
+        if average_policy(term) is None:
             raise Conflict("INTERMITTENT_AVERAGE_POLICY")
         reason = codes[term.reason]
         days = req.worked_days or []
@@ -473,6 +476,9 @@ def _personal(
         if not isinstance(term, Termination) or req.worked_days is not None:
             raise Conflict(REVIEW)
         reason = codes[term.kind]
+        if term.contract_term is not None:
+            # Early end of the apprenticeship by the employer (CLT art. 479).
+            reason = "03"
     if contract.end != term.start or term.start > today or req.reason != reason:
         raise Conflict(REVIEW)
     data = node(event, "infoDeslig")

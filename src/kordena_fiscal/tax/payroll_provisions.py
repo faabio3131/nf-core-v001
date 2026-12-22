@@ -134,8 +134,14 @@ UNSETTLED = (
     # R1-FOLHA-034: the intermittent accrues nothing (parcels paid per convocation).
     "adoption", "paternity_inss", "paternity_equivalent", "reinstatement",
     "intermittent_termination",
+    # R1-FOLHA-058/059: pregnancy and auxílio-acidente records carry no amount.
+    "pregnancy", "accident_allowance",
 )
-TERMINATIONS = ("dismissal", "resignation", "cause", "agreement", "expiry")
+TERMINATIONS = (
+    "dismissal", "resignation", "cause", "agreement", "expiry",
+    # R1-FOLHA-022: early end of the apprenticeship (CLT art. 433, I and III).
+    "apprentice_performance", "apprentice_school",
+)
 
 
 def settlement(
