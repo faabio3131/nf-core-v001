@@ -4,8 +4,9 @@
 /** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean, isCurrent?:()=>boolean}} ApiOptions */
 
 const navigation = [
-  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["coverage", "Cobertura Municipal"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"]] },
-  { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
+  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["coverage", "Cobertura Municipal"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"], ["core", "Motor Fiscal Core"], ["cognitive", "Cognitivo"]] },
+  { label: "Inteligência fiscal", items: [["sentinel", "Sentinela Normativo"], ["benefits", "Benefícios e Isenções"], ["recovery", "Recuperação Tributária"]] },
+  { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["payroll", "Folha de Pagamento"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
   { label: "Plataforma", items: [["webhooks", "Webhooks"], ["webhook-egress", "Aprovação de saída"], ["integrations", "Integrações"], ["usage", "Uso"], ["billing", "Cobrança"], ["plans", "Planos"], ["pricing-admin", "Catálogo comercial"], ["commercial-release", "Liberação comercial"], ["checkout-admin", "Canais de venda e pagamento"], ["audit", "Auditoria"], ["support", "Suporte"], ["settings", "Configurações"]] },
 ];
 
@@ -25,6 +26,12 @@ const descriptions = {
   errors: "Falhas operacionais sem exposição de segredo.",
   reconciliation: "Convergência segura entre estado interno e provedor.",
   coverage: "Cobertura municipal 2026 por UF e município.",
+  core: "Composição do motor fiscal: API, validador, SEFAZ, ADN e cofre.",
+  cognitive: "Pré-auditoria e classificação assistidas, sempre consultivas.",
+  sentinel: "Sinais normativos de portais públicos e situação por UF, para revisão contábil.",
+  benefits: "Catálogos de benefícios e isenções federais e estaduais (T08/T09).",
+  recovery: "Ciclo de vida dos créditos e ledger de recuperação (T15–T19 + SELIC), em simulação.",
+  payroll: "Folha de pagamento em homologação, com dados sintéticos.",
   "tax-reform": "Enquadramento do emitente e estado de adequação à Reforma Tributária, lidos da fonte fiscal canônica.",
   "fiscal-economy": "Oportunidades, recuperação, regimes, pareceres e dossiês em um único escopo fiscal autorizado.",
   onboarding: "Configuração inicial por organização e unidade.",
@@ -1861,6 +1868,40 @@ function nfuiHelpers() {
         return economyRequest("rtc-timeline", scope, () => currentView === "tax-reform");
       }
       : undefined,
+  };
+}
+
+/** Telas da Fase 2 montadas pela camada visual (portal/ui/modules.js). */
+const nfuiModuleViews = new Set(["core", "cognitive", "sentinel", "benefits", "recovery", "payroll"]);
+
+/** Telas novas herdam a visibilidade de telas que o backend já autoriza.
+ * @param {string} id @param {Set<string>} allowed */
+function nfuiSurfaceGate(id, allowed) {
+  /** @type {Record<string, string[]>} */
+  const gates = {coverage: ["capabilities"], core: ["capabilities"], cognitive: ["errors", "reconciliation"],
+    sentinel: ["fiscal-economy"], benefits: ["fiscal-economy"], recovery: ["fiscal-economy"], payroll: ["units"]};
+  return (gates[id] || []).some((surface) => allowed.has(surface));
+}
+
+/** Leituras existentes que os módulos podem usar; nenhuma rota nova.
+ * @param {string} viewId @param {number} generation */
+function nfuiModuleHelpers(viewId, generation) {
+  const readable = ["/runtime/profile", "/v1/portal/cognitive/economy/normative-alerts",
+    "/v1/portal/cognitive/economy/state-jurisdictions", "/v1/portal/cognitive/economy/federal-programs"];
+  return {
+    ...nfuiHelpers(),
+    isCurrent: () => generation === surfaceGeneration && currentView === viewId,
+    navigate: (/** @type {string} */ id) => void renderSurface(id),
+    read: (/** @type {string} */ path, /** @type {Record<string,string>} */ params = {}) => {
+      if (!readable.includes(path)) return Promise.reject(new Error("Leitura não permitida nesta tela."));
+      const query = new URLSearchParams(params).toString();
+      return api(query ? `${path}?${query}` : path);
+    },
+    economy: (/** @type {string} */ path, /** @type {Record<string, unknown>} */ body) => {
+      if (path !== "recovery") return Promise.reject(new Error("Consulta não permitida nesta tela."));
+      return economyRequest(path, body, () => generation === surfaceGeneration && currentView === viewId);
+    },
+    legacy: {payroll: (/** @type {HTMLElement} */ host) => appendPayroll(host)},
   };
 }
 
@@ -4181,6 +4222,14 @@ async function renderSurface(viewId) {
     nfui()?.views?.coverage(workspace);
     return;
   }
+  if (nfuiModuleViews.has(viewId)) {
+    workspace.replaceChildren();
+    const article = panel(descriptions[viewId] || label);
+    if (!["core", "cognitive", "payroll"].includes(viewId)) appendFiscalFilters(article, viewId);
+    workspace.append(article);
+    await nfui()?.modules?.screen(viewId, {article, helpers: nfuiModuleHelpers(viewId, generation)});
+    return;
+  }
   workspace.replaceChildren();
   const article = panel(descriptions[viewId] || label);
   if (scopedViews.has(viewId)) appendFiscalFilters(article, viewId);
@@ -4243,6 +4292,7 @@ async function renderSurface(viewId) {
       article.append(grid);
     }
     nfui()?.views?.enhance(viewId, {article, anchor: grid.isConnected ? grid : null, rows, helpers: nfuiHelpers()});
+    nfui()?.modules?.enhance(viewId, {article, anchor: grid.isConnected ? grid : null, rows, helpers: nfuiHelpers()});
     if (viewId === "support") {
       const notice = document.createElement("p"); notice.className = "empty-state";
       notice.textContent = "Esta página mostra configuração do escopo autorizado. Atendimento, SLA, incidentes e saúde operacional externa ainda não estão certificados. Não envie senha, token, certificado ou conteúdo fiscal em solicitações de suporte.";
@@ -4961,9 +5011,10 @@ function buildNavigation() {
   const allowed = availableSurfaces();
   for (const group of navigation) {
     const visibleItems = group.items.filter(([id]) =>
-      (allowed === null || allowed.has(id) || (id === "coverage" && allowed.has("capabilities"))) && (id !== "fiscal-economy" ||
+      (allowed === null || allowed.has(id) || nfuiSurfaceGate(id, allowed)) && (!["fiscal-economy", "sentinel", "benefits", "recovery"].includes(id) ||
         (bootstrapState?.projection.economy_center_available === true &&
-         bootstrapState.permissions.includes("audit.read"))));
+         bootstrapState.permissions.includes("audit.read"))) &&
+      (id !== "payroll" || bootstrapState?.permissions.includes("payroll.manage") === true));
     if (!visibleItems.length) continue;
     const section = document.createElement("section");
     section.className = "nav-group";
