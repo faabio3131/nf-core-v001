@@ -28,7 +28,7 @@ html[data-theme="dark"] {
   --nf-border-strong: #2b3a52;
   --nf-text: #f8fafc;
   --nf-text-2: #94a3b8;
-  --nf-text-3: #64748b;
+  --nf-text-3: #8492a6;
 
   --nf-success: #10b981;
   --nf-primary: #38bdf8;
@@ -49,6 +49,13 @@ html[data-theme="dark"] {
   --nf-overlay: rgba(2, 6, 14, .66);
   --nf-grid: rgba(148, 163, 184, .14);
   --nf-chart-muted: #334155;
+  --nf-chart-primary: #0ea5e9;
+  --nf-chart-success: #10b981;
+  --nf-chart-violet: #8b5cf6;
+  --nf-chart-warning: #f59e0b;
+  --nf-chart-danger: #f43f5e;
+  --nf-chart-on-color: #04121d;
+  --nf-input-border: #64748b;
 
   /* Variáveis herdadas do tema anterior passam a apontar para os novos tokens. */
   --ink-950: var(--nf-bg);
@@ -101,6 +108,14 @@ html[data-theme="light"] {
   --nf-overlay: rgba(15, 23, 42, .38);
   --nf-grid: rgba(100, 116, 139, .18);
   --nf-chart-muted: #cbd5e1;
+  --nf-chart-primary: #0284c7;
+  --nf-chart-success: #059669;
+  --nf-chart-violet: #7c3aed;
+  --nf-chart-warning: #d97706;
+  --nf-chart-danger: #e11d48;
+  --nf-chart-on-color: #04121d;
+  --nf-input-border: #7c8ba1;
+  --nf-primary-strong: #0369a1;
   --shadow-focus: 0 0 0 4px rgba(3, 105, 161, .18);
 }
 
@@ -184,7 +199,7 @@ html[data-theme] .health-dot { background: var(--nf-success); box-shadow: 0 0 0 
   min-height: 40px;
   padding: 9px 12px 9px 34px;
   border-radius: 10px;
-  border: 1px solid var(--nf-border);
+  border: 1px solid var(--nf-input-border);
   background: var(--nf-surface-2);
   color: var(--nf-text);
   font-size: 13px;
@@ -211,7 +226,7 @@ html[data-theme] button.primary {
   border-color: transparent;
   box-shadow: none;
 }
-html[data-theme="light"] button.primary { background: #0284c7; }
+html[data-theme="light"] button.primary { background: var(--nf-primary-strong); }
 html[data-theme] button.primary:hover { filter: brightness(1.06); }
 html[data-theme] button.ghost,
 html[data-theme] .environment-control,
@@ -308,13 +323,13 @@ html[data-theme] dialog select,
 html[data-theme] dialog textarea {
   background: var(--nf-surface);
   color: var(--nf-text);
-  border: 1px solid var(--nf-border-strong);
+  border: 1px solid var(--nf-input-border);
   border-radius: 9px;
 }
 html[data-theme] .shell label,
 html[data-theme] .shell .panel label { color: var(--nf-text-2); }
 html[data-theme] .shell table { border-collapse: collapse; width: 100%; }
-html[data-theme] .shell table th { color: var(--nf-text-3); background: var(--nf-surface-2); border-bottom: 1px solid var(--nf-border); text-align: left; font-weight: 650; }
+html[data-theme] .shell table th { color: var(--nf-text-2); background: var(--nf-surface-2); border-bottom: 1px solid var(--nf-border); text-align: left; font-weight: 650; }
 html[data-theme] .shell table td { color: var(--nf-text); border-bottom: 1px solid var(--nf-border); }
 
 html[data-theme] dialog {
@@ -347,7 +362,7 @@ html[data-theme] .login-card {
 html[data-theme] .login-card input {
   background: var(--nf-surface);
   color: var(--nf-text);
-  border: 1px solid var(--nf-border-strong);
+  border: 1px solid var(--nf-input-border);
 }
 html[data-theme] .login-card label { color: var(--nf-text-2); }
 
@@ -394,7 +409,8 @@ html[data-theme] .login-card label { color: var(--nf-text-2); }
 .nf-badge.danger { background: var(--nf-danger-soft); color: var(--nf-danger-ink); }
 
 .nf-chart-body { position: relative; width: 100%; min-width: 0; }
-.nf-chart-body svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nf-chart-body svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nf-chart-body svg.nf-tilemap { max-width: 420px; margin: 0 auto; }
 .nf-chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--nf-text-2); }
 .nf-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .nf-chart-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
@@ -426,23 +442,25 @@ html[data-theme] .login-card label { color: var(--nf-text-2); }
 .nf-value-label { fill: var(--nf-text); font-size: 11px; font-weight: 600; font-family: "Inter", sans-serif; font-variant-numeric: tabular-nums; }
 .nf-center-value { fill: var(--nf-text); font-size: 22px; font-weight: 700; font-family: "Inter", sans-serif; font-variant-numeric: tabular-nums; }
 .nf-center-label { fill: var(--nf-text-3); font-size: 11px; font-family: "Inter", sans-serif; }
-.nf-fill-success { fill: var(--nf-success); } .nf-stroke-success { stroke: var(--nf-success); }
-.nf-fill-primary { fill: var(--nf-primary); } .nf-stroke-primary { stroke: var(--nf-primary); }
-.nf-fill-warning { fill: var(--nf-warning); } .nf-stroke-warning { stroke: var(--nf-warning); }
-.nf-fill-danger { fill: var(--nf-danger); } .nf-stroke-danger { stroke: var(--nf-danger); }
+.nf-fill-success { fill: var(--nf-chart-success); } .nf-stroke-success { stroke: var(--nf-chart-success); }
+.nf-fill-primary { fill: var(--nf-chart-primary); } .nf-stroke-primary { stroke: var(--nf-chart-primary); }
+.nf-fill-warning { fill: var(--nf-chart-warning); } .nf-stroke-warning { stroke: var(--nf-chart-warning); }
+.nf-fill-danger { fill: var(--nf-chart-danger); } .nf-stroke-danger { stroke: var(--nf-chart-danger); }
 .nf-fill-muted { fill: var(--nf-chart-muted); } .nf-stroke-muted { stroke: var(--nf-chart-muted); }
-.nf-fill-violet { fill: #a78bfa; } .nf-stroke-violet { stroke: #a78bfa; }
-.nf-fill-track { fill: var(--nf-surface-2); }
+.nf-fill-violet { fill: var(--nf-chart-violet); } .nf-stroke-violet { stroke: var(--nf-chart-violet); }
+.nf-fill-track { fill: var(--nf-surface-2); } .nf-stroke-track { stroke: var(--nf-surface-2); }
+.nf-dot { stroke: var(--nf-surface); stroke-width: 2; }
 .nf-area { opacity: .16; }
 .nf-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .nf-bar:hover, .nf-slice:hover, .nf-tile:hover { opacity: .82; }
-.nf-tile-label { fill: var(--nf-text); font-size: 11px; font-weight: 650; font-family: "Inter", sans-serif; pointer-events: none; }
-.nf-chart-legend .nf-key-success { background: var(--nf-success); }
-.nf-chart-legend .nf-key-primary { background: var(--nf-primary); }
-.nf-chart-legend .nf-key-warning { background: var(--nf-warning); }
-.nf-chart-legend .nf-key-danger { background: var(--nf-danger); }
+.nf-tile-label { fill: var(--nf-text); font-size: 12px; font-weight: 700; font-family: "Inter", sans-serif; pointer-events: none; }
+.nf-tile-label.nf-on-color { fill: var(--nf-chart-on-color); }
+.nf-chart-legend .nf-key-success { background: var(--nf-chart-success); }
+.nf-chart-legend .nf-key-primary { background: var(--nf-chart-primary); }
+.nf-chart-legend .nf-key-warning { background: var(--nf-chart-warning); }
+.nf-chart-legend .nf-key-danger { background: var(--nf-chart-danger); }
 .nf-chart-legend .nf-key-muted { background: var(--nf-chart-muted); }
-.nf-chart-legend .nf-key-violet { background: #a78bfa; }
+.nf-chart-legend .nf-key-violet { background: var(--nf-chart-violet); }
 
 /* Barras de saúde e vencimento. */
 .nf-meter-list { display: grid; gap: 12px; }
@@ -450,10 +468,10 @@ html[data-theme] .login-card label { color: var(--nf-text-2); }
 .nf-meter-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--nf-text-2); }
 .nf-meter-head strong { color: var(--nf-text); font-weight: 600; overflow-wrap: anywhere; }
 .nf-meter-track { height: 8px; border-radius: 999px; background: var(--nf-surface-2); overflow: hidden; }
-.nf-meter-fill { height: 100%; border-radius: inherit; background: var(--nf-primary); width: 0; }
-.nf-meter-fill.success { background: var(--nf-success); }
-.nf-meter-fill.warning { background: var(--nf-warning); }
-.nf-meter-fill.danger { background: var(--nf-danger); }
+.nf-meter-fill { height: 100%; border-radius: inherit; background: var(--nf-chart-primary); width: 0; }
+.nf-meter-fill.success { background: var(--nf-chart-success); }
+.nf-meter-fill.warning { background: var(--nf-chart-warning); }
+.nf-meter-fill.danger { background: var(--nf-chart-danger); }
 
 /* Lista de alertas. */
 .nf-alerts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -519,3 +537,40 @@ html[data-theme] .shell table.nf-table th { background: var(--nf-surface-2); }
 
 /* O conteúdo detalhado anterior continua disponível abaixo da camada visual. */
 .nf-legacy-heading { margin: 18px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--nf-text-3); }
+
+/* ---------- Ajustes da revisão visual da Fase 1 ---------- */
+/* 12. Dados de cada gráfico também em tabela (teclado, toque e leitor de tela). */
+.nf-data-details { margin-top: 10px; font-size: 12px; color: var(--nf-text-2); }
+.nf-data-details summary { cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; font-weight: 600; color: var(--nf-primary-ink); }
+.nf-data-details .nf-table-scroll { margin-top: 8px; }
+table.nf-table.nf-table-static { min-width: 0; }
+table.nf-table.nf-table-static tbody tr { cursor: default; }
+/* 6. Botão de detalhes por linha. */
+.nf-row-action {
+  min-height: 32px; padding: 4px 10px; border-radius: 8px;
+  border: 1px solid var(--nf-input-border); background: var(--nf-surface); color: var(--nf-text);
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.nf-row-action:hover { background: var(--nf-surface-hover); }
+/* 9. Visão "Cartões" recolhida por padrão (a tabela é a visão principal). */
+.grid-list.nf-legacy-list[hidden], .nf-legacy-heading[hidden], .nf-data-table[hidden] { display: none !important; }
+.nf-card-head .nf-view-switch { flex: 0 0 auto; }
+
+/* ---------- Fase 2: pipeline do Motor Fiscal Core ---------- */
+.nf-pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: nf-step; }
+.nf-pipeline-node {
+  position: relative; display: grid; gap: 6px; align-content: start;
+  padding: 12px; border-radius: 12px; border: 1px solid var(--nf-border); background: var(--nf-surface-2);
+  font-size: 12px; color: var(--nf-text-2); min-width: 0;
+}
+.nf-pipeline-node strong { font-size: 14px; color: var(--nf-text); }
+.nf-pipeline-node.success { box-shadow: inset 0 3px 0 var(--nf-chart-success); }
+.nf-pipeline-node.warning { box-shadow: inset 0 3px 0 var(--nf-chart-warning); }
+.nf-pipeline-node:not(:last-child)::after {
+  content: "→"; position: absolute; right: -9px; top: 50%; transform: translateY(-50%);
+  color: var(--nf-text-3); font-weight: 700; font-size: 13px;
+}
+@media (max-width: 900px) {
+  .nf-pipeline { grid-template-columns: minmax(0, 1fr); }
+  .nf-pipeline-node:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -14px; transform: translateX(-50%); }
+}

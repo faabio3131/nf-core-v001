@@ -15,7 +15,7 @@ await cp(source, target, { recursive: true });
 
 const cacheBustedAssets = ["styles.css", "runtime.css", "app.js", "theme.js"];
 // Camada visual da modernização de UI (design system, componentes e gráficos).
-cacheBustedAssets.push("design-system.css", "ui/charts.js", "ui/components.js", "ui/shell.js", "ui/views.js");
+cacheBustedAssets.push("design-system.css", "ui/charts.js", "ui/components.js", "ui/shell.js", "ui/views.js", "ui/modules.js");
 let index = await readFile(resolve(target, "index.html"), "utf8");
 for (const asset of cacheBustedAssets) {
   const contents = await readFile(resolve(target, asset));

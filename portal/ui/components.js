@@ -92,9 +92,36 @@
     return box;
   }
 
+  /** Tabela acessível com os mesmos dados do gráfico ("Ver dados em tabela").
+   * @param {{headers:string[], rows:string[][]}} data */
+  function dataDetails(data) {
+    const details = h("details", "nf-data-details");
+    details.append(h("summary", "", "Ver dados em tabela"));
+    const scroll = h("div", "nf-table-scroll");
+    const table = document.createElement("table");
+    table.className = "nf-table nf-table-static";
+    const head = table.createTHead().insertRow();
+    for (const header of data.headers) {
+      const th = document.createElement("th");
+      th.scope = "col"; th.textContent = header;
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of data.rows) {
+      const tr = body.insertRow();
+      for (const cell of row) tr.insertCell().textContent = cell;
+    }
+    scroll.append(table);
+    details.append(scroll);
+    return details;
+  }
+
   /**
-   * Cartão de gráfico com altura fixa. Sem dados, mostra estado vazio limpo.
+   * Cartão de gráfico com altura mínima fixa. Sem dados, mostra estado vazio limpo.
+   * Com `render`, o gráfico é desenhado na largura real do cartão e redesenhado
+   * quando ela muda, para o texto não encolher no celular.
    * @param {{title:string, subtitle?:string, height?:number, chart?:Element|null,
+   *   render?:(width:number)=>Element|null,
    *   empty?:{title:string, reason?:string}, legend?:{label:string,tone:string}[], note?:string, actions?:Element}} spec
    */
   function chartCard(spec) {
@@ -106,15 +133,42 @@
     head.append(heading);
     if (spec.actions) head.append(spec.actions);
     const body = h("div", "nf-chart-body");
-    body.style.height = `${spec.height || 240}px`;
-    if (spec.chart) {
-      body.append(spec.chart);
+    body.style.minHeight = `${spec.height || 240}px`;
+    const initial = spec.render ? spec.render(640) : spec.chart || null;
+    /** @type {HTMLElement|null} */
+    let details = null;
+    /** @param {Element} chart */
+    const place = (chart) => {
+      body.replaceChildren(chart);
+      const data = /** @type {any} */ (chart).nfTable;
+      const next = data ? dataDetails(data) : null;
+      if (details && next) { details.replaceWith(next); }
+      else if (details && !next) { details.remove(); }
+      else if (!details && next) { body.after(next); }
+      details = next;
+    };
+    card.append(head, body);
+    if (initial) {
+      place(initial);
     } else {
       const empty = spec.empty || {title: "Sem dados para exibir"};
       body.append(emptyState(empty.title, empty.reason));
     }
-    card.append(head, body);
-    if (spec.chart && spec.legend?.length) {
+    if (initial && spec.render && typeof ResizeObserver === "function") {
+      const render = spec.render;
+      let drawn = 640;
+      const observer = new ResizeObserver((entries) => {
+        if (!body.isConnected) { observer.disconnect(); return; }
+        const width = Math.round(entries[0]?.contentRect.width || 0);
+        if (width > 0 && Math.abs(width - drawn) > 8) {
+          drawn = width;
+          const chart = render(width);
+          if (chart) place(chart);
+        }
+      });
+      observer.observe(body);
+    }
+    if (initial && spec.legend?.length) {
       const legend = h("div", "nf-chart-legend");
       for (const item of spec.legend) {
         const entry = h("span");
@@ -124,6 +178,7 @@
       card.append(legend);
     }
     if (spec.note) card.append(h("p", "nf-chart-note", spec.note));
+    if (details) card.append(details);
     return card;
   }
 
@@ -188,7 +243,8 @@
    * @typedef {{key:string, label:string, render?:(row:Record<string, unknown>)=>string|Node}} Column
    * @typedef {{key:string, label:string, options:{value:string,label:string}[], value:(row:Record<string, unknown>)=>string}} Filter
    * @param {{columns:Column[], rows:Record<string, unknown>[], pageSize?:number, ariaLabel:string,
-   *   onRowClick?:(row:Record<string, unknown>)=>void, filters?:Filter[], scopeNote?:string, emptyText?:string}} spec
+   *   onRowClick?:(row:Record<string, unknown>)=>void, rowLabel?:(row:Record<string, unknown>)=>string,
+   *   filters?:Filter[], scopeNote?:string, emptyText?:string}} spec
    */
   function dataTable(spec) {
     const wrapper = h("div", "nf-data-table");
@@ -223,6 +279,11 @@
       th.scope = "col"; th.textContent = column.label;
       headRow.append(th);
     }
+    if (spec.onRowClick) {
+      const th = document.createElement("th");
+      th.scope = "col"; th.textContent = "Ações";
+      headRow.append(th);
+    }
     const body = table.createTBody();
     scroll.append(table);
     const foot = h("div", "nf-table-foot");
@@ -250,25 +311,27 @@
       if (!rows.length) {
         const tr = body.insertRow();
         const td = tr.insertCell();
-        td.colSpan = spec.columns.length;
+        td.colSpan = spec.columns.length + (spec.onRowClick ? 1 : 0);
         td.append(emptyState(spec.emptyText || "Nenhum registro neste filtro"));
       }
       for (const row of rows.slice(page * pageSize, (page + 1) * pageSize)) {
         const tr = body.insertRow();
-        if (spec.onRowClick) {
-          tr.tabIndex = 0;
-          tr.setAttribute("aria-label", "Abrir detalhes");
-          const open = () => spec.onRowClick?.(row);
-          tr.addEventListener("click", open);
-          tr.addEventListener("keydown", (event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
-          });
-        }
         for (const column of spec.columns) {
           const td = tr.insertCell();
           const content = column.render ? column.render(row) : row[column.key];
           if (content instanceof Node) td.append(content);
           else td.textContent = content === null || content === undefined || content === "" ? "—" : String(content);
+        }
+        if (spec.onRowClick) {
+          // O mouse pode clicar em qualquer ponto da linha; teclado e leitor de tela usam o botão.
+          const open = () => spec.onRowClick?.(row);
+          tr.addEventListener("click", open);
+          const action = h("button", "nf-row-action", "Detalhes");
+          action.setAttribute("type", "button");
+          const name = spec.rowLabel ? spec.rowLabel(row) : "";
+          if (name) action.setAttribute("aria-label", `Ver detalhes de ${name}`);
+          action.addEventListener("click", (event) => { event.stopPropagation(); open(); });
+          tr.insertCell().append(action);
         }
       }
       const shownFrom = rows.length ? page * pageSize + 1 : 0;
@@ -314,7 +377,19 @@
     drawer.append(head, body, foot);
     overlay.addEventListener("click", closeDrawer);
     drawer.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") { event.preventDefault(); closeDrawer(); }
+      if (event.key === "Escape") { event.preventDefault(); closeDrawer(); return; }
+      if (event.key !== "Tab") return;
+      // Gaveta modal: o foco circula dentro dela e não escapa para a página atrás.
+      const focusable = Array.from(drawer.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'))
+        .filter((node) => node instanceof HTMLElement && !node.hasAttribute("disabled") && node.offsetParent !== null);
+      if (!focusable.length) { event.preventDefault(); drawer.focus(); return; }
+      const first = /** @type {HTMLElement} */ (focusable[0]);
+      const last = /** @type {HTMLElement} */ (focusable[focusable.length - 1]);
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === drawer)) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
     });
     document.body.append(overlay, drawer);
     drawerParts = {overlay, drawer, eyebrow, title, body, foot};
@@ -373,7 +448,7 @@
   const target = /** @type {any} */ (window);
   target.NFUI = target.NFUI || {};
   target.NFUI.ui = {
-    h, format, toneOf, statusBadge, kpiCard, emptyState, skeleton, chartCard, meters, alertList, checklist, dataTable,
+    h, format, toneOf, statusBadge, kpiCard, emptyState, skeleton, chartCard, dataDetails, meters, alertList, checklist, dataTable,
     drawer: {open: openDrawer, close: closeDrawer},
   };
 })();

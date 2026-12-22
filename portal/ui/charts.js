@@ -1,7 +1,10 @@
 /*
- * NFCore — gráficos SVG sem dependências (Fase 1 da modernização de UI).
+ * NFCore — gráficos SVG sem dependências (modernização de UI).
  * Apresentação apenas: recebem dados já lidos da API e nunca inventam valores.
- * Cores vêm de classes CSS (a CSP do portal não permite estilos inline).
+ * Cores vêm de classes CSS ligadas aos tokens do tema (a CSP do portal não
+ * permite estilos inline). Cada gráfico aceita `width`: o cartão desenha o SVG
+ * na largura real, então o texto fica em 11–12 px também no celular.
+ * Cada gráfico também guarda os mesmos dados em tabela, para "Ver dados em tabela".
  */
 (function () {
   "use strict";
@@ -9,6 +12,7 @@
   const integer = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 0});
   const decimal = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 2});
   const percent = new Intl.NumberFormat("pt-BR", {style: "percent", maximumFractionDigits: 1});
+  const GAP = 2; // espaço de superfície entre preenchimentos vizinhos
 
   /**
    * @param {string} tag
@@ -29,9 +33,12 @@
 
   /** @param {number} width @param {number} height @param {string} label */
   function root(width, height, label) {
-    const svg = el("svg", {viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": label, preserveAspectRatio: "xMidYMid meet"});
-    return svg;
+    return el("svg", {viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": label, preserveAspectRatio: "xMinYMin meet"});
   }
+
+  /** Largura útil: a do cartão, com limites para não estourar nem esmagar.
+   * @param {number|undefined} width @param {number} fallback */
+  const clampWidth = (width, fallback) => Math.max(260, Math.min(1200, Math.round(width || fallback)));
 
   /** @param {number} max */
   function niceMax(max) {
@@ -43,6 +50,28 @@
 
   /** @param {number[]} values */
   const finite = (values) => values.filter((value) => typeof value === "number" && Number.isFinite(value));
+
+  /** @param {string} text @param {number} max */
+  const cut = (text, max) => text.length > max ? text.slice(0, Math.max(1, max - 1)) + "…" : text;
+
+  /**
+   * Barra com só a ponta de dados arredondada (base reta, ancorada no eixo).
+   * @param {number} x @param {number} y @param {number} w @param {number} h @param {"up"|"right"} direction
+   */
+  function barPath(x, y, w, h, direction) {
+    const r = Math.max(0, Math.min(4, direction === "up" ? w / 2 : h / 2, direction === "up" ? h : w));
+    if (direction === "up") {
+      return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+    }
+    return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+  }
+
+  /** Guarda os dados tabulares no SVG para o cartão montar a tabela acessível.
+   * @param {SVGElement} svg @param {string[]} headers @param {string[][]} rows */
+  function withTable(svg, headers, rows) {
+    /** @type {any} */ (svg).nfTable = {headers, rows};
+    return svg;
+  }
 
   /**
    * Mini linha de tendência para cartões de KPI.
@@ -66,10 +95,10 @@
 
   /**
    * Área/linha com várias séries (ex.: autorizadas x rejeitadas).
-   * @param {{labels:string[], series:{name:string,tone:string,values:number[]}[], format?:(n:number)=>string}} spec
+   * @param {{labels:string[], series:{name:string,tone:string,values:number[]}[], format?:(n:number)=>string, width?:number}} spec
    */
   function lineArea(spec) {
-    const width = 640, height = 240, left = 44, right = 12, top = 12, bottom = 28;
+    const width = clampWidth(spec.width, 640), height = 240, left = 48, right = 12, top = 12, bottom = 28;
     const all = spec.series.flatMap((serie) => finite(serie.values));
     if (!spec.labels.length || !all.length) return null;
     const max = niceMax(Math.max(...all));
@@ -85,7 +114,7 @@
       tick.textContent = fmt(value);
       axis.append(tick);
     }
-    const every = Math.max(1, Math.ceil(spec.labels.length / 8));
+    const every = Math.max(1, Math.ceil(spec.labels.length / Math.max(2, Math.floor(width / 80))));
     spec.labels.forEach((label, index) => {
       if (index % every) return;
       const tick = el("text", {x: x(index), y: height - 8, "text-anchor": "middle"});
@@ -99,16 +128,17 @@
       svg.append(el("path", {class: `nf-area nf-fill-${serie.tone}`, d: `${line} L${x(points.length - 1)},${y(0)} L${x(0)},${y(0)} Z`}));
       svg.append(el("path", {class: `nf-line nf-stroke-${serie.tone}`, d: line}));
       points.forEach(([px, py], index) => {
-        svg.append(el("circle", {cx: px, cy: py, r: 3, class: `nf-fill-${serie.tone}`},
+        svg.append(el("circle", {cx: px, cy: py, r: 4, class: `nf-dot nf-fill-${serie.tone}`},
           `${serie.name} · ${spec.labels[index]}: ${fmt(Number(serie.values[index]) || 0)}`));
       });
     }
-    return svg;
+    return withTable(svg, ["Período", ...spec.series.map((serie) => serie.name)],
+      spec.labels.map((label, index) => [label, ...spec.series.map((serie) => fmt(Number(serie.values[index]) || 0))]));
   }
 
   /**
    * Rosca de composição (ex.: mix NF-e / NFC-e / NFS-e).
-   * @param {{items:{label:string,value:number,tone:string}[], centerLabel?:string}} spec
+   * @param {{items:{label:string,value:number,tone:string}[], centerLabel?:string, width?:number}} spec
    */
   function donut(spec) {
     const items = spec.items.filter((item) => item.value > 0);
@@ -116,64 +146,72 @@
     if (!total) return null;
     const size = 220, radius = 84, stroke = 26, center = size / 2;
     const svg = root(size, size, "Composição: " + items.map((item) => `${item.label} ${percent.format(item.value / total)}`).join(", "));
-    svg.append(el("circle", {cx: center, cy: center, r: radius, fill: "none", class: "nf-stroke-muted", "stroke-width": stroke}));
+    svg.append(el("circle", {cx: center, cy: center, r: radius, fill: "none", class: "nf-stroke-track", "stroke-width": stroke}));
     let angle = -Math.PI / 2;
+    const gapAngle = items.length > 1 ? GAP / radius : 0;
     for (const item of items) {
       const sweep = (item.value / total) * Math.PI * 2;
-      const end = angle + sweep;
-      const large = sweep > Math.PI ? 1 : 0;
-      const [x1, y1] = [center + radius * Math.cos(angle), center + radius * Math.sin(angle)];
+      const start = angle + gapAngle / 2, end = angle + sweep - gapAngle / 2;
+      const large = end - start > Math.PI ? 1 : 0;
+      const [x1, y1] = [center + radius * Math.cos(start), center + radius * Math.sin(start)];
       const [x2, y2] = [center + radius * Math.cos(end - 0.0001), center + radius * Math.sin(end - 0.0001)];
       svg.append(el("path", {
         class: `nf-slice nf-stroke-${item.tone}`, fill: "none", "stroke-width": stroke,
         d: `M${x1},${y1} A${radius},${radius} 0 ${large} 1 ${x2},${y2}`,
       }, `${item.label}: ${integer.format(item.value)} (${percent.format(item.value / total)})`));
-      angle = end;
+      angle += sweep;
     }
     const value = el("text", {x: center, y: center + 4, "text-anchor": "middle", class: "nf-center-value"});
     value.textContent = integer.format(total);
     const label = el("text", {x: center, y: center + 24, "text-anchor": "middle", class: "nf-center-label"});
     label.textContent = spec.centerLabel || "total";
     svg.append(value, label);
-    return svg;
+    return withTable(svg, ["Categoria", "Quantidade", "Participação"],
+      items.map((item) => [item.label, integer.format(item.value), percent.format(item.value / total)]));
   }
 
   /**
-   * Barras horizontais (ex.: volume por status, municípios por região).
-   * @param {{items:{label:string,value:number,tone?:string}[], format?:(n:number)=>string}} spec
+   * Barras horizontais (ex.: volume por estado, funil do crédito).
+   * @param {{items:{label:string,value:number,tone?:string}[], format?:(n:number)=>string, width?:number}} spec
    */
   function hbar(spec) {
     const items = spec.items.filter((item) => Number.isFinite(item.value));
     if (!items.length || !items.some((item) => item.value > 0)) return null;
     const fmt = spec.format || ((n) => integer.format(n));
-    const rowHeight = 30, labelWidth = 150, width = 560, right = 48;
+    const width = clampWidth(spec.width, 560);
+    const rowHeight = 30, right = Math.min(110, Math.max(56, width * 0.2));
+    const labelWidth = Math.min(170, Math.max(96, width * 0.34));
+    const labelChars = Math.max(10, Math.floor((labelWidth - 12) / 6.6));
     const height = items.length * rowHeight + 6;
     const max = Math.max(...items.map((item) => item.value));
+    const track = width - labelWidth - right;
     const svg = root(width, height, items.map((item) => `${item.label}: ${fmt(item.value)}`).join("; "));
     items.forEach((item, index) => {
       const y = index * rowHeight + 4;
-      const label = el("text", {x: labelWidth - 10, y: y + 15, "text-anchor": "end", class: "nf-label"});
-      label.textContent = item.label.length > 24 ? item.label.slice(0, 23) + "…" : item.label;
-      const track = el("rect", {x: labelWidth, y: y + 4, width: width - labelWidth - right, height: 16, rx: 5, class: "nf-fill-track"});
-      const barWidth = Math.max(2, ((width - labelWidth - right) * item.value) / max);
-      const bar = el("rect", {x: labelWidth, y: y + 4, width: barWidth, height: 16, rx: 5, class: `nf-bar nf-fill-${item.tone || "primary"}`}, `${item.label}: ${fmt(item.value)}`);
+      const label = el("text", {x: labelWidth - 10, y: y + 16, "text-anchor": "end", class: "nf-label"});
+      label.textContent = cut(item.label, labelChars);
+      svg.append(label, el("rect", {x: labelWidth, y: y + 4, width: track, height: 16, rx: 4, class: "nf-fill-track"}));
+      const barWidth = item.value > 0 ? Math.max(3, (track * item.value) / max) : 0;
+      if (barWidth) {
+        svg.append(el("path", {d: barPath(labelWidth, y + 4, barWidth, 16, "right"), class: `nf-bar nf-fill-${item.tone || "primary"}`}, `${item.label}: ${fmt(item.value)}`));
+      }
       const value = el("text", {x: labelWidth + barWidth + 6, y: y + 16, class: "nf-value-label"});
       value.textContent = fmt(item.value);
-      svg.append(label, track, bar, value);
+      svg.append(value);
     });
-    return svg;
+    return withTable(svg, ["Item", "Valor"], items.map((item) => [item.label, fmt(item.value)]));
   }
 
   /**
    * Colunas empilhadas por categoria (ex.: alíquotas por ano da transição).
    * Valores nulos ficam fora da pilha e a categoria é marcada como pendente.
-   * @param {{labels:string[], series:{name:string,tone:string,values:(number|null)[]}[], format?:(n:number)=>string, pendingLabel?:string}} spec
+   * @param {{labels:string[], series:{name:string,tone:string,values:(number|null)[]}[], format?:(n:number)=>string, pendingLabel?:string, width?:number}} spec
    */
   function stackedColumns(spec) {
     const totals = spec.labels.map((_, index) => spec.series.reduce((sum, serie) => sum + (Number(serie.values[index]) || 0), 0));
     if (!totals.some((total) => total > 0)) return null;
     const fmt = spec.format || ((n) => decimal.format(n));
-    const width = 640, height = 250, left = 44, right = 10, top = 14, bottom = 30;
+    const width = clampWidth(spec.width, 640), height = 250, left = 48, right = 10, top = 14, bottom = 30;
     const max = niceMax(Math.max(...totals));
     const band = (width - left - right) / spec.labels.length;
     const y = (/** @type {number} */ v) => top + (height - top - bottom) * (1 - v / max);
@@ -188,16 +226,24 @@
     }
     svg.append(axis);
     spec.labels.forEach((label, index) => {
-      const x = left + index * band + band * 0.2;
-      const barWidth = band * 0.6;
+      const barWidth = Math.max(8, Math.min(48, band * 0.6));
+      const x = left + index * band + (band - barWidth) / 2;
+      const segments = spec.series
+        .map((serie) => ({serie, value: serie.values[index]}))
+        .filter((item) => typeof item.value === "number" && item.value > 0);
       let base = 0;
-      for (const serie of spec.series) {
-        const value = serie.values[index];
-        if (typeof value !== "number" || !(value > 0)) continue;
-        svg.append(el("rect", {x, y: y(base + value), width: barWidth, height: y(base) - y(base + value), rx: 3, class: `nf-bar nf-fill-${serie.tone}`},
-          `${label} · ${serie.name}: ${fmt(value)}`));
-        base += value;
-      }
+      segments.forEach(({serie, value}, position) => {
+        const amount = /** @type {number} */ (value);
+        const yTop = y(base + amount), yBottom = y(base);
+        // 2 px de superfície entre segmentos; só a ponta de cima da pilha é arredondada.
+        const h = Math.max(1, yBottom - yTop - (position > 0 ? GAP : 0));
+        const isTop = position === segments.length - 1;
+        svg.append(el("path", {
+          d: isTop ? barPath(x, yTop, barWidth, h, "up") : `M${x},${yTop} H${x + barWidth} V${yTop + h} H${x} Z`,
+          class: `nf-bar nf-fill-${serie.tone}`,
+        }, `${label} · ${serie.name}: ${fmt(amount)}`));
+        base += amount;
+      });
       const tick = el("text", {x: x + barWidth / 2, y: height - 10, "text-anchor": "middle", class: "nf-tick"});
       tick.textContent = label;
       svg.append(tick);
@@ -207,22 +253,28 @@
         svg.append(pending);
       }
     });
-    return svg;
+    return withTable(svg, ["Categoria", ...spec.series.map((serie) => serie.name)],
+      spec.labels.map((label, index) => [label, ...spec.series.map((serie) => {
+        const value = serie.values[index];
+        return typeof value === "number" ? fmt(value) : (spec.pendingLabel || "—");
+      })]));
   }
 
   /**
-   * Pareto: barras por causa (decrescente) e linha de % acumulado.
-   * @param {{items:{label:string,value:number}[]}} spec
+   * Pareto: barras por causa (decrescente) com a contagem escrita em cada barra,
+   * e linha de % acumulado. Um só eixo (o de %); a contagem não depende de escala.
+   * @param {{items:{label:string,value:number}[], width?:number}} spec
    */
   function pareto(spec) {
     const items = spec.items.filter((item) => item.value > 0).sort((a, b) => b.value - a.value).slice(0, 10);
     const total = items.reduce((sum, item) => sum + item.value, 0);
     if (!total) return null;
-    const width = 640, height = 250, left = 40, right = 44, top = 12, bottom = 34;
-    const max = niceMax(items[0].value);
+    const width = clampWidth(spec.width, 640), height = 260, left = 12, right = 48, top = 22, bottom = 34;
+    const max = items[0].value;
     const band = (width - left - right) / items.length;
-    const y = (/** @type {number} */ v) => top + (height - top - bottom) * (1 - v / max);
-    const yp = (/** @type {number} */ p) => top + (height - top - bottom) * (1 - p);
+    const plot = height - top - bottom;
+    const y = (/** @type {number} */ v) => top + plot * (1 - (v / max) * 0.86);
+    const yp = (/** @type {number} */ p) => top + plot * (1 - p);
     const svg = root(width, height, "Pareto de causas: " + items.map((item) => `${item.label} ${integer.format(item.value)}`).join(", "));
     const axis = el("g", {class: "nf-axis"});
     for (let step = 0; step <= 4; step += 1) {
@@ -235,21 +287,29 @@
     let cumulative = 0;
     /** @type {number[][]} */
     const points = [];
+    /** @type {string[][]} */
+    const rows = [];
+    const chars = Math.max(4, Math.floor(band / 7));
     items.forEach((item, index) => {
-      const x = left + index * band + band * 0.18;
-      const barWidth = band * 0.64;
-      svg.append(el("rect", {x, y: y(item.value), width: barWidth, height: y(0) - y(item.value), rx: 3, class: "nf-bar nf-fill-danger"},
+      const barWidth = Math.max(8, Math.min(44, band * 0.64));
+      const x = left + index * band + (band - barWidth) / 2;
+      const yTop = y(item.value);
+      svg.append(el("path", {d: barPath(x, yTop, barWidth, yp(0) - yTop, "up"), class: "nf-bar nf-fill-danger"},
         `${item.label}: ${integer.format(item.value)}`));
+      const count = el("text", {x: x + barWidth / 2, y: yTop - 5, "text-anchor": "middle", class: "nf-value-label"});
+      count.textContent = integer.format(item.value);
+      svg.append(count);
       cumulative += item.value;
       points.push([x + barWidth / 2, yp(cumulative / total)]);
+      rows.push([item.label, integer.format(item.value), percent.format(cumulative / total)]);
       const tick = el("text", {x: x + barWidth / 2, y: height - 12, "text-anchor": "middle", class: "nf-tick"});
-      tick.textContent = item.label.length > 9 ? item.label.slice(0, 8) + "…" : item.label;
+      tick.textContent = cut(item.label, chars);
       svg.append(tick);
     });
     svg.append(el("path", {class: "nf-line nf-stroke-warning", d: "M" + points.map((p) => p.join(",")).join(" L")}));
-    points.forEach(([px, py], index) => svg.append(el("circle", {cx: px, cy: py, r: 3, class: "nf-fill-warning"},
-      `Acumulado até ${items[index].label}`)));
-    return svg;
+    points.forEach(([px, py], index) => svg.append(el("circle", {cx: px, cy: py, r: 4, class: "nf-dot nf-fill-warning"},
+      `Acumulado até ${items[index].label}: ${rows[index][2]}`)));
+    return withTable(svg, ["Causa", "Ocorrências", "% acumulado"], rows);
   }
 
   /** Mosaico das 27 UFs (coluna, linha), aproximando a geografia do Brasil. */
@@ -264,22 +324,28 @@
 
   /**
    * Mapa em mosaico das UFs. Sem dados, todas as UFs ficam neutras.
-   * @param {{values?:Record<string,{tone:string,title:string}>, label?:string}} spec
+   * @param {{values?:Record<string,{tone:string,title:string}>, label?:string, width?:number}} spec
    */
   function tileMap(spec) {
-    const size = 52, gap = 6;
-    const width = 7 * (size + gap), height = 8 * (size + gap);
+    const available = clampWidth(spec.width, 406);
+    const gap = 6;
+    const size = Math.max(30, Math.min(52, Math.floor((available - 6 * gap) / 7)));
+    const width = 7 * size + 6 * gap, height = 8 * size + 7 * gap;
     const svg = root(width, height, spec.label || "Mapa das 27 UFs");
     svg.classList.add("nf-tilemap");
+    /** @type {string[][]} */
+    const rows = [];
     for (const [uf, [col, row]] of Object.entries(UF_TILES)) {
       const info = spec.values?.[uf];
+      const tone = info?.tone || "muted";
       const x = col * (size + gap), y = row * (size + gap);
-      svg.append(el("rect", {x, y, width: size, height: size, rx: 9, class: `nf-tile nf-fill-${info?.tone || "muted"}`}, `${uf}: ${info?.title || "sem dados da API"}`));
-      const text = el("text", {x: x + size / 2, y: y + size / 2 + 4, "text-anchor": "middle", class: "nf-tile-label"});
+      svg.append(el("rect", {x, y, width: size, height: size, rx: 8, class: `nf-tile nf-fill-${tone}`}, `${uf}: ${info?.title || "sem dados da API"}`));
+      const text = el("text", {x: x + size / 2, y: y + size / 2 + 4, "text-anchor": "middle", class: `nf-tile-label${tone === "muted" ? "" : " nf-on-color"}`});
       text.textContent = uf;
       svg.append(text);
+      rows.push([uf, info?.title || "Sem dados da API"]);
     }
-    return svg;
+    return withTable(svg, ["UF", "Situação"], rows.sort((a, b) => a[0].localeCompare(b[0])));
   }
 
   const target = /** @type {any} */ (window);
