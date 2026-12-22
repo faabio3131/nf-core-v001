@@ -449,9 +449,15 @@
       "sha256": "00a7e4ba7caae30156301d9914188ade560553815ac7cfc8634f6adba4c7d31c",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "OCR da página única: autorização de emissão de NF eletrônica, referência ao Decreto 7443/2015. Sem prova de canal vigente.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "00a7e4ba7caae30156301d9914188ade560553815ac7cfc8634f6adba4c7d31c"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
@@ -468,7 +474,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Guia de conversão 1.07 descreve conversão e cancelamento em lote por layout predefinido; não é comprovação de envio SOAP atual."
+      "documentary_observation": "Guia de conversão 1.07 descreve conversão e cancelamento em lote por layout predefinido; não é comprovação de envio SOAP atual.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "0319e79368a47c8c091449199699c25d8b890b79f4a0a2601e57dc4f579b4d55"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
@@ -482,9 +493,15 @@
       "sha256": "1126f7af514c3616be40ddc3adaf756eac32a75414987e64547b50a0dcea28cf",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual usuário 2025 contém emissão do prestador, cálculo ISSQN e visualização de nota; interface não comprova API.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "1126f7af514c3616be40ddc3adaf756eac32a75414987e64547b50a0dcea28cf"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -494,9 +511,15 @@
       "sha256": "12cc80bc92687856b47e961b98cdbaa3f8cae568c099b3ef71994e73482ac7d0",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Planilha de correlação com tabela geral 1.662 linhas físicas/12 colunas; versão declarada no nome 01.02.00. Não ativar tabela fiscal.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "12cc80bc92687856b47e961b98cdbaa3f8cae568c099b3ef71994e73482ac7d0"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -506,7 +529,7 @@
       "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -517,7 +540,13 @@
           "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "Anexo II produção restrita 1.02: planilhas de tipos, regras e leiaute de eventos; dimensão física de uma aba extensa. Não promovido.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
@@ -534,7 +563,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Manual de cancelamento descreve interface com motivo e observações; não estabelece prazo ou aceitação de integração WS."
+      "documentary_observation": "Manual de cancelamento descreve interface com motivo e observações; não estabelece prazo ou aceitação de integração WS.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "1746a04be06c7dd0976b5a86dfeb2ed69dd612f6210b851089d5d2937fa53654"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
@@ -551,7 +585,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Decreto 7.311/2024, alteração do art. 15 do Decreto 4.527/2011: autoatendimento até dia 10 do mês subsequente à competência; art. 15-A trata limite de 90 dias. Fonte histórica, exceções e vigência ainda a auditar; não habilita cancelamento."
+      "documentary_observation": "Decreto 7.311/2024, alteração do art. 15 do Decreto 4.527/2011: autoatendimento até dia 10 do mês subsequente à competência; art. 15-A trata limite de 90 dias. Fonte histórica, exceções e vigência ainda a auditar; não habilita cancelamento.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "17570cdecbec4dcedd4f2c04544cacdb122cd2fabe2e06d1fb2d90f15d1bee47"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
@@ -565,9 +604,15 @@
       "sha256": "1798da505cc182f0ae1717198227e74a5729163b3f2882bb8f144b1876005379",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "schema_inventory_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "ZIP com 10 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "1798da505cc182f0ae1717198227e74a5729163b3f2882bb8f144b1876005379"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -581,7 +626,7 @@
       "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "schema_evidence_archived",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -620,7 +665,13 @@
           "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "RAR contém 15 XSD. Quatorze blobs novos; um XMLDSig idêntico ao existente. 14/15 compilam, tipos v1.01 falha por tipo tcCompNfse não resolvido. Sem alterações no original.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
@@ -630,9 +681,15 @@
       "sha256": "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "schema_inventory_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "ZIP com 10 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
@@ -646,9 +703,15 @@
       "sha256": "1dbff23c6a3acbb523904d0fbcd5174cb09ca41d07a3e759932746a1074e246a",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "schema_inventory_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "ZIP com 33 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "1dbff23c6a3acbb523904d0fbcd5174cb09ca41d07a3e759932746a1074e246a"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
@@ -658,7 +721,7 @@
       "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -669,7 +732,13 @@
           "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "NT 009 versão 1.02, título Adequações NFS-e; referência ao padrão nacional.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
@@ -683,9 +752,15 @@
       "sha256": "20d2eff9ec81252e0bb6ee59ddb873b8191eef4a891f7a038ad27516a8a7c528",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME São Caetano: homologação mTLS pendente, hostname produção e assinatura/operações por confirmar.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "20d2eff9ec81252e0bb6ee59ddb873b8191eef4a891f7a038ad27516a8a7c528"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
@@ -702,7 +777,12 @@
       "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "2352311d9d070a8322af022d3aca3d3bdb76cdbefc775d2dca3d7e093d0800fa"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
@@ -716,9 +796,15 @@
       "sha256": "24677d001b4f4841d5081f7dd7c88a404a477425c4f02a9ae53747f69e8d5e78",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Jandira inspecionado; sem nova prova de homologação.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "24677d001b4f4841d5081f7dd7c88a404a477425c4f02a9ae53747f69e8d5e78"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
@@ -728,9 +814,15 @@
       "sha256": "24e46b39fcf73d40b8241147b2c0607159893fd5934f16f63f3103343972cf05",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "NT 007 v1.0, título Adequações NFS-e; não presume vigência.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "24e46b39fcf73d40b8241147b2c0607159893fd5934f16f63f3103343972cf05"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -747,7 +839,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Manual integração 2.03 descreve recepção e processamento de lote RPS e envio síncrono; não substituir contrato vigente."
+      "documentary_observation": "Manual integração 2.03 descreve recepção e processamento de lote RPS e envio síncrono; não substituir contrato vigente.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "26045f88ca96eacf0e8cea9d01b85cb66788b94daf2a652a80eb52066def7856"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
@@ -761,9 +858,15 @@
       "sha256": "28eb986cdf415c0bc999783f31aad232691e2ad5452304024fe940d3b5667a42",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "IN DRM/SMF 02/2025 registra nova versão Campinas indicada para 17/03/2025. Fonte histórica, sem validação de vigência atual.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "28eb986cdf415c0bc999783f31aad232691e2ad5452304024fe940d3b5667a42"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/04_SOROCABA_3552205",
@@ -777,9 +880,15 @@
       "sha256": "2acb24965ba6a5f8a519def7e0280e7a41316f934ee2602152ccf38fd7c164b5",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Diário 2957 de 31/03/2022, art. 4 da seção de emissão descreve software próprio de Sorocaba. Não prova o canal atual.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "2acb24965ba6a5f8a519def7e0280e7a41316f934ee2602152ccf38fd7c164b5"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
@@ -796,7 +905,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Comunicado 001/2025 descreve manutenção do emissor próprio de Campinas, portal e integração Web Service/API; não inferir vigência atual."
+      "documentary_observation": "Comunicado 001/2025 descreve manutenção do emissor próprio de Campinas, portal e integração Web Service/API; não inferir vigência atual.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "3529dd8cc8a534fdcb059d05b7acc0997374e17e7b2e42af5f9e0730488c3a7e"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
@@ -810,9 +924,15 @@
       "sha256": "377eff5adbdde2f69d95754b39694516abb96b30d631ba7a6b83d409865ea8bb",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Formulário requerimento de cancelamento NFS-e; não prova janela, endpoint ou aceitação.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "377eff5adbdde2f69d95754b39694516abb96b30d631ba7a6b83d409865ea8bb"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -824,9 +944,9 @@
       "filename": "Exemplo_XML-Servicos_Tomados_20260420.rar",
       "doc_type": "RAR",
       "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
-      "status": "pendente_sp_mg",
+      "status": "excluido_sensivel",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -865,7 +985,13 @@
           "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "RAR de 2 XML: 2 têm campos potencialmente pessoais preenchidos; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
@@ -882,7 +1008,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Layout texto RPS v4.4 identifica tipo RPS de cinco posições e série de quatro posições; não confundir layout texto com contrato XML nem presumir valores."
+      "documentary_observation": "Layout texto RPS v4.4 identifica tipo RPS de cinco posições e série de quatro posições; não confundir layout texto com contrato XML nem presumir valores.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "3ba33414eb42da645f7b6ef7e3c030df6378a7f2f0e0b69d023daf7833f11053"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
@@ -896,9 +1027,15 @@
       "sha256": "3bf777f2541cbfb71d1eb42b571c733a280c2a4c9754b223b2224f4ddb92844b",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Mairiporã registra manual/schema/erros/correlação, WSDL e autenticação ainda sem evidência pública.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "3bf777f2541cbfb71d1eb42b571c733a280c2a4c9754b223b2224f4ddb92844b"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
@@ -908,9 +1045,15 @@
       "sha256": "3d1dd84ec118f8c732af2f8ec874a9df0399a5cf08a8a97fd83ef19a9e823bf5",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "NT 008 v1.0, especificações técnicas DANFSe; não altera geração PDF runtime.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "3d1dd84ec118f8c732af2f8ec874a9df0399a5cf08a8a97fd83ef19a9e823bf5"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
@@ -924,9 +1067,15 @@
       "sha256": "3e93003036446c8e35e8c4166b54828161fb64a204123a92af6675a3d46d4deb",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 5098/2026 de Jandira menciona NFS-e padrão nacional; escopo histórico/documental.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "3e93003036446c8e35e8c4166b54828161fb64a204123a92af6675a3d46d4deb"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
@@ -940,9 +1089,15 @@
       "sha256": "453766636259a32b1f830e96a1ac074bb2edecf3b76727d8570a398a966fa02c",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Cajamar registra pendências de manual/schema/erros/ambientes/assinatura e prova de retorno/cancelamento/substituição/PDF.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "453766636259a32b1f830e96a1ac074bb2edecf3b76727d8570a398a966fa02c"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
@@ -956,9 +1111,17 @@
       "sha256": "45fc662400a92a9d1f510094ade0cbd2eb888ad941d3f44ff6315785c0ee71fb",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "ocr_all_pages_documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "OCR com idioma eng disponível; primeira página identifica decreto 6.896/2023, atualização tributária histórica e anexo de lista de serviços ISSQN. Texto indexado em 63 páginas; OCR não é certeza de exatidão jurídica, não confirma vigência ou regras, alíquotas ou contratos fiscais.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "section": "priority_decree",
+        "sha256": "45fc662400a92a9d1f510094ade0cbd2eb888ad941d3f44ff6315785c0ee71fb",
+        "prior_pr": 723
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
@@ -972,9 +1135,15 @@
       "sha256": "4755fcb4970f18b85dbc4c6511abf50e9b1c6fb19095b62515abbf97b5b31839",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Arujá: recuperação de decreto original e validação de legado, HTTPS/schema/erros/autenticação.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "4755fcb4970f18b85dbc4c6511abf50e9b1c6fb19095b62515abbf97b5b31839"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
@@ -988,9 +1157,15 @@
       "sha256": "4801738363c6afc84c0318b0bb1368832c35eb3b7ab996aa060018c8a6578407",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LC 039/1997 consolidada contém disciplina ISSQN; sem extração de alíquotas.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "4801738363c6afc84c0318b0bb1368832c35eb3b7ab996aa060018c8a6578407"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/12_SALTO_3545209",
@@ -1004,9 +1179,15 @@
       "sha256": "484117e66d53d08945868cfbfa76d963c5b1069166ee7fe52a7cf59f4aa09943",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "CTM Lei 3196/2013 consolidada contém obrigações relativas a documentos fiscais e ISSQN; não estabelece contrato técnico ou endpoint.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "484117e66d53d08945868cfbfa76d963c5b1069166ee7fe52a7cf59f4aa09943"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
@@ -1023,7 +1204,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Comunicado de MEI orienta emissão exclusivamente no Emissor Nacional; não extrapolar para ME/EPP."
+      "documentary_observation": "Comunicado de MEI orienta emissão exclusivamente no Emissor Nacional; não extrapolar para ME/EPP.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "4d58e8430a39c3c98482f440d2151eea132e1b1cbc5352f9de7f4c85eb876891"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
@@ -1037,9 +1223,15 @@
       "sha256": "4e699915cbec2c5ac4c507f7fd28106edf620a959481cf8f69e634cbc90752e6",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "schema_inventory_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "ZIP com 24 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "4e699915cbec2c5ac4c507f7fd28106edf620a959481cf8f69e634cbc90752e6"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_RS/05_SANTA_MARIA_4316907",
@@ -1053,9 +1245,15 @@
       "sha256": "53662f57e3203c57cd4e52c3f21139d231fac5bd1fb4a63870fee9a32ffb4220",
       "status": "pendente_outras_ufs",
       "priority_group": "other_ufs",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Orientações de Santa Maria: processo de integração NFS-e documentado; não comprova homologação.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "53662f57e3203c57cd4e52c3f21139d231fac5bd1fb4a63870fee9a32ffb4220"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
@@ -1072,7 +1270,13 @@
       "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original.",
+      "documentary_observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "5459bcb5741c0a243dd201aa804e0a6ab62808a370538af14173e328e00ff1ad"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
@@ -1089,7 +1293,12 @@
       "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "5ab4d667bfc8db84edb551e7f7ac42857fa2b5d24f9c111b5411682aa6496482"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -1099,9 +1308,15 @@
       "sha256": "5abe83d7e51023ffa979cc466c628399f3e4bbf03c293b5b1a0817e873eb428e",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Anexo II eventos v1.01: tipos de eventos, regras e leiaute; referência histórica separada de 1.02.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "5abe83d7e51023ffa979cc466c628399f3e4bbf03c293b5b1a0817e873eb428e"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
@@ -1118,7 +1333,13 @@
       "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original.",
+      "documentary_observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "5ce13d390db3d573c2c85345651df0b4a347263f62d9f1d60376c84be94bf783"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
@@ -1132,9 +1353,15 @@
       "sha256": "5e416608996f08627b09dd88aa451de90fffa52afb279655f844629a3fd9dd53",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual Osasco orienta prestador na emissão NF-e; interface documental.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "5e416608996f08627b09dd88aa451de90fffa52afb279655f844629a3fd9dd53"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
@@ -1148,9 +1375,15 @@
       "sha256": "60e90067c39f4146ede5126a7834c07530090ec291fed41a1d38518d6306fbf9",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "HTML catálogo de legislação São Paulo, Decreto 65.628 de 19/10/2026; não se afirma vigência.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "60e90067c39f4146ede5126a7834c07530090ec291fed41a1d38518d6306fbf9"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
@@ -1164,9 +1397,15 @@
       "sha256": "61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "HTML consolidado Decreto 53.151/2012 São Paulo contém referências a NFS-e/RPS/cancelamento; sem ativar regras.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
@@ -1183,7 +1422,13 @@
       "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original.",
+      "documentary_observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "6729b42041690cc451c3cfd8e99e11ab4e2f9e2195719636a753b380149d25cf"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
@@ -1197,9 +1442,15 @@
       "sha256": "69919160a010d5256b4d914bf7931c291df3e31907178b667bf86678b2a149d8",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Modelo RTC Osasco v1.0: conversão RPS/NFS-e em conformidade RTC; sem pin de schema.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "69919160a010d5256b4d914bf7931c291df3e31907178b667bf86678b2a149d8"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/10_POCOS_DE_CALDAS_3151800",
@@ -1216,7 +1467,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Decreto 14.932/2025 registra adoção de leiaute padronizado nacional, entrada em vigor indicada em 12/01/2026; não infere canal operacional."
+      "documentary_observation": "Decreto 14.932/2025 registra adoção de leiaute padronizado nacional, entrada em vigor indicada em 12/01/2026; não infere canal operacional.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "6b63cce745f0f9429eafb68712696bca8d8e5c521cb88fbbba380db5742c651b"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
@@ -1230,9 +1486,15 @@
       "sha256": "6e736038d5d1632c7918e0f71f650daff83826d74aca3cb1fb88edf7ffb5b794",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "HTML Manual SIL Itapevi, NFS-e Nacional, contém referências a RPS, cancelamento e WS.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "6e736038d5d1632c7918e0f71f650daff83826d74aca3cb1fb88edf7ffb5b794"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1244,9 +1506,9 @@
       "filename": "Exemplo_JSON-Modulo_Escola_Novo.rar",
       "doc_type": "RAR",
       "sha256": "700a0d8da4f286e6381241e8393619a15afd4b4c213dc1265235de44db47c486",
-      "status": "pendente_sp_mg",
+      "status": "excluido_sensivel",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1261,7 +1523,13 @@
           "sha256": "700a0d8da4f286e6381241e8393619a15afd4b4c213dc1265235de44db47c486",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "RAR de 5 JSON: 2 têm campos potencialmente pessoais preenchidos; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "700a0d8da4f286e6381241e8393619a15afd4b4c213dc1265235de44db47c486"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/04_SOROCABA_3552205",
@@ -1275,9 +1543,15 @@
       "sha256": "70df52accdd26c9614b5a2076ccf9084c180adcfd53009da06be442fd7dc6f1a",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Sorocaba registra pendências de manual vigente, XSD, WSDL, erros, correlação e mTLS/XMLDSig.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "70df52accdd26c9614b5a2076ccf9084c180adcfd53009da06be442fd7dc6f1a"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1294,7 +1568,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Decreto 10.324/2024 contém disposições sobre definição de NFS-e em Santos; não atesta vigência atual ou janela de cancelamento."
+      "documentary_observation": "Decreto 10.324/2024 contém disposições sobre definição de NFS-e em Santos; não atesta vigência atual ou janela de cancelamento.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "74b959994b8073081fa268ff6812e3891eba064affb7d1ca2f2d47df4c42eb51"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
@@ -1311,7 +1590,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Lista de erros texto RPS v5.4 referencia layout PMB004 e tipos RPS/RPS-C; escopo histórico do documento, não parâmetro runtime."
+      "documentary_observation": "Lista de erros texto RPS v5.4 referencia layout PMB004 e tipos RPS/RPS-C; escopo histórico do documento, não parâmetro runtime.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "75a7f931185cc652e26d9e438c71927b61b1f5496059e2101aa1aca9e294817e"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1323,9 +1607,9 @@
       "filename": "Exemplo_XML-Servicos_Prestados_20260420.rar",
       "doc_type": "RAR",
       "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
-      "status": "pendente_sp_mg",
+      "status": "excluido_sensivel",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1364,7 +1648,13 @@
           "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "RAR de 10 XML: 7 têm campos potencialmente pessoais preenchidos; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
@@ -1378,9 +1668,15 @@
       "sha256": "7a2cddc817047666b0be10061c8ef8809c2ad9c4451d9ba8bebaac978c580c3f",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Diário 490/2015 contém regras históricas de adesão/autorização municipal de NFS-e; sem afirmar vigência.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "7a2cddc817047666b0be10061c8ef8809c2ad9c4451d9ba8bebaac978c580c3f"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
@@ -1397,7 +1693,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Comunicado 003/2025 trata adequação RTC e NT 004/2025 v2.0; não promove NT ou schema runtime."
+      "documentary_observation": "Comunicado 003/2025 trata adequação RTC e NT 004/2025 v2.0; não promove NT ou schema runtime.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "7a7277e4f0d370251d022fa759ac5a4dbfa395187acbcdbb221e6f271b914768"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1411,7 +1712,7 @@
       "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1450,7 +1751,13 @@
           "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "CST v2.5 descreve campos ChaveNotaNacional, ValorIss e IssRetido; não ativa serviço.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/05_SAO_CAETANO_DO_SUL_3548807",
@@ -1464,9 +1771,15 @@
       "sha256": "7e5f30564633cb66b8e38d29f56a5fe4bb0b6fb173c050d006e049503b1f0958",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 9867/2009 São Caetano do Sul disciplina NFS-e/ISSQN; vigência não revalidada.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "7e5f30564633cb66b8e38d29f56a5fe4bb0b6fb173c050d006e049503b1f0958"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
@@ -1480,9 +1793,15 @@
       "sha256": "84b50c51bcedcec39da52651cde5aee990204c77e6395f8b33764bd1e676cc2d",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual de instruções ISS WEB Arujá; não prova canal atual.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "84b50c51bcedcec39da52651cde5aee990204c77e6395f8b33764bd1e676cc2d"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/18_CONGONHAS_3118007",
@@ -1496,9 +1815,15 @@
       "sha256": "8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 8227/2025 Congonhas refere-se ao Emissor Nacional; não inferir produção.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1552,7 +1877,12 @@
           "status": "duplicado"
         }
       ],
-      "documentary_observation": "Manual retorno 1.0 diferencia Web Service e Portal Web e ciclo RPS; sem prova de execução."
+      "documentary_observation": "Manual retorno 1.0 diferencia Web Service e Portal Web e ciclo RPS; sem prova de execução.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "8becda8d0a97a34fe938baef6709dd8bee7867c40cc4defc54b775d670fd0db1"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -1562,7 +1892,7 @@
       "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1573,7 +1903,13 @@
           "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "Anexo I produção restrita 1.02: abas de incidência, exportação, DPS/NFS-e e regras; somente referência.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
@@ -1590,7 +1926,13 @@
       "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original.",
+      "documentary_observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "8df8371ab62f14eb45e5928846c6ec4bb879d4ebd3f1c8c8891c3690b5c8b5a0"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1604,7 +1946,7 @@
       "sha256": "8e9f050b85238ab85eb40f9cee9fa12e4251aef71f29cec056327e1666f0ee18",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1619,7 +1961,13 @@
           "sha256": "8e9f050b85238ab85eb40f9cee9fa12e4251aef71f29cec056327e1666f0ee18",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "Manual PIS/COFINS/CSLL descreve ajustes de leiaute GissOnline; não transforma regra documental em regra de cálculo.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "8e9f050b85238ab85eb40f9cee9fa12e4251aef71f29cec056327e1666f0ee18"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_GO/03_ANAPOLIS_5201108",
@@ -1633,9 +1981,15 @@
       "sha256": "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a",
       "status": "pendente_outras_ufs",
       "priority_group": "other_ufs",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Planilha Anápolis com 11.442 linhas físicas/11 colunas, correlação LC116/NBS/IBS/CBS indicada no nome; não importar parâmetros.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
@@ -1652,7 +2006,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Manual Web Services 1.00 descreve envio de arquivo RPS; sem validação de transporte ou autenticação."
+      "documentary_observation": "Manual Web Services 1.00 descreve envio de arquivo RPS; sem validação de transporte ou autenticação.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "925b6a6b490293f6d49c8dbefe89588aa02c3e9dcbfeb6ad8118c1c0e3705439"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/10_POCOS_DE_CALDAS_3151800",
@@ -1669,7 +2028,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Manual WS PN descreve alteração de tipo de pedido de cancelamento para ambiente nacional e códigos de motivo; não demonstra janela de cancelamento ou homologação."
+      "documentary_observation": "Manual WS PN descreve alteração de tipo de pedido de cancelamento para ambiente nacional e códigos de motivo; não demonstra janela de cancelamento ou homologação.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "9563e85b4e8699172cf78ab79670861bb26c131d4cf34b6b5b21917e946b2e09"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -1679,9 +2043,15 @@
       "sha256": "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Anexo VII cIndOp, 42 linhas físicas/10 colunas; não usar como autoridade vigente.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
@@ -1695,9 +2065,15 @@
       "sha256": "987f1b3e1c1351ea7a9cde1ca354a6d25e050c83a2891b33cd95c3a02d72fe80",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 8619/2025 Arujá aborda obrigatoriedade do Emissor Nacional; não inferir escopo vigente.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "987f1b3e1c1351ea7a9cde1ca354a6d25e050c83a2891b33cd95c3a02d72fe80"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
@@ -1711,9 +2087,15 @@
       "sha256": "9b2dcfafc845daeb95e0e1c5d376f62edd88691d85e5389add18d8c4f2c3dac6",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Itapevi: versão/schema/erros, produção HTTPS, WSDL e prazo de substituição não confirmados.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "9b2dcfafc845daeb95e0e1c5d376f62edd88691d85e5389add18d8c4f2c3dac6"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1727,7 +2109,7 @@
       "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1766,7 +2148,13 @@
           "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "XLSX aberto em modo leitura: tabela geral com 1.522 linhas físicas e 12 colunas; cabeçalhos Item LC116/NBS/INDOP/cClassTrib. Sem ingestão fiscal.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1783,7 +2171,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Modelo conceitual 2.03 descreve geração NFS-e e fluxo de RPS; documento conceitual, não prova de runtime."
+      "documentary_observation": "Modelo conceitual 2.03 descreve geração NFS-e e fluxo de RPS; documento conceitual, não prova de runtime.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "a3e1ecf57639ba2ce3ba32c41ac675b248d48b13c3fccb3be82703acfede21dc"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
@@ -1793,7 +2186,7 @@
       "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1804,7 +2197,13 @@
           "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "Manual API Emissor Público Nacional descreve DPS e emissão via Sefin; não contém prova de homologação local.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_RS/05_SANTA_MARIA_4316907",
@@ -1818,9 +2217,15 @@
       "sha256": "b33f4b0755fa6c4eecacacdca3d2a58fa64c4f3857656e3525a65cacb4b0cfca",
       "status": "pendente_outras_ufs",
       "priority_group": "other_ufs",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual de integração NFS-e padrão nacional de Santa Maria; versão conforme título do arquivo.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "b33f4b0755fa6c4eecacacdca3d2a58fa64c4f3857656e3525a65cacb4b0cfca"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/03_CONTAGEM_3118601",
@@ -1837,7 +2242,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Portaria 04/2026 documenta transição ISS Digital/NFS-e para competência janeiro de 2026 e prazo excepcional; não usar prazo excepcional como regra geral."
+      "documentary_observation": "Portaria 04/2026 documenta transição ISS Digital/NFS-e para competência janeiro de 2026 e prazo excepcional; não usar prazo excepcional como regra geral.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "b5521fd1428d6ea0450f6203ed766b1ee45bbb5f90e17b50551aaf88afd4ee1a"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1851,7 +2261,7 @@
       "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1890,7 +2300,13 @@
           "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "XLSX aberto em modo leitura: 389 linhas físicas, 3 colunas CODIGO/MENSAGEM/SOLUCAO. Sem promoção a tabela de erro operacional.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
@@ -1907,7 +2323,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Manual NF-e versão 1 contém capítulos de cancelamento e conversão de RPS; janela e vigência não confirmadas."
+      "documentary_observation": "Manual NF-e versão 1 contém capítulos de cancelamento e conversão de RPS; janela e vigência não confirmadas.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "bcb1eba98af65d38001b7e0b59e60d01a990f1d51002b7891b0a9c42e87764bc"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -1921,7 +2342,7 @@
       "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "duplicate_existing_contract",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -1960,7 +2381,13 @@
           "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "RAR contém 24 XSD idênticos aos do contrato GISS v2.04 já presente; todos compilados offline. Não duplicar.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
@@ -1974,9 +2401,15 @@
       "sha256": "c63d473156eb4ca48c1240f1ec1f1fcf033bf08f6af403432ffc6384eb4aa785",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Campinas registra pacote técnico, erros, correspondência local, ambientes e autenticação não comprovados; download limitado pela rede.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "c63d473156eb4ca48c1240f1ec1f1fcf033bf08f6af403432ffc6384eb4aa785"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
@@ -1990,9 +2423,15 @@
       "sha256": "ca80b1b79823d36d5f86e3bb44469c15652bb7d9753333ee0e37f3d4b8360cde",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Layout ISS WEB Jandira descreve campo código de atividade; não declarar regra operacional.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "ca80b1b79823d36d5f86e3bb44469c15652bb7d9753333ee0e37f3d4b8360cde"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
@@ -2002,9 +2441,15 @@
       "sha256": "cc86c9402e317e84eb3a9f48bbd5e0b8e3dcd84f2645700190c84d45bf1ea58e",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "NT 009 v1.01: referência histórica distinta da versão 1.02.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "cc86c9402e317e84eb3a9f48bbd5e0b8e3dcd84f2645700190c84d45bf1ea58e"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -2058,7 +2503,12 @@
           "status": "duplicado"
         }
       ],
-      "documentary_observation": "Manual serviços prestados v1.8 descreve CancelarNfse, RecepcionarLoteRps, ConsultarLoteRps e ConsultarNfsePorFaixa; referência GISS compartilhada sem ativação."
+      "documentary_observation": "Manual serviços prestados v1.8 descreve CancelarNfse, RecepcionarLoteRps, ConsultarLoteRps e ConsultarNfsePorFaixa; referência GISS compartilhada sem ativação.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "cdf8095944bbe0308d7df11a9632da78cba85b1daa3973dfdd51a86f9b4b58fd"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MT/14_BARRA_DO_GARCAS_5101803",
@@ -2072,9 +2522,15 @@
       "sha256": "cef21816fba2505daa4c575c38b98f6fc0129dd0df86f3d455d2a314d914192e",
       "status": "pendente_outras_ufs",
       "priority_group": "other_ufs",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual operacional de integração Web Service Barra do Garças; nenhum teste de rede.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "cef21816fba2505daa4c575c38b98f6fc0129dd0df86f3d455d2a314d914192e"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/03_OSASCO_3534401",
@@ -2088,9 +2544,15 @@
       "sha256": "cf4034fa2cc76e51b7730a20cf1f06f24bc0abf3117597873fc01cb7970cca2c",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual Osasco geração NFS-e via Web Service; não comprova integração autenticada.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "cf4034fa2cc76e51b7730a20cf1f06f24bc0abf3117597873fc01cb7970cca2c"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/01_BARUERI_3505708",
@@ -2107,7 +2569,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Manual Web Services 1.02 descreve consulta de serviços tomados; sem homologação."
+      "documentary_observation": "Manual Web Services 1.02 descreve consulta de serviços tomados; sem homologação.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "d16b567ead9e596d0214b4361124e644dc47d1a127724b49ec846b24f532bdfc"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
@@ -2121,9 +2588,15 @@
       "sha256": "d215f0c3fc149737694cf6a5bd33894211511b44c3bd79b0efc9934ba194bd8c",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Decreto 8563/2025 Arujá altera dispositivos sobre NFS-e; não revalidada vigência.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "d215f0c3fc149737694cf6a5bd33894211511b44c3bd79b0efc9934ba194bd8c"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
@@ -2137,9 +2610,15 @@
       "sha256": "d55b125bfd2102f21bc3a761b801a807fa846027a841a90782d003b6e4b44e0f",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Apresentação Campinas de 02/2025 descreve mudança de recepção/conversão RPS, integração ABRASF/ADN; sem comprovação de contrato atual.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "d55b125bfd2102f21bc3a761b801a807fa846027a841a90782d003b6e4b44e0f"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -2153,9 +2632,15 @@
       "sha256": "d6ac7c1237a9064042df63bb7af2b539676f8b3589bdfb3fea8378a1b2f10bb9",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual orientação v2.04 descreve geração e recepção de lote RPS; escopo conceitual/tecnico documental.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "d6ac7c1237a9064042df63bb7af2b539676f8b3589bdfb3fea8378a1b2f10bb9"
+      }
     },
     {
       "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
@@ -2169,7 +2654,7 @@
       "sha256": "de55c018eec6665b717dcabbcda6eb1ee23fd9c917405841c9a22273d84bd971",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -2184,7 +2669,13 @@
           "sha256": "de55c018eec6665b717dcabbcda6eb1ee23fd9c917405841c9a22273d84bd971",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "Manual módulo educação v1.1 contém estrutura de responsável financeiro/aluno e histórico de versão; não incorpora exemplos.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "de55c018eec6665b717dcabbcda6eb1ee23fd9c917405841c9a22273d84bd971"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -2194,9 +2685,15 @@
       "sha256": "de5bc492959eadc8bfa7540e16939995924f2188f743648eaf84d3b31e9eeb7c",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Anexo I DPS/NFS-e 1.01: abas de incidência, exportação e regras; não substituir pin atual.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "de5bc492959eadc8bfa7540e16939995924f2188f743648eaf84d3b31e9eeb7c"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/07_ITAPEVI_3522505",
@@ -2213,7 +2710,13 @@
       "curation_status": "quarantine_potential_pii",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original."
+      "restriction": "XML com campos potencialmente pessoais preenchidos; somente metadados e hash, sem conteúdo original.",
+      "documentary_observation": "Exemplo XML mantido em quarentena preventiva; conteúdo não publicado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "df31eeea4b9a70dc04573b17d9c0103a0f4c3fc0fedab0144ea97c81507ded26"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
@@ -2227,9 +2730,15 @@
       "sha256": "e3bc30d018b97dd2148f95b1d75d11c266f3f8d0a6b9d23156824bf470a30dd1",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME São Paulo registra falhas de download/GET e impossibilidade de comprovar mTLS.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "e3bc30d018b97dd2148f95b1d75d11c266f3f8d0a6b9d23156824bf470a30dd1"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
@@ -2243,9 +2752,15 @@
       "sha256": "e57195616f6c3b5ec8b5bf7672b1e50d7f0a49c5d60e49e207e32d56aabc86eb",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LC 60/2023 Arujá, CTM, texto sobre regras tributárias e recursos; não extrapolar jurisdição.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "e57195616f6c3b5ec8b5bf7672b1e50d7f0a49c5d60e49e207e32d56aabc86eb"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -2255,9 +2770,15 @@
       "sha256": "e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Listas nacionais de serviço e NBS: 581 e 1.211 linhas físicas; não aplicar códigos automaticamente.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -2267,9 +2788,15 @@
       "sha256": "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "schema_inventory_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "ZIP com 20 membros XSD; inventário individual e compilação offline abaixo. Versões não promovidas; nenhum binário novo incorporado.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/08_JANDIRA_3525003",
@@ -2283,7 +2810,7 @@
       "sha256": "ec0d45af72a5ae37a80101e70fd55c4825db885352f5e3991b788f546acba8bb",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [
         {
@@ -2298,7 +2825,13 @@
           "sha256": "ec0d45af72a5ae37a80101e70fd55c4825db885352f5e3991b788f546acba8bb",
           "status": "duplicado"
         }
-      ]
+      ],
+      "documentary_observation": "Manual Jandira integração NFE, seção RPS; não prova ambiente de produção.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "ec0d45af72a5ae37a80101e70fd55c4825db885352f5e3991b788f546acba8bb"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/11_VARGINHA_3170701",
@@ -2315,7 +2848,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Documento identificado como projeto de lei; não constitui comprovação de lei sancionada, vigente ou roteamento efetivo."
+      "documentary_observation": "Documento identificado como projeto de lei; não constitui comprovação de lei sancionada, vigente ou roteamento efetivo.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "ecfb4cb34c07a70a2ecadc2b9b2734b8d0ac8c13f1c29752aeff7774fee72a4d"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
@@ -2332,7 +2870,12 @@
       "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
       "duplicate_sources": [],
-      "documentary_observation": "Manual GeisWeb Reforma v11.2 descreve envio e processamento de lote de RPS, inclusive assíncrono; sem prova de endpoint atual ou homologação."
+      "documentary_observation": "Manual GeisWeb Reforma v11.2 descreve envio e processamento de lote de RPS, inclusive assíncrono; sem prova de endpoint atual ou homologação.",
+      "curation_evidence": {
+        "source_pr": 722,
+        "manifest": "contracts/official/drive_20261221/manifest.json",
+        "sha256": "f01b5de60d72e624cff3dc58c41f5e1e1e2df010e68fb0c98a2a842f0974ab15"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
@@ -2346,9 +2889,15 @@
       "sha256": "f2286085e5b9c1535400bfdf035a507588666168a9558f39aa8c35f68016ebee",
       "status": "pendente_sp_mg",
       "priority_group": "pending_sp_mg",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Imprensa Oficial 1233 contém termo de adesão de Mairiporã ao padrão nacional e opção por produtos; adesão não prova emissor operacional.",
+      "curation_evidence": {
+        "source_pr": 723,
+        "manifest": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/manifest.json",
+        "sha256": "f2286085e5b9c1535400bfdf035a507588666168a9558f39aa8c35f68016ebee"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -2358,9 +2907,15 @@
       "sha256": "f3c7cf067a51a768c1d60b94d4b13be2d505528885df576af1668832164f7212",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual contribuintes ADN: consulta de documentos e eventos NFS-e; evidência documental.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "f3c7cf067a51a768c1d60b94d4b13be2d505528885df576af1668832164f7212"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/10_ARUJA_3503901",
@@ -2374,9 +2929,15 @@
       "sha256": "f5045e6c647b71b60a8c5505ed13a7344bffcbc3b182a7cfb49a93f2d6b2585f",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "HTML carta de serviço Arujá nº 87; informação administrativa, sem prova de contrato.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "f5045e6c647b71b60a8c5505ed13a7344bffcbc3b182a7cfb49a93f2d6b2585f"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/00_REFERENCIAS_NACIONAIS_COMUNS",
@@ -2386,9 +2947,15 @@
       "sha256": "f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Anexo C IndOp: 35 linhas físicas/8 colunas; evidência de versão, não regra de cálculo.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_MG_20/00_PADRAO_NACIONAL_DOCS",
@@ -2398,9 +2965,15 @@
       "sha256": "f6d39849f57ed48893fa435f69069edfaa1154b067c286e73514ff870814ce69",
       "status": "pendente_sp_mg",
       "priority_group": "shared_national",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual sobre decisão administrativa/judicial refere leiaute DPS e anexos; sem implementação.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "f6d39849f57ed48893fa435f69069edfaa1154b067c286e73514ff870814ce69"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/02_SAO_PAULO_3550308",
@@ -2414,9 +2987,15 @@
       "sha256": "f97131a6d90239bc7d73245c6d828a24d993325dba82b960e9eda5bced05d10c",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "Manual de utilização Web Service NFS-e São Paulo v3.4; referência histórica.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "f97131a6d90239bc7d73245c6d828a24d993325dba82b960e9eda5bced05d10c"
+      }
     },
     {
       "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/06_SUZANO_3552502",
@@ -2430,9 +3009,15 @@
       "sha256": "fba9824fbb1cf07c7b37ffd3b1791a61f68761db9ee509fe16615de43a5fe77a",
       "status": "pendente_sp_mg",
       "priority_group": "sp_mg_closed",
-      "curation_status": "awaiting_curation",
+      "curation_status": "documentary_review_only",
       "is_runtime_authority": false,
-      "duplicate_sources": []
+      "duplicate_sources": [],
+      "documentary_observation": "LEIA_ME Suzano: mTLS homologação e produção por município pendentes; contrato/assinatura por confirmar.",
+      "curation_evidence": {
+        "source_pr": 724,
+        "manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+        "sha256": "fba9824fbb1cf07c7b37ffd3b1791a61f68761db9ee509fe16615de43a5fe77a"
+      }
     }
   ],
   "other_original_records_summary": {
@@ -2443,13 +3028,38 @@
     "sp_mg_closed": 33,
     "shared_national": 17,
     "other_ufs": 4,
-    "documentary_reviewed_priority": 21,
-    "quarantined_priority": 2,
+    "documentary_reviewed_priority": 42,
+    "quarantined_priority": 5,
     "by_status": {
-      "pendente_sp_mg": 90,
-      "excluido_sensivel": 7,
+      "pendente_sp_mg": 87,
+      "excluido_sensivel": 10,
       "pendente_outras_ufs": 4
     },
-    "semantics": "Status tracks file curation, not municipality closure. pendente_sp_mg includes document backlog from SP/MG packages and shared national references; null municipality is intentional for shared national material; priority_group differentiates scope. Duplicates are provenance aliases, not additional unique originals. excluido_sensivel is precautionary quarantine, not a finding of real personal data."
+    "semantics": "Status is a priority bucket or precautionary quarantine, not municipality closure. curation_status is the actual documentary disposition; documentary review, OCR and schema inventory do not prove current validity, full audit or homologation. null municipality is intentional for shared national material. Duplicate sources are aliases. Quarantine does not assert real personal data.",
+    "by_curation_status": {
+      "documentary_review_only": 83,
+      "schema_inventory_only": 5,
+      "schema_evidence_archived": 1,
+      "quarantine_potential_pii": 10,
+      "ocr_all_pages_documentary_review_only": 1,
+      "duplicate_existing_contract": 1
+    },
+    "unclassified": 0
+  },
+  "curation_reconciliation": {
+    "as_of": "2026-12-21",
+    "base_commit": "3d5620f764db53cc8b41afbac7016af733a58527",
+    "is_runtime_authority": false,
+    "unique_originals": 101,
+    "reviewed_or_inventoried": 91,
+    "quarantined": 10,
+    "municipal_promotions": 0,
+    "xsd_candidate": {
+      "pr": 726,
+      "status": "candidate_not_integrated_at_base",
+      "head": "5d0709913608256534db36d8ecd1e42510a9e317",
+      "new_xsd_hashes": 74
+    },
+    "limits": "No original bytes added here. No municipality, provider, or fiscal rule promoted."
   }
 }
