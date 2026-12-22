@@ -55,6 +55,9 @@ def payroll_readiness(store: Payroll) -> dict[str, object]:
                 ),
             }
             for code in EVENTS
+            # S-3000 is built by ``esocial_exclusion`` from a ledger receipt; it has
+            # no Portal review form yet, so it is not offered as a Portal preview.
+            if code != "S-3000"
         ],
         "months": [
             {

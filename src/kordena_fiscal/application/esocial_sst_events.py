@@ -148,8 +148,13 @@ class Exposure(Personal):
 
 
 class Accident(Personal):
-    """S-2210 initial CAT (tpCat 1). Reopening and death CATs (2 and 3) need the
-    eSocial receipt of the original CAT, which only a real transmission yields."""
+    """S-2210 CAT: initial (tpCat 1), reopening (2) and death (3).
+
+    R1-FOLHA-058: a reopening or a death CAT that follows an earlier CAT carries
+    the receipt of that CAT ({catOrigem/nrRecCatOrig}, XSD TS_nrRecibo). The
+    receipt is the one the eSocial returned; it is never invented, and a death
+    CAT without an earlier CAT goes without it (XSD, CONDICAO_GRUPO).
+    """
 
     event: Literal["S-2210"]
     date: Day
@@ -185,6 +190,8 @@ class Accident(Personal):
     issuer_council: Literal["1", "2", "3"]
     issuer_number: Short14
     issuer_uf: Uf | None = None
+    cat_type: Literal["1", "2", "3"] = "1"
+    original_receipt: Annotated[str, Field(pattern=r"^1\.[0-9]\.[0-9]{19}$")] | None = None
 
 
 SstReview = Monitoring | Exposure | Accident
@@ -255,6 +262,11 @@ def _check_accident(req: Accident, contract: Contract, issuer: Cnpj, today: date
         or req.hours_before is not None
     )
     _require(req.death == (req.death_date is not None))
+    # XSD evtCAT: indCatObito S for tpCat 3 and N for tpCat 2; the catOrigem group is
+    # mandatory for tpCat 2 and 3 (CONDICAO_GRUPO O) and absent for the initial CAT.
+    _require(req.cat_type != "3" or req.death)
+    _require(req.cat_type != "2" or not req.death)
+    _require((req.cat_type == "1") == (req.original_receipt is None))
     _require(req.death_date is None or req.date <= req.death_date <= today)
     _require(not req.death or req.away == "N")
     _require(contract.start <= req.last_day <= today)
@@ -287,7 +299,7 @@ def sst_xml(
     evidence: list[Any] = [
         "nfcore.esocial.sst/1",
         profile,
-        req.model_dump(mode="json"),
+        _review_facts(req),
         contract.model_dump(mode="json"),
         worker.model_dump(mode="json"),
     ]
@@ -303,6 +315,15 @@ def sst_xml(
     else:
         _accident(event, req)
     return etree.tostring(root, encoding="utf-8", xml_declaration=True), source
+
+
+def _review_facts(req: SstReview) -> dict[str, Any]:
+    """Initial CATs keep the digest they had before tpCat 2/3 existed."""
+    facts = req.model_dump(mode="json")
+    if isinstance(req, Accident) and req.cat_type == "1":
+        facts.pop("cat_type")
+        facts.pop("original_receipt")
+    return facts
 
 
 def _fields(parent: etree._Element, *pairs: tuple[str, str | None]) -> None:
@@ -402,7 +423,7 @@ def _accident(event: etree._Element, req: Accident) -> None:
         ("tpAcid", req.type),
         ("hrAcid", req.hour),
         ("hrsTrabAntesAcid", req.hours_before),
-        ("tpCat", "1"),
+        ("tpCat", req.cat_type),
         ("indCatObito", "S" if req.death else "N"),
         ("dtObito", req.death_date.isoformat() if req.death_date else None),
         ("indComunPolicia", req.police),
@@ -454,3 +475,5 @@ def _accident(event: etree._Element, req: Accident) -> None:
         ("nrOC", req.issuer_number),
         ("ufOC", req.issuer_uf),
     )
+    if req.original_receipt is not None:
+        node(node(cat, "catOrigem"), "nrRecCatOrig", req.original_receipt)
