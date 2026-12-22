@@ -671,6 +671,7 @@ Antecipação P6 antes de P5 aprovada em 2026-10-09 (“Autorizado”), conforme
 - **Decisões do dono pendentes:** nenhuma no bootstrap; registrar aqui se surgir decisão que o executor não pode tomar.
 - **Prova:** PENDENTE
 - **Reconciliação R0 (17/12/2026, Master v4.2):** classe B; bloco R2 (C1); fecha com: smoke da release atual com onboarding e Worker. Não marcar concluído fora da ordem do ledger. Evidências: `docs/checkpoints/NFV1_R0_MASTER_V4_2_RECONCILIATION_2026-12-17.md`.
+- **Prompt 2 (22/12/2026):** as 8 verificações do roteiro viraram `scripts/ci/release_smoke.py` (testes em `tests/ci/test_nfv1_p05_t03_release_smoke.py`). Ensaio local isolado com a pilha completa (API e Portal em TLS, Worker, PostgreSQL 16 com v27/v28 e FORCE RLS): **8/8 PASS**. Isto é prova interna; o ID continua pendente até a mesma execução no staging da release atual (R2/C1), que depende de deploy autorizado. Evidência: `docs/checkpoints/NFV1_PROMPT2_P05_T03_RTC_NFSE102_2026-12-22.md`.
 
 ### 34. NFV1-P05-T04 — E2E real
 
