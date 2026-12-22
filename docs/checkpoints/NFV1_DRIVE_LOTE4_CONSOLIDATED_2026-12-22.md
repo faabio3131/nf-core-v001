@@ -1,5 +1,5 @@
 # NFCore NAT — Lote 4 Nordeste (AL/BA/CE/MA/PB/PE/PI/RN/SE)
-Data-base 22/12/2026; base main 1d96cddb2060d364fe0a1d91782fad88517fdddb (merge #732). CI #4193, governança #3591, T2 efetiva #2105 PASS; pós-merge #4195 em execução, governança #3593 PASS. O delta do merge em relação à main anterior (#731) corresponde exatamente aos oito blobs da #732. Preparação documental independente, publicação de PR condicionada ao gate pós-merge do Lote 3.
+Data-base 22/12/2026; base main 1d96cddb2060d364fe0a1d91782fad88517fdddb (merge #732). CI #4193, governança #3591, T2 efetiva #2105 PASS; pós-merge #4195 e governança #3593 PASS, reconfirmados no SHA integrado. O delta do merge em relação à main anterior (#731) corresponde exatamente aos oito blobs da #732. Gate pós-merge do Lote 3 satisfeito; candidata consolidada na branch `docs/nfcore-drive-lote4-nordeste-consolidated-20261222` para abertura em Draft.
 
 ## Current → Target
 Reconciliar os 84 códigos IBGE do Nordeste já catalogados, usando o material do Drive, sem alteração do catálogo/runtime ou promoção fiscal.
@@ -12,4 +12,4 @@ Reconciliar os 84 códigos IBGE do Nordeste já catalogados, usando o material d
 - Catálogo 298 IBGE/27 UFs/38 grupos, zero autoridade de runtime. Sem deploy, ativação, homologação ou monitoramento.
 
 ## Gates
-Dois testes documentais direcionados executados diretamente em Python isolado: PASS; CI integral, T2 efetiva e merge da candidata ainda não executados. [Cronograma nacional](../coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md).
+Dois testes documentais direcionados executados diretamente em Python isolado: PASS; CI integral da candidata Draft pendente; T2 efetiva e merge não executados. [Cronograma nacional](../coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md).
