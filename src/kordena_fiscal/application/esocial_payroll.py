@@ -18,6 +18,7 @@ from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
+from kordena_fiscal.tax import working_time
 from kordena_fiscal.tax.payroll_events import (
     Convocation,
     Day,
@@ -26,6 +27,8 @@ from kordena_fiscal.tax.payroll_events import (
     Termination,
     average_policy,
 )
+from kordena_fiscal.tax.payroll_parameters import select
+from kordena_fiscal.tax.working_time import exempt_from_control
 
 Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,29}$")]
@@ -75,6 +78,25 @@ class Personal(Review):
     worker_revision: Annotated[int, Field(gt=0)]
 
 
+class Schedule(ContractModel):
+    """R1-FOLHA-056: contractual schedule of S-2200 {horContratual} (EC 141/2026).
+
+    ``weekly_minutes`` becomes {qtdHrsSem}; ``journey`` is {tpJornada} checked
+    against the admission date (MOS S-2200 10.4/10.10); ``exempt`` is EC 141 art. 8º
+    (graduate earning at least 2,5x the RGPS ceiling, {tpRegJor} = 3).
+    """
+
+    weekly_minutes: Annotated[int, Field(ge=60, le=5999)]
+    weekly_rest_days: Annotated[int, Field(ge=0, le=7)]
+    journey: Literal["2", "3", "4", "5", "6", "7", "9", "13", "14", "15", "16", "17", "18", "19"]
+    part_time: Literal["0", "2", "3"] = "0"
+    night: Literal["S", "N"]
+    description: Annotated[str, Field(min_length=1, max_length=999)]
+    collective_agreement: Ref | None = None
+    exempt_graduate: bool = Field(default=False, strict=True)
+    monthly_remuneration: Annotated[int, Field(ge=0, le=10**12)] = 0
+
+
 class Admission(Personal):
     event: Literal["S-2200"]
     birth: Day
@@ -84,6 +106,7 @@ class Admission(Personal):
     born_in_brazil_and_brazilian: Literal[True]
     union_cnpj: Annotated[str, Field(pattern=r"^[0-9]{14}$")]
     ordinary_urban_clt_101_rgps_first_admission: Literal[True]
+    schedule: Schedule | None = None
 
 
 class Change(Personal):
@@ -408,6 +431,22 @@ def _personal(
             node(person, "nascimento"),
             dict(dtNascto=req.birth.isoformat(), paisNascto="105", paisNac="105"),
         )
+        exempt = False
+        if req.schedule is not None:
+            plan = req.schedule
+            exempt = plan.exempt_graduate and exempt_from_control(
+                True, plan.monthly_remuneration, select(contract.start).ceiling
+            )
+            if plan.exempt_graduate != exempt or working_time.check_schedule(
+                contract.start,
+                plan.weekly_minutes,
+                plan.weekly_rest_days,
+                plan.journey,
+                contract.start,
+                exempt=exempt,
+                collective_agreement=plan.collective_agreement is not None,
+            ):
+                raise Conflict(REVIEW)
         link = node(event, "vinculo")
         _value(link, dict(matricula=contract.code, tpRegTrab="1", tpRegPrev="1", cadIni="N"))
         data = node(node(link, "infoRegimeTrab"), "infoCeletista")
@@ -417,12 +456,27 @@ def _personal(
                 dtAdm=contract.start.isoformat(),
                 tpAdmissao="1",
                 indAdmissao="1",
-                tpRegJor="1",
+                # EC 141/2026 art. 8º, Portaria 2041/2026 art. 18: tpRegJor 3.
+                tpRegJor="3" if exempt else "1",
                 natAtividade="1",
                 cnpjSindCategProf=Cnpj(req.union_cnpj).value,
             ),
         )
-        node(node(link, "infoContrato"), "codCateg", "101")
+        info = node(link, "infoContrato")
+        node(info, "codCateg", "101")
+        if req.schedule is not None:
+            plan = req.schedule
+            hours, minutes = divmod(plan.weekly_minutes, 60)
+            _value(
+                node(info, "horContratual"),
+                dict(
+                    qtdHrsSem=f"{hours}.{minutes * 100 // 60:02d}".removesuffix(".00"),
+                    tpJornada=plan.journey,
+                    tmpParc=plan.part_time,
+                    horNoturno=plan.night,
+                    dscJorn=plan.description,
+                ),
+            )
         return
     _value(node(event, "ideVinculo"), dict(cpfTrab=req.cpf, matricula=contract.code))
     if isinstance(req, Change):
@@ -770,7 +824,9 @@ def _pay(
         # The reviewer designates the primary registration for consolidated deductions.
         if key == contract.code:
             entries.extend([(amounts["inss"], req.inss_rubric), (amounts["irrf"], req.irrf_rubric)])
-            entries.extend((amounts[part], refs[part].code) for part in sorted(owed))
+            entries.extend(
+                (amounts[part], ref.code) for part, ref in sorted(refs.items()) if part in owed
+            )
         _items(site, None if nature else key, entries, req, roster)
     if total != amounts["gross"] or seen != set(req.component_rubrics):
         raise Conflict(REVIEW)

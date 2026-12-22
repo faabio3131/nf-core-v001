@@ -268,7 +268,7 @@ def resolve(profile: RegimeProfile, competence: date) -> Resolution:
     """Employer contributions for ``competence`` (first day of the month)."""
     year = competence.year
     regime = profile.regime
-    zero_rat = dict(rat_bps=0, fap_10000=10000)
+    basis: tuple[str, ...]
     if regime is Regime.SIMPLES:
         annex = simples_annex(profile)
         if annex == "IV":
@@ -282,11 +282,15 @@ def resolve(profile: RegimeProfile, competence: date) -> Resolution:
             )
             basis = ("LC 123 art. 18 §5º-C (CPP fora do DAS)", "LC 123 art. 13 §3º")
         else:
-            terms = Terms(review=profile.review, cpp_bps=0, third_party_bps=0, **zero_rat)
+            terms = Terms(
+                review=profile.review, cpp_bps=0, third_party_bps=0, rat_bps=0, fap_10000=10000
+            )
             basis = ("LC 123 art. 13 VI (CPP no DAS)", "LC 123 art. 13 §3º")
         return Resolution(terms, annex, basis, False)
     if regime is Regime.MEI:
-        terms = Terms(review=profile.review, cpp_bps=300, third_party_bps=0, **zero_rat)
+        terms = Terms(
+            review=profile.review, cpp_bps=300, third_party_bps=0, rat_bps=0, fap_10000=10000
+        )
         return Resolution(terms, None, ("LC 123 art. 18-C §1º III (3%)",), False)
     if regime is Regime.CEBAS:
         cert = profile.certification
@@ -294,7 +298,9 @@ def resolve(profile: RegimeProfile, competence: date) -> Resolution:
         last = competence.replace(day=28)
         if not cert.valid_from <= competence or cert.valid_until < last:
             raise RegimeUnavailable("CEBAS_NOT_VALID")
-        terms = Terms(review=profile.review, cpp_bps=0, third_party_bps=0, **zero_rat)
+        terms = Terms(
+            review=profile.review, cpp_bps=0, third_party_bps=0, rat_bps=0, fap_10000=10000
+        )
         return Resolution(
             terms, None, ("LC 187/2021 art. 4º", "eSocial Tabela 04 FPAS 639 (0,00%)"), False
         )
@@ -308,7 +314,7 @@ def resolve(profile: RegimeProfile, competence: date) -> Resolution:
             cpp_bps=0,
             third_party_bps=FPAS_THIRD_PARTY["604"],
             individual_cpp_bps=FULL_PAYROLL_BPS,
-            **zero_rat,
+            rat_bps=0, fap_10000=10000,
         )
         basis = (
             "Lei 8.212 art. 25 (substitui art. 22 I e II)",
@@ -319,7 +325,7 @@ def resolve(profile: RegimeProfile, competence: date) -> Resolution:
     # Lucro Presumido / Lucro Real.
     rat = _rat(profile)
     cpp = FULL_PAYROLL_BPS
-    basis: tuple[str, ...] = ("Lei 8.212 art. 22 I, II e III",)
+    basis = ("Lei 8.212 art. 22 I, II e III",)
     exempt = False
     if profile.cprb is not None and year < 2028:
         if not profile.cprb.headcount.keeps_cprb(year):

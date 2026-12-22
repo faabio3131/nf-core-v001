@@ -67,7 +67,9 @@ class Close(ContractModel):
             return data
         regime = data["regime"]
         if not isinstance(regime, RegimeProfile):
-            regime = RegimeProfile.model_validate(regime)
+            # Strict models: a raw mapping (request JSON) goes through the JSON path.
+            regime = RegimeProfile.model_validate_json(json.dumps(regime))
+        data = {**data, "regime": regime}
         try:
             resolved = resolve(regime, date.fromisoformat(str(data["competence"]))).terms
         except RegimeUnavailable as error:
@@ -76,7 +78,7 @@ class Close(ContractModel):
             return {**data, "terms": resolved}
         given = data["terms"]
         if not isinstance(given, Terms):
-            given = Terms.model_validate(given)
+            given = Terms.model_validate_json(json.dumps(given))
         if given != resolved:
             raise ValueError("TERMS_DIVERGE_FROM_REGIME")
         return data

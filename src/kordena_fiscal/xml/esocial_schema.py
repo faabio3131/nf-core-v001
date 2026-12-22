@@ -55,6 +55,8 @@ EVENTS = MappingProxyType({
     "S-2210": "evtCAT",
     "S-2220": "evtMonit",
     "S-2240": "evtExpRisco",
+    # R1-FOLHA-039: same pinned package.
+    "S-3000": "evtExclusao",
 })
 # R1-FOLHA-038: totalizers returned by eSocial. They are read and reconciled,
 # never emitted, signed or transmitted by NFCore, so they stay out of EVENTS.
