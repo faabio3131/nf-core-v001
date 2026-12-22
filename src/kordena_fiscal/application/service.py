@@ -111,6 +111,10 @@ from kordena_fiscal.gateway.osasco_rtc_homologation import OSASCO_RTC_PROVIDER_I
 from kordena_fiscal.gateway.osasco_rtc_invoice_interpreter import (
     decode_osasco_archived_full_invoice,
 )
+from kordena_fiscal.gateway.rs_nfse_channel_guard import (
+    is_rs_transition,
+    require_rs_issuance_channel,
+)
 from kordena_fiscal.gateway.santana_simpliss_homologation import (
     SANTANA_IBGE,
     SANTANA_PROVIDER_ID,
@@ -997,6 +1001,25 @@ class FiscalApplicationService:
                 raise FiscalValidationError(
                     "SP4 municipal original RPS requires reviewed scope and series"
                 )
+        jurisdiction = document.issuer.address.jurisdiction
+        if is_rs_transition(jurisdiction) and uow.lifecycle.get(document.document_id) is None:
+            from kordena_fiscal.control_plane.commercial import ConfiguredFiscalOperation
+
+            # Protect direct preparation too. Existing snapshots retain their original
+            # idempotency checks, and a first send still passes through the router.
+            provider = self.resolve_configured_provider_id(
+                scope=document.scope, document_kind=FiscalDocumentKind.NFSE,
+                jurisdiction=jurisdiction, operation=ConfiguredFiscalOperation.AUTHORIZE.value,
+                unit_of_work=uow,
+            )
+            require_rs_issuance_channel(
+                jurisdiction, document.issuer.tax_regime,
+                document.issued_at, document.competence_date,
+                national=(
+                    provider == NACIONAL_HOMOLOGATION_PROVIDER_ID
+                    and extrema_intent_builder is None and sp4_original_builder is None
+                ),
+            )
         treatment = document.national_tax_treatment
         documents = treatment.deduction_documents if treatment is not None else ()
         if documents and (extrema_intent_builder is not None or sp4_original_builder is not None):

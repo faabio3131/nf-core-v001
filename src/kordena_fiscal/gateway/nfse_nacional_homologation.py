@@ -47,6 +47,10 @@ from kordena_fiscal.gateway.production_activation import (
     ProductionActivationKey,
     ProductionExecutionAuthority,
 )
+from kordena_fiscal.gateway.rs_nfse_channel_guard import (
+    is_rs_transition,
+    require_rs_issuance_channel,
+)
 from kordena_fiscal.issuance.nfe_nfse import (
     NfseAuthorizationRequest,
     NfseAuthorizationResult,
@@ -206,7 +210,17 @@ class NfseNacionalHomologationGateway:
             raise OfficialNfseTransportError("Solicitação NFS-e inválida")
         self._environment_profile(request.document)
         try:
-            validate_sefin_dps_input(request.document)
+            document = request.document
+            require_rs_issuance_channel(
+                document.issuer.address.jurisdiction, document.issuer.tax_regime,
+                document.issued_at, document.competence_date, national=True,
+            )
+            if (
+                is_rs_transition(document.issuer.address.jurisdiction)
+                and document.issued_at > datetime.now(UTC)
+            ):
+                raise FiscalValidationError("RS NFS-e future issue instant")
+            validate_sefin_dps_input(document)
         except FiscalValidationError as exc:
             # Deterministic schema refusal: no A1 access or external I/O.
             # If the profile changed after the durable claim, the application

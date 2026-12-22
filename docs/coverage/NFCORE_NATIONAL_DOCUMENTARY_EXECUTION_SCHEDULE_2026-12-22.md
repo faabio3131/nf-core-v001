@@ -23,6 +23,14 @@ A divisão regional dos lotes 4–6 é a organização proposta de continuidade 
 - Sete UFs em rede BR: AC, AP, DF, PI, RO, RR, SP. Nenhum provedor ativado. PI e as UFs do Norte preservam a classificação vigente. GO Onda 2 continua docs_ready_audit_pending.
 - Fila nominal e evidência por campo: [fila municipal canônica](NFCORE_NATIONAL_MUNICIPAL_EVIDENCE_QUEUE_2026-12-21.md). Não duplicar status nem lista IBGE do catálogo. Confirmações oficiais por e-mail de 22/12: [registro próprio](NFCORE_MUNICIPAL_OFFICIAL_CONFIRMATIONS_2026-12-22.md).
 
+## Adendo em revisão para o lote 2
+
+[RS, vigências e histórico](NFCORE_RS_NFSE_2026-12-22.md), base #736.
+Dois registros consultivos revistos. Nenhuma promoção, troca de fase ou
+materialização de contrato municipal. A candidata técnica requer aprovação
+para publicação e CI própria. O aceite documental anterior permanece restrito
+à disponibilidade dos arquivos auditados.
+
 ## Procedimento de atualização obrigatório por incremento
 
 1. Confirmar main e HEAD atuais, consultar catálogo e manifestos; ler pacotes originais do Drive com deduplicação e SHA-256. Não copiar credenciais/PII, nem presumir pastas vazias por ausência de listagem.
