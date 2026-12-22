@@ -127,6 +127,11 @@ def national_event_validator(kind: str, *, profile: str = PRODUCTION_PROFILE) ->
     """Offline validated cancellation request/response (national event 1.01)."""
     if kind not in ("request", "response"):
         raise FiscalValidationError("Unsupported national event schema")
+    if profile == NFSE_1_02_PROFILE:
+        # Offline 1.02 validation only (homologation reading); never a production gate.
+        return national_1_02_validator(
+            "pedRegEvento_v1.02.xsd" if kind == "request" else "evento_v1.02.xsd"
+        )
     root_name = "pedRegEvento_v1.01.xsd" if kind == "request" else "evento_v1.01.xsd"
     if profile == NT009_RESTRICTED_PROFILE:
         return national_restricted_validator(root_name)
@@ -161,9 +166,12 @@ _PRODUCTION_RECEIPT_ROOT_SHA256 = (
 )
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def national_nfse_receipt_validator(*, profile: str) -> XmlSchemaValidator:
     """Validate receipts with the explicitly selected, isolated schema profile."""
+    if profile == NFSE_1_02_PROFILE:
+        # Offline 1.02 validation only (homologation reading); never a production gate.
+        return national_1_02_validator("NFSe_v1.02.xsd")
     if profile == NT009_RESTRICTED_PROFILE:
         return national_restricted_validator(_PRODUCTION_RECEIPT_ROOT)
     if profile != PRODUCTION_PROFILE:
