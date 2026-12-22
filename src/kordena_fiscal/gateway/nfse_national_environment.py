@@ -4,6 +4,11 @@ Homologation (produção restrita) keeps its fixed, pinned endpoint. Production
 is deliberately *configuration-gated*: it needs an explicit kill switch, an
 exact official host, and (enforced by the transport) an injected human
 production grant. Nothing here performs I/O or reads secrets.
+
+Each profile is also bound to exactly one DPS schema version (contract), so a
+1.01 endpoint configuration can never carry a 1.02 DPS or the reverse. 1.02 is
+accepted only for produção restrita; production stays on 1.01 (and behind its
+own review gate) until the 1.02 external homologation is proven.
 """
 from __future__ import annotations
 
@@ -21,6 +26,12 @@ SEFIN_HOMOLOGATION_NFSE_URL = (
 SEFIN_PRODUCTION_HOST = "sefin.nfse.gov.br"
 ENV_PRODUCTION_ENABLED = "NFCORE_NFSE_PRODUCTION_ENABLED"
 ENV_PRODUCTION_URL = "NFCORE_NFSE_SEFIN_PRODUCTION_URL"
+DEFAULT_NATIONAL_SCHEMA_VERSION = "1.01"
+_ENVIRONMENT_SCHEMA_VERSIONS: dict[FiscalEnvironment, frozenset[str]] = {
+    FiscalEnvironment.HOMOLOGATION: frozenset({"1.01", "1.02"}),
+    # Fail closed: no 1.02 production contract before external homologation.
+    FiscalEnvironment.PRODUCTION: frozenset({"1.01"}),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +40,32 @@ class NationalEnvironmentProfile:
     tp_amb: int
     nfse_url: str
     provider_label: str
+    schema_version: str = DEFAULT_NATIONAL_SCHEMA_VERSION
+
+    def __post_init__(self) -> None:
+        allowed = _ENVIRONMENT_SCHEMA_VERSIONS.get(self.environment)
+        if allowed is None:
+            raise FiscalValidationError("Unsupported national fiscal environment")
+        if not isinstance(self.schema_version, str) or self.schema_version not in allowed:
+            raise FiscalValidationError(
+                "NFS-e schema version is not bound to this national environment"
+            )
+
+    def require_dps_version(self, signed_dps: bytes) -> None:
+        """Refuse a DPS whose root ``versao`` differs from this profile's contract."""
+        from lxml import etree
+
+        try:
+            parser = etree.XMLParser(
+                resolve_entities=False, no_network=True, load_dtd=False,
+            )
+            root = etree.fromstring(signed_dps, parser)
+        except (etree.XMLSyntaxError, TypeError, ValueError):
+            raise FiscalValidationError("Outgoing DPS is not well-formed XML") from None
+        if root.get("versao") != self.schema_version:
+            raise FiscalValidationError(
+                "Outgoing DPS schema version does not match the national environment"
+            )
 
     @property
     def tp_amb_text(self) -> str:
@@ -62,17 +99,26 @@ def validate_production_nfse_url(url: object) -> str:
 
 def resolve_national_environment(
     environment: FiscalEnvironment, *, env: Mapping[str, str] | None = None,
+    schema_version: str = DEFAULT_NATIONAL_SCHEMA_VERSION,
 ) -> NationalEnvironmentProfile:
     source = os.environ if env is None else env
     if environment is FiscalEnvironment.HOMOLOGATION:
         return NationalEnvironmentProfile(
             environment, 2, SEFIN_HOMOLOGATION_NFSE_URL, "nfse-nacional-producao-restrita",
+            schema_version,
         )
     if environment is FiscalEnvironment.PRODUCTION:
+        # Check the contract before any host configuration is read.
+        if schema_version not in _ENVIRONMENT_SCHEMA_VERSIONS[environment]:
+            raise FiscalValidationError(
+                "NFS-e schema version is not bound to this national environment"
+            )
         if source.get(ENV_PRODUCTION_ENABLED, "").strip().lower() != "true":
             raise FiscalValidationError("NFS-e production emission is not enabled on this host")
         url = validate_production_nfse_url(source.get(ENV_PRODUCTION_URL))
-        return NationalEnvironmentProfile(environment, 1, url, "nfse-nacional-producao")
+        return NationalEnvironmentProfile(
+            environment, 1, url, "nfse-nacional-producao", schema_version,
+        )
     raise FiscalValidationError("Unsupported national fiscal environment")
 
 
