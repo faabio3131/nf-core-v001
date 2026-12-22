@@ -72,6 +72,9 @@ test("authenticated portal loads governed tenant context and real surface", asyn
   await expect(page.getByText("tenant-e2e · Proprietário")).toBeVisible();
   await expect(page.locator("#critical-state-title")).toHaveText("Bloqueado por dependência externa");
   await page.getByRole("button", { name: "Documentos" }).click();
+  // A tabela é a visão padrão; a lista original continua disponível na visão "Cartões".
+  await expect(page.locator(".nf-data-table").filter({hasText: "DOC-E2E-1"})).toBeVisible();
+  await page.getByRole("button", { name: "Cartões" }).click();
   await expect(page.locator(".grid-list .row strong").filter({hasText: "DOC-E2E-1"})).toBeVisible();
   await expect(page.locator(".grid-list .row .badge").filter({hasText: "AUTHORIZED"})).toBeVisible();
 });

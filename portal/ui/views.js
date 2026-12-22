@@ -152,14 +152,14 @@
     const emissions = ui().chartCard({
       title: "Emissões autorizadas x rejeitadas",
       subtitle: "Série por período",
-      height: 240,
+      height: 150,
       chart: null,
       empty: {title: "Aguardando endpoint de agregação", reason: AGGREGATION_GAP},
     });
     const mix = ui().chartCard({
       title: "Mix de documentos",
       subtitle: "NF-e · NFC-e · NFS-e",
-      height: 240,
+      height: 150,
       chart: null,
       empty: {title: "Aguardando endpoint de agregação", reason: "A API ainda não informa o total por modelo de documento."},
     });
@@ -185,7 +185,7 @@
       })) : null,
       empty: {title: "Sem unidades no escopo", reason: "A API não retornou unidades autorizadas para esta sessão."},
     });
-    workspace.prepend(section(kpis, grid("nf-chart-grid", emissions, mix), grid("nf-chart-grid nf-even", alertCard, health)));
+    workspace.prepend(section(kpis, grid("nf-chart-grid nf-even", alertCard, health), grid("nf-chart-grid nf-even", emissions, mix)));
   }
 
   /* ---------------- Documentos ---------------- */
@@ -202,7 +202,7 @@
     );
     const byState = ui().chartCard({
       title: "Volume por estado", subtitle: PAGE_NOTE, height: Math.max(120, states.length * 30 + 10),
-      chart: charts().hbar({items: states.map(([key, value]) => ({label: helpers.displayField("state", key), value, tone: ui().toneOf(key)}))}),
+      render: (/** @type {number} */ width) => charts().hbar({width, items: states.map(([key, value]) => ({label: helpers.displayField("state", key), value, tone: ui().toneOf(key)}))}),
       empty: {title: "Sem registros nesta página"},
     });
     const totals = ui().chartCard({
@@ -210,7 +210,7 @@
       chart: null, empty: {title: "Aguardando endpoint de agregação", reason: AGGREGATION_GAP},
     });
     const table = tableCard("Documentos", rows, helpers, ["queryFiscalDocument", "cancelFiscalDocument", "reconcileFiscalOperation"]);
-    insert(host, section(kpis, grid("nf-chart-grid", byState, totals), table));
+    insert(host, section(kpis, grid("nf-chart-grid", byState, totals), table), table);
   }
 
   /** @param {string} title @param {Record<string, unknown>[]} rows @param {Helpers} helpers @param {string[]} operations */
@@ -250,22 +250,48 @@
         {key: "date", label: "Data", render: (/** @type {Record<string, unknown>} */ row) => ui().format.date(rowDate(row))},
       ],
       onRowClick: (/** @type {Record<string, unknown>} */ row) => openRowDrawer(row, helpers, operations, title),
+      rowLabel: (/** @type {Record<string, unknown>} */ row) => rowIdentity(row),
       emptyText: "Nenhum registro nesta página do escopo autorizado.",
     }));
     return card;
   }
 
   /** Insere a camada visual antes da lista detalhada existente.
-   * @param {{article:HTMLElement, anchor:HTMLElement|null}} host @param {HTMLElement} node */
-  function insert(host, node) {
-    if (host.anchor && host.anchor.isConnected) {
-      const heading = document.createElement("p");
-      heading.className = "nf-legacy-heading";
-      heading.textContent = "Registros detalhados";
-      host.anchor.before(node, heading);
-    } else {
-      host.article.append(node);
-    }
+   * Com `table`, a lista antiga vira a visão "Cartões" e a tabela é a visão padrão.
+   * @param {{article:HTMLElement, anchor:HTMLElement|null}} host @param {HTMLElement} node @param {HTMLElement} [table] */
+  function insert(host, node, table) {
+    if (!host.anchor || !host.anchor.isConnected) { host.article.append(node); return; }
+    const heading = document.createElement("p");
+    heading.className = "nf-legacy-heading";
+    heading.textContent = "Registros detalhados";
+    host.anchor.before(node, heading);
+    if (!table) return;
+    const legacy = host.anchor;
+    const tableBody = table.querySelector(".nf-data-table");
+    const head = table.querySelector(".nf-card-head");
+    if (!(tableBody instanceof HTMLElement) || !head) return;
+    const switcher = document.createElement("div");
+    switcher.className = "nf-view-switch";
+    switcher.setAttribute("role", "group");
+    switcher.setAttribute("aria-label", "Forma de exibição");
+    const asTable = document.createElement("button");
+    const asCards = document.createElement("button");
+    asTable.type = asCards.type = "button";
+    asTable.textContent = "Tabela"; asCards.textContent = "Cartões";
+    /** @param {boolean} cards */
+    const show = (cards) => {
+      asTable.setAttribute("aria-pressed", String(!cards));
+      asCards.setAttribute("aria-pressed", String(cards));
+      tableBody.hidden = cards;
+      legacy.hidden = !cards;
+      heading.hidden = !cards;
+      legacy.classList.add("nf-legacy-list");
+    };
+    asTable.addEventListener("click", () => show(false));
+    asCards.addEventListener("click", () => show(true));
+    switcher.append(asTable, asCards);
+    head.append(switcher);
+    show(false);
   }
 
   /* ---------------- Conciliação e Erros ---------------- */
@@ -292,7 +318,7 @@
     );
     const paretoCard = ui().chartCard({
       title: "Pareto das causas", subtitle: PAGE_NOTE, height: 250,
-      chart: charts().pareto({items}),
+      render: (/** @type {number} */ width) => charts().pareto({width, items}),
       legend: [{label: "Ocorrências", tone: "danger"}, {label: "% acumulado", tone: "warning"}],
       empty: {title: "Nenhuma causa informada nesta página", reason: "A API não retornou códigos de rejeição ou de divergência para estes registros."},
     });
@@ -302,7 +328,7 @@
     });
     const title = viewId === "errors" ? "Erros e rejeições" : "Conciliação";
     const table = tableCard(title, rows, helpers, viewId === "errors" ? ["queryFiscalDocument"] : ["reconcileFiscalOperation", "queryFiscalDocument"]);
-    insert(host, section(kpis, grid("nf-chart-grid", paretoCard, period), table));
+    insert(host, section(kpis, grid("nf-chart-grid", paretoCard, period), table), table);
   }
 
   /* ---------------- Empresas & Certificados ---------------- */
@@ -409,6 +435,7 @@
     /** @param {unknown} value */
     const rate = (value) => { const number = Number(value); return value === null || value === undefined || value === "" || !Number.isFinite(number) ? null : number; };
     const chart = charts().stackedColumns({
+      width: chartHost.clientWidth || 640,
       labels: years.map((/** @type {any} */ row) => String(row.year)),
       series: [
         {name: "CBS (%)", tone: "primary", values: years.map((/** @type {any} */ row) => rate(row?.cbs?.rate))},
@@ -435,6 +462,8 @@
     note.className = "nf-chart-note";
     note.textContent = "PIS/Cofins, ICMS e ISS aparecem como situação na Central de Economia Fiscal; a API não envia alíquota numérica para eles. Projeção informativa, revisão humana obrigatória.";
     chartHost.append(legend, note);
+    const tableData = /** @type {any} */ (chart).nfTable;
+    if (tableData) chartHost.append(ui().dataDetails(tableData));
   }
 
   /* ---------------- Cobertura Municipal 2026 ---------------- */
@@ -453,7 +482,7 @@
     header.append(heading);
     const reason = "O portal ainda não tem um endpoint de leitura da matriz de cobertura municipal. Nenhum dado é mostrado até que ele exista.";
     const map = ui().chartCard({title: "Mapa das 27 UFs", subtitle: "Municípios cobertos por UF", height: 330,
-      chart: charts().tileMap({label: "Mapa das 27 UFs sem dados de cobertura"}),
+      render: (/** @type {number} */ width) => charts().tileMap({width, label: "Mapa das 27 UFs sem dados de cobertura"}),
       note: "Todas as UFs aparecem neutras: sem dados da API."});
     const regions = ui().chartCard({title: "Municípios por região", subtitle: "Norte · Nordeste · Centro-Oeste · Sudeste · Sul", height: 330,
       chart: null, empty: {title: "Aguardando endpoint de cobertura", reason}});
