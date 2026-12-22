@@ -1,0 +1,32 @@
+# NFCore — cronograma de execução documental da cobertura nacional
+
+CURRENT em 22/12/2026: main `5ca114115771cc7a3abf89eb86e1faf4fffc41cf`; referência subordinada à Master v4.2. Escopo exclusivamente documental, sem autoridade de runtime, sem alterar a ordem de implementação/homologação comercial da Master, sem promover IDs do ledger.
+
+## Controle único dos seis lotes
+
+| Lote | Escopo | IBGE únicos | Situação | Evidências e próximo gate |
+| --- | --- | ---: | --- | --- |
+| 1 | SP, MG | 43 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #728 merge `dce68a904759ba8e0ea3a850970bb97f02054afd`; CI #4178, gov #3576, T2 #2088, pós #4181 PASS. [Checkpoint](../checkpoints/NFV1_DRIVE_SP_MG_CONSOLIDATED_AVAILABILITY_2026-12-21.md). 19 encerramentos declarados pelo proprietário, 24 pendências externas; nenhuma homologação ou promoção. |
+| 2 | ES, RJ, PR, SC, RS | 80 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #730 merge `5ca114115771cc7a3abf89eb86e1faf4fffc41cf`; CI #4187, gov #3585, T2 #2097, pós #4189, gov #3587 PASS. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE2_CONSOLIDATED_2026-12-21.md). 11/11 residuais materializados; nenhuma promoção. |
+| 3 | GO, MT, MS, DF | 49 | DRAFT_CI_PENDING | #732; HEAD documental de referência `f8fa713b4ddbafe4db16431b2687b8a7c42faad2`. CI #4190 FAIL: quality PASS, tenant-rls FAIL (deadlock PostgreSQL); gov #3588, completude Draft #2100 PASS. Atualização documental exige nova CI; T2 efetiva e merge pendentes. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE3_CONSOLIDATED_2026-12-22.md). |
+| 4 | Nordeste: AL, BA, CE, MA, PB, PE, PI, RN, SE | 84 | PLANEJADO | Após #732 e CI pós-merge verdes, reconciliar pacotes, mantendo PI em rede BR. |
+| 5 | Norte: AC, AM, AP, PA, RO, RR, TO | 42 | PLANEJADO | Reconciliar pacotes e hashes; preservar AC/AP/RO/RR em rede BR e AM/PA em auditoria pendente. |
+| 6 | Reconciliação transversal nacional, resíduos e evidências compartilhadas | 0 adicionais | PLANEJADO | Conferir 298 códigos sem duplicação; matriz de pendências, provas, documentação e preparação da atualização dos sites para aprovação posterior; sem publicação de cobertura operacional não comprovada. |
+
+A divisão regional dos lotes 4–6 é a organização proposta de continuidade dos seis lotes aprovados; não é nova decisão de ativação ou data de entrega. Lotes 1–5 particionam exatamente os 298 IBGE em 27 UFs, sem sobreposição; lote 6 não adiciona códigos.
+
+## Indicadores — escopo documental, não comercial
+
+- Catálogo: 298 códigos, 27 UFs, 38 grupos.
+- Reconciliação de disponibilidade integrada e certificada: 123/298 (41,28%), lotes 1–2. Candidata Lote 3: 49/298 adicionais; 172/298 (57,72%) incluindo candidato, não certificação. Restam 126 códigos dos lotes 4–5, mais consolidação transversal.
+- Status do catálogo inalterado: 128 municípios (18 grupos) docs_audited; 116 (13 grupos, 9 UFs) docs_ready_audit_pending; 54 (7 grupos, 7 UFs) requires_br_network_check. Os 298 mantêm a necessidade de comprovação operacional dos cinco campos; catalogado/reconciliado não significa homologado.
+- Sete UFs em rede BR: AC, AP, DF, PI, RO, RR, SP. Nenhum provedor ativado. PI e as UFs do Norte preservam a classificação vigente. GO Onda 2 continua docs_ready_audit_pending.
+- Fila nominal e evidência por campo: [fila municipal canônica](NFCORE_NATIONAL_MUNICIPAL_EVIDENCE_QUEUE_2026-12-21.md). Não duplicar status nem lista IBGE do catálogo.
+
+## Procedimento de atualização obrigatório por incremento
+
+1. Confirmar main e HEAD atuais, consultar catálogo e manifestos; ler pacotes originais do Drive com deduplicação e SHA-256. Não copiar credenciais/PII, nem presumir pastas vazias por ausência de listagem.
+2. Registrar por PR o delta real, nomes/IBGE recém-encerrados (ou nenhum), arquivos materializados, excluídos e pendências externas; manter as comprovações no checkpoint e manifesto do lote. Respostas de prefeitura/provedor só encerram bloqueio com evidência oficial correspondente ao município e competência.
+3. Atualizar este cronograma e a fila canônica no mesmo incremento elegível; estados de engenharia e comercial da Master/ledger permanecem distintos. Evitar PRs exclusivas de status e repetir CIs desnecessariamente.
+4. CI integral verde, governança, T2 efetiva, autorização específica, merge e CI pós-merge com identidade de árvore; registrar hashes dos HEADs/runs. A CI de HEAD anterior não certifica HEAD novo. Nenhum monitoramento automático; somente consulta pontual autorizada.
+5. Após o lote 6, apresentar matriz de cobertura documental versus operacional para revisão humana antes de qualquer atualização dos sites FM/NFCore. Sem deploy ou ativação de provedores.
