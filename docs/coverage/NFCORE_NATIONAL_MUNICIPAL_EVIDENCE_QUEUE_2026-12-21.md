@@ -4,6 +4,10 @@ Base main `61f954b86c55c17efbb0f990426278ae20b12119`; candidata #715.
 Escopo consultivo: 298 códigos IBGE, 27 UFs, 38 grupos. Nenhum provider ativado.
 CI do HEAD anterior #4149 e Governança #3547 PASS; os novos arquivos exigem CI própria.
 
+## CURRENT — 22/12/2026
+
+O parágrafo de base acima é histórico da #715. Controle de continuidade: [cronograma documental dos seis lotes](NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md). Main `5ca114115771cc7a3abf89eb86e1faf4fffc41cf`: lotes 1 (#728) e 2 (#730) com CI pós-merge #4181/#4189 PASS; 123 municípios reconciliados e 11/11 evidências residuais Lote 2 materializadas. Lote 3 (#732, 49 municípios) em Draft, CI anterior #4190 FAIL em tenant-rls (deadlock), quality e governança PASS; nova CI integral e T2 efetiva pendentes. Nenhum status municipal promovido, lista nominal abaixo permanece válida pelo catálogo CURRENT. Os próximos lotes abrangem Nordeste, Norte e reconciliação transversal; não confundir reconciliação documental com cobertura operacional ou homologação.
+
 ## Reconciliação de contagem
 
 - `docs_ready_audit_pending`: 9 UFs, 13 grupos, 116 municípios.

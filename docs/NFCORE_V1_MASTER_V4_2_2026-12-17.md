@@ -124,6 +124,10 @@ Fora do R1: compra real, eventos Cakto reais, deploy, promoção, homologação 
 2. Lacunas de Cajamar GAP-CAJ-02 (substituição) e GAP-CAJ-03 (PDF municipal), quando o contrato municipal for comprovado.
 3. Demais itens da seção 4 de `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md`, incluindo regime normal de Santos e o canal de pessoa física de Louveira.
 
+### Curadoria documental nacional — controle de execução (22/12/2026)
+
+A execução documental autorizada dos seis lotes está consolidada em [Cronograma Nacional de Cobertura Documental](coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md), subordinado à Master v4.2. A main certificou os lotes 1–2 (#728/#730), 123/298 municípios reconciliados; lote 3 (#732, 49 municípios) em Draft com CI anterior #4190 FAIL por deadlock PostgreSQL em tenant-rls, quality PASS, sem merge. As 11 evidências residuais do lote 2 estão materializadas. Catálogo preservado: 298 IBGE, 27 UFs, 38 grupos, sem promoção fiscal. O cronograma de cobertura, seus checkpoints e fila nominal são a referência da frente documental; não alteram o ledger 51/51, a ordem de implementação acima, H01–H06, bloqueios externos ou prontidão comercial.
+
 ## 7. Verificações específicas pendentes
 
 Contabo, Cakto e FM Command, todas somente leitura e feitas pelo proprietário. Lista exata em `docs/operations/NFCORE_V1_R0_OPERATIONS_RECORD_2026-12-17.md`, seção 6.
