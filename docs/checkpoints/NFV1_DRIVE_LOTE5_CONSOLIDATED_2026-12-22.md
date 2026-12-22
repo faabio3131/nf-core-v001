@@ -1,5 +1,5 @@
 # NFCore NAT — Lote 5 Norte (AC/AM/AP/PA/RO/RR/TO)
-Data-base 22/12/2026; base main a81ed25aec67ddc2c90c33c4d2ec07f7bd792c77 (merge #733, árvore idêntica à candidata). CI #4196, governança #3594 e T2 efetiva #2109 PASS; pós-merge #4199 em execução, governança #3596 PASS. A abertura da PR do Lote 5 depende do gate pós-merge do Lote 4.
+Data-base 22/12/2026; base main a81ed25aec67ddc2c90c33c4d2ec07f7bd792c77 (merge #733, árvore idêntica à candidata). CI #4196, governança #3594 e T2 efetiva #2109 PASS; pós-merge #4199 e governança #3596 PASS. Gate pós-merge do Lote 4 satisfeito. Main atual 654bbd5a4c399dc13f9acb2bf06d3f206c02845b (merge #734); os 18 caminhos da #734 não se sobrepõem aos sete do Lote 5. Candidata para PR Draft, CI integral pendente.
 
 ## Current → Target
 Reconciliar 42 códigos IBGE da Região Norte já catalogados, seis em cada UF, sem alteração de runtime ou promoção fiscal.
