@@ -14,3 +14,6 @@ Reconciliar 49 polos no Centro-Oeste com o catálogo nacional existente. Nenhuma
 
 ## Gates
 3 testes documentais direcionados executados diretamente em Python isolado (catálogo, inventário/hashes prévios, referência cruzada); CI #4190 do HEAD `f8fa713b4ddbafe4db16431b2687b8a7c42faad2` concluída FAIL: quality PASS, tenant-rls FAIL (PostgreSQL deadlock em setup ERP/Odoo, `DROP POLICY` concorrente com autovacuum ANALYZE; 1.492 pass, 9 skip, 1 erro); governança #3588 e completude Draft #2100 PASS. Causa observada em log; revalidação integral obrigatória no HEAD da atualização documental, sem alterar RLS/CI ou desabilitar testes. [Cronograma nacional](../coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md). Nenhum deploy, ativação, alteração de runtime, transmissão ou monitoramento automático. T2 efetiva e merge somente após gates verdes e autorização específica.
+
+## Integração — 22/12/2026
+CI #4193 e governança #3591 PASS; T2 efetiva #2105 PASS; PR #732 merge `1d96cddb2060d364fe0a1d91782fad88517fdddb`. A main havia avançado pela #731, certificada no pós #4194; nenhum conflito e o delta do merge #732 em relação à main anterior corresponde exatamente aos oito caminhos/blobs da PR. Pós-merge #4195 em execução, governança #3593 PASS; não declarar certificação final antes do gate. Lote 4 preparado sem abertura de PR até a certificação pós-merge.

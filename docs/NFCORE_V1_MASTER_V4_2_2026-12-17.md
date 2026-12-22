@@ -126,7 +126,7 @@ Fora do R1: compra real, eventos Cakto reais, deploy, promoção, homologação 
 
 ### Curadoria documental nacional — controle de execução (22/12/2026)
 
-A execução documental autorizada dos seis lotes está consolidada em [Cronograma Nacional de Cobertura Documental](coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md), subordinado à Master v4.2. A main certificou os lotes 1–2 (#728/#730), 123/298 municípios reconciliados; lote 3 (#732, 49 municípios) em Draft com CI anterior #4190 FAIL por deadlock PostgreSQL em tenant-rls, quality PASS, sem merge. As 11 evidências residuais do lote 2 estão materializadas. Catálogo preservado: 298 IBGE, 27 UFs, 38 grupos, sem promoção fiscal. O cronograma de cobertura, seus checkpoints e fila nominal são a referência da frente documental; não alteram o ledger 51/51, a ordem de implementação acima, H01–H06, bloqueios externos ou prontidão comercial.
+A execução documental autorizada dos seis lotes está consolidada em [Cronograma Nacional de Cobertura Documental](coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md), subordinado à Master v4.2. A main certificou os lotes 1–2 (#728/#730), 123/298 municípios reconciliados; lote 3 (#732, 49 municípios) integrado com CI #4193, governança #3591 e T2 #2105 PASS, aguardando CI pós-merge #4195; lote 4 (84 municípios) preparado na branch documental, sem promoção. As 11 evidências residuais do lote 2 estão materializadas. Catálogo preservado: 298 IBGE, 27 UFs, 38 grupos, sem promoção fiscal. O cronograma de cobertura, seus checkpoints e fila nominal são a referência da frente documental; não alteram o ledger 51/51, a ordem de implementação acima, H01–H06, bloqueios externos ou prontidão comercial.
 
 ## 7. Verificações específicas pendentes
 
