@@ -12,3 +12,9 @@ Reconciliar 42 códigos IBGE da Região Norte já catalogados, seis em cada UF, 
 
 ## Gates
 Dois testes documentais direcionados em Python isolado: PASS; CI integral, T2 efetiva e merge da candidata ainda não executados. [Cronograma nacional](../coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md).
+
+## Reconciliação concorrente — 22/12/2026
+CI #4201, governança #3598 e T2 efetiva #2115 PASS no HEAD `255752ca6cadf9b81030ee49d1c3f2eca8cc934e`. #736 foi integrada na main `5b8cea5cfd3277a32e6a072a1e34dfcea43af01b` com cinco confirmações oficiais e alterações nos dois documentos comuns. Governança pós #3600 PASS; CI #4203 em execução na consulta. A candidata incorpora a main atual, preserva as confirmações e toda a matriz do Norte, altera somente o delta documental já autorizado. HEAD novo exige CI integral, governança e T2 efetiva; sem merge antes dos gates. Lote 6 preparado em branch separada, com dois testes de consolidação PASS, verificação integral de bytes pendente.
+
+## Integração — 22/12/2026
+HEAD reconciliado `f83a2789cece5088c7aceedf9f52999ea5b34ac2`: CI [#4204](https://github.com/faabio3131/nf-core-v001/actions/runs/51125419683), governança #3601, T2 #2118 PASS. Merge autorizado `9f193835ef90086e8ae39395a13afd601bda6844`, árvore idêntica `ae92e547082b407d5fa0589fb2c7ca252af78f4d`. Pós-merge [#4208](https://github.com/faabio3131/nf-core-v001/actions/runs/51149423843) em execução, governança #3605 PASS. #736 pós-merge #4203 e governança #3600 PASS, cinco confirmações preservadas, nenhuma promoção. Lote 6 preparado, abertura da PR condicionada ao pós-merge #4208 verde.

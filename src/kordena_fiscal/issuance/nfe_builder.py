@@ -17,6 +17,7 @@ from kordena_fiscal.tax.rtc_group_indicators import (
     require_representable_classification,
     rtc_cst_requires_gibscbs,
 )
+from kordena_fiscal.tax.rtc_nfe_preaudit import preaudit_nfe_rtc_line
 from kordena_fiscal.tax.rtc_reductions import compute_effective_rate
 from kordena_fiscal.tax.rtc_special_regimes import validate_nfe_rtc_special_regime
 from kordena_fiscal.xml import NfeAccessKey
@@ -272,6 +273,23 @@ def _build_nfe(
         and recipient.final_consumer
         and recipient.ie_indicator == 9
     )
+    for line in document.items:
+        outcome = line.tax_decision.outcome
+        rates = outcome.nfe_rates
+        preaudit_nfe_rtc_line(
+            cst=outcome.ibs_cbs_cst_code,
+            classification=outcome.ibs_cbs_classification_code,
+            operation_date=document.issued_at.date(),
+            document_kind=document.document_kind.value,
+            financial_mode=None if rates is None else rates.rtc_financial_mode,
+            base_mode=None if rates is None else rates.rtc_base_mode,
+            uf_rate=None if rates is None else rates.rtc_uf_rate,
+            municipal_rate=None if rates is None else rates.rtc_municipal_rate,
+            cbs_rate=None if rates is None else rates.rtc_cbs_rate,
+            uf_reduction=None if rates is None else rates.rtc_uf_reduction_rate,
+            municipal_reduction=None if rates is None else rates.rtc_municipal_reduction_rate,
+            cbs_reduction=None if rates is None else rates.rtc_cbs_reduction_rate,
+        )
     taxes = [
         calculate_nfe_line(
             line.tax_decision,

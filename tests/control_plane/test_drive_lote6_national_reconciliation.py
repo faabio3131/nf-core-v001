@@ -103,3 +103,13 @@ def test_lote6_materialized_document_bytes():
         else:
             payload = (ROOT / row["repository_path"]).read_bytes()
             assert hashlib.sha256(payload).hexdigest() == row["sha256"]
+
+
+def test_lote6_preserves_integrated_municipal_confirmation_reference():
+    summary = read_json(MANIFEST)
+    reference = summary["confirmations_reference"]
+    content = (ROOT / reference["path"]).read_text(encoding="utf-8")
+    assert reference["pr"] == 736
+    assert reference["status"] == "documentary_confirmation_only"
+    assert len(reference["municipality_codes"]) == 5
+    assert all(c in content for c in reference["municipality_codes"])

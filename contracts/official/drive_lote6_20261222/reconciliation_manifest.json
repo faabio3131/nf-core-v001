@@ -238,7 +238,19 @@
   "limitations": [
     "Counts of populated fields reflect catalog presence, not operational or commercial certification.",
     "No new municipal closure inferred. External blocks and quarantine remain.",
-    "Five municipal confirmations in separate PR #736 require reconciliation after its own authorization and integration; not counted as integrated here.",
+    "Five municipal confirmations integrated by PR #736, documented separately; no municipal status promoted. PR #737 remains a separate candidate.",
     "No provider enablement, deployment, fiscal transmission or production proof."
-  ]
+  ],
+  "confirmations_reference": {
+    "pr": 736,
+    "path": "docs/coverage/NFCORE_MUNICIPAL_OFFICIAL_CONFIRMATIONS_2026-12-22.md",
+    "municipality_codes": [
+      "2607208",
+      "2600054",
+      "4211306",
+      "4303103",
+      "5008305"
+    ],
+    "status": "documentary_confirmation_only"
+  }
 }
