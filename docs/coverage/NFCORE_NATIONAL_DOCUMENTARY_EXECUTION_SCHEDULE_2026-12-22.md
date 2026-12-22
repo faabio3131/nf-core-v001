@@ -1,6 +1,6 @@
 # NFCore — cronograma de execução documental da cobertura nacional
 
-CURRENT em 22/12/2026: main `5b8cea5cfd3277a32e6a072a1e34dfcea43af01b` (após #736); referência subordinada à Master v4.2. Escopo exclusivamente documental, sem autoridade de runtime, sem alterar a ordem de implementação/homologação comercial da Master, sem promover IDs do ledger.
+CURRENT em 22/12/2026: main `580abd1d5a47fa15e3be731a92b8690bd124bb8e` (após #738; lote 5 certificado no SHA integrado); referência subordinada à Master v4.2. Escopo exclusivamente documental, sem autoridade de runtime, sem alterar a ordem de implementação/homologação comercial da Master, sem promover IDs do ledger.
 
 ## Controle único dos seis lotes
 
@@ -10,18 +10,18 @@ CURRENT em 22/12/2026: main `5b8cea5cfd3277a32e6a072a1e34dfcea43af01b` (após #7
 | 2 | ES, RJ, PR, SC, RS | 80 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #730 merge `5ca114115771cc7a3abf89eb86e1faf4fffc41cf`; CI #4187, gov #3585, T2 #2097, pós #4189, gov #3587 PASS. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE2_CONSOLIDATED_2026-12-21.md). 11/11 residuais materializados; nenhuma promoção. |
 | 3 | GO, MT, MS, DF | 49 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #732 merge `1d96cddb2060d364fe0a1d91782fad88517fdddb`; CI #4193, gov #3591, T2 #2105 PASS; pós #4195 e gov #3593 PASS. Delta de oito blobs idêntico ao diff da PR sobre a main anterior. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE3_CONSOLIDATED_2026-12-22.md). |
 | 4 | Nordeste: AL, BA, CE, MA, PB, PE, PI, RN, SE | 84 | CERTIFIED_DOCUMENTARY_RECONCILIATION | #733 merge `a81ed25aec67ddc2c90c33c4d2ec07f7bd792c77`; CI #4196, gov #3594, T2 #2109 PASS no HEAD `cde69b4`; pós #4199 e gov #3596 PASS. A execução T2 anterior no mesmo HEAD reprovou porque a PR saiu de Draft sem a seção E2E; a descrição foi completada antes do merge. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE4_CONSOLIDATED_2026-12-22.md). 52 auditados, 26 pendentes, seis PI rede BR preservados. |
-| 5 | Norte: AC, AM, AP, PA, RO, RR, TO | 42 | READY_RECONCILED_CI_PENDING | 49 subpastas sem arquivos diretos visíveis, 14 relatórios lidos; 6 TO auditados, 12 AM/PA pendentes e 24 AC/AP/RO/RR rede BR preservados; [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE5_CONSOLIDATED_2026-12-22.md). #735: CI #4201, gov #3598, T2 #2115 PASS no HEAD anterior; candidata reconciliada com #736, nova CI/T2 obrigatórias. |
-| 6 | Reconciliação transversal nacional, resíduos e evidências compartilhadas | 0 adicionais | PLANEJADO | Conferir 298 códigos sem duplicação; matriz de pendências, provas, documentação e preparação da atualização dos sites para aprovação posterior; sem publicação de cobertura operacional não comprovada. |
+| 5 | Norte: AC, AM, AP, PA, RO, RR, TO | 42 | CERTIFIED_DOCUMENTARY_RECONCILIATION | 49 subpastas sem arquivos diretos visíveis, 14 relatórios lidos; 6 TO auditados, 12 AM/PA pendentes e 24 AC/AP/RO/RR rede BR preservados; [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE5_CONSOLIDATED_2026-12-22.md). #735 integrada em `9f193835ef90086e8ae39395a13afd601bda6844`; CI #4204, gov #3601, T2 #2118 PASS; pós #4208 e gov #3605 PASS; árvore idêntica. |
+| 6 | Reconciliação transversal nacional, resíduos e evidências compartilhadas | 0 adicionais | DRAFT_CI_PENDING | Cinco manifestos reconciliados; 298 códigos distintos, três testes de consolidação PASS; teste de integridade de bytes pendente em checkout integral. [Checkpoint](../checkpoints/NFV1_DRIVE_LOTE6_CONSOLIDATED_2026-12-22.md). Gate #4208 satisfeito; #739 Draft, CI #4209 reprovada no Ruff I001; importação corrigida, nova CI pendente. |
 
 A divisão regional dos lotes 4–6 é a organização proposta de continuidade dos seis lotes aprovados; não é nova decisão de ativação ou data de entrega. Lotes 1–5 particionam exatamente os 298 IBGE em 27 UFs, sem sobreposição; lote 6 não adiciona códigos.
 
 ## Indicadores — escopo documental, não comercial
 
 - Catálogo: 298 códigos, 27 UFs, 38 grupos.
-- Reconciliação de disponibilidade integrada e certificada: 256/298 (85,91%), lotes 1–4. Lote 5 candidata: 42 adicionais; 298/298 incluindo a candidata sem certificação antecipada. Cinco manifestos comparados ao catálogo: zero código faltante/extra/duplicado, zero divergência de status/UF e autoridade runtime falsa. Lote 6 preparado em branch separada, aguardando gates.
-- Status do catálogo inalterado: 128 municípios (18 grupos) docs_audited; 116 (13 grupos, 9 UFs) docs_ready_audit_pending; 54 (7 grupos, 7 UFs) requires_br_network_check. Os 298 mantêm a necessidade de comprovação operacional dos cinco campos; catalogado/reconciliado não significa homologado.
+- Reconciliação de disponibilidade integrada e certificada: 298/298 (100% do recorte prioritário documental), lotes 1–5, todos integrados e certificados. Cinco manifestos comparados ao catálogo: zero código faltante/extra/duplicado, zero divergência de status/UF e autoridade runtime falsa. Lote 6 em candidata de consolidação transversal, CI integral pendente.
+- Status do catálogo inalterado: 128 municípios (18 grupos) docs_audited; 116 (13 grupos, 9 UFs) docs_ready_audit_pending; 54 (7 grupos, 7 UFs) requires_br_network_check. Os 298 mantêm a necessidade de comprovação operacional dos seis campos; catalogado/reconciliado não significa homologado.
 - Sete UFs em rede BR: AC, AP, DF, PI, RO, RR, SP. Nenhum provedor ativado. PI e as UFs do Norte preservam a classificação vigente. GO Onda 2 continua docs_ready_audit_pending.
-- Fila nominal e evidência por campo: [fila municipal canônica](NFCORE_NATIONAL_MUNICIPAL_EVIDENCE_QUEUE_2026-12-21.md). Não duplicar status nem lista IBGE do catálogo. Confirmações oficiais por e-mail de 22/12 integradas pela #736 (pós #4203 em execução na consulta, governança #3600 PASS): [registro próprio](NFCORE_MUNICIPAL_OFFICIAL_CONFIRMATIONS_2026-12-22.md).
+- Fila nominal e evidência por campo: [fila municipal canônica](NFCORE_NATIONAL_MUNICIPAL_EVIDENCE_QUEUE_2026-12-21.md). Não duplicar status nem lista IBGE do catálogo. Confirmações oficiais por e-mail de 22/12 integradas pela #736 (pós #4203 e governança #3600 PASS): [registro próprio](NFCORE_MUNICIPAL_OFFICIAL_CONFIRMATIONS_2026-12-22.md).
 
 ## Procedimento de atualização obrigatório por incremento
 

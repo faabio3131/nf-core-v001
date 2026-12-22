@@ -1,0 +1,256 @@
+{
+  "schema": "nfcore.drive-national-documentary-reconciliation/v1",
+  "as_of": "2026-12-22",
+  "is_runtime_authority": false,
+  "scope": "derived documentary control snapshot; canonical catalog and evidence remain unchanged",
+  "source_lots": [
+    {
+      "lot": 1,
+      "manifest": "contracts/official/drive_sp_mg_20261221/availability_manifest.json",
+      "municipalities": 43
+    },
+    {
+      "lot": 2,
+      "manifest": "contracts/official/drive_lote2_20261221/availability_manifest.json",
+      "municipalities": 80
+    },
+    {
+      "lot": 3,
+      "manifest": "contracts/official/drive_lote3_20261222/availability_manifest.json",
+      "municipalities": 49
+    },
+    {
+      "lot": 4,
+      "manifest": "contracts/official/drive_lote4_20261222/availability_manifest.json",
+      "municipalities": 84
+    },
+    {
+      "lot": 5,
+      "manifest": "contracts/official/drive_lote5_20261222/availability_manifest.json",
+      "municipalities": 42
+    }
+  ],
+  "catalog_counts": {
+    "municipalities": 298,
+    "ufs": 27,
+    "groups": 38
+  },
+  "document_status_counts": {
+    "docs_ready_audit_pending": 116,
+    "requires_br_network_check": 54,
+    "docs_audited": 128
+  },
+  "by_uf": {
+    "AC": {
+      "total": 6,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 6
+    },
+    "AL": {
+      "total": 6,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "AM": {
+      "total": 6,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 6,
+      "requires_br_network_check": 0
+    },
+    "AP": {
+      "total": 6,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 6
+    },
+    "BA": {
+      "total": 16,
+      "docs_audited": 16,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "CE": {
+      "total": 16,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 16,
+      "requires_br_network_check": 0
+    },
+    "DF": {
+      "total": 1,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 1
+    },
+    "ES": {
+      "total": 16,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 10,
+      "requires_br_network_check": 0
+    },
+    "GO": {
+      "total": 16,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 16,
+      "requires_br_network_check": 0
+    },
+    "MA": {
+      "total": 6,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "MG": {
+      "total": 20,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 20,
+      "requires_br_network_check": 0
+    },
+    "MS": {
+      "total": 16,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 16,
+      "requires_br_network_check": 0
+    },
+    "MT": {
+      "total": 16,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 16,
+      "requires_br_network_check": 0
+    },
+    "PA": {
+      "total": 6,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 6,
+      "requires_br_network_check": 0
+    },
+    "PB": {
+      "total": 6,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "PE": {
+      "total": 16,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 10,
+      "requires_br_network_check": 0
+    },
+    "PI": {
+      "total": 6,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 6
+    },
+    "PR": {
+      "total": 16,
+      "docs_audited": 16,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "RJ": {
+      "total": 16,
+      "docs_audited": 16,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "RN": {
+      "total": 6,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "RO": {
+      "total": 6,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 6
+    },
+    "RR": {
+      "total": 6,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 6
+    },
+    "RS": {
+      "total": 16,
+      "docs_audited": 16,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "SC": {
+      "total": 16,
+      "docs_audited": 16,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "SE": {
+      "total": 6,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    },
+    "SP": {
+      "total": 23,
+      "docs_audited": 0,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 23
+    },
+    "TO": {
+      "total": 6,
+      "docs_audited": 6,
+      "docs_ready_audit_pending": 0,
+      "requires_br_network_check": 0
+    }
+  },
+  "operational_fields_present": {
+    "provider_nfse": 26,
+    "rps_series": 1,
+    "rps_type": 1,
+    "rounding_rule": 0,
+    "cancellation_window": 7,
+    "dual_routing": 11
+  },
+  "municipalities_with_primary_evidence": 37,
+  "primary_evidence_occurrences": 48,
+  "all_six_fields_present": 0,
+  "original_inventory": {
+    "manifest": "contracts/official/drive_20261221/manifest.json",
+    "classified_unique": 101,
+    "reviewed_or_inventoried": 91,
+    "quarantined": 10,
+    "unclassified": 0,
+    "source_records": 136
+  },
+  "schema_archive": {
+    "manifest": "contracts/official/drive_20261221_schema_archive/manifest.json",
+    "distinct": 87,
+    "archived_document_only": 74,
+    "already_in_repository": 12,
+    "quarantined": 1
+  },
+  "residual_evidence": {
+    "manifest": "contracts/official/drive_lote2_20261221/availability_manifest.json",
+    "materialized": 11,
+    "pending": 0
+  },
+  "limitations": [
+    "Counts of populated fields reflect catalog presence, not operational or commercial certification.",
+    "No new municipal closure inferred. External blocks and quarantine remain.",
+    "Five municipal confirmations integrated by PR #736, documented separately; no municipal status promoted. PR #737 remains a separate candidate.",
+    "No provider enablement, deployment, fiscal transmission or production proof."
+  ],
+  "confirmations_reference": {
+    "pr": 736,
+    "path": "docs/coverage/NFCORE_MUNICIPAL_OFFICIAL_CONFIRMATIONS_2026-12-22.md",
+    "municipality_codes": [
+      "2607208",
+      "2600054",
+      "4211306",
+      "4303103",
+      "5008305"
+    ],
+    "status": "documentary_confirmation_only"
+  }
+}
