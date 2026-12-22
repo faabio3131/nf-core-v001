@@ -1,0 +1,1439 @@
+{
+  "date": "2026-12-21",
+  "source_manifest": "contracts/official/drive_20261221_remaining/manifest.json",
+  "base_commit": "3d5620f764db53cc8b41afbac7016af733a58527",
+  "is_runtime_authority": false,
+  "counts": {
+    "archive_count": 5,
+    "member_occurrences": 97,
+    "distinct_hashes": 87,
+    "archived_document_only": 74,
+    "already_in_repository": 12,
+    "quarantined_dtd_entity": 1,
+    "offline_compilation_occurrences": {
+      "blocked_dependency_or_schema_error": 26,
+      "compiled_offline": 70,
+      "quarantined_dtd_entity": 1
+    }
+  },
+  "archives": [
+    {
+      "source_filename": "schemas-assincrono-v01-1.zip",
+      "sha256": "1798da505cc182f0ae1717198227e74a5729163b3f2882bb8f144b1876005379",
+      "members": [
+        {
+          "filename": "ConsultaGuia_v01.xsd",
+          "sha256": "44f53c5c7ab9f70a5146dc65059030202bcfc219dfc00f00b06c02602868b1ae",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "ConsultaSituacaoGuiaAsync_v01.xsd",
+          "sha256": "7fb8d50ceca1da64d6850421404ddbac1e50c4be1d038a50e0b2b880841fac5b",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "ConsultaSituacaoLoteAsync_v01.xsd",
+          "sha256": "3295938bb5c9ac24ad9431e9d75274dcda901af217279b00823f69794904c62a",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "EmissaoGuiaAsync_v01.xsd",
+          "sha256": "f53345e99ce660a2f96cac7e41cf3697c96b9169c1367c29058b7ac931e33cff",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "PedidoEnvioLoteRPS_v01.xsd",
+          "sha256": "770a7d6bc83bdf32d47c44d297679b732885466255a0da531e52a1181363cd0b",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "RetornoEnvioLoteRPSAsync_v01.xsd",
+          "sha256": "d28215f12ff3c455803262466061da845f08a113ac9306a72eed4fdc66ca8e3d",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "RetornoEnvioLoteRPS_v01.xsd",
+          "sha256": "cd5e0d89e0451f943f4527b407c225d0806e9284c234c47314cc941537e04fa3",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "TiposNFeAsync_v01.xsd",
+          "sha256": "bfd74be6e912f4c51d9113a8c99c9efef63f1a980e9d10d0d03abcb75c7ab7b6",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "TiposNFe_v01.xsd",
+          "sha256": "68523e018a2dc57300573da5c5c1d0b9f69565911403f7805f97214ed1b51bba",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "xmldsig-core-schema_v01.xsd",
+          "sha256": "a4d2873908765c0d856ba94f549524e70eefb0e2d1a7d28a691ab3a9b0a7f60c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        }
+      ],
+      "is_runtime_authority": false
+    },
+    {
+      "source_filename": "esquemas_xsd_prod_restrita_20261124.zip",
+      "sha256": "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0",
+      "members": [
+        {
+          "filename": "CNC_v1.00.xsd",
+          "sha256": "7032188bb6f137d52b16512583b739a361e6b1434c42cb539a29b8efa32f8321",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "DPS_v1.01.xsd",
+          "sha256": "fe45e5250a48e519aba89fc6a472863b8e602ed957778fb64692804933a00d0c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "NFSe_v1.01.xsd",
+          "sha256": "af0bd2d8c50acba3d9c3f3f515426eca083b3f66e3211ce8dd48a7cf101818b8",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "evento_v1.01.xsd",
+          "sha256": "986d0a1c4d27454f712169849aa7c2380aaa4560bd9c920e0ff03ba6599ae28b",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "pedRegEvento_v1.01.xsd",
+          "sha256": "e90b6816d29cca0bd5ed8f86ad98d3b7b0d8bbfc11a7583e6ff8f98170fd4009",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "tiposCnc_v1.00.xsd",
+          "sha256": "af606b7317824fa8fa7ad8e44bac2ad8530cd5d162ebcdec647205473c41d525",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "tiposComplexos_v1.01.xsd",
+          "sha256": "3e72f4d443dfefb6c9eb97c97719261e2c0bba7a1542193729a1799ac3abdb96",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "tiposEventos_v1.01.xsd",
+          "sha256": "1b32bea21089dc232d78b62d805e9c07382f440d4e0ea2cb3fb6b82ebde68c11",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "tiposSimples_v1.01.xsd",
+          "sha256": "e20074f552b2000227adcc89492ed9485b776ea96695b693444001d70c441e0c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "xmldsig-core-schema.xsd",
+          "sha256": "8c9792a056aedcadfc95bf16f2d7448a35da40df71533e20aea37d0329980c48",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        }
+      ],
+      "is_runtime_authority": false
+    },
+    {
+      "source_filename": "schemas-v01-1.zip",
+      "sha256": "1dbff23c6a3acbb523904d0fbcd5174cb09ca41d07a3e759932746a1074e246a",
+      "members": [
+        {
+          "filename": "schemasv02/nfse/PedidoCancelamentoLote_v01.xsd",
+          "sha256": "8ae49107f8611dd6e1168922422b1317f20652e796e2bacb6b00017e5f73faf2",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoCancelamentoNFe_v01.xsd",
+          "sha256": "d8fba866f3a63f0a0286505af1c7fec38c0b2ddc580bdcdb3fb9563e57761679",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaCNPJ_v01.xsd",
+          "sha256": "a14d7a0b9555efcc74ec0660f1d3e633589906e855b596e50991e95e627879e8",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaLote_v01.xsd",
+          "sha256": "6bbdf7bffee28f9850a6250b6fa856d0abad35336c8565ae19462438655e7aa0",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaNFePeriodo_v01.xsd",
+          "sha256": "3b8d09247471937e65d18ba7817c7e0b8328fed508e044c4863d24c4ff643dd5",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoConsultaNFe_v01.xsd",
+          "sha256": "ff2801437f2c90f3c8ad793c9344b7acd5fa1da9a6a878c7ddd1911a315fd96f",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoEnvioLoteRPS_v01.xsd",
+          "sha256": "01b0cad3b8a5340f17fc07e74ac3992a83f3a3b2e4f7ea427629861ac6ca212d",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoEnvioRPS_v01.xsd",
+          "sha256": "c374f5607f459b9145ccdc66cd6e1cc30635f2bad3949208f43d301d033c64ad",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/PedidoInformacoesLote_v01.xsd",
+          "sha256": "a1a9287e6343bde690b98086fe6510087e9ae0e09498667d4aa49de986cf0bef",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoCancelamentoNFe_v01.xsd",
+          "sha256": "b2c536dc1c995dc6cfd40598084ec5b4125660122e61a5c148ea61cea5eed951",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoConsultaCNPJ_v01.xsd",
+          "sha256": "56a9f8f1a9e141b0a4e1874f026ad7c12271cac0e1df57bffab4c2e27a265f79",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoConsulta_v01.xsd",
+          "sha256": "92379b99df659530ddf754cd04e113348191aad4990216291a3a37ff2bf903ba",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoEnvioLoteRPS_v01.xsd",
+          "sha256": "cd5e0d89e0451f943f4527b407c225d0806e9284c234c47314cc941537e04fa3",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoEnvioRPS_v01.xsd",
+          "sha256": "2be720a478a63f010c9f8b394b744faf9be2f5053dbc3cba2ed4b771039b4a1d",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/RetornoInformacoesLote_v01.xsd",
+          "sha256": "9b8a36610ede77adc52864b85992c4bd0b66738e9ef88b789513998c0ca012d1",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/TiposNFe_v01.xsd",
+          "sha256": "81ac5d67701afba73629ffd6b66da219961c13139762c3fafe4e1d4f7e15615b",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfse/xmldsig-core-schema_v01.xsd",
+          "sha256": "a4d2873908765c0d856ba94f549524e70eefb0e2d1a7d28a691ab3a9b0a7f60c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoCancelamentoNFTS_v01.xsd",
+          "sha256": "0efa1afc66a6a2296450fa296a70304a8fa78c1583eab10a674414732451c604",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaCPOM_v01.xsd",
+          "sha256": "198b3f6ce375b6cde73c50b05f909a126466068ee2915414120614c47ca2498d",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaEmissaoNFSE_v01.xsd",
+          "sha256": "54bb871c49b3c9608f6f550a121c312c88a893b12a33b5688c646613f6f4db55",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaInformacoesLoteNFTS_v01.xsd",
+          "sha256": "8ff26a1b775898cebfae2cf52aa1d08ce54b156aa2dcd47bd2dfd2f428c9c3ad",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaLoteNFTS_v01.xsd",
+          "sha256": "41568e39a8c0191548e9468125d94b752e05c669777f21b3e40d797b6f569da8",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoConsultaNFTS_v01.xsd",
+          "sha256": "3096023759d76b3827a872af801d9eea8c8c65e813e2eef04a0f84125bb2cb95",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoEnvioLoteNFTS_v01.xsd",
+          "sha256": "8216f6b2a15b9b675c71eba03c12c69f590fb435c016b1e9cac0b2af77bdefbb",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/PedidoEnvioNFTS_v01.xsd",
+          "sha256": "776c0f6846c306616f5384708628f6a70d21dddd2e66e6344f547612cd6160d4",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoCancelamentoNFTS_v01.xsd",
+          "sha256": "a71fc1f69f967c5d795f8c6d9e3ea04ba8e3fbfce23a557c276b7d89a6c8e8d6",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaCPOM_v01.xsd",
+          "sha256": "f8aaff9160c8e9308fcd4b0d5bcc6b1538afb6ff0bc324cfe5b251af37b489cf",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaEmissaoNFSE_v01.xsd",
+          "sha256": "85ce00ae9b05dd23a9b824a22344a5d7e19c14742805a7bfc5eb553499423799",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaInformacoesLoteNFTS_v01.xsd",
+          "sha256": "871594ab3bf96a45b471a70a13c31a53641f1fa1ee68a39bf148e8ecd0dc3545",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoConsultaNFTS_v01.xsd",
+          "sha256": "91f4d99a8adf920581b62b9142d86a2e7039e459601df7d76c07d6816911b116",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoEnvioLoteNFTS_v01.xsd",
+          "sha256": "9b9c724ad2dd0d972feef8a35c1e103b2d53e28f97efe6413ed853c0677a0dfd",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/RetornoEnvioNFTS_v01.xsd",
+          "sha256": "e76b174c89178bdb8771f7ad0303eed8ddb1f2d4ace05ec22a6a8637b7bc6c44",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "schemasv02/nfts/TiposNFTS_v01.xsd",
+          "sha256": "f3a4b2364ac6a5dd229bbf13305817ebcb190e5c22d913d97a62b34590489452",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        }
+      ],
+      "is_runtime_authority": false
+    },
+    {
+      "source_filename": "schemas-reformatributaria-v02-9.zip",
+      "sha256": "4e699915cbec2c5ac4c507f7fd28106edf620a959481cf8f69e634cbc90752e6",
+      "members": [
+        {
+          "filename": "ConsultaGuia_v02.xsd",
+          "sha256": "f8d12f1096b3dd8e24d8fdbd5d6c248b20a0caa6876c86b7971aeb1c1d57c864",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "ConsultaSituacaoGuiaAsync_v02.xsd",
+          "sha256": "76a21c3830ccc7701be901173bcdde817c50dad4f8de4fb52661f650c201fa1f",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "ConsultaSituacaoLoteAsync_v02.xsd",
+          "sha256": "1900e81d881cd7442d88ebe9d11dafaa80be624ceb5d8f7c86dd982822ed5ff1",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "EmissaoGuiaAsync_v02.xsd",
+          "sha256": "00db0f41a1903c9710f507925189212583931929c427f3536dc0228391a0fd9d",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "PedidoCancelamentoLote_v02.xsd",
+          "sha256": "3519729aefa860e914750dc81fa5a52e483ee9ebcb310f36caded432052d9794",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoCancelamentoNFe_v02.xsd",
+          "sha256": "fb14e8efed486f01c32c15571c32d3191a35549089877df8763091741b442a53",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoConsultaCNPJ_v02.xsd",
+          "sha256": "cf46c06fa18127ca91951b82d7a8cee82ee25ced2bfe578b62af2a4a48286e3f",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoConsultaLote_v02.xsd",
+          "sha256": "b97341dc06764e0edbd32a1e7ae93113a73cc9824053428a085ab868b3b4ed92",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoConsultaNFePeriodo_v02.xsd",
+          "sha256": "1e58431476060f71e6a5a4a88abc2c293756fa1a672d93e0fd98b7c50d443a27",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoConsultaNFe_v02.xsd",
+          "sha256": "8c8d783fa6cf6e12998a47ddb865cb2e9bf9df4e3d5d9d25be9aa7da94553f6a",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoEnvioLoteRPSAsync_v02.xsd",
+          "sha256": "ec6eba812313aa737341c0568f667232b979cb273705fe49a7e339539864df92",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoEnvioLoteRPS_v02.xsd",
+          "sha256": "a3317ef2e2a82b7a484b5c8681543f34fa7c9069e3866a408cc6b267fbd8699c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoEnvioRPS_v02.xsd",
+          "sha256": "25616482c8ecf4b91bb59b5bd53b120e200ae1542d35613d25dddf0bd7de6bdc",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "PedidoInformacoesLote_v02.xsd",
+          "sha256": "633f447e048d589aebd5919f3575f5ddb7d16b610916eb1ba746055025ca7bb5",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "RetornoCancelamentoNFe_v02.xsd",
+          "sha256": "9ce6abb433a5c3aa90abde1b32669acd9abb85f4a8f6bae2907dbb3824011421",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "RetornoConsultaCNPJ_v02.xsd",
+          "sha256": "90f576f6da4b7a7f6fd53432f53361ecd1e20f4bbf298265a12fd97af0b2f9ac",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "RetornoConsulta_v02.xsd",
+          "sha256": "886e7c24fee43bcec1d06a5de6e6d5eab07e047f7dad8859c72e54cc644a7d53",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "RetornoEnvioLoteRPSAsync_v02.xsd",
+          "sha256": "53fb8a0f7cb97d227fa15be9e01a0651f344070f615738c69bd2ab616ba410b8",
+          "previous_offline_compilation": "compile_failed:XMLSchemaParseError",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "RetornoEnvioLoteRPS_v02.xsd",
+          "sha256": "6d34e9944281dce594d6c6be2be7e51ea8b277fe3109532b2a78bce455120d9e",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "RetornoEnvioRPS_v02.xsd",
+          "sha256": "ad934b6f7932b083e8f6606923c119cce30a69fbeb4011f29f355929fc82581f",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "RetornoInformacoesLote_v02.xsd",
+          "sha256": "7088f69b605fc545d30c1dd4dccdd01d500bdb2d3e71103f0084b2cb5514af3f",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "TiposNFeAsync_v02.xsd",
+          "sha256": "685d3afc4e4082ab11fee086309718045a2627cc803b294ffd1e997bbd90114f",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "TiposNFe_v02.xsd",
+          "sha256": "2353253b59b666e1764f937baa050e94baa42ac3a83d16c4a50698daf5f5933a",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "xmldsig-core-schema_v02.xsd",
+          "sha256": "a4d2873908765c0d856ba94f549524e70eefb0e2d1a7d28a691ab3a9b0a7f60c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        }
+      ],
+      "is_runtime_authority": false
+    },
+    {
+      "source_filename": "esquemas-xsd-v1.01-20260209.zip",
+      "sha256": "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072",
+      "members": [
+        {
+          "filename": "Schemas/1.00/CNC_v1.00.xsd",
+          "sha256": "9aa2f8bff12530e3fc3ee839c2768c3f78990ca33557e20e0416ed4e40b291ec",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/DPS_v1.00.xsd",
+          "sha256": "35b1efecd3a1a7eeea218f62a65becc3d27522ded22b7614e676bbf222cae651",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/NFSe_v1.00.xsd",
+          "sha256": "2c78fa25f38345209f2dbd0b5f2bd1be224fd92404f6c86af219c1294af455ba",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/evento_v1.00.xsd",
+          "sha256": "3c34425d9b46b58628ecde8818f65b8c11bac958c3fc71ee1af4e9980e8bc08c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/pedRegEvento_v1.00.xsd",
+          "sha256": "ded678013de82b489f19d340824e07a45b2a01995af15ef56f7d2cdd27a5b317",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/tiposCnc_v1.00.xsd",
+          "sha256": "9632fde4654d17ba5f130e9163155e44085799e8147e584effd2de8632efb36b",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/tiposComplexos_v1.00.xsd",
+          "sha256": "52ecf2a78ffea4cb7f35c30d5c4b6dab8a8e7e84aa4565074eef22b2ab3669e1",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/tiposEventos_v1.00.xsd",
+          "sha256": "6743a30763b087f1a5da036ea2864c8798ba4d3c48a293d00ecafefe31770bdf",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/tiposSimples_v1.00.xsd",
+          "sha256": "9e35101b2a29b7b09f656ee4d83ed3752bd84d4b7ae370823f24efac744d0f04",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.00/xmldsig-core-schema.xsd",
+          "sha256": "d87432c5f6ebb2bd61a1de357797401c203f14daefde834b73946f25f926a216",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.01/CNC_v1.00.xsd",
+          "sha256": "7032188bb6f137d52b16512583b739a361e6b1434c42cb539a29b8efa32f8321",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/DPS_v1.01.xsd",
+          "sha256": "fe45e5250a48e519aba89fc6a472863b8e602ed957778fb64692804933a00d0c",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/NFSe_v1.01.xsd",
+          "sha256": "af0bd2d8c50acba3d9c3f3f515426eca083b3f66e3211ce8dd48a7cf101818b8",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/evento_v1.01.xsd",
+          "sha256": "986d0a1c4d27454f712169849aa7c2380aaa4560bd9c920e0ff03ba6599ae28b",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/pedRegEvento_v1.01.xsd",
+          "sha256": "e90b6816d29cca0bd5ed8f86ad98d3b7b0d8bbfc11a7583e6ff8f98170fd4009",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/tiposCnc_v1.00.xsd",
+          "sha256": "af606b7317824fa8fa7ad8e44bac2ad8530cd5d162ebcdec647205473c41d525",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/tiposComplexos_v1.01.xsd",
+          "sha256": "e8e09d525574cc224ca6d1f8d8eb0366043ab2a3aa8d0d234058e6244d60e371",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/tiposEventos_v1.01.xsd",
+          "sha256": "1b32bea21089dc232d78b62d805e9c07382f440d4e0ea2cb3fb6b82ebde68c11",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "blocked_dependency_or_schema_error"
+        },
+        {
+          "filename": "Schemas/1.01/tiposSimples_v1.01.xsd",
+          "sha256": "830ea116c34d7310699e34b214b7214a65f7e5d3b1f09aeaa702f7e3f4283b17",
+          "previous_offline_compilation": "offline_compiled",
+          "is_runtime_authority": false,
+          "offline_compilation": "compiled_offline"
+        },
+        {
+          "filename": "Schemas/1.01/xmldsig-core-schema.xsd",
+          "sha256": "49848f732663aecb618d72ad6130c5c3240f0a10f3a1a8544b7d48a6c726046f",
+          "previous_offline_compilation": "compile_failed:ValueError",
+          "is_runtime_authority": false,
+          "offline_compilation": "quarantined_dtd_entity"
+        }
+      ],
+      "is_runtime_authority": false
+    }
+  ],
+  "distinct_xsds": [
+    {
+      "sha256": "00db0f41a1903c9710f507925189212583931929c427f3536dc0228391a0fd9d",
+      "git_blob_sha1": "b19fa12f093e90e930c122c27d045dddbfc8ac5d",
+      "bytes": 2588,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/00db0f41a1903c9710f507925189212583931929c427f3536dc0228391a0fd9d.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "01b0cad3b8a5340f17fc07e74ac3992a83f3a3b2e4f7ea427629861ac6ca212d",
+      "git_blob_sha1": "6badb22d970d80ed92f0128a9c7c6aeba211b250",
+      "bytes": 4590,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/01b0cad3b8a5340f17fc07e74ac3992a83f3a3b2e4f7ea427629861ac6ca212d.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "0efa1afc66a6a2296450fa296a70304a8fa78c1583eab10a674414732451c604",
+      "git_blob_sha1": "421b30ddecae51aa2c81bc24bb9e27e42126f7b0",
+      "bytes": 3964,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/0efa1afc66a6a2296450fa296a70304a8fa78c1583eab10a674414732451c604.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "1900e81d881cd7442d88ebe9d11dafaa80be624ceb5d8f7c86dd982822ed5ff1",
+      "git_blob_sha1": "f1d789df06ad8ea875beb1070487c07b2239f232",
+      "bytes": 3495,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/1900e81d881cd7442d88ebe9d11dafaa80be624ceb5d8f7c86dd982822ed5ff1.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "198b3f6ce375b6cde73c50b05f909a126466068ee2915414120614c47ca2498d",
+      "git_blob_sha1": "3a88e407b6b8bce1b1007380ec1b4dee0bbd6c68",
+      "bytes": 2835,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/198b3f6ce375b6cde73c50b05f909a126466068ee2915414120614c47ca2498d.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "1b32bea21089dc232d78b62d805e9c07382f440d4e0ea2cb3fb6b82ebde68c11",
+      "git_blob_sha1": "52c1ef932fa7c798d84eccdeb0822c347c6665f4",
+      "bytes": 31544,
+      "status": "already_in_repository",
+      "repository_path": "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01/tiposEventos_v1.01.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "1e58431476060f71e6a5a4a88abc2c293756fa1a672d93e0fd98b7c50d443a27",
+      "git_blob_sha1": "5791181b28844c806e091df5f3abdee60e778e82",
+      "bytes": 4046,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/1e58431476060f71e6a5a4a88abc2c293756fa1a672d93e0fd98b7c50d443a27.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "2353253b59b666e1764f937baa050e94baa42ac3a83d16c4a50698daf5f5933a",
+      "git_blob_sha1": "189a30e7c8a30098e3a03bea3b79d69efa4e6cde",
+      "bytes": 131170,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/2353253b59b666e1764f937baa050e94baa42ac3a83d16c4a50698daf5f5933a.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "25616482c8ecf4b91bb59b5bd53b120e200ae1542d35613d25dddf0bd7de6bdc",
+      "git_blob_sha1": "0f0aca03002baa6c7a9d970760e739def6b6eabb",
+      "bytes": 2404,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/25616482c8ecf4b91bb59b5bd53b120e200ae1542d35613d25dddf0bd7de6bdc.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "2be720a478a63f010c9f8b394b744faf9be2f5053dbc3cba2ed4b771039b4a1d",
+      "git_blob_sha1": "5781d12b96cd52228d243b7e8db6e1f4cbb24089",
+      "bytes": 2788,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/2be720a478a63f010c9f8b394b744faf9be2f5053dbc3cba2ed4b771039b4a1d.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "2c78fa25f38345209f2dbd0b5f2bd1be224fd92404f6c86af219c1294af455ba",
+      "git_blob_sha1": "23ee6f8971ba398e0ba0764f0b7a9c16457781ee",
+      "bytes": 648,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/2c78fa25f38345209f2dbd0b5f2bd1be224fd92404f6c86af219c1294af455ba.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "3096023759d76b3827a872af801d9eea8c8c65e813e2eef04a0f84125bb2cb95",
+      "git_blob_sha1": "578297cc30072a192a3c893735ce56e1aa224ffc",
+      "bytes": 2867,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/3096023759d76b3827a872af801d9eea8c8c65e813e2eef04a0f84125bb2cb95.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "3295938bb5c9ac24ad9431e9d75274dcda901af217279b00823f69794904c62a",
+      "git_blob_sha1": "8a97e7ba15948b684e13ffe186923079ddfed88a",
+      "bytes": 3544,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/3295938bb5c9ac24ad9431e9d75274dcda901af217279b00823f69794904c62a.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "3519729aefa860e914750dc81fa5a52e483ee9ebcb310f36caded432052d9794",
+      "git_blob_sha1": "43f609fddb666983e6384134fb097a2946c8f643",
+      "bytes": 2442,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/3519729aefa860e914750dc81fa5a52e483ee9ebcb310f36caded432052d9794.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "35b1efecd3a1a7eeea218f62a65becc3d27522ded22b7614e676bbf222cae651",
+      "git_blob_sha1": "74bf6761e04d3dbf3142e887583427db09b6b443",
+      "bytes": 587,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/35b1efecd3a1a7eeea218f62a65becc3d27522ded22b7614e676bbf222cae651.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "3b8d09247471937e65d18ba7817c7e0b8328fed508e044c4863d24c4ff643dd5",
+      "git_blob_sha1": "bbe726a4468d7ac1b4757e33e4de25854575d7e2",
+      "bytes": 4055,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/3b8d09247471937e65d18ba7817c7e0b8328fed508e044c4863d24c4ff643dd5.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "3c34425d9b46b58628ecde8818f65b8c11bac958c3fc71ee1af4e9980e8bc08c",
+      "git_blob_sha1": "0f94e37ef36c5ab9218607e8d7b97136cc554f62",
+      "bytes": 737,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/evento_v1.00_anexo_i_ii_iv.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "3e72f4d443dfefb6c9eb97c97719261e2c0bba7a1542193729a1799ac3abdb96",
+      "git_blob_sha1": "70b504379a162bec5ea7e0f460fc1e6e7c2953b1",
+      "bytes": 121266,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/3e72f4d443dfefb6c9eb97c97719261e2c0bba7a1542193729a1799ac3abdb96.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "41568e39a8c0191548e9468125d94b752e05c669777f21b3e40d797b6f569da8",
+      "git_blob_sha1": "a0f27bc3dae073f9c471e804aa0d3ba23146a8be",
+      "bytes": 2822,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/41568e39a8c0191548e9468125d94b752e05c669777f21b3e40d797b6f569da8.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "44f53c5c7ab9f70a5146dc65059030202bcfc219dfc00f00b06c02602868b1ae",
+      "git_blob_sha1": "4d8394d7b8553487edbcfe5f2ab8dd33a39d8026",
+      "bytes": 8309,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/44f53c5c7ab9f70a5146dc65059030202bcfc219dfc00f00b06c02602868b1ae.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "49848f732663aecb618d72ad6130c5c3240f0a10f3a1a8544b7d48a6c726046f",
+      "git_blob_sha1": "8a9c9139d0cb2c3497ce67942ba7d1e8528241d0",
+      "bytes": 10610,
+      "status": "quarantined_dtd_entity",
+      "repository_path": null,
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "52ecf2a78ffea4cb7f35c30d5c4b6dab8a8e7e84aa4565074eef22b2ab3669e1",
+      "git_blob_sha1": "5b9edca06c5c3bcf98b8739d25689e848bb48290",
+      "bytes": 80390,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/52ecf2a78ffea4cb7f35c30d5c4b6dab8a8e7e84aa4565074eef22b2ab3669e1.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "53fb8a0f7cb97d227fa15be9e01a0651f344070f615738c69bd2ab616ba410b8",
+      "git_blob_sha1": "bf514dfc664afeda2890bd3cd8139db429f6d437",
+      "bytes": 3254,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/53fb8a0f7cb97d227fa15be9e01a0651f344070f615738c69bd2ab616ba410b8.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "54bb871c49b3c9608f6f550a121c312c88a893b12a33b5688c646613f6f4db55",
+      "git_blob_sha1": "e4d1ebef30a7b5a19d44d15f9017132a18b4ab73",
+      "bytes": 2918,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/54bb871c49b3c9608f6f550a121c312c88a893b12a33b5688c646613f6f4db55.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "56a9f8f1a9e141b0a4e1874f026ad7c12271cac0e1df57bffab4c2e27a265f79",
+      "git_blob_sha1": "11fb0d2b6c9781f1e165ee4b16e6750934013d94",
+      "bytes": 3480,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/56a9f8f1a9e141b0a4e1874f026ad7c12271cac0e1df57bffab4c2e27a265f79.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "633f447e048d589aebd5919f3575f5ddb7d16b610916eb1ba746055025ca7bb5",
+      "git_blob_sha1": "517be92586203197b736493803b84f0ebc841a1c",
+      "bytes": 2922,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/633f447e048d589aebd5919f3575f5ddb7d16b610916eb1ba746055025ca7bb5.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "6743a30763b087f1a5da036ea2864c8798ba4d3c48a293d00ecafefe31770bdf",
+      "git_blob_sha1": "521fb0ffb2db71bfcdfc5d374df3f7dd06710abc",
+      "bytes": 28816,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/6743a30763b087f1a5da036ea2864c8798ba4d3c48a293d00ecafefe31770bdf.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "68523e018a2dc57300573da5c5c1d0b9f69565911403f7805f97214ed1b51bba",
+      "git_blob_sha1": "cb15a38ac7d1d46180fc9a8518cb2524eca8aea6",
+      "bytes": 46362,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/68523e018a2dc57300573da5c5c1d0b9f69565911403f7805f97214ed1b51bba.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "685d3afc4e4082ab11fee086309718045a2627cc803b294ffd1e997bbd90114f",
+      "git_blob_sha1": "5261430f5fc1ceb16e8c8ab2048c2ad155ae9e1d",
+      "bytes": 7602,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/685d3afc4e4082ab11fee086309718045a2627cc803b294ffd1e997bbd90114f.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "6bbdf7bffee28f9850a6250b6fa856d0abad35336c8565ae19462438655e7aa0",
+      "git_blob_sha1": "de96f7196d8e520261d6a363db7377f554ab47f8",
+      "bytes": 2454,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/6bbdf7bffee28f9850a6250b6fa856d0abad35336c8565ae19462438655e7aa0.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "6d34e9944281dce594d6c6be2be7e51ea8b277fe3109532b2a78bce455120d9e",
+      "git_blob_sha1": "d09d158371e05891d3511e72f947da4a5953a09a",
+      "bytes": 3102,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/6d34e9944281dce594d6c6be2be7e51ea8b277fe3109532b2a78bce455120d9e.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "7032188bb6f137d52b16512583b739a361e6b1434c42cb539a29b8efa32f8321",
+      "git_blob_sha1": "47cddb048bde8bdd1aff368762f7ce38b4aae14c",
+      "bytes": 674,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/CNC_v1.00.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "7088f69b605fc545d30c1dd4dccdd01d500bdb2d3e71103f0084b2cb5514af3f",
+      "git_blob_sha1": "939c47d6a8a1508eccc2f74dc29f5c142e3874b8",
+      "bytes": 2828,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/7088f69b605fc545d30c1dd4dccdd01d500bdb2d3e71103f0084b2cb5514af3f.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "76a21c3830ccc7701be901173bcdde817c50dad4f8de4fb52661f650c201fa1f",
+      "git_blob_sha1": "03694cb328bc7b3b7d53e040af391b4f18e9605a",
+      "bytes": 3443,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/76a21c3830ccc7701be901173bcdde817c50dad4f8de4fb52661f650c201fa1f.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "770a7d6bc83bdf32d47c44d297679b732885466255a0da531e52a1181363cd0b",
+      "git_blob_sha1": "69f2a5d6eb6b71b4caa019af44e8333e3a04946b",
+      "bytes": 4597,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/770a7d6bc83bdf32d47c44d297679b732885466255a0da531e52a1181363cd0b.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "776c0f6846c306616f5384708628f6a70d21dddd2e66e6344f547612cd6160d4",
+      "git_blob_sha1": "e352f1f6488b1c8f82a3a58d46abae3ac6db34ff",
+      "bytes": 2448,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/776c0f6846c306616f5384708628f6a70d21dddd2e66e6344f547612cd6160d4.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "7fb8d50ceca1da64d6850421404ddbac1e50c4be1d038a50e0b2b880841fac5b",
+      "git_blob_sha1": "a81cf883628c1b60a4528d8196cdfd818d75aa1f",
+      "bytes": 3492,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/7fb8d50ceca1da64d6850421404ddbac1e50c4be1d038a50e0b2b880841fac5b.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "81ac5d67701afba73629ffd6b66da219961c13139762c3fafe4e1d4f7e15615b",
+      "git_blob_sha1": "5d73eb15e249da3bf3fcf46283202f09dbe468e3",
+      "bytes": 46606,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/81ac5d67701afba73629ffd6b66da219961c13139762c3fafe4e1d4f7e15615b.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "8216f6b2a15b9b675c71eba03c12c69f590fb435c016b1e9cac0b2af77bdefbb",
+      "git_blob_sha1": "7a32b7ad40d1b9520299eb2634c7d5ce0b2f310c",
+      "bytes": 4596,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/8216f6b2a15b9b675c71eba03c12c69f590fb435c016b1e9cac0b2af77bdefbb.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "830ea116c34d7310699e34b214b7214a65f7e5d3b1f09aeaa702f7e3f4283b17",
+      "git_blob_sha1": "6cf3dcb9c085e284a9b78b9a6a4c2688a95df5e9",
+      "bytes": 70711,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/830ea116c34d7310699e34b214b7214a65f7e5d3b1f09aeaa702f7e3f4283b17.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "85ce00ae9b05dd23a9b824a22344a5d7e19c14742805a7bfc5eb553499423799",
+      "git_blob_sha1": "4558bf1874ef15cd6d6c01440882a56faec9d11b",
+      "bytes": 1348,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/85ce00ae9b05dd23a9b824a22344a5d7e19c14742805a7bfc5eb553499423799.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "871594ab3bf96a45b471a70a13c31a53641f1fa1ee68a39bf148e8ecd0dc3545",
+      "git_blob_sha1": "1d539919d7e742832dda6cf43e65c09f2146e8e6",
+      "bytes": 1519,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/871594ab3bf96a45b471a70a13c31a53641f1fa1ee68a39bf148e8ecd0dc3545.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "886e7c24fee43bcec1d06a5de6e6d5eab07e047f7dad8859c72e54cc644a7d53",
+      "git_blob_sha1": "5138e325e3ee502f2b4b5dc7db9eba0721c050c5",
+      "bytes": 2883,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/886e7c24fee43bcec1d06a5de6e6d5eab07e047f7dad8859c72e54cc644a7d53.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "8ae49107f8611dd6e1168922422b1317f20652e796e2bacb6b00017e5f73faf2",
+      "git_blob_sha1": "8fb0ea1d69054b1d711340b85b7d2efd62f06934",
+      "bytes": 2451,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/8ae49107f8611dd6e1168922422b1317f20652e796e2bacb6b00017e5f73faf2.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "8c8d783fa6cf6e12998a47ddb865cb2e9bf9df4e3d5d9d25be9aa7da94553f6a",
+      "git_blob_sha1": "8900a8c739d04da8617609d91a51205b3924b393",
+      "bytes": 2721,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/8c8d783fa6cf6e12998a47ddb865cb2e9bf9df4e3d5d9d25be9aa7da94553f6a.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "8c9792a056aedcadfc95bf16f2d7448a35da40df71533e20aea37d0329980c48",
+      "git_blob_sha1": "c4e034bf7de2a1a325b1b901bbf8bbfb2adc63df",
+      "bytes": 10312,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/drive_20261221/national_1_02/xmldsig-core-schema.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "8ff26a1b775898cebfae2cf52aa1d08ce54b156aa2dcd47bd2dfd2f428c9c3ad",
+      "git_blob_sha1": "0e730814e0a373abddd7d93c1d1bad9df352c580",
+      "bytes": 2893,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/8ff26a1b775898cebfae2cf52aa1d08ce54b156aa2dcd47bd2dfd2f428c9c3ad.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "90f576f6da4b7a7f6fd53432f53361ecd1e20f4bbf298265a12fd97af0b2f9ac",
+      "git_blob_sha1": "a76ee2e5d832c77be740f8b085c77ebc30612f9b",
+      "bytes": 3471,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/90f576f6da4b7a7f6fd53432f53361ecd1e20f4bbf298265a12fd97af0b2f9ac.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "91f4d99a8adf920581b62b9142d86a2e7039e459601df7d76c07d6816911b116",
+      "git_blob_sha1": "4869af396f23041fcad452067a4cab986c74ff81",
+      "bytes": 1607,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/91f4d99a8adf920581b62b9142d86a2e7039e459601df7d76c07d6816911b116.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "92379b99df659530ddf754cd04e113348191aad4990216291a3a37ff2bf903ba",
+      "git_blob_sha1": "883409d2bd7733ba77f39bd55d165071913a9efd",
+      "bytes": 2892,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/92379b99df659530ddf754cd04e113348191aad4990216291a3a37ff2bf903ba.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "9632fde4654d17ba5f130e9163155e44085799e8147e584effd2de8632efb36b",
+      "git_blob_sha1": "bc25d77daf4e8e38c054cf236a440d3e6a36354e",
+      "bytes": 6981,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/9632fde4654d17ba5f130e9163155e44085799e8147e584effd2de8632efb36b.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "986d0a1c4d27454f712169849aa7c2380aaa4560bd9c920e0ff03ba6599ae28b",
+      "git_blob_sha1": "a67393795c6c9f6295fda86d0cb6905c464bffc9",
+      "bytes": 737,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/evento_v1.01.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "9aa2f8bff12530e3fc3ee839c2768c3f78990ca33557e20e0416ed4e40b291ec",
+      "git_blob_sha1": "e9e91cc48c7353c1830ea8ff11d05df53d19bc55",
+      "bytes": 570,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/9aa2f8bff12530e3fc3ee839c2768c3f78990ca33557e20e0416ed4e40b291ec.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "9b8a36610ede77adc52864b85992c4bd0b66738e9ef88b789513998c0ca012d1",
+      "git_blob_sha1": "770c06e72e202330be5df7dd98f58c82c5bc22ba",
+      "bytes": 2837,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/9b8a36610ede77adc52864b85992c4bd0b66738e9ef88b789513998c0ca012d1.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "9b9c724ad2dd0d972feef8a35c1e103b2d53e28f97efe6413ed853c0677a0dfd",
+      "git_blob_sha1": "170e448393d1b8f7e4dea55f0e46599a8eeb7b50",
+      "bytes": 1434,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/9b9c724ad2dd0d972feef8a35c1e103b2d53e28f97efe6413ed853c0677a0dfd.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "9ce6abb433a5c3aa90abde1b32669acd9abb85f4a8f6bae2907dbb3824011421",
+      "git_blob_sha1": "37aacc2cc9a4ded20368486f6cf340f0472d585d",
+      "bytes": 2535,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/9ce6abb433a5c3aa90abde1b32669acd9abb85f4a8f6bae2907dbb3824011421.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "9e35101b2a29b7b09f656ee4d83ed3752bd84d4b7ae370823f24efac744d0f04",
+      "git_blob_sha1": "4ebde35e48d50a3be714a75928bb09cfbf2f0bc2",
+      "bytes": 59136,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/9e35101b2a29b7b09f656ee4d83ed3752bd84d4b7ae370823f24efac744d0f04.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "a14d7a0b9555efcc74ec0660f1d3e633589906e855b596e50991e95e627879e8",
+      "git_blob_sha1": "84803f325c2411dfe185f767653e3d11766a1a7b",
+      "bytes": 2531,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/a14d7a0b9555efcc74ec0660f1d3e633589906e855b596e50991e95e627879e8.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "a1a9287e6343bde690b98086fe6510087e9ae0e09498667d4aa49de986cf0bef",
+      "git_blob_sha1": "c5b28cf00e4bdd86a19c552bd5d140562c450499",
+      "bytes": 2931,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/a1a9287e6343bde690b98086fe6510087e9ae0e09498667d4aa49de986cf0bef.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "a3317ef2e2a82b7a484b5c8681543f34fa7c9069e3866a408cc6b267fbd8699c",
+      "git_blob_sha1": "4dc5e025d3a551c0678832f188f8f1a08f610926",
+      "bytes": 3569,
+      "status": "already_in_repository",
+      "repository_path": "src/kordena_fiscal/xml/official/NFSE_PAULISTANA_02_7/PedidoEnvioLoteRPS_v02.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "a4d2873908765c0d856ba94f549524e70eefb0e2d1a7d28a691ab3a9b0a7f60c",
+      "git_blob_sha1": "2f090e62f671e5f932a5a03a5972c076af7d3c69",
+      "bytes": 3812,
+      "status": "already_in_repository",
+      "repository_path": "src/kordena_fiscal/xml/official/NFSE_PAULISTANA_02_7/xmldsig-core-schema_v02.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "a71fc1f69f967c5d795f8c6d9e3ea04ba8e3fbfce23a557c276b7d89a6c8e8d6",
+      "git_blob_sha1": "d3e15a139c54e349596fd28790b849206724cf45",
+      "bytes": 1498,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/a71fc1f69f967c5d795f8c6d9e3ea04ba8e3fbfce23a557c276b7d89a6c8e8d6.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "ad934b6f7932b083e8f6606923c119cce30a69fbeb4011f29f355929fc82581f",
+      "git_blob_sha1": "dbd4f9b068e7c61be2f15e7817d8a4ee4a5086ce",
+      "bytes": 2778,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/ad934b6f7932b083e8f6606923c119cce30a69fbeb4011f29f355929fc82581f.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "af0bd2d8c50acba3d9c3f3f515426eca083b3f66e3211ce8dd48a7cf101818b8",
+      "git_blob_sha1": "171ac2bbd9dd3b60a43c455518c8d124af70a09a",
+      "bytes": 752,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/NFSe_v1.01.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "af606b7317824fa8fa7ad8e44bac2ad8530cd5d162ebcdec647205473c41d525",
+      "git_blob_sha1": "27d839ba775263fe61d3775f8881bf8589661d64",
+      "bytes": 7201,
+      "status": "already_in_repository",
+      "repository_path": "src/kordena_fiscal/xml/official/NFSE_NACIONAL_1.01_NT009_20261020/tiposCnc_v1.00.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "b2c536dc1c995dc6cfd40598084ec5b4125660122e61a5c148ea61cea5eed951",
+      "git_blob_sha1": "2582150849691c14c41ebde0ad908793e7ffee0a",
+      "bytes": 2544,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/b2c536dc1c995dc6cfd40598084ec5b4125660122e61a5c148ea61cea5eed951.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "b97341dc06764e0edbd32a1e7ae93113a73cc9824053428a085ab868b3b4ed92",
+      "git_blob_sha1": "eeda7f579e0e969617e8eecb71fba540224b6124",
+      "bytes": 2445,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/b97341dc06764e0edbd32a1e7ae93113a73cc9824053428a085ab868b3b4ed92.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "bfd74be6e912f4c51d9113a8c99c9efef63f1a980e9d10d0d03abcb75c7ab7b6",
+      "git_blob_sha1": "e07e3e64bff47032644ef97b040a8cc9e4f903af",
+      "bytes": 6411,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/bfd74be6e912f4c51d9113a8c99c9efef63f1a980e9d10d0d03abcb75c7ab7b6.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "c374f5607f459b9145ccdc66cd6e1cc30635f2bad3949208f43d301d033c64ad",
+      "git_blob_sha1": "e880a9cfab02b79d4d6c18fee99682058173c9a8",
+      "bytes": 2414,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/c374f5607f459b9145ccdc66cd6e1cc30635f2bad3949208f43d301d033c64ad.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "cd5e0d89e0451f943f4527b407c225d0806e9284c234c47314cc941537e04fa3",
+      "git_blob_sha1": "f7f192a074f3ea14bae39004b6cbb299a8d40ca3",
+      "bytes": 3112,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/cd5e0d89e0451f943f4527b407c225d0806e9284c234c47314cc941537e04fa3.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "cf46c06fa18127ca91951b82d7a8cee82ee25ced2bfe578b62af2a4a48286e3f",
+      "git_blob_sha1": "bc20e816521127f1c0361b1d153eb0e83c6df59d",
+      "bytes": 2522,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/cf46c06fa18127ca91951b82d7a8cee82ee25ced2bfe578b62af2a4a48286e3f.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "d28215f12ff3c455803262466061da845f08a113ac9306a72eed4fdc66ca8e3d",
+      "git_blob_sha1": "49c7cc3040da2eda9ed74e8cdb71c87aeed04afe",
+      "bytes": 3263,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/d28215f12ff3c455803262466061da845f08a113ac9306a72eed4fdc66ca8e3d.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "d87432c5f6ebb2bd61a1de357797401c203f14daefde834b73946f25f926a216",
+      "git_blob_sha1": "d30a915ece920aeb521ef490af077fc9fdd64533",
+      "bytes": 3406,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/d87432c5f6ebb2bd61a1de357797401c203f14daefde834b73946f25f926a216.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "d8fba866f3a63f0a0286505af1c7fec38c0b2ddc580bdcdb3fb9563e57761679",
+      "git_blob_sha1": "9068db1370edb2bf2ade0b658b4a2cb21fe73923",
+      "bytes": 3778,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/d8fba866f3a63f0a0286505af1c7fec38c0b2ddc580bdcdb3fb9563e57761679.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "ded678013de82b489f19d340824e07a45b2a01995af15ef56f7d2cdd27a5b317",
+      "git_blob_sha1": "47304eedc130cd45c6985545fc0400e011925b12",
+      "bytes": 746,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/pedRegEvento_v1.00_anexo_i_ii_iv.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "e20074f552b2000227adcc89492ed9485b776ea96695b693444001d70c441e0c",
+      "git_blob_sha1": "6c413124073673424c85fa4d06f519559b21c98d",
+      "bytes": 77131,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/e20074f552b2000227adcc89492ed9485b776ea96695b693444001d70c441e0c.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "e76b174c89178bdb8771f7ad0303eed8ddb1f2d4ace05ec22a6a8637b7bc6c44",
+      "git_blob_sha1": "9b18740b13f00520b3fe9e27bbfa5fd65a7b8b34",
+      "bytes": 1697,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/e76b174c89178bdb8771f7ad0303eed8ddb1f2d4ace05ec22a6a8637b7bc6c44.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "e8e09d525574cc224ca6d1f8d8eb0366043ab2a3aa8d0d234058e6244d60e371",
+      "git_blob_sha1": "91f44b804ddcba93c65f7dea923ca4621c1dcd6a",
+      "bytes": 116856,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/e8e09d525574cc224ca6d1f8d8eb0366043ab2a3aa8d0d234058e6244d60e371.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "e90b6816d29cca0bd5ed8f86ad98d3b7b0d8bbfc11a7583e6ff8f98170fd4009",
+      "git_blob_sha1": "26fe4bdd8f21b76fab9381d18e819f11efb41e38",
+      "bytes": 746,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/pedRegEvento_v1.01.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "ec6eba812313aa737341c0568f667232b979cb273705fe49a7e339539864df92",
+      "git_blob_sha1": "3fbc2f73bcb0e28df1e5df100a03ea1fd6b4ba5b",
+      "bytes": 3576,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/ec6eba812313aa737341c0568f667232b979cb273705fe49a7e339539864df92.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "f3a4b2364ac6a5dd229bbf13305817ebcb190e5c22d913d97a62b34590489452",
+      "git_blob_sha1": "299238a970aeb2f19ddcd6faed28a1966ae50368",
+      "bytes": 50887,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/f3a4b2364ac6a5dd229bbf13305817ebcb190e5c22d913d97a62b34590489452.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "f53345e99ce660a2f96cac7e41cf3697c96b9169c1367c29058b7ac931e33cff",
+      "git_blob_sha1": "f718c32b89b5da632a9e8a4537420d2adc68cee8",
+      "bytes": 2597,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/f53345e99ce660a2f96cac7e41cf3697c96b9169c1367c29058b7ac931e33cff.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "f8aaff9160c8e9308fcd4b0d5bcc6b1538afb6ff0bc324cfe5b251af37b489cf",
+      "git_blob_sha1": "49a9ba529c1cb1149374f3cc56722bda17e9f6c9",
+      "bytes": 1279,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/f8aaff9160c8e9308fcd4b0d5bcc6b1538afb6ff0bc324cfe5b251af37b489cf.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "f8d12f1096b3dd8e24d8fdbd5d6c248b20a0caa6876c86b7971aeb1c1d57c864",
+      "git_blob_sha1": "52016d02f421bc1a27f8e27344b9cf8a59036d83",
+      "bytes": 8309,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/f8d12f1096b3dd8e24d8fdbd5d6c248b20a0caa6876c86b7971aeb1c1d57c864.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "fb14e8efed486f01c32c15571c32d3191a35549089877df8763091741b442a53",
+      "git_blob_sha1": "36dc8f245ea9892327d6566334badc5fb5e47500",
+      "bytes": 3769,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/fb14e8efed486f01c32c15571c32d3191a35549089877df8763091741b442a53.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "fe45e5250a48e519aba89fc6a472863b8e602ed957778fb64692804933a00d0c",
+      "git_blob_sha1": "39f440dd46db4e15a378b60910a3ac0baf19e476",
+      "bytes": 691,
+      "status": "already_in_repository",
+      "repository_path": "contracts/official/santana/simpliss_2026/xsd/nfse-esquemas_xsd-anexos_i_ii_iv-sefin_adn-prod-v1-00-20251210/DPS_v1.01.xsd",
+      "is_runtime_authority": false
+    },
+    {
+      "sha256": "ff2801437f2c90f3c8ad793c9344b7acd5fa1da9a6a878c7ddd1911a315fd96f",
+      "git_blob_sha1": "f228196e5b4667a71bc1bd935a1c152f263df7e2",
+      "bytes": 2730,
+      "status": "archived_document_only",
+      "repository_path": "contracts/official/drive_20261221_schema_archive/blobs/ff2801437f2c90f3c8ad793c9344b7acd5fa1da9a6a878c7ddd1911a315fd96f.xsd",
+      "is_runtime_authority": false
+    }
+  ],
+  "limitations": [
+    "Original ZIP filenames and hashes verified against #724. No provider activation, official current version claim or municipal closure.",
+    "Compilation tested without network, DTD, external entities or resolution outside each original ZIP; blocked schemas remain documentary only.",
+    "DTD/entity schema excluded from publication; originals retained in Drive.",
+    "Do not resolve imports or load this documentary archive at runtime."
+  ]
+}
