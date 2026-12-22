@@ -14,7 +14,7 @@ from test_t23_department import ITEM, LINK, WORKER, send
 from test_t23_department import client_for as plain_client
 from test_t23_department import database as db_fixture
 from test_t24_payroll import LINE, action, command
-from test_t25_events import SECOND, TERM, C, issue, result
+from test_t25_events import FIRST, SECOND, TERM, C, issue, result
 from test_t27_provisions import close
 from test_t28_portal import ISSUER, URL, client_for, scope, synthetic_a1
 from test_t28_reviewed_events import EMPLOYER, NOW, PREVIEW, body
@@ -116,6 +116,22 @@ def test_reinstatement_nets_the_reverted_13th_with_review():
     with pytest.raises(ValueError):  # a revisão só existe depois de uma reintegração
         result(dict(SECOND, reinstatement_review="dp", external_advance=1,
                     advance_evidence="x"))
+
+
+def test_reinstatement_does_not_deduct_the_first_installment_twice():
+    # Codex review of PR #731: first installment, termination, reinstatement, second.
+    first = dict(FIRST, start="2026-05-04")
+    paid_first = dict(facts=issue(first, key="f1")["facts"], result=result(first))
+    term = dict(facts=issue(TERM, key="exit")["facts"],
+                result=result(TERM, prior=[paid_first]))
+    assert term["result"]["deductions"]["Adiantamento 13º"] == paid_first["result"]["gross"]
+    total = term["result"]["credits"]["13º salário"]
+    rein = dict(facts=issue(REINSTATEMENT, key="rein")["facts"])
+    netted = result(dict(SECOND, reinstatement_review="dp"), prior=[paid_first, term, rein])
+    # Everything already paid for the year (first installment plus the termination's
+    # balance) counts once: the same as an evidenced advance of the whole 13º.
+    plain = result(dict(SECOND, external_advance=total, advance_evidence="x"))
+    assert netted["net"] == plain["net"] and netted["gross"] == plain["gross"]
 
 
 # --- C4: review do Codex na PR #707 --------------------------------------------------

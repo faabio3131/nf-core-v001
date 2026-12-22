@@ -104,6 +104,28 @@ def test_pregnancy_stability_until_five_months_after_birth():
     assert result(resignation, prior=[pregnant])["gross"] > 0
 
 
+def test_a_recorded_birth_protects_without_the_pregnancy_event():
+    # Codex review of PR #731: 10/03 birth, 120 days of leave, dismissal on 01/08.
+    birth = row(MATERNITY, "m1")
+    august = dict(TERM, start="2026-08-01", notice_date="2026-08-01", balance_days=1)
+    with pytest.raises(Conflict, match="STABILITY_PREGNANCY"):
+        result(august, prior=[birth])
+    later = dict(TERM, start="2026-08-11", notice_date="2026-08-11", balance_days=11)
+    assert result(later, prior=[birth])["gross"] > 0
+
+
+def test_the_latest_pregnancy_is_the_protected_one():
+    # Codex review of PR #731: confirmations in February and October, March birth.
+    pregnant = row(PREGNANT, "g1")
+    birth = row(MATERNITY, "m1", [pregnant])
+    again = row(dict(PREGNANT, start="2026-10-01"), "g2", [pregnant, birth])
+    november = dict(TERM, start="2026-11-16", notice_date="2026-11-16", balance_days=16,
+                    vacation_cycle="2026-01-01")
+    with pytest.raises(Conflict, match="STABILITY_PREGNANCY"):
+        result(november, prior=[pregnant, birth, again])
+    assert result(november, prior=[pregnant, birth])["gross"] > 0
+
+
 @pytest.mark.parametrize(
     "fields,days",
     [

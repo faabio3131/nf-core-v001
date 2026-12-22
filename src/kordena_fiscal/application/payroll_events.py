@@ -201,7 +201,13 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
                 # R1-FOLHA-050 (closure): with the DP review, the 13º paid by the
                 # reverted termination is netted as an advance of this year's 13º
                 # (MOS S-1.3, S-2298 item 4.4: the amount stays informed in S-2299).
-                reverted_bonus += row["result"]["credits"].get("13º salário", 0)
+                # Codex review of PR #731 (P1): the reverted termination already
+                # deducted this year's earlier installments, which the history
+                # restores as ``advance``; only what it paid beyond them is netted.
+                result = row["result"]
+                reverted_bonus += result["credits"].get("13º salário", 0) - result[
+                    "deductions"
+                ].get("Adiantamento 13º", 0)
             continue
         if old.start > e.start:
             raise Conflict("EVENT_ORDER")
@@ -214,7 +220,9 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
                     until = months_after(span[1] + ONE, 12)
                     accident_until = max(accident_until or until, until)
         if isinstance(old, Pregnancy):
-            pregnant = min(pregnant or old.start, old.start)
+            # Codex review of PR #731 (P1): the latest confirmation is the current
+            # pregnancy; an older, completed one never disables its protection.
+            pregnant = max(pregnant or old.start, old.start)
         if isinstance(old, Absence) and old.kind == "maternity" and old.birth is not None:
             births.append(old.birth)
         if isinstance(old, Convocation) and isinstance(e, IntermittentTermination):
@@ -284,10 +292,12 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
             e = e.model_copy(update=dict(excluded_months=merged))
     if isinstance(e, Termination) and e.kind in ("dismissal", "agreement"):
         # ADCT art. 10, II, "b": from the confirmation until five months after the birth.
-        if pregnant is not None:
-            last_birth = max((b for b in births if b >= pregnant), default=None)
-            if last_birth is None or e.start <= months_after(last_birth, 5):
-                raise Conflict("STABILITY_PREGNANCY")
+        if pregnant is not None and not any(b >= pregnant for b in births):
+            raise Conflict("STABILITY_PREGNANCY")  # confirmed and not yet born
+        # Codex review of PR #731 (P1): a recorded birth protects by itself, with or
+        # without the optional confirmation event.
+        if any(b <= e.start <= months_after(b, 5) for b in births):
+            raise Conflict("STABILITY_PREGNANCY")
         if accident_until is not None and e.start <= accident_until:
             # Lei 8.213/1991 art. 118.
             raise Conflict("STABILITY_ACCIDENT")
