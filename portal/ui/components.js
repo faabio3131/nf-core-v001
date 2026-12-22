@@ -435,13 +435,33 @@
     parts.foot.hidden = !(spec.actions || []).length;
     parts.overlay.hidden = false;
     parts.drawer.hidden = false;
+    setBackgroundInert(parts, true);
     parts.drawer.focus();
+  }
+
+  /** @type {Element[]} */
+  let inertElements = [];
+  /** O conteúdo atrás da gaveta não recebe foco nem clique enquanto ela está aberta.
+   * @param {{overlay:HTMLElement, drawer:HTMLElement}} parts @param {boolean} on */
+  function setBackgroundInert(parts, on) {
+    if (!on) {
+      for (const element of inertElements) element.removeAttribute("inert");
+      inertElements = [];
+      return;
+    }
+    for (const element of Array.from(document.body.children)) {
+      if (element === parts.overlay || element === parts.drawer || element.hasAttribute("inert")) continue;
+      if (element.tagName === "SCRIPT" || element.tagName === "DIALOG") continue;
+      element.setAttribute("inert", "");
+      inertElements.push(element);
+    }
   }
 
   function closeDrawer() {
     if (!drawerParts || drawerParts.drawer.hidden) return;
     drawerParts.drawer.hidden = true;
     drawerParts.overlay.hidden = true;
+    setBackgroundInert(drawerParts, false);
     if (lastFocus instanceof HTMLElement && lastFocus.isConnected) lastFocus.focus();
   }
 

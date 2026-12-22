@@ -504,6 +504,7 @@
       else if (viewId === "reconciliation" || viewId === "errors") reconciliation(host, context.rows, context.helpers, viewId);
       else if (viewId === "companies") companies(host, context.rows, context.helpers);
       else if (viewId === "tax-reform") taxReform(host, context.rows, context.helpers);
+      else target.NFUI.operations?.enhance(viewId, host, context.rows, context.helpers);
     } catch {
       // A tela original continua completa mesmo que a camada visual falhe.
     }
@@ -515,5 +516,7 @@
   }
 
   target.NFUI = target.NFUI || {};
-  target.NFUI.views = {enhance, overview: safeOverview, coverage, a1Validity};
+  target.NFUI.views = {enhance, overview: safeOverview, coverage, a1Validity,
+    // Peças compartilhadas com a Fase 3 (Emissão, Operações e Auditoria), sem duplicar código.
+    kit: {section, grid, countBy, list, insert, tableCard, technicalLog, AGGREGATION_GAP, PAGE_NOTE}};
 })();
