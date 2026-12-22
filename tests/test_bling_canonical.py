@@ -1608,8 +1608,9 @@ def test_tax_matrix_missing_rate_or_wrong_cst_fails_closed(mapping):
     ("rtc_cst", "class_code", "extra", "expected_total"),
     [
         (
+            # 200030 (60%/60% in cClassTrib v1.71, indNFe=1). 200001 is NFS-e only.
             "200",
-            "200001",
+            "200030",
             {
                 "rtc_uf_rate": Decimal("0.1"),
                 "rtc_municipal_rate": Decimal("0"),
@@ -1622,7 +1623,9 @@ def test_tax_matrix_missing_rate_or_wrong_cst_fails_closed(mapping):
             "100.40",
         ),
         ("410", "410008", {"rtc_base_mode": "non_taxed"}, "100.00"),
-        ("400", "400003", {"rtc_base_mode": "non_taxed"}, "100.00"),
+        # CST 400 has no cClassTrib accepted in NF-e/NFC-e in v1.71 (400001-400004 are
+        # indNFe=0); the pre-audit refusal is covered in
+        # tests/tax/test_p2_rtc_nfe_preaudit.py.
     ],
 )
 def test_rtc_expanded_cst200_410_signed_schema(
