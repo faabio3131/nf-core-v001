@@ -232,10 +232,10 @@
       ui().kpiCard({label: "UFs com atos revisados", value: index ? `${list(index.uf).filter((u) => u.state_acts_reviewed === true).length} de ${list(index.uf).length}` : "—", hint: "Índice estadual do ICMS"}),
     );
     const heatmap = ui().chartCard({title: "Mapa regulatório por UF", subtitle: "Atos estaduais revisados no índice do ICMS", height: 330,
-      chart: index ? charts().tileMap({label: "Atos estaduais revisados por UF", values: Object.fromEntries(list(index.uf).map((u) => [u.uf, {
+      render: index ? (/** @type {number} */ width) => charts().tileMap({width, label: "Atos estaduais revisados por UF", values: Object.fromEntries(list(index.uf).map((u) => [u.uf, {
         tone: u.benefits_homologated === true ? "success" : u.state_acts_reviewed === true ? "primary" : "warning",
         title: `${u.name}: ${u.benefits_homologated === true ? "benefícios homologados" : u.state_acts_reviewed === true ? "atos revisados" : "atos ainda não revisados"}`,
-      }]))}) : null,
+      }]))}) : undefined,
       legend: [{label: "Ainda não revisado", tone: "warning"}, {label: "Atos revisados", tone: "primary"}, {label: "Homologado", tone: "success"}],
       empty: {title: "Índice das UFs indisponível", reason: states.status === "rejected" ? errorText(states.reason) : undefined}});
     const timeline = ui().chartCard({title: "Linha do tempo", subtitle: "Sinais mais recentes primeiro", height: 330,
@@ -281,17 +281,17 @@
       ui().kpiCard({label: "UFs com benefícios homologados", value: ufs ? ui().format.integer(homologated) : "—", hint: "Homologação estadual", tone: homologated ? "success" : "warning"}),
     );
     const coverage = ui().chartCard({title: "Cobertura e homologação por UF", subtitle: "Quantidade de UFs em cada situação", height: 130,
-      chart: ufs ? charts().hbar({items: [
+      render: ufs ? (/** @type {number} */ width) => charts().hbar({width, items: [
         {label: "Atos revisados", value: reviewed, tone: "primary"},
         {label: "Benefícios homologados", value: homologated, tone: "success"},
         {label: "Ainda não revisadas", value: ufs.length - reviewed, tone: "warning"},
-      ]}) : null,
+      ]}) : undefined,
       empty: {title: "Índice estadual indisponível", reason: states.status === "rejected" ? errorText(states.reason) : undefined}});
     const map = ui().chartCard({title: "Situação por UF", subtitle: "Índice estadual do ICMS", height: 330,
-      chart: ufs ? charts().tileMap({label: "Situação dos benefícios estaduais por UF", values: Object.fromEntries(ufs.map((u) => [u.uf, {
+      render: ufs ? (/** @type {number} */ width) => charts().tileMap({width, label: "Situação dos benefícios estaduais por UF", values: Object.fromEntries(ufs.map((u) => [u.uf, {
         tone: u.benefits_homologated === true ? "success" : u.state_acts_reviewed === true ? "primary" : "warning",
         title: `${u.name}: ${u.benefits_homologated === true ? "benefícios homologados" : u.state_acts_reviewed === true ? "atos revisados" : "atos ainda não revisados"}`,
-      }]))}) : null,
+      }]))}) : undefined,
       legend: [{label: "Ainda não revisado", tone: "warning"}, {label: "Atos revisados", tone: "primary"}, {label: "Homologado", tone: "success"}],
       empty: {title: "Índice estadual indisponível"}});
     const catalog = document.createElement("article");
@@ -315,6 +315,7 @@
           {key: "operation", label: "Operação"},
           {key: "legal_act", label: "Ato legal"},
         ],
+        rowLabel: (/** @type {Record<string, unknown>} */ row) => `programa ${String(row.program_code)}`,
         onRowClick: (/** @type {Record<string, unknown>} */ row) => ui().drawer.open({
           eyebrow: "Benefício federal", title: String(row.program_code),
           sections: [{title: "Dados do programa", entries: [
@@ -390,7 +391,7 @@
     );
     const funnelItems = STAGES.filter(([key]) => totals[key] !== undefined).map(([key, label, tone]) => ({label, value: Math.max(0, totals[key] / 100), tone}));
     const funnel = ui().chartCard({title: "Ciclo de vida do crédito", subtitle: "Principal por etapa do ledger (simulação)", height: 190,
-      chart: funnelItems.length ? charts().hbar({items: funnelItems, format: (/** @type {number} */ n) => ui().format.money(n)}) : null,
+      render: funnelItems.length ? (/** @type {number} */ width) => charts().hbar({width, items: funnelItems, format: (/** @type {number} */ n) => ui().format.money(n)}) : undefined,
       note: valid ? "Somatório dos tributos da competência. Nenhum crédito reconhecido." : "Algum valor do ledger veio fora do formato esperado e foi deixado de fora.",
       empty: {title: "Nenhum lote registrado no recorte", reason: "O ledger não tem saldos para esta competência."}});
     host.replaceChildren(section(kpis, funnel));
