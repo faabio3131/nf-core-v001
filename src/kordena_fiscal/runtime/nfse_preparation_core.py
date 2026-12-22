@@ -39,6 +39,7 @@ from kordena_fiscal.gateway.municipal_sp_routing import (
     require_sp_municipal_nfse_issuance_permitted,
 )
 from kordena_fiscal.gateway.nfse_nacional_homologation import NACIONAL_HOMOLOGATION_PROVIDER_ID
+from kordena_fiscal.gateway.rs_nfse_channel_guard import require_rs_issuance_channel
 from kordena_fiscal.gateway.sp4_municipal_canonical import Sp4OriginalRps
 from kordena_fiscal.issuance import (
     NfseAuthorizationRequest,
@@ -217,6 +218,11 @@ def plan_nfse_preparation(
         tax_regime=profile.tax_regime, competence_date=competence,
         provider_id=provider,
     )
+    if previous is None:
+        require_rs_issuance_channel(
+            profile.address.jurisdiction, profile.tax_regime, issued_at, competence,
+            national=provider == NACIONAL_HOMOLOGATION_PROVIDER_ID,
+        )
     # A national provider binding is necessary, not sufficient: for MG-W1
     # cities, the federal/municipal channel and competence must be valid
     # before recording READY_TO_TRANSMIT or reserving any fiscal number.

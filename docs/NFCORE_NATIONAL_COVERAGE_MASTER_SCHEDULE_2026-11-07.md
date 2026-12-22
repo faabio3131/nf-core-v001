@@ -122,3 +122,10 @@
 ## Ingresso documental nacional - 21/12/2026
 
 Candidata documental de 27 UFs / 248 codigos IBGE: veja [checkpoints/NFV1_NATIONAL_DOCUMENTARY_INGESTION_2026-12-21.md](checkpoints/NFV1_NATIONAL_DOCUMENTARY_INGESTION_2026-12-21.md). Nenhum ID, gate, prioridade de engenharia ou provider promovido; pendencias externas preservadas. CI do HEAD final obrigatoria.
+
+## Adendo RS em revisão interna — 22/12/2026
+
+Base #736, `5b8cea5c`. Ver [Cachoeirinha e São Leopoldo](coverage/NFCORE_RS_NFSE_2026-12-22.md).
+Lote 2, dois registros consultivos, restrições de emissão e recuperação.
+RS-CACH-02 e RS-SL-02/03 pendentes. Sem mudança de status, ordem ou
+cobertura homologada. Publicação e CI pendentes. Sem ativação fiscal.

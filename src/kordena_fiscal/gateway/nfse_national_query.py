@@ -47,6 +47,7 @@ from kordena_fiscal.gateway.nfse_national_receipt import (
 )
 from kordena_fiscal.gateway.production_activation import ProductionExecutionAuthority
 from kordena_fiscal.gateway.provider import ProviderOperation, ProviderSelectionResolver
+from kordena_fiscal.gateway.rs_nfse_channel_guard import is_rs_transition
 from kordena_fiscal.issuance.nfe_nfse import (
     NfseAuthorizationRequest,
     NfseAuthorizationResult,
@@ -194,6 +195,12 @@ class NfseNationalHomologationQueryGateway:
             raise OfficialNfseTransportError(str(exc)) from None
         base_url = environment_profile.base_url
         evidence = self._load_dispatch(request) if self._load_dispatch is not None else None
+        # A current national binding is not proof of a historical national POST.
+        # For RS transitions the archive loader checks scope, fingerprint and signed DPS.
+        if is_rs_transition(jurisdiction) and (
+            evidence is None or evidence.request_fingerprint != request.request_fingerprint
+        ):
+            raise OfficialNfseTransportError("RS NFS-e query requires original SEFIN dispatch")
         dps_id = evidence.identity.dps_id if evidence is not None else _dps_id(request)
         bound = self._provider_resolver.resolve_provider_id(
             scope=scope, document_kind=FiscalDocumentKind.NFSE,

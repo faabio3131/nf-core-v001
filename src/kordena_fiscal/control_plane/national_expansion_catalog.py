@@ -14,10 +14,10 @@ from kordena_fiscal.runtime.ibge_municipality_catalog import municipality_catalo
 
 from .national_priority_inventory import NAT_PRIORITY_PILOTS
 
-CATALOG_SHA256 = "617d2640465c518de3349e0c3c8b67e6fbc90161332c4bb304184926319bb3e2"
+CATALOG_SHA256 = "129da3fb05cd7fa32246fb1b42bc90a7fb15cb92dd97e3843b8389b4b87a97de"
 CATALOG_RESOURCE = "official/national_expansion_20261221.json"
 EVIDENCE_RESOURCE = "official/national_municipal_evidence_20261221.json"
-EVIDENCE_SHA256 = "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996"
+EVIDENCE_SHA256 = "2e39812272ccf7b905d726eba53693872a66b8564b79d86525dd20f2d52bcce7"
 
 
 class DocumentaryStatus(StrEnum):
@@ -62,7 +62,7 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
             "municipal_evidence_resource", "municipal_evidence_sha256",
         }
         or data["schema"] != "nfcore.national-expansion-documentary/v1"
-        or data["as_of"] != "2026-12-21"
+        or data["as_of"] != "2026-12-22"
         or data["is_runtime_authority"] is not False
         or data["municipal_evidence_resource"] != EVIDENCE_RESOURCE
         or data["municipal_evidence_sha256"] != EVIDENCE_SHA256
@@ -126,7 +126,7 @@ def _validate_municipal_evidence(
             "schema", "as_of", "is_runtime_authority", "field_semantics", "municipalities",
         }
         or data["schema"] != "nfcore.national-municipal-operational-evidence/v1"
-        or data["as_of"] != "2026-12-21"
+        or data["as_of"] != "2026-12-22"
         or data["is_runtime_authority"] is not False
         or not isinstance(data["municipalities"], list)
     ):

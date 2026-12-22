@@ -61,6 +61,10 @@ from kordena_fiscal.gateway.nfse_national_query import (
     NfseNationalHomologationQueryGateway,
 )
 from kordena_fiscal.gateway.production_activation import ProductionExecutionAuthority
+from kordena_fiscal.gateway.rs_nfse_channel_guard import (
+    is_rs_transition,
+    require_rs_issuance_channel,
+)
 from kordena_fiscal.gateway.santana_simpliss_homologation import (
     SANTANA_PROVIDER_ID,
     SantanaSimplissHomologationGateway,
@@ -316,15 +320,29 @@ class _GovernedNfseRouter:
         self._municipal_issuance = municipal_issuance or {}
         self._municipal_recovery = municipal_recovery or {}
 
-    def _provider(self, request: NfseAuthorizationRequest) -> str:
+    def _provider(self, request: NfseAuthorizationRequest, *, recovery: bool = False) -> str:
         scope = request.document.scope
         if scope.environment not in _NFSE_NATIONAL_ENVIRONMENTS or not scope.host_namespace:
             raise FiscalValidationError("NFS-e requires governed fiscal scope")
+        document = request.document
+        jurisdiction = document.issuer.address.jurisdiction
+        rs_query = recovery and is_rs_transition(jurisdiction)
+        operation = (
+            ConfiguredFiscalOperation.QUERY if rs_query else ConfiguredFiscalOperation.AUTHORIZE
+        )
         provider = self._application.resolve_configured_provider_id(
             scope=scope, document_kind=FiscalDocumentKind.NFSE,
-            jurisdiction=request.document.issuer.address.jurisdiction,
-            operation=ConfiguredFiscalOperation.AUTHORIZE.value,
+            jurisdiction=jurisdiction, operation=operation.value,
         )
+        if not recovery:
+            require_rs_issuance_channel(
+                jurisdiction, document.issuer.tax_regime,
+                document.issued_at, document.competence_date,
+                national=provider == NACIONAL_HOMOLOGATION_PROVIDER_ID,
+            )
+        elif rs_query and provider != NACIONAL_HOMOLOGATION_PROVIDER_ID:
+            # No reviewed IPM or other historical RS adapter is installed.
+            raise FiscalValidationError("RS NFS-e requires original municipal recovery")
         if (
             scope.environment is FiscalEnvironment.PRODUCTION
             and provider != NACIONAL_HOMOLOGATION_PROVIDER_ID
@@ -360,7 +378,7 @@ class _GovernedNfseRouter:
         raise FiscalValidationError("NFS-e issuance has no approved matching provider")
 
     def query(self, request: NfseAuthorizationRequest) -> NfseAuthorizationResult:
-        provider = self._provider(request)
+        provider = self._provider(request, recovery=True)
         if provider == NACIONAL_HOMOLOGATION_PROVIDER_ID:
             if self._national_query is None:
                 raise FiscalValidationError("Read-only NFS-e provider recovery is unavailable")

@@ -1,6 +1,6 @@
 {
   "schema": "nfcore.national-expansion-documentary/v1",
-  "as_of": "2026-12-21",
+  "as_of": "2026-12-22",
   "is_runtime_authority": false,
   "groups": [
     {
@@ -729,5 +729,5 @@
     "04_DANFE_QRCODE_E_CASOS_DE_TESTE.md"
   ],
   "municipal_evidence_resource": "official/national_municipal_evidence_20261221.json",
-  "municipal_evidence_sha256": "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996"
+  "municipal_evidence_sha256": "2e39812272ccf7b905d726eba53693872a66b8564b79d86525dd20f2d52bcce7"
 }
