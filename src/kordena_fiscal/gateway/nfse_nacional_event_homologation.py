@@ -511,15 +511,21 @@ class NationalNfseCancellationHomologationTransport:
 def validate_national_event_xml(
     xml: bytes, *, kind: str,
     environment: FiscalEnvironment = FiscalEnvironment.HOMOLOGATION,
+    schema_version: str = "1.01",
 ) -> None:
-    """Pinned national 1.01 event schema and RSA-SHA256 signed-ID integrity."""
+    """Pinned national event schema and RSA-SHA256 signed-ID integrity.
+
+    ``schema_version`` 1.02 is read-only and homologation-only: the profile
+    selection refuses 1.02 in PRODUCTION before any schema is loaded, and the
+    cancellation builder keeps emitting 1.01.
+    """
     if kind not in ("request", "response"):
         raise NationalNfseEventError("Unsupported national fiscal event")
     _event_tp_amb(environment)
     # Match the endpoint operational date of the selected environment;
     # event/competence dates may be retroactive.
     profile = select_national_dps_profile(
-        environment=environment, schema_version="1.01",
+        environment=environment, schema_version=schema_version,
         effective_on=datetime.now(UTC).date(),
     )
     national_event_validator(kind, profile=profile).validate_document(xml)
