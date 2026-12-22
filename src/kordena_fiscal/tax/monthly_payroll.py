@@ -44,6 +44,27 @@ class Terms(ContractModel):
     rat_bps: Literal[0, 100, 200, 300]
     fap_10000: Annotated[int, Field(ge=5000, le=20000)]
     third_party_bps: Annotated[int, Field(ge=0, le=10000)]
+    # R1-FOLHA-054: CPP on contribuintes individuais when it differs from the
+    # employees' rate (rural producer on revenue: Lei 8.212 art. 25 replaces only
+    # art. 22 I and II). None keeps the certified behaviour and request digests.
+    individual_cpp_bps: Annotated[int, Field(ge=0, le=10000)] | None = None
+
+    def cpp_for(self, kind: EngagementKind) -> int:
+        if kind in INDIVIDUAL and self.individual_cpp_bps is not None:
+            return self.individual_cpp_bps
+        return self.cpp_bps
+
+
+def fgts_due(base: int, rate_bps: int) -> int:
+    """R1-FOLHA-053: FGTS truncated after the second decimal (MOS S-1.3, S-5003 item 1.13).
+
+    The FGTS Digital totalizer computes the deposit "mediante o truncamento após a
+    segunda casa decimal"; rounding half up would differ by one cent from the
+    guide the employer actually pays.
+    """
+    if type(base) is not int or base < 0 or type(rate_bps) is not int or rate_bps < 0:
+        raise ValueError("invalid FGTS base")
+    return base * rate_bps // 10000
 
 
 class Pay(ContractModel):
@@ -206,8 +227,8 @@ def components(
         additional=p.additional,
         dsr=dsr,
         gross=gross,
-        fgts=percentage(gross, fgts_rate) if employee else 0,
-        cpp=percentage(gross, terms.cpp_bps) if insured else 0,
+        fgts=fgts_due(gross, fgts_rate) if employee else 0,
+        cpp=percentage(gross, terms.cpp_for(contract.kind)) if insured else 0,
         rat=rounded(Fraction(gross * terms.rat_bps * terms.fap_10000, 10**8)) if employee else 0,
         third_party=percentage(gross, terms.third_party_bps) if employee else 0,
     )

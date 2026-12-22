@@ -19,12 +19,17 @@ normative source here.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
 from fractions import Fraction
+from importlib.resources import files
+from importlib.resources.abc import Traversable
+from typing import Any
 
 
 class ParametersUnavailable(ValueError):
@@ -288,7 +293,113 @@ def _validate_registry(registry: tuple[PayrollParameters, ...]) -> tuple[Payroll
     return tuple(ordered)
 
 
-OFFICIAL = _validate_registry(OFFICIAL)
+# R1-FOLHA-053: loader for the next official version (e.g. 2027) as published in
+# the DOU. A reviewed change adds ``official/payroll/<version>.json`` with the
+# values transcribed from the act and its sources; nothing is read from the
+# network or from the environment, and until the file exists any 2027
+# competence keeps failing closed (ParametersUnavailable).
+PUBLISHED_DIR = "official/payroll"
+_OFFICIAL_HOSTS = (
+    "https://www.in.gov.br/",
+    "https://in.gov.br/",
+    "https://www.planalto.gov.br/",
+    "https://planalto.gov.br/",
+    "https://www.gov.br/",
+    "https://normas.receita.fazenda.gov.br/",
+)
+_PUBLISHED_KEYS = {
+    "version", "valid_from", "valid_until", "inss_bands", "irrf_bands",
+    "dependent_deduction", "simplified_deduction", "reduction", "minimum_wage",
+    "family_quota", "family_limit", "sources",
+}
+
+
+def _int(value: object) -> int:
+    if type(value) is not int or value < -1:
+        raise ValueError("published parameters use integer cents and basis points")
+    return value
+
+
+def parse_published(raw: bytes) -> PayrollParameters:
+    """Validate one published version transcribed from the DOU and the RFB.
+
+    Fails closed on any missing field, float, unofficial source, synthetic flag
+    or table shape the engine does not support. The version must start with
+    ``BR-`` and the INSS table must cite the DOU (in.gov.br).
+    """
+    try:
+        doc: dict[str, Any] = json.loads(raw.decode("utf-8"), parse_float=_refuse_float)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("invalid published payroll parameters") from error
+    if not isinstance(doc, dict) or set(doc) != _PUBLISHED_KEYS:
+        raise ValueError("published payroll parameters must have exactly the documented keys")
+    version = doc["version"]
+    if not isinstance(version, str) or not version.startswith("BR-"):
+        raise ValueError("official versions are labelled BR-")
+    sources = tuple(
+        Source(
+            rule=str(item["rule"]),
+            norm=str(item["norm"]),
+            url=str(item["url"]),
+            published=str(item["published"]),
+            retrieved=str(item["retrieved"]),
+            note=str(item.get("note", "")),
+        )
+        for item in doc["sources"]
+    )
+    if not sources or any(not s.url.startswith(_OFFICIAL_HOSTS) for s in sources):
+        raise ValueError("every source must be an official publication")
+    if not any("in.gov.br/" in s.url for s in sources):
+        raise ValueError("the INSS table of a new year must cite the DOU")
+    reduction = doc["reduction"]
+    parsed_reduction = None
+    if reduction is not None:
+        numerator, denominator = (int(x) for x in str(reduction["factor"]).split("/"))
+        parsed_reduction = Reduction(
+            full_until=_int(reduction["full_until"]),
+            full_amount=_int(reduction["full_amount"]),
+            constant=_int(reduction["constant"]),
+            factor=Fraction(numerator, denominator),
+            zero_from=_int(reduction["zero_from"]),
+        )
+    params = PayrollParameters(
+        version=version,
+        engine_label=version.removeprefix("BR-"),
+        valid_from=date.fromisoformat(doc["valid_from"]),
+        valid_until=date.fromisoformat(doc["valid_until"]),
+        inss_bands=tuple((_int(a), _int(b)) for a, b in doc["inss_bands"]),
+        irrf_bands=tuple((_int(a), _int(b), _int(c)) for a, b, c in doc["irrf_bands"]),
+        dependent_deduction=_int(doc["dependent_deduction"]),
+        simplified_deduction=_int(doc["simplified_deduction"]),
+        reduction=parsed_reduction,
+        minimum_wage=_int(doc["minimum_wage"]),
+        family_quota=_int(doc["family_quota"]),
+        family_limit=_int(doc["family_limit"]),
+        sources=sources,
+        notes=("published:" + hashlib.sha256(raw).hexdigest(),),
+    )
+    if not params.minimum_wage or not params.family_quota or not params.family_limit:
+        raise ValueError("minimum wage and family quota are mandatory in a published version")
+    return _check(params)
+
+
+def _refuse_float(value: str) -> object:
+    raise ValueError("floats are not accepted in payroll parameters")
+
+
+def load_published(directory: Traversable) -> tuple[PayrollParameters, ...]:
+    if not directory.is_dir():
+        return ()
+    return tuple(
+        parse_published(item.read_bytes())
+        for item in sorted(directory.iterdir(), key=lambda t: t.name)
+        if item.name.endswith(".json")
+    )
+
+
+OFFICIAL = _validate_registry(
+    OFFICIAL + load_published(files("kordena_fiscal.tax").joinpath(PUBLISHED_DIR))
+)
 
 
 _TEST_REGISTRY: ContextVar[tuple[PayrollParameters, ...] | None] = ContextVar(

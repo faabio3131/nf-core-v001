@@ -1,5 +1,9 @@
 """T32. Reviewed employer-only differences, exact cents and historical valuation.
 
+R1-FOLHA-053: the CPRB target follows the exact Lei 14.973/2024 schedule
+(5% / 10% / 15% of payroll in 2025 / 2026 / 2027, none from 2028) and the
+art. 4º headcount commitment (>= 75% of the previous year's average).
+
 R1-FOLHA-011: any competence covered by the versioned payroll parameters
 (BR-2025.x, BR-2026.x) is reviewable; SELIC comes from the pinned Sicalc
 tables and an uncovered valuation stays ``selic_unavailable``.
@@ -17,6 +21,7 @@ from pydantic import Field, model_validator
 from kordena_fiscal.tax.historical_audit import Cents, Day, Digest, Id, Strict, closed_months
 from kordena_fiscal.tax.monthly_payroll import EMPLOYEE, INDIVIDUAL
 from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, select
+from kordena_fiscal.tax.payroll_regimes import Headcount, RegimeUnavailable, cprb_payroll_bps
 from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
 from kordena_fiscal.tax.tax_recovery import (
     DECEMBER_VERSION,
@@ -60,7 +65,16 @@ class Policy(Strict):
     legal_review: Id
     # Explicit attestation of the full substitution profile and separate CPRB settlement.
     cprb_review: Id | None = None
+    # R1-FOLHA-053: Lei 14.973/2024 art. 4º commitment term and yearly averages;
+    # required with ``cprb_review``.
+    headcount: Headcount | None = None
     exclusions: list[Exclusion] = Field(max_length=2000)
+
+    @model_validator(mode="after")
+    def _cprb(self) -> "Policy":
+        if self.headcount is not None and self.cprb_review is None:
+            raise ValueError("headcount evidence only with the CPRB review")
+        return self
 
 
 class Audit(Strict):
@@ -100,9 +114,22 @@ def evaluate(
     ):
         raise ValueError("review scope or dates")
     terms = month["request"]["terms"]
-    target = 1000 if rule.cprb_review else terms["cpp_bps"]
-    if rule.cprb_review and terms["cpp_bps"] not in (1000, 2000):
-        raise ValueError("unsupported partial substitution")
+    target = terms["cpp_bps"]
+    if rule.cprb_review:
+        # R1-FOLHA-053: Lei 12.546 art. 9º-A (Lei 14.973/2024): 5% in 2025, 10% in
+        # 2026, 15% in 2027; from 2028 there is no CPRB to review.
+        if period.year >= 2028:
+            raise ValueError("CPRB_ENDED")
+        if rule.headcount is None:
+            raise ValueError("CPRB_HEADCOUNT_EVIDENCE")
+        try:
+            if not rule.headcount.keeps_cprb(period.year):
+                raise ValueError("CPRB_LOST_HEADCOUNT")
+            target = cprb_payroll_bps(period.year)
+        except RegimeUnavailable as error:
+            raise ValueError(error.code) from error
+        if terms["cpp_bps"] not in (target, 2000):
+            raise ValueError("unsupported partial substitution")
     exclusions = {item.contract: item for item in rule.exclusions}
     if len(exclusions) != len(rule.exclusions):
         raise ValueError("duplicate exclusion")

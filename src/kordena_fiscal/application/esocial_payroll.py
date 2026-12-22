@@ -149,12 +149,25 @@ DEDUCTIONS = {
     "vr": {"9241", "9242"},
     "va": {"9241", "9242"},
 }
+# Codex review of PR #707 (P1): per-worker obligations of R1-FOLHA-014..017 reach
+# S-1200/S-1210 with their Table 03 natures (pensão 9213, consignado 9253/9254,
+# contribuição assistencial 9232, salário-família 1409 as a credit).
+OBLIGATIONS = {
+    "alimony": {"9213"},
+    "consigned": {"9253", "9254"},
+    "union_due": {"9232"},
+    "family_allowance": {"1409"},
+}
+NATURES = {**DEDUCTIONS, **OBLIGATIONS}
 
 
 class PayReview(Personal, Monthly):
-    deduction_rubrics: dict[Literal["absence", "vt", "vr", "va"], DeductionReference] = Field(
-        default_factory=dict
-    )
+    deduction_rubrics: dict[
+        Literal[
+            "absence", "vt", "vr", "va", "alimony", "consigned", "union_due", "family_allowance"
+        ],
+        DeductionReference,
+    ] = Field(default_factory=dict)
     statement: Code
     ordinary_clt_101_single_contract: bool = Field(strict=True)
     additional_contracts: list[Code] = Field(default_factory=list, max_length=99)
@@ -527,18 +540,19 @@ def _pay(
     amounts = workers[contract.worker]
     refs = req.deduction_rubrics
     due = {part for part in DEDUCTIONS if any(lines[c].get(part, 0) for c in codes)}
+    owed = {part for part in OBLIGATIONS if amounts.get(part, 0)}
     if isinstance(req, Earnings) and req.basis != "monthly":
         if refs or due:
             raise Conflict(REVIEW)
     else:
-        if set(refs) != due or len({r.code for r in refs.values()}) != len(refs):
+        if set(refs) != due | owed or len({r.code for r in refs.values()}) != len(refs):
             raise Conflict(REVIEW)
         for part, ref in refs.items():
             revision, raw = roster.get(("rubric", ref.code), (0, None))
             if (
                 not raw
                 or revision != ref.revision
-                or raw["nature"] not in DEDUCTIONS[part]
+                or raw["nature"] not in NATURES[part]
                 or raw["start"] > req.competence
                 or (raw.get("end") and raw["end"] < req.competence)
             ):
@@ -549,7 +563,15 @@ def _pay(
             if value != amounts.get(part, 0):
                 raise Conflict(REVIEW)
             benefit_total += value
-        if amounts["net"] != amounts["gross"] - amounts["inss"] - amounts["irrf"] - benefit_total:
+        withheld = sum(amounts.get(k, 0) for k in ("alimony", "consigned", "union_due"))
+        if amounts["net"] != (
+            amounts["gross"]
+            + amounts.get("family_allowance", 0)
+            - amounts["inss"]
+            - amounts["irrf"]
+            - benefit_total
+            - withheld
+        ):
             raise Conflict(REVIEW)
         if isinstance(req, Earnings):
             other = {
@@ -742,6 +764,7 @@ def _pay(
         # The reviewer designates the primary registration for consolidated deductions.
         if key == contract.code:
             entries.extend([(amounts["inss"], req.inss_rubric), (amounts["irrf"], req.irrf_rubric)])
+            entries.extend((amounts[part], refs[part].code) for part in sorted(owed))
         _items(site, None if nature else key, entries, req, roster)
     if total != amounts["gross"] or seen != set(req.component_rubrics):
         raise Conflict(REVIEW)

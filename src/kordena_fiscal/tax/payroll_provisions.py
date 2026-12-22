@@ -63,7 +63,12 @@ def provision(base: int, third: int, terms: Terms, rate: int) -> dict[str, int]:
 
 
 def accrue(
-    month: date, contract: Contract, assignment: Assignment, gross: int, terms: Terms
+    month: date,
+    contract: Contract,
+    assignment: Assignment,
+    gross: int,
+    terms: Terms,
+    bonus_terms: Terms | None = None,
 ) -> Row:
     end = month.replace(day=monthrange(month.year, month.month)[1])
     days = (min(end, contract.end or end) - max(month, contract.start)).days + 1
@@ -82,7 +87,8 @@ def accrue(
     rate = 200 if contract.kind == EngagementKind.APPRENTICE else 800
     return dict(
         vacation=provision(leave, ratio(leave, 1, 3), terms, rate),
-        bonus=provision(annual, 0, terms, rate),
+        # R1-FOLHA-053: CPRB 2025-2027 has no CPP on the 13º (Lei 12.546 art. 9º-A §1º).
+        bonus=provision(annual, 0, bonus_terms or terms, rate),
     )
 
 
@@ -132,7 +138,9 @@ UNSETTLED = (
 TERMINATIONS = ("dismissal", "resignation", "cause", "agreement", "expiry")
 
 
-def settlement(events: list[Row], terms: Terms, rate: int = 800) -> Row:
+def settlement(
+    events: list[Row], terms: Terms, rate: int = 800, bonus_terms: Terms | None = None
+) -> Row:
     # R1-FOLHA-009: realized FGTS follows the contract (apprentice 2%), like accrue().
     vacation = bonus = actual = 0
     final = paid = False
@@ -162,5 +170,5 @@ def settlement(events: list[Row], terms: Terms, rate: int = 800) -> Row:
             bonus += credits.get("13º salário", 0) + credits.get("13º projetado no ano seguinte", 0)
         else:
             raise ValueError("Unknown payroll event for provisions")
-    actual += sum(provision(bonus, 0, terms, rate).values())
+    actual += sum(provision(bonus, 0, bonus_terms or terms, rate).values())
     return dict(vacation=vacation, bonus=bonus, expense=actual, termination=final, paid=paid)

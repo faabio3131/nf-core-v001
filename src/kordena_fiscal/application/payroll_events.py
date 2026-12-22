@@ -12,6 +12,7 @@ from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.persistence.payroll import Payroll
+from kordena_fiscal.tax.monthly_payroll import fgts_due
 from kordena_fiscal.tax.payroll_events import (
     INTERMITTENT_AVERAGE_POLICIES,
     ONE,
@@ -46,7 +47,6 @@ from kordena_fiscal.tax.payroll_events import (
     vacation,
 )
 from kordena_fiscal.tax.payroll_parameters import select
-from kordena_fiscal.tax.quarterly_simulation import percentage
 
 
 class Identification(ContractModel):
@@ -252,7 +252,7 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
         s = termination(e, base, c, f.person, advance if settled is None else 0)
         if settled is not None:
             ensure(not e.external_advance and s.credits.get("13º salário") == settled)
-            s.fund -= percentage(settled, fund_rate(select(e.start), c.kind))
+            s.fund -= fgts_due(settled, fund_rate(select(e.start), c.kind))
             del s.credits["13º salário"]
             for key in ("Adiantamento 13º", "INSS 13º", "IRRF 13º"):
                 del s.debits[key]

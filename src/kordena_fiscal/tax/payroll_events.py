@@ -17,9 +17,15 @@ from pydantic import BeforeValidator, Field, model_validator
 from kordena_fiscal.application.payroll import Contract, Label, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.domain.payroll import EngagementKind
-from kordena_fiscal.tax.monthly_payroll import Amount, Person, employee_inss, withholding
+from kordena_fiscal.tax.monthly_payroll import (
+    Amount,
+    Person,
+    employee_inss,
+    fgts_due,
+    withholding,
+)
 from kordena_fiscal.tax.payroll_parameters import PayrollParameters, select
-from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
+from kordena_fiscal.tax.quarterly_simulation import rounded
 
 
 def calendar_day(value: object) -> date:
@@ -548,7 +554,7 @@ def vacation(
             "irrf"
         ],
     }
-    s.fund = percentage(taxable + s.credits["Licença remunerada"], fund_rate(p, c.kind))
+    s.fund = fgts_due(taxable + s.credits["Licença remunerada"], fund_rate(p, c.kind))
     s.info = {
         "Fim": end.isoformat(),
         "Limite para pagamento": (e.start - 2 * ONE).isoformat(),
@@ -588,7 +594,7 @@ def bonus(
         }
     )
     s.info["Avos de 13º"] = months
-    s.fund += max(0, percentage(due, rate) - percentage(advance, rate))
+    s.fund += max(0, fgts_due(due, rate) - fgts_due(advance, rate))
 
 
 def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int) -> Statement:
@@ -601,7 +607,7 @@ def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int
         count = annual_months(c.start, until, e.excluded_months)
         ensure(count > 0)
         s.credits["1ª parcela 13º"] = ratio(base, count, 24)
-        s.fund = percentage(sum(s.credits.values()), fund_rate(p, c.kind))
+        s.fund = fgts_due(sum(s.credits.values()), fund_rate(p, c.kind))
         s.info["Avos considerados"] = count
         s.info["Prazo"] = f"{year}-11-30"
     else:
@@ -630,7 +636,7 @@ def leave(
         "Dias prévios vinculados": previous,
         "Benefício": "Depende da decisão do INSS",
     }
-    s.fund = percentage(
+    s.fund = fgts_due(
         ratio(base, e.days if e.kind == "accident" else paid, 30), fund_rate(p, kind)
     )
     return s
@@ -711,7 +717,7 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
             s.info["Empresa Cidadã"] = "Lei 11.770/2008"
             if e.kind == "adoption":
                 s.info["Incidências da prorrogação"] = MATERNITY_EXTENSION_INCIDENCES
-        s.fund = percentage(benefit + sum(s.credits.values()), rate)
+        s.fund = fgts_due(benefit + sum(s.credits.values()), rate)
         if e.kind == "paternity_inss":
             s.info.update(PARECER_4140)
         return s
@@ -745,7 +751,7 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
             s.info["Incidências da prorrogação"] = MATERNITY_EXTENSION_INCIDENCES
     if e.extension is not None and e.start >= PATERNITY_2027 and e.kind == "paternity":
         s.info["Prorrogação"] = PARECER_4140_EXTENSION
-    s.fund = percentage(sum(s.credits.values()), rate)
+    s.fund = fgts_due(sum(s.credits.values()), rate)
     return s
 
 
@@ -877,7 +883,7 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
         "Adiantamentos": e.advances,
     }
     rate = fund_rate(p, c.kind)
-    s.fund = percentage(balance + notice, rate)
+    s.fund = fgts_due(balance + notice, rate)
     if e.kind != "cause":
         count = annual_months(c.start, min(projected, date(year, 12, 31)), e.excluded_months)
         bonus(s, base, count, advance, person, p, rate)
@@ -886,10 +892,10 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
             if next_count:
                 extra = ratio(base, next_count, 12)
                 s.credits["13º projetado no ano seguinte"] = extra
-                s.fund += percentage(extra, rate)
+                s.fund += fgts_due(extra, rate)
     elif advance:
         s.debits["Adiantamento 13º"] = advance
-    s.fine = percentage(
+    s.fine = fgts_due(
         e.fgts_termination_base, {"dismissal": 4000, "agreement": 2000}.get(e.kind, 0)
     )
     s.info = {
@@ -1038,8 +1044,8 @@ def intermittent_termination(
         notice = ratio(average, days, 30 if e.reason == "dismissal" else 60)
     s.credits = {"Aviso prévio indenizado (média do art. 37)": notice}
     p = select(e.start)
-    s.fund = percentage(notice, fund_rate(p, c.kind))
-    s.fine = percentage(
+    s.fund = fgts_due(notice, fund_rate(p, c.kind))
+    s.fine = fgts_due(
         e.fgts_termination_base, {"dismissal": 4000, "agreement": 2000}.get(e.reason, 0)
     )
     s.info = {
