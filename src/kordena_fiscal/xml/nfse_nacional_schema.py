@@ -5,8 +5,11 @@ from importlib.resources import files
 from kordena_fiscal.domain import FiscalValidationError
 
 from .nfse_national_profiles import (
+    NFSE_1_02_PROFILE,
     NT009_RESTRICTED_PROFILE,
     PRODUCTION_PROFILE,
+    SCHEMA_VERSION_1_02,
+    national_1_02_validator,
     national_restricted_validator,
 )
 from .schema import SchemaIntegrityError, SchemaResource, SchemaSet, XmlSchemaValidator
@@ -77,6 +80,13 @@ def national_dps_validator(
         if version != "1.01":
             raise FiscalValidationError("NT009 requires DPS version 1.01")
         return national_restricted_validator("DPS_v1.01.xsd")
+    if profile == NFSE_1_02_PROFILE:
+        if version != SCHEMA_VERSION_1_02:
+            raise FiscalValidationError("National 1.02 profile requires DPS version 1.02")
+        return national_1_02_validator("DPS_v1.02.xsd")
+    if version == SCHEMA_VERSION_1_02:
+        # Never validate a 1.02 DPS against a 1.0x package (contract mixing).
+        raise FiscalValidationError("DPS version 1.02 requires the 1.02 schema profile")
     if profile != PRODUCTION_PROFILE:
         raise FiscalValidationError("Unsupported National DPS schema profile")
     if version not in _HASHES:

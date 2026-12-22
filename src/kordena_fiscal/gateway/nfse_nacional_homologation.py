@@ -289,7 +289,8 @@ class NfseNacionalHomologationGateway:
         )
         signed_dps = self._build_signed_dps(request, material)
         profile = select_national_dps_profile(
-            environment=document.scope.environment, schema_version="1.01",
+            environment=document.scope.environment,
+            schema_version=environment_profile.schema_version,
             effective_on=datetime.now(UTC).date(),
         )
         payload = encode_signed_dps(
@@ -313,6 +314,12 @@ class NfseNacionalHomologationGateway:
             signed_dps, expected_signer_sha256=a1.certificate_fingerprint_sha256,
             tp_amb=environment_profile.tp_amb_text,
         )
+        try:
+            # Contract and endpoint come from one binding; never mix them.
+            # Checked before dispatch evidence and before the first byte.
+            environment_profile.require_dps_version(signed_dps)
+        except FiscalValidationError as exc:
+            raise OfficialNfseTransportError(str(exc)) from None
         # Durable dispatch evidence is written BEFORE the first byte is sent;
         # a failure here is still a certain pre-dispatch refusal.
         if self._record_dispatch is not None:
