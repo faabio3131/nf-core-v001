@@ -89,8 +89,8 @@ test("Bling operator sets per-installation status mapping with revision and CSRF
     `http://127.0.0.1:4173/webhooks/bling/installations/${"c".repeat(32)}`,
   );
   await expect(page.getByRole("button", {name: "Salvar mapeamento de situações"})).toBeEnabled();
-  await page.getByLabel("ID do status autorizado no Bling").fill("100");
-  await page.getByLabel("ID do status rejeitado no Bling").fill("200");
+  await page.getByLabel("ID da situação autorizada no Bling").fill("100");
+  await page.getByLabel("ID da situação rejeitada no Bling").fill("200");
   await page.getByRole("button", {name: "Salvar mapeamento de situações"}).click();
   await expect(page.getByText(/Mapeamento salvo/)).toBeVisible();
   expect(changed).toBe(true);
