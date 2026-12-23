@@ -1915,11 +1915,8 @@ function nfuiModuleHelpers(viewId, generation) {
   };
 }
 
-/** @param {HTMLElement} article */
-function appendFiscalActions(article) {
-  const recoveryNotice = document.createElement("p");
-  recoveryNotice.textContent = "Se a resposta for interrompida, mantenha esta página aberta e preserve o pedido original. Após recarregar, consulte o estado fiscal antes de iniciar outra solicitação.";
-  article.append(recoveryNotice);
+/** Marks each fiscal operation as available only when scope, executor and permission allow it. */
+function syncFiscalOperationPermissions() {
   const operations = bootstrapState?.projection.configured_fiscal_operations;
   const configured = Array.isArray(operations) ? operations : [];
   const authorizedScope = authorizedFiscalUnits().some((unit) =>
@@ -1929,6 +1926,14 @@ function appendFiscalActions(article) {
     option.disabled = !authorizedScope || !configured.includes(option.value) || !bootstrapState?.permissions.includes(permission);
     option.hidden = option.disabled;
   }
+}
+
+/** @param {HTMLElement} article */
+function appendFiscalActions(article) {
+  const recoveryNotice = document.createElement("p");
+  recoveryNotice.textContent = "Se a resposta for interrompida, mantenha esta página aberta e preserve o pedido original. Após recarregar, consulte o estado fiscal antes de iniciar outra solicitação.";
+  article.append(recoveryNotice);
+  syncFiscalOperationPermissions();
   const allowed = Array.from(operationId.options).filter((option) => !option.disabled);
   if (!allowed.length) {
     const blocked = document.createElement("p");
@@ -4305,6 +4310,7 @@ async function renderSurface(viewId) {
     } else {
       article.append(grid);
     }
+    syncFiscalOperationPermissions();
     nfui()?.views?.enhance(viewId, {article, anchor: grid.isConnected ? grid : null, rows, helpers: nfuiHelpers()});
     nfui()?.modules?.enhance(viewId, {article, anchor: grid.isConnected ? grid : null, rows, helpers: nfuiHelpers()});
     if (viewId === "support") {
