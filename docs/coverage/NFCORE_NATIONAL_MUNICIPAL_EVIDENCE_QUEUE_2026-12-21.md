@@ -73,3 +73,7 @@ A presença do código no documento prova rastreabilidade, não validade do cont
 ## Gates
 
 Validação isolada do parser e anexo PASS (298 registros, SHA do JSON e IBGE, grupos anteriores inalterados, sete recusas negativas, sintaxe dos testes). Pytest/Ruff indisponíveis no executor; CI integral no novo HEAD e T2 efetiva pendentes. Sem alteração nos caminhos protegidos, deploy, homologação ou monitoramento automático.
+
+### Auditoria suplementar dos 116 municípios — 23/12/2026
+
+Base #742 `086f7d27e7357155989bd01f3b84248a37836db9`, pós-merge #4222 e governança #3618 PASS. Três blocos grandes (MG/ES 30, GO/MT/MS 48, CE/PE/AM/PA 38), 116/116 revisados nominalmente; 17 encerramentos anteriores declarados, 12 com escopo consultivo/pin histórico e cinco sem original recuperado; 99 outros pendentes. 106 pastas sem entradas visíveis; 15 binários municipais (14 únicos) e sete compartilhados recuperados. Nenhuma promoção nova; catálogo permanece 128/116/54 e 298/27/38. [Checkpoint](../checkpoints/NFV1_NATIONAL_AUDIT_116_2026-12-23.md) e [matriz nominal](NFCORE_NATIONAL_AUDIT_116_2026-12-23.json). CI, T2 e merge da candidata pendentes de certificação. Sem alterar runtime, ledger, bloqueios externos, deploy ou monitoramento automático.
