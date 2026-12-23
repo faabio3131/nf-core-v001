@@ -37,6 +37,8 @@ from kordena_fiscal.vault import EphemeralCertificateMaterial
 from kordena_fiscal.xml.nfse_nacional_schema import national_dps_validator
 from kordena_fiscal.xml.nfse_national_profiles import (
     PRODUCTION_PROFILE,
+    SCHEMA_VERSION_1_01,
+    SCHEMA_VERSION_1_02,
     select_national_dps_profile,
 )
 
@@ -209,6 +211,12 @@ class NfseNationalHomologationTransport:
         """Send only homologation DPS, without changing business authorization."""
         info = parse_signed_dps_info(signed_dps_xml)
         version = info.getroottree().getroot().get("versao", "")
+        if version not in (SCHEMA_VERSION_1_01, SCHEMA_VERSION_1_02):
+            # Produção restrita receives NT 009 (1.02) on this same pinned
+            # endpoint; 1.01 stays accepted for already prepared legacy DPS.
+            raise OfficialNfseTransportError(
+                "Leiaute da DPS não autorizado para envio à NFS-e Nacional"
+            )
         profile = select_national_dps_profile(
             environment=FiscalEnvironment.HOMOLOGATION, schema_version=version,
             effective_on=datetime.now(UTC).date(),
@@ -230,12 +238,21 @@ class NfseNationalHomologationTransport:
             raise OfficialNfseTransportError("Invalid scoped DPS signing certificate") from None
         body = build_nfse_dps_request(signed_dps_xml, schema_profile=profile)
         if self._requires_receipt_trust:
-            pins = require_national_receipt_signer_pins()
-            from kordena_fiscal.gateway.nfse_receipt_pki import (
-                INVOICE_SIGNER_BUNDLE,
-                require_national_signer_pki_ready,
+            from kordena_fiscal.gateway.nfse_homologation_signer_trust import (
+                HomologationSignerTrust,
+                effective_receipt_trust,
+                require_homologation_signer_material,
             )
-            require_national_signer_pki_ready(pins, bundle_env=INVOICE_SIGNER_BUNDLE)
+            trust = effective_receipt_trust(FiscalEnvironment.HOMOLOGATION)
+            if trust is HomologationSignerTrust.PINNED:
+                pins = require_national_receipt_signer_pins()
+                from kordena_fiscal.gateway.nfse_receipt_pki import (
+                    INVOICE_SIGNER_BUNDLE,
+                    require_national_signer_pki_ready,
+                )
+                require_national_signer_pki_ready(pins, bundle_env=INVOICE_SIGNER_BUNDLE)
+            else:
+                require_homologation_signer_material(trust)
         return parse_nfse_homologation_response(
             self._exchange(body, build_fiscal_tls_context(self._certificate), self._timeout),
             expected=expected, schema_profile=profile,

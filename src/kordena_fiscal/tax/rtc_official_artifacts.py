@@ -349,9 +349,28 @@ OFFICIAL_RTC_ARTIFACTS: dict[str, OfficialRtcArtifact] = {
         status="external_unavailable",
         sha256=None,
         size_bytes=None,
-        verified_at="2026-12-19",
+        verified_at="2026-12-20",
         transmission_ready=False,
-        blocker_reason="Host da SEFAZ-RJ sem resolucao DNS no Windows (curl 6).",
+        blocker_reason=(
+            "Download direto pelo portal bloqueado (pagina de bloqueio de IP em 19/12/2026); "
+            "a copia do proprietario de 04/12/2026 esta em sefaz_rj_cbenef_20261204."
+        ),
+    ),
+    "sefaz_rj_cbenef_20261204": OfficialRtcArtifact(
+        artifact_id="sefaz_rj_cbenef_20261204",
+        title="Tabela codigo de beneficio x CST da SEFAZ-RJ atualizada em 04/12/2026",
+        authority="Secretaria de Estado de Fazenda do Rio de Janeiro (SEFAZ-RJ)",
+        source_url="https://portal.fazenda.rj.gov.br/dfe/beneficios-fiscais/",
+        status="downloaded_verified",
+        sha256="f52bd42c90fa5d7d68de99cc36f31c76380d9303605ab29b72afb11f7f864aa0",
+        size_bytes=705_649,
+        verified_at="2026-12-20",
+        transmission_ready=False,
+        blocker_reason=(
+            "Copia do proprietario baixada da pagina de Beneficios Fiscais da SEFAZ-RJ, com "
+            "hash local; o PDF nao traz o endereco. Conferencia documental nao autoriza emissao."
+        ),
+        bundled_entries_count=650,
     ),
 }
 

@@ -65,7 +65,7 @@ class Database:
 
 @pytest.fixture
 def setup(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(guard, "validate_policy", lambda: tuple(range(1, 24)))
+    monkeypatch.setattr(guard, "validate_policy", lambda: (*range(1, 24), 28))
     monkeypatch.setenv("NFCORE_ENVIRONMENT", "production")
     monkeypatch.setenv("DATABASE_URL", "postgresql://synthetic.invalid/release")
     monkeypatch.delenv("RAILWAY_SERVICE_ID", raising=False)
@@ -86,8 +86,11 @@ def setup(monkeypatch: pytest.MonkeyPatch):
         (tuple(range(1, 20)), False),
         ((*tuple(range(1, 20)), 22), False),
         (tuple(range(1, 23)), False),
-        ((*tuple(range(1, 20)), 22, 23), True),
-        (tuple(range(1, 24)), True),
+        # v23 without the additive v28 rename of its table is pending, not current.
+        ((*tuple(range(1, 20)), 22, 23), False),
+        (tuple(range(1, 24)), False),
+        ((*tuple(range(1, 20)), 22, 23, 28), True),
+        ((*range(1, 24), 28), True),
     ],
 )
 def test_release_gate_requires_dps_22_and_a1_23_without_write(
@@ -113,9 +116,9 @@ def test_release_gate_requires_dps_22_and_a1_23_without_write(
     [
         (tuple(range(1, 18)), (1, 2, 3)),
         (tuple(range(1, 21)), (1, 2, 3)),
-        ((*tuple(range(1, 20)), 22, 23), None),
-        ((*tuple(range(1, 20)), 22, 23), (1,)),
-        ((*tuple(range(1, 20)), 22, 23), (1, 2, 3, 4)),
+        ((*tuple(range(1, 20)), 22, 23, 28), None),
+        ((*tuple(range(1, 20)), 22, 23, 28), (1,)),
+        ((*tuple(range(1, 20)), 22, 23, 28), (1, 2, 3, 4)),
     ],
 )
 def test_release_deploy_gate_rejects_schema_drift(

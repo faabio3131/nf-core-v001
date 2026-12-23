@@ -38,13 +38,24 @@ from kordena_fiscal.signing.nfse_xmldsig import sign_nfse_dps_xml
 from kordena_fiscal.vault import EphemeralCertificateMaterial
 from kordena_fiscal.xml.nfse_nacional_schema import national_dps_validator
 from kordena_fiscal.xml.nfse_national_profiles import (
+    NFSE_1_02_PROFILE,
     NT009_RESTRICTED_PROFILE,
     PRODUCTION_PROFILE,
+    SCHEMA_VERSION_1_01,
+    SCHEMA_VERSION_1_02,
+    SUPPORTED_NATIONAL_SCHEMA_VERSIONS,
+    schema_version_for_profile,
     select_national_dps_profile,
 )
 
 _NFSE_NS = "http://www.sped.fazenda.gov.br/nfse"
-_SCHEMA_VERSION = "1.01"
+# Default/legacy DPS layout. 1.02 is opt-in per call and bound to its own
+# profile and XSD package; the live SEFIN dispatch path stays on 1.01 until
+# the 1.02 external homologation is proven and an explicit change enables it.
+_SCHEMA_VERSION = SCHEMA_VERSION_1_01
+# Production dispatch layout. Homologation (produção restrita) transmits 1.02;
+# see ``national_dispatch_schema_version`` for the per-environment binding.
+SEFIN_DISPATCH_SCHEMA_VERSION = SCHEMA_VERSION_1_01
 _VER_APLIC = "nfcore-dps-v1"  # TSVerAplic: TSString, maxLength 20
 _CENT = Decimal("0.01")
 
@@ -123,19 +134,42 @@ def _require_durable_dps_numbering(request: NfseAuthorizationRequest) -> tuple[s
         )
     return str(document.dps_series), str(document.dps_number)
 
+def resolve_dps_schema_version(schema_profile: str, schema_version: str | None) -> str:
+    """Bind the DPS ``versao`` to the profile; a mismatch never builds."""
+    expected = schema_version_for_profile(schema_profile)
+    if schema_version is None:
+        return expected
+    if schema_version not in SUPPORTED_NATIONAL_SCHEMA_VERSIONS:
+        raise FiscalValidationError("Unsupported National DPS schema version")
+    if schema_version != expected:
+        raise FiscalValidationError(
+            "National DPS schema version does not match the selected profile"
+        )
+    return schema_version
+
+
 def build_unsigned_dps(
     request: NfseAuthorizationRequest, *, schema_profile: str = PRODUCTION_PROFILE,
+    schema_version: str | None = None,
 ) -> bytes:
     """Build and schema-validate the exact canonical DPS before signing.
 
     Fail-closed: any field this builder cannot populate confidently from
     verified document data raises ``FiscalValidationError`` rather than
     guessing or silently omitting a required XSD element.
+
+    ``schema_version`` defaults to the profile's own version (1.01 for the
+    dated SEFIN profiles, 1.02 for ``NFSE_1_02_PROFILE``); the root ``versao``
+    attribute and the XSD validator always come from that same binding.
     """
     if not isinstance(request, NfseAuthorizationRequest):
         raise FiscalValidationError("DPS builder requires an NfseAuthorizationRequest")
-    is_nt009 = schema_profile == NT009_RESTRICTED_PROFILE
-    validator = national_dps_validator(_SCHEMA_VERSION, profile=schema_profile)
+    version = resolve_dps_schema_version(schema_profile, schema_version)
+    is_1_02 = version == SCHEMA_VERSION_1_02
+    # 1.02 keeps the NT009 (RTC) DPS structure: finNFSe, cNBS before
+    # xDescServ, vAjusteBC and dFeNacional references.
+    is_nt009 = schema_profile in (NT009_RESTRICTED_PROFILE, NFSE_1_02_PROFILE)
+    validator = national_dps_validator(version, profile=schema_profile)
     document = request.document
     issuer = document.issuer
 
@@ -182,7 +216,7 @@ def build_unsigned_dps(
     dps_id = national_dps_id(issuer_municipality, cnpj, int(serie), int(n_dps))
 
     root = etree.Element(f"{{{_NFSE_NS}}}DPS", nsmap={None: _NFSE_NS})  # type: ignore[dict-item]
-    root.set("versao", _SCHEMA_VERSION)
+    root.set("versao", version)
     info = etree.SubElement(root, f"{{{_NFSE_NS}}}infDPS", Id=dps_id)
 
     # Environment comes only from the durable document scope; the transport
@@ -290,6 +324,13 @@ def build_unsigned_dps(
             if address.complement is not None:
                 _child(end_taker, "xCpl", address.complement)
             _child(end_taker, "xBairro", address.district)
+
+    if is_1_02:
+        # 1.02 moved the RTC recipient indicator from IBSCBS to infDPS and
+        # made it mandatory right after toma. The canonical document has no
+        # recipient distinct from the taker, so only "0" (tomador = adquirente
+        # = destinatario) is truthful; <dest> is never emitted from here.
+        _child(info, "indDest", "0")
 
     serv = etree.SubElement(info, f"{{{_NFSE_NS}}}serv")
     loc_prest = etree.SubElement(serv, f"{{{_NFSE_NS}}}locPrest")
@@ -408,11 +449,14 @@ def build_unsigned_dps(
 
 def build_signed_dps(
     request: NfseAuthorizationRequest, certificate: EphemeralCertificateMaterial,
-    *, schema_profile: str = PRODUCTION_PROFILE,
+    *, schema_profile: str = PRODUCTION_PROFILE, schema_version: str | None = None,
 ) -> bytes:
     """Sign the same schema-validated DPS used to correlate fiscal receipts."""
     return sign_nfse_dps_xml(
-        build_unsigned_dps(request, schema_profile=schema_profile), certificate,
+        build_unsigned_dps(
+            request, schema_profile=schema_profile, schema_version=schema_version,
+        ),
+        certificate,
     )
 
 
@@ -422,15 +466,24 @@ def validate_sefin_dps_input(document: NfseCanonicalDocument) -> str:
     Dispatch uses the active endpoint release, not the backdated competence or
     issue date. A prepared legacy document is checked again before transmission.
     """
+    from kordena_fiscal.gateway.nfse_national_environment import (
+        national_dispatch_schema_version,
+    )
+
     if document.scope.environment not in (
         FiscalEnvironment.HOMOLOGATION, FiscalEnvironment.PRODUCTION,
     ):
         raise FiscalValidationError("Unsupported SEFIN fiscal environment")
     profile = select_national_dps_profile(
-        environment=document.scope.environment, schema_version=_SCHEMA_VERSION,
+        environment=document.scope.environment,
+        schema_version=national_dispatch_schema_version(document.scope.environment),
         effective_on=datetime.now(UTC).date(),
     )
-    if profile == NT009_RESTRICTED_PROFILE and document.dps_series >= 90000:
+    # NT 009 keeps the DPS series range (1..89999) in 1.01 and 1.02.
+    if (
+        profile in (NT009_RESTRICTED_PROFILE, NFSE_1_02_PROFILE)
+        and document.dps_series >= 90000
+    ):
         raise FiscalValidationError("NT009 DPS series must be between 1 and 89999")
     return profile
 

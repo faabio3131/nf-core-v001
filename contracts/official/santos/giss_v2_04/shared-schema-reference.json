@@ -1,0 +1,11 @@
+{
+  "municipality_ibge": "3548500",
+  "verified_date": "2026-12-21",
+  "classification": "BYTE_IDENTICAL_SCHEMA_RESOURCES_NOT_EXTERNAL_HOMOLOGATION",
+  "source_archive_sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+  "source_archive_bytes": 41333,
+  "shared_manifest": "contracts/official/guarulhos/giss_v2_04/shared-schema-manifest.json",
+  "schema_count": 24,
+  "wsdl_status": "requires_authenticated_municipal_contract",
+  "is_runtime_authority": false
+}

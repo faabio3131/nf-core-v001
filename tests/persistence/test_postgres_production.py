@@ -8,6 +8,7 @@ from threading import Barrier
 
 import psycopg
 import pytest
+from support.tenant_rls import with_tenant_rls
 
 from kordena_fiscal.application.federal_regime_store import (
     declare_federal_regime,
@@ -72,7 +73,7 @@ def database() -> Iterator[PostgresFiscalDatabase]:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
     database = PostgresFiscalDatabase(dsn, min_pool_size=1, max_pool_size=12)
-    assert database.initialize() == (*range(1, 20), 22, 23)
+    assert database.initialize() == with_tenant_rls((*range(1, 20), 22, 23, 28))
     try:
         yield database
     finally:
@@ -106,7 +107,7 @@ def test_postgres_migrations_are_real_reproducible_and_fail_closed(
     database: PostgresFiscalDatabase,
 ) -> None:
     assert database.initialize() == ()
-    assert database.applied_migrations() == (*range(1, 20), 22, 23)
+    assert database.applied_migrations() == with_tenant_rls((*range(1, 20), 22, 23, 28))
     assert database.dsn_redacted == "postgresql://<redacted>"
 
     with pytest.raises(PersistenceStateError, match="backend must be postgres"):
@@ -355,7 +356,7 @@ def test_iron_a1_delegation_postgres_migration_durable_single_use_and_tenant_sco
     with database.connection() as connection:
         row = connection.execute(
             "SELECT token_sha256, fiscal_tenant_id, fiscal_unit_id, consumed_at "
-            "FROM fm_iron_a1_delegations"
+            "FROM fm_a1_delegations"
         ).fetchone()
         assert row is not None
         assert row[0] != token and len(row[0]) == 64
@@ -404,7 +405,7 @@ def test_iron_a1_delegation_postgres_migration_durable_single_use_and_tenant_sco
     ) is None
     with database.connection() as connection:
         assert connection.execute(
-            "SELECT consumed_at FROM fm_iron_a1_delegations "
+            "SELECT consumed_at FROM fm_a1_delegations "
             "WHERE fiscal_tenant_id = ?",
             ("gym-tenant-b",),
         ).fetchone()[0] is None
@@ -485,10 +486,12 @@ def test_economy_v26_readiness_detects_policy_and_index_drift(
     with pytest.raises(PersistenceStateError, match="certified migration"):
         database.require_current_schema()
     monkeypatch.setenv("NFCORE_ECONOMY_ENABLED", "true")
-    expected = (*range(1, 20), 22, 23, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION)
+    expected = with_tenant_rls(
+        (*range(1, 20), 22, 23, ECONOMY_VERSION, RECOVERY_AUTHORITY_VERSION, 28)
+    )
     assert database.require_current_schema() == expected
     # The database fixture is a disposable CI PostgreSQL instance only.
-    with database.connection() as connection:
+    with database.schema_maintenance(), database.connection() as connection:
         connection.execute(
             "ALTER TABLE fm_configuration_commands "
             "DISABLE TRIGGER nfcore_recovery_authority_guard"
@@ -496,14 +499,14 @@ def test_economy_v26_readiness_detects_policy_and_index_drift(
         connection.commit()
     with pytest.raises(PersistenceStateError, match="recovery authority barrier"):
         database.require_current_schema()
-    with database.connection() as connection:
+    with database.schema_maintenance(), database.connection() as connection:
         connection.execute(
             "ALTER TABLE fm_configuration_commands "
             "ENABLE ALWAYS TRIGGER nfcore_recovery_authority_guard"
         )
         connection.commit()
     assert database.require_current_schema() == expected
-    with database.connection() as connection:
+    with database.schema_maintenance(), database.connection() as connection:
         connection.execute(
             "ALTER POLICY economy_select ON fm_economy_snapshots USING (true)"
         )
@@ -512,13 +515,13 @@ def test_economy_v26_readiness_detects_policy_and_index_drift(
         database.require_current_schema()
     from kordena_fiscal.persistence.economy_schema import SCOPE_PREDICATE
 
-    with database.connection() as connection:
+    with database.schema_maintenance(), database.connection() as connection:
         connection.execute(
             f"ALTER POLICY economy_select ON fm_economy_snapshots USING ({SCOPE_PREDICATE})"
         )
         connection.commit()
     assert database.require_current_schema() == expected
-    with database.connection() as connection:
+    with database.schema_maintenance(), database.connection() as connection:
         connection.execute("DROP INDEX fm_economy_snapshots_period_idx")
         connection.commit()
     with pytest.raises(PersistenceStateError, match="scope isolation"):

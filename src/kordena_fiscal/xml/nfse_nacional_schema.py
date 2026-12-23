@@ -5,8 +5,11 @@ from importlib.resources import files
 from kordena_fiscal.domain import FiscalValidationError
 
 from .nfse_national_profiles import (
+    NFSE_1_02_PROFILE,
     NT009_RESTRICTED_PROFILE,
     PRODUCTION_PROFILE,
+    SCHEMA_VERSION_1_02,
+    national_1_02_validator,
     national_restricted_validator,
 )
 from .schema import SchemaIntegrityError, SchemaResource, SchemaSet, XmlSchemaValidator
@@ -77,6 +80,13 @@ def national_dps_validator(
         if version != "1.01":
             raise FiscalValidationError("NT009 requires DPS version 1.01")
         return national_restricted_validator("DPS_v1.01.xsd")
+    if profile == NFSE_1_02_PROFILE:
+        if version != SCHEMA_VERSION_1_02:
+            raise FiscalValidationError("National 1.02 profile requires DPS version 1.02")
+        return national_1_02_validator("DPS_v1.02.xsd")
+    if version == SCHEMA_VERSION_1_02:
+        # Never validate a 1.02 DPS against a 1.0x package (contract mixing).
+        raise FiscalValidationError("DPS version 1.02 requires the 1.02 schema profile")
     if profile != PRODUCTION_PROFILE:
         raise FiscalValidationError("Unsupported National DPS schema profile")
     if version not in _HASHES:
@@ -117,6 +127,11 @@ def national_event_validator(kind: str, *, profile: str = PRODUCTION_PROFILE) ->
     """Offline validated cancellation request/response (national event 1.01)."""
     if kind not in ("request", "response"):
         raise FiscalValidationError("Unsupported national event schema")
+    if profile == NFSE_1_02_PROFILE:
+        # Offline 1.02 validation only (homologation reading); never a production gate.
+        return national_1_02_validator(
+            "pedRegEvento_v1.02.xsd" if kind == "request" else "evento_v1.02.xsd"
+        )
     root_name = "pedRegEvento_v1.01.xsd" if kind == "request" else "evento_v1.01.xsd"
     if profile == NT009_RESTRICTED_PROFILE:
         return national_restricted_validator(root_name)
@@ -151,9 +166,12 @@ _PRODUCTION_RECEIPT_ROOT_SHA256 = (
 )
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def national_nfse_receipt_validator(*, profile: str) -> XmlSchemaValidator:
     """Validate receipts with the explicitly selected, isolated schema profile."""
+    if profile == NFSE_1_02_PROFILE:
+        # Offline 1.02 validation only (homologation reading); never a production gate.
+        return national_1_02_validator("NFSe_v1.02.xsd")
     if profile == NT009_RESTRICTED_PROFILE:
         return national_restricted_validator(_PRODUCTION_RECEIPT_ROOT)
     if profile != PRODUCTION_PROFILE:

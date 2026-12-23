@@ -1,0 +1,608 @@
+{
+  "date": "2026-12-21",
+  "source_manifest_head": "2214e0611132bc343d61054fec12debf0856057c",
+  "is_runtime_authority": false,
+  "scope": "Documentary-only continuation of SP/MG; no runtime authority or activation",
+  "records": [
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "Autorizacao_emissao_municipal.pdf",
+      "doc_type": "PDF",
+      "sha256": "00a7e4ba7caae30156301d9914188ade560553815ac7cfc8634f6adba4c7d31c",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "OCR da página única: autorização de emissão de NF eletrônica, referência ao Decreto 7443/2015. Sem prova de canal vigente."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "NFSe_Manual_Usuario_2025.pdf",
+      "doc_type": "manual",
+      "sha256": "1126f7af514c3616be40ddc3adaf756eac32a75414987e64547b50a0dcea28cf",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual usuário 2025 contém emissão do prestador, cálculo ISSQN e visualização de nota; interface não comprova API."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Schemas_XSD-Servicos_Tomados.rar",
+      "doc_type": "XSD_archive",
+      "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
+      "priority_group": "pending_sp_mg",
+      "status": "schema_evidence_archived",
+      "is_runtime_authority": false,
+      "observation": "RAR contém 15 XSD. Quatorze blobs novos; um XMLDSig idêntico ao existente. 14/15 compilam, tipos v1.01 falha por tipo tcCompNfse não resolvido. Sem alterações no original.",
+      "members": 15
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "DOM_IN_DRM_SMF_02_2025.pdf",
+      "doc_type": "PDF",
+      "sha256": "28eb986cdf415c0bc999783f31aad232691e2ad5452304024fe940d3b5667a42",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "IN DRM/SMF 02/2025 registra nova versão Campinas indicada para 17/03/2025. Fonte histórica, sem validação de vigência atual."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/04_SOROCABA_3552205",
+      "municipality": {
+        "ibge": "3552205",
+        "uf": "SP",
+        "name": "Sorocaba"
+      },
+      "filename": "Diario_2957_31_03_2022.pdf",
+      "doc_type": "PDF",
+      "sha256": "2acb24965ba6a5f8a519def7e0280e7a41316f934ee2602152ccf38fd7c164b5",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Diário 2957 de 31/03/2022, art. 4 da seção de emissão descreve software próprio de Sorocaba. Não prova o canal atual."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Exemplo_XML-Servicos_Tomados_20260420.rar",
+      "doc_type": "RAR",
+      "sha256": "3a921b0a355681c78ba434b46639c8b051e4fe761bf8ec46961c92cbb46682c7",
+      "priority_group": "pending_sp_mg",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "RAR de 2 XML: 2 têm campos potencialmente pessoais preenchidos; conteúdo não publicado.",
+      "members": 2
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "3bf777f2541cbfb71d1eb42b571c733a280c2a4c9754b223b2224f4ddb92844b",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Mairiporã registra manual/schema/erros/correlação, WSDL e autenticação ainda sem evidência pública."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "453766636259a32b1f830e96a1ac074bb2edecf3b76727d8570a398a966fa02c",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Cajamar registra pendências de manual/schema/erros/ambientes/assinatura e prova de retorno/cancelamento/substituição/PDF."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/01_CAJAMAR_3509205",
+      "municipality": {
+        "ibge": "3509205",
+        "uf": "SP",
+        "name": "Cajamar"
+      },
+      "filename": "decreto-6896-23.pdf",
+      "doc_type": "PDF",
+      "sha256": "45fc662400a92a9d1f510094ade0cbd2eb888ad941d3f44ff6315785c0ee71fb",
+      "priority_group": "pending_sp_mg",
+      "status": "partial_review",
+      "is_runtime_authority": false,
+      "observation": "OCR apenas da primeira página de 63: Decreto 6896 de 19/01/2023, vigência indicada 01/02/2023. Anexo não revisado integralmente."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_SP_RESTANTE_13/12_SALTO_3545209",
+      "municipality": {
+        "ibge": "3545209",
+        "uf": "SP",
+        "name": "Salto"
+      },
+      "filename": "CTM_Salto_Lei_3196_2013_Consolidada.pdf",
+      "doc_type": "PDF",
+      "sha256": "484117e66d53d08945868cfbfa76d963c5b1069166ee7fe52a7cf59f4aa09943",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "CTM Lei 3196/2013 consolidada contém obrigações relativas a documentos fiscais e ISSQN; não estabelece contrato técnico ou endpoint."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Exemplo_JSON-Modulo_Escola_Novo.rar",
+      "doc_type": "RAR",
+      "sha256": "700a0d8da4f286e6381241e8393619a15afd4b4c213dc1265235de44db47c486",
+      "priority_group": "pending_sp_mg",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "RAR de 5 JSON: 2 têm campos potencialmente pessoais preenchidos; conteúdo não publicado.",
+      "members": 5
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/04_SOROCABA_3552205",
+      "municipality": {
+        "ibge": "3552205",
+        "uf": "SP",
+        "name": "Sorocaba"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "70df52accdd26c9614b5a2076ccf9084c180adcfd53009da06be442fd7dc6f1a",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Sorocaba registra pendências de manual vigente, XSD, WSDL, erros, correlação e mTLS/XMLDSig."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Exemplo_XML-Servicos_Prestados_20260420.rar",
+      "doc_type": "RAR",
+      "sha256": "78d3e5bfd6d3c5701f3716c851288393e9e1998e49aa132abe77894509c61f80",
+      "priority_group": "pending_sp_mg",
+      "status": "quarantine_potential_pii",
+      "is_runtime_authority": false,
+      "observation": "RAR de 10 XML: 7 têm campos potencialmente pessoais preenchidos; conteúdo não publicado.",
+      "members": 10
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "ed-490-30-05-2015-1.pdf",
+      "doc_type": "PDF",
+      "sha256": "7a2cddc817047666b0be10061c8ef8809c2ad9c4451d9ba8bebaac978c580c3f",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Diário 490/2015 contém regras históricas de adesão/autorização municipal de NFS-e; sem afirmar vigência."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Técnico_-_Cadastro_de_Serviço_de_Terceiros_-_CST_-_V2.5.pdf",
+      "doc_type": "manual",
+      "sha256": "7e47251f2f72b3f383082f322a0ed8f64ae06691b9b83d788f975cdb8a334d6e",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "CST v2.5 descreve campos ChaveNotaNacional, ValorIss e IssRetido; não ativa serviço."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Técnico_-_PISCOFINSCSLL_-_V1.0.pdf",
+      "doc_type": "manual",
+      "sha256": "8e9f050b85238ab85eb40f9cee9fa12e4251aef71f29cec056327e1666f0ee18",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual PIS/COFINS/CSLL descreve ajustes de leiaute GissOnline; não transforma regra documental em regra de cálculo."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "correlacaoitemnbsindopcclasstrib_ibscbs_v1-01-00.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "XLSX aberto em modo leitura: tabela geral com 1.522 linhas físicas e 12 colunas; cabeçalhos Item LC116/NBS/INDOP/cClassTrib. Sem ingestão fiscal."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Erros_e_Alertas.xlsx",
+      "doc_type": "XLSX",
+      "sha256": "b979684dfb277efdaebed5545a8bed61b35884b9b45560c7a9d8ec74d69ed9fe",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "XLSX aberto em modo leitura: 389 linhas físicas, 3 colunas CODIGO/MENSAGEM/SOLUCAO. Sem promoção a tabela de erro operacional."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Schemas_XSD-Servicos_Prestados.rar",
+      "doc_type": "XSD_archive",
+      "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+      "priority_group": "pending_sp_mg",
+      "status": "duplicate_existing_contract",
+      "is_runtime_authority": false,
+      "observation": "RAR contém 24 XSD idênticos aos do contrato GISS v2.04 já presente; todos compilados offline. Não duplicar.",
+      "members": 24
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "00_LEIA_ME.md",
+      "doc_type": "MD",
+      "sha256": "c63d473156eb4ca48c1240f1ec1f1fcf033bf08f6af403432ffc6384eb4aa785",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "LEIA_ME Campinas registra pacote técnico, erros, correspondência local, ambientes e autenticação não comprovados; download limitado pela rede."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/03_CAMPINAS_3509502",
+      "municipality": {
+        "ibge": "3509502",
+        "uf": "SP",
+        "name": "Campinas"
+      },
+      "filename": "Apresentacao_NFSe_Campinas_V3_Sindicato_02-2025.pdf",
+      "doc_type": "PDF",
+      "sha256": "d55b125bfd2102f21bc3a761b801a807fa846027a841a90782d003b6e4b44e0f",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Apresentação Campinas de 02/2025 descreve mudança de recepção/conversão RPS, integração ABRASF/ADN; sem comprovação de contrato atual."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "NFS-e_Manual_de_Orientação_do_Contribuinte_-_2.04.pdf",
+      "doc_type": "manual",
+      "sha256": "d6ac7c1237a9064042df63bb7af2b539676f8b3589bdfb3fea8378a1b2f10bb9",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual orientação v2.04 descreve geração e recepção de lote RPS; escopo conceitual/tecnico documental."
+    },
+    {
+      "package": "NFCORE_V1_NFSe_Documentacao/01_SANTOS",
+      "municipality": {
+        "ibge": "3548500",
+        "uf": "SP",
+        "name": "Santos"
+      },
+      "filename": "Manual_Tecnico_-_Modulo_Educacao_-_V1.1.pdf",
+      "doc_type": "manual",
+      "sha256": "de55c018eec6665b717dcabbcda6eb1ee23fd9c917405841c9a22273d84bd971",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Manual módulo educação v1.1 contém estrutura de responsável financeiro/aluno e histórico de versão; não incorpora exemplos."
+    },
+    {
+      "package": "NFCORE_COBERTURA_MUNICIPAL_ONDA_10/09_MAIRIPORA_3528502",
+      "municipality": {
+        "ibge": "3528502",
+        "uf": "SP",
+        "name": "Mairiporã"
+      },
+      "filename": "ImprensaOficial_EDICAO_1233_assinado.pdf",
+      "doc_type": "PDF",
+      "sha256": "f2286085e5b9c1535400bfdf035a507588666168a9558f39aa8c35f68016ebee",
+      "priority_group": "pending_sp_mg",
+      "status": "documentary_review_only",
+      "is_runtime_authority": false,
+      "observation": "Imprensa Oficial 1233 contém termo de adesão de Mairiporã ao padrão nacional e opção por produtos; adesão não prova emissor operacional."
+    }
+  ],
+  "archive_giss_servicos_tomados": {
+    "sha256": "1c2e795482d2945368a224ad5e7987f4cc7225ef14a2eb43f3bd6bec70c27a88",
+    "files": [
+      {
+        "filename": "cancelar-nota-servico-comprado-envio-v1_00.xsd",
+        "sha256": "8ad5a3d375cf6277dbb9068f926c62984c9598386c9e23c1f97243d3d8d6185a",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/cancelar-nota-servico-comprado-envio-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "cancelar-nota-servico-comprado-resposta-v1_00.xsd",
+        "sha256": "0c01496aeaaec8c0dca92044fae3d8157d3c8526a1464316e074af69187e8fec",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/cancelar-nota-servico-comprado-resposta-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "consultar-lote-nota-servico-comprado-envio-v1_00.xsd",
+        "sha256": "b658b37d0c4f0aa0a751c120b5cc0363a26aee5dd107cc850bf7b0c93cfdb3bf",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/consultar-lote-nota-servico-comprado-envio-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "consultar-lote-nota-servico-comprado-resposta-v1_00.xsd",
+        "sha256": "2ceedad17dfa5d3dd413fe0661f0d5cff480e9da21cbb46adbd343832ce5fb59",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/consultar-lote-nota-servico-comprado-resposta-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "consultar-nota-servico-comprado-envio-v1_00.xsd",
+        "sha256": "37730255c366bc3580726266c74e75805549ee8203ce1696af35ea9029ec5d50",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/consultar-nota-servico-comprado-envio-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "consultar-nota-servico-comprado-resposta-v1_00.xsd",
+        "sha256": "dddd465e7e36015abc4247f9d9731e4b1e662abd1f5d071a2699a997d9651bc2",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/consultar-nota-servico-comprado-resposta-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "consultar-protocolo-nota-servico-comprado-envio-v1_00.xsd",
+        "sha256": "d220a6114b237efa13d6906fc4a17be686a3aa1d2e33bf34134e7d45ff37aa7c",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/consultar-protocolo-nota-servico-comprado-envio-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "consultar-protocolo-nota-servico-comprado-resposta-v1_00.xsd",
+        "sha256": "621d8906554d1a24546a5edf4921f27d8799306c82371075210973e8aec27e69",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/consultar-protocolo-nota-servico-comprado-resposta-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "emitir-nota-servico-comprado-envio-v1_00.xsd",
+        "sha256": "6337ee8e921f38a8dc6426072aa0098a583d63baf94cbd9295829bd7880d8e96",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/emitir-nota-servico-comprado-envio-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "emitir-nota-servico-comprado-resposta-v1_00.xsd",
+        "sha256": "73dcd726d285997c480d211f42062517e7bf440a00c46bc708a243291e18235c",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/emitir-nota-servico-comprado-resposta-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "enviar-lote-nota-servico-comprado-envio-v1_00.xsd",
+        "sha256": "7eb3df1f6cc1006950a8daefcdadd8867fd96dcef6591ecc2747516cc4c76dcf",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/enviar-lote-nota-servico-comprado-envio-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "enviar-lote-nota-servico-comprado-resposta-v1_00.xsd",
+        "sha256": "05aae3e4425ceb1fc610bd71e7093dc34817958b476fc4222188b7aae86b6da5",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/enviar-lote-nota-servico-comprado-resposta-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "tipos-servicos-comprados-v1_00.xsd",
+        "sha256": "c315d487d8ef0f88770bf5290b4db7f317e3f0536f804121d97265f2d3c4ba0e",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/tipos-servicos-comprados-v1_00.xsd",
+        "status": "documentary_offline_compiled"
+      },
+      {
+        "filename": "xmldsig-core-schema20020212.xsd",
+        "sha256": "95e4cdab281a964f966f04493b95924864caa412c47664a4760c5dce50f885c6",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/xmldsig-core-schema20020212.xsd",
+        "status": "duplicate_existing_contract"
+      },
+      {
+        "filename": "tipos-servicos-comprados-v1_01.xsd",
+        "sha256": "b894118f1bbdc10318fd6c7e92c3bc08ed3552498e1af59fa14d1610d91b53a4",
+        "path": "contracts/official/drive_sp_mg_20261221/giss_servicos_tomados/xsd/tipos-servicos-comprados-v1_01.xsd",
+        "status": "documentary_compile_failure"
+      }
+    ]
+  },
+  "archive_giss_servicos_prestados": {
+    "sha256": "c14a542de5fa2ce1a6a2b43da6e4eb0bebab12e6ebc850fe24dbdc8f6bb04356",
+    "files": [
+      {
+        "filename": "cabecalho-v2_04.xsd",
+        "sha256": "9ab3f7174d9526f2bfbb2a10c1098adaeb0c34db033a52dc5044e920e45d5b53",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/cabecalho-v2_04.xsd"
+      },
+      {
+        "filename": "cancelar-nfse-envio-v2_04.xsd",
+        "sha256": "531fa12918d84526d17fefe71eff1a5a5d2f95f632cac38fc6106fe88588f7db",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/cancelar-nfse-envio-v2_04.xsd"
+      },
+      {
+        "filename": "cancelar-nfse-reposta-v2_04.xsd",
+        "sha256": "938f1fd5df50b632f2222dd29acdf000278bfdab66f0d1ac99a20755adcca0c6",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/cancelar-nfse-reposta-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-lote-rps-envio-v2_04.xsd",
+        "sha256": "1e9bddc486ee85da3918d2ee0e23e353430a5d2e79c2858c1e0947f395b21c79",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-lote-rps-envio-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-lote-rps-resposta-v2_04.xsd",
+        "sha256": "540ed973f8d1c21cfd05fd8c8512a7547f56a5f4a5ca23c1acd309404833671a",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-lote-rps-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-faixa-envio-v2_04.xsd",
+        "sha256": "0db5ead65d03e587f21cb76c2509257a19aa087ecea7da897832204b0aef872b",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-faixa-envio-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-faixa-resposta-v2_04.xsd",
+        "sha256": "f361ca1b5fb7e9e123385c021193f211c03128c620c33c0f0cc32f6c0e391fc5",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-faixa-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-rps-envio-v2_04.xsd",
+        "sha256": "2c6cb159357a7ea9d1200b804bd430fecf9f149c074c56cf1c640e7e1a3e618b",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-rps-envio-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-rps-resposta-v2_04.xsd",
+        "sha256": "f7de2165b15dd26fb8632cdb739e88ebe40aa9c308720f0762b439527c1f7295",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-rps-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-servico-prestado-envio-v2_04.xsd",
+        "sha256": "018ee6b23a5bb61939efc4f7a2f8639d6055c5f161e69e7234fc9b6970ea14e8",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-servico-prestado-envio-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-servico-prestado-resposta-v2_04.xsd",
+        "sha256": "9e859628710dc509519b62620e834f438a03bf7fec9633bcdcf055fbce7cd9c4",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-servico-prestado-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-servico-tomado-envio-v2_04.xsd",
+        "sha256": "147851d9ac26cd628c25f155df13b7174594dffd4571e884a4c90b8a012f3800",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-servico-tomado-envio-v2_04.xsd"
+      },
+      {
+        "filename": "consultar-nfse-servico-tomado-resposta-v2_04.xsd",
+        "sha256": "b8891863510e558f757d27f06e4bfd4b792eb87b097ce47ea9d4035b4a263fd2",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/consultar-nfse-servico-tomado-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "enviar-lote-rps-envio-v2_04.xsd",
+        "sha256": "7205c3d7e0052291505e18c769dfd933e2906da87ed7bd21316051c4f6ddfcf5",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/enviar-lote-rps-envio-v2_04.xsd"
+      },
+      {
+        "filename": "enviar-lote-rps-resposta-v2_04.xsd",
+        "sha256": "97688e46b9608ffd184e1940f14496861e904aa8bcb493918dab483fe465e8c0",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/enviar-lote-rps-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "enviar-lote-rps-sincrono-envio-v2_04.xsd",
+        "sha256": "22765efe869d0d45d1a2b4129974c03bfd2e7132f5f842e11fc81a74f73955ad",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/enviar-lote-rps-sincrono-envio-v2_04.xsd"
+      },
+      {
+        "filename": "enviar-lote-rps-sincrono-resposta-v2_04.xsd",
+        "sha256": "e021d910a924186a0a7e169d6c36f26041fbc9d6669b8e8b929070cd837111a8",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/enviar-lote-rps-sincrono-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "gerar-nfse-envio-v2_04.xsd",
+        "sha256": "eb7592a127fc1c2f1db87515c90242fd20a9188053256cc7038886b87834b12b",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/gerar-nfse-envio-v2_04.xsd"
+      },
+      {
+        "filename": "gerar-nfse-resposta-v2_04.xsd",
+        "sha256": "4fa96e311b8e1239c7e211e1d49235080070e9b38ebe466f67a28354e808ca91",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/gerar-nfse-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "nfse_v2-04.xsd",
+        "sha256": "e9b485f52799a767394c18b9dadb669ddd2e45ce2a42ab827da6d09c0ff4873d",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/nfse_v2-04.xsd"
+      },
+      {
+        "filename": "substituir-nfse-envio-v2_04.xsd",
+        "sha256": "516df4a73d70c5b4193472f5f31de38a8769aa915f1f69f1557f31cc39607ae6",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/substituir-nfse-envio-v2_04.xsd"
+      },
+      {
+        "filename": "substituir-nfse-resposta-v2_04.xsd",
+        "sha256": "bdce5d85ae9b64dcbd5ebaea59ed93b54788f713736f69b02e7bba202fa132f0",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/substituir-nfse-resposta-v2_04.xsd"
+      },
+      {
+        "filename": "tipos-v2_04.xsd",
+        "sha256": "09878c9257e243139b1136ed16f49a08eb2187bc0f2eaba0fd5532f74b644b17",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/tipos-v2_04.xsd"
+      },
+      {
+        "filename": "xmldsig-core-schema20020212.xsd",
+        "sha256": "95e4cdab281a964f966f04493b95924864caa412c47664a4760c5dce50f885c6",
+        "path": "contracts/official/jundiai/giss_v2_04/xsd/Schemas_XSD-Servicos_Prestados/xmldsig-core-schema20020212.xsd"
+      }
+    ]
+  },
+  "counts": {
+    "initial_priority": 47,
+    "previous_reviewed": 21,
+    "previous_quarantine": 2,
+    "new_records": 24,
+    "new_reviewed_or_reconciled": 20,
+    "new_partial": 1,
+    "new_quarantine": 3,
+    "municipal_promotions": 0
+  },
+  "limitations": [
+    "No raw PDF, Markdown, XLSX, XML or JSON examples published.",
+    "OCR only first page of 63-page Cajamar decree; remaining pages pending.",
+    "Original XSD v1.01 compile failure retained as documentary evidence; no runtime trust."
+  ]
+}

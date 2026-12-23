@@ -33,7 +33,11 @@ TITLES = {
     "resignation": "TRCT - Pedido de demissão",
     "agreement": "TRCT - Acordo",
     "expiry": "TRCT - Término do contrato a prazo",
+    "apprentice_performance": "TRCT - Aprendizagem: desempenho insuficiente (CLT art. 433, I)",
+    "apprentice_school": "TRCT - Aprendizagem: ausência à escola (CLT art. 433, III)",
     "cession": "Termo de cessão do empregado",
+    "pregnancy": "Registro de confirmação da gravidez (estabilidade)",
+    "accident_allowance": "Registro de auxílio-acidente (pago pelo INSS)",
     "cession_end": "Termo de encerramento da cessão",
 }
 

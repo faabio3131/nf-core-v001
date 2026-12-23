@@ -38,12 +38,16 @@ class _Database:
         self.queries: list[str] = []
         self.schema_checks: list[bool] = []
         self.closed = False
+        self.pending_rename_checks: list[bool] = []
 
     def applied_migrations(self) -> tuple[int, ...]:
         return self.installed
 
-    def require_current_schema(self, *, require_bling: bool = False) -> tuple[int, ...]:
+    def require_current_schema(
+        self, *, require_bling: bool = False, allow_pending_a1_rename: bool = False,
+    ) -> tuple[int, ...]:
         self.schema_checks.append(require_bling)
+        self.pending_rename_checks.append(allow_pending_a1_rename)
         return self.installed
 
     @contextmanager
@@ -67,7 +71,7 @@ def setup(monkeypatch: pytest.MonkeyPatch):
     # The tested subject is the read-only guard, not global migration metadata.
     # Keep the policy validation itself covered by the canonical CI check.
     # The database factory below is a fake and has no class-level version fields.
-    monkeypatch.setattr(guard, "validate_policy", lambda: tuple(range(1, 24)))
+    monkeypatch.setattr(guard, "validate_policy", lambda: (*range(1, 24), 28))
     monkeypatch.setenv("NFCORE_ENVIRONMENT", "production")
     monkeypatch.setenv("DATABASE_URL", "postgresql://synthetic.invalid/nfcore")
     monkeypatch.delenv("RAILWAY_SERVICE_ID", raising=False)
@@ -87,12 +91,15 @@ def setup(monkeypatch: pytest.MonkeyPatch):
 @pytest.mark.parametrize(
     ("installed", "pending", "requires_bling"),
     [
-        (tuple(range(1, 20)), "20,21,22,23", False),
-        (tuple(range(1, 22)), "22,23", True),
-        ((*range(1, 20), 22), "20,21,23", False),
-        (tuple(range(1, 23)), "23", True),
-        ((*range(1, 20), 22, 23), "20,21", False),
-        (tuple(range(1, 24)), "NONE", True),
+        (tuple(range(1, 20)), "20,21,22,23,28", False),
+        (tuple(range(1, 22)), "22,23,28", True),
+        ((*range(1, 20), 22), "20,21,23,28", False),
+        (tuple(range(1, 23)), "23,28", True),
+        # v23 sources still wait for the additive v28 rename.
+        ((*range(1, 20), 22, 23), "20,21,28", False),
+        (tuple(range(1, 24)), "28", True),
+        ((*range(1, 20), 22, 23, 28), "20,21", False),
+        ((*range(1, 24), 28), "NONE", True),
     ],
 )
 def test_plan_accepts_only_certified_boundaries_without_writes(
@@ -106,6 +113,8 @@ def test_plan_accepts_only_certified_boundaries_without_writes(
     assert f"pending={pending}" in text
     assert "approval_required=true; no DDL executed" in text
     assert db.schema_checks == [requires_bling]
+    # Only a v23 source without v28 is validated as a pending-rename source.
+    assert db.pending_rename_checks == [23 in installed and 28 not in installed]
     assert db.closed
     assert db.queries
     assert all(query.startswith("SELECT ") for query in db.queries)
@@ -121,6 +130,7 @@ def test_plan_accepts_only_certified_boundaries_without_writes(
         tuple(range(1, 25)),
         (*range(1, 22), 23),  # v23 cannot precede v22
         (*range(1, 21), 22),  # partial Bling 20 with DPS 22 is not ready
+        (*range(1, 20), 22, 28),  # v28 renames the v23 table and cannot precede it
     ],
 )
 def test_plan_rejects_drift_and_partial_schema_before_catalog_access(
@@ -247,8 +257,10 @@ def test_policy_manifest_includes_and_checks_delegation_v23(monkeypatch) -> None
         original(**kwargs)
 
     monkeypatch.setattr(guard, "_reject_unapproved_destructive", check)
-    assert guard.validate_policy() == tuple(range(1, 27))
-    assert guard.IRON_A1_DELEGATION_VERSION in checked
+    assert guard.validate_policy() == tuple(range(1, 29))
+    assert guard.A1_DELEGATION_VERSION in checked
+    assert guard.A1_DELEGATION_RENAME_VERSION in checked
+    assert guard.TENANT_RLS_VERSION in checked
     assert guard.HUMAN_MFA_VERSION in checked
     assert guard.ECONOMY_VERSION in checked
     assert guard.RECOVERY_AUTHORITY_VERSION in checked
@@ -258,10 +270,10 @@ def test_economy_optional_migration_boundaries(monkeypatch) -> None:
     monkeypatch.setenv("NFCORE_ECONOMY_ENABLED", "true")
     monkeypatch.delenv("NFCORE_HUMAN_MFA", raising=False)
     assert guard._release_schemas(enable_bling=False) == (
-        (*range(1, 20), 22, 23, 25, 26), (*range(1, 24), 25, 26),
+        (*range(1, 20), 22, 23, 25, 26, 28), (*range(1, 24), 25, 26, 28),
     )
     monkeypatch.setenv("NFCORE_HUMAN_MFA", "enabled")
-    assert guard._release_schemas(enable_bling=True) == (tuple(range(1, 27)),)
+    assert guard._release_schemas(enable_bling=True) == ((*range(1, 27), 28),)
 
 
 def test_economy_existing_schema_can_enable_mfa_later(monkeypatch) -> None:
@@ -270,5 +282,5 @@ def test_economy_existing_schema_can_enable_mfa_later(monkeypatch) -> None:
     assert (*range(1, 20), 22, 23, 25) in guard._known_fiscal_schemas()
     assert (*range(1, 24), 25) in guard._known_fiscal_schemas()
     assert guard._release_schemas(enable_bling=False) == (
-        (*range(1, 20), 22, 23, 24, 25, 26), tuple(range(1, 27)),
+        (*range(1, 20), 22, 23, 24, 25, 26, 28), (*range(1, 27), 28),
     )

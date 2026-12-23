@@ -59,7 +59,7 @@ def test_c2_catalog_lists_all_tracked_artifacts() -> None:
         "portaria_rfb_635_2025_dou", "sefaz_go_in_1518_2022_cbenef",
         "nt_2026_013_rtc_is", "it_2026_004_is", "tabela_cclasstribis_nfe",
         "tabela_ncmis_nfe", "sefaz_rj_cbenef", "it_2025_002_v1_70_pdf",
-        "sefaz_es_cbenef_20261112", "sefaz_rs_cbenef_20261214",
+        "sefaz_es_cbenef_20261112", "sefaz_rs_cbenef_20261214", "sefaz_rj_cbenef_20261204",
     }
 
 

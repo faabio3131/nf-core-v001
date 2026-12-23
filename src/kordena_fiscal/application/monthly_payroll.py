@@ -22,6 +22,7 @@ from kordena_fiscal.tax.payroll_events import (
     paternity_days,
 )
 from kordena_fiscal.tax.payroll_parameters import ParametersUnavailable, PayrollParameters, select
+from kordena_fiscal.tax.payroll_regimes import RegimeProfile, RegimeUnavailable, resolve
 from kordena_fiscal.tax.quarterly_simulation import Quarter, simulate
 from kordena_fiscal.tax.simples_nacional import (
     Activity,
@@ -55,6 +56,38 @@ class Close(ContractModel):
     cpp_paid: Paid | None = None
     # R1-FOLHA-014/015/016/017: pensão, consignado, salário-família, assistencial.
     obligations: list[Obligations] = Field(default_factory=list, max_length=2000)
+    # R1-FOLHA-054: employer profile; when present, ``terms`` are resolved from it
+    # (or must equal the resolution), never typed by hand against the regime.
+    regime: RegimeProfile | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _resolve_terms(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or data.get("regime") is None:
+            return data
+        regime = data["regime"]
+        if not isinstance(regime, RegimeProfile):
+            # Strict models: a raw mapping (request JSON) goes through the JSON path.
+            regime = RegimeProfile.model_validate_json(json.dumps(regime))
+        data = {**data, "regime": regime}
+        try:
+            resolved = resolve(regime, date.fromisoformat(str(data["competence"]))).terms
+        except RegimeUnavailable as error:
+            raise ValueError(error.code) from error
+        if data.get("terms") is None:
+            return {**data, "terms": resolved}
+        given = data["terms"]
+        if not isinstance(given, Terms):
+            given = Terms.model_validate_json(json.dumps(given))
+        if given != resolved:
+            raise ValueError("TERMS_DIVERGE_FROM_REGIME")
+        return data
+
+    def christmas_cpp_exempt(self) -> bool:
+        """Lei 12.546 art. 9º-A §1º: no CPP on the 13º of a CPRB company (2025-2027)."""
+        if self.regime is None:
+            return False
+        return resolve(self.regime, date.fromisoformat(self.competence)).christmas_cpp_exempt
 
     @model_validator(mode="after")
     def _covered(self) -> "Close":
@@ -105,6 +138,10 @@ def _facts(request: Close) -> dict[str, Any]:
     facts = request.model_dump(mode="json")
     if not facts["obligations"]:
         del facts["obligations"]
+    if facts["regime"] is None:
+        del facts["regime"]
+    if facts["terms"]["individual_cpp_bps"] is None:
+        del facts["terms"]["individual_cpp_bps"]
     for line in facts["pay"]:
         for key in ("attendance", "benefits"):
             if line[key] is None:

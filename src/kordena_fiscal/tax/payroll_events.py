@@ -17,9 +17,15 @@ from pydantic import BeforeValidator, Field, model_validator
 from kordena_fiscal.application.payroll import Contract, Label, Ref
 from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.domain.payroll import EngagementKind
-from kordena_fiscal.tax.monthly_payroll import Amount, Person, employee_inss, withholding
+from kordena_fiscal.tax.monthly_payroll import (
+    Amount,
+    Person,
+    employee_inss,
+    fgts_due,
+    withholding,
+)
 from kordena_fiscal.tax.payroll_parameters import PayrollParameters, select
-from kordena_fiscal.tax.quarterly_simulation import percentage, rounded
+from kordena_fiscal.tax.quarterly_simulation import rounded
 
 
 def calendar_day(value: object) -> date:
@@ -58,6 +64,8 @@ class Christmas(ContractModel):
     excluded_months: list[Annotated[int, Field(ge=1, le=12)]] = Field(max_length=12)
     external_advance: Amount = 0
     advance_evidence: Ref | None = None
+    # R1-FOLHA-050 (closure): see ``Termination.reinstatement_review``.
+    reinstatement_review: Ref | None = None
 
 
 class Leave(ContractModel):
@@ -98,7 +106,9 @@ class FiscalTargetEvidence(ContractModel):
 PATERNITY_TWENTY_DAYS_FROM: FiscalTargetEvidence | None = None
 
 
-def paternity_days(start: date) -> tuple[int, int]:
+def paternity_days(
+    start: date, evidence: "FiscalTargetEvidence | None" = None
+) -> tuple[int, int]:
     """R1-FOLHA-046: dias da licença-paternidade (legal, com Empresa Cidadã) pela data de início.
 
     - Até 31/12/2026: 5 dias (CF/88, ADCT art. 10 §1º) e +15 da Empresa Cidadã
@@ -109,7 +119,7 @@ def paternity_days(start: date) -> tuple[int, int]:
     - 20 dias a partir de 01/01/2029 só valem se a meta fiscal da LDO for cumprida
       (art. 11, §§ 1º e 2º): sem confirmação oficial, o motor recusa em vez de supor.
     """
-    twenty = PATERNITY_TWENTY_DAYS_FROM
+    twenty = PATERNITY_TWENTY_DAYS_FROM or evidence
     if start >= PATERNITY_2029 and (twenty is None or start < twenty.start):
         raise ValueError(
             "paternity leave from 2029 depends on Lei 15.371/2026 art. 11 §§1º-2º (R1-FOLHA-046)"
@@ -155,6 +165,51 @@ class Absence(ContractModel):
     days: Annotated[int, Field(ge=1, le=366)]
     evidence: Ref
     extension: Ref | None = None
+    # R1-FOLHA-048 (closure): the official act confirming the LDO target (Lei
+    # 15.371/2026 art. 11 §§1º-2º) attached by the employer; never inferred.
+    fiscal_target: FiscalTargetEvidence | None = None
+    # R1-FOLHA-058: maternity facts. ``birth`` and ``discharge`` (the later of the
+    # mother's and the newborn's hospital discharge) apply Lei 15.222/2025 (CLT art.
+    # 392 §7º; Lei 8.213 art. 71 §3º): with more than two weeks of hospitalization
+    # after the birth the benefit covers it and 120 more days after the discharge,
+    # minus the days taken before the birth. ``medical_extension_days`` is the CLT
+    # art. 392 §2º extension (two weeks before and/or after) on a medical
+    # certificate (``medical_evidence``).
+    birth: Day | None = None
+    discharge: Day | None = None
+    medical_extension_days: Literal[0, 14, 28] | None = None
+    medical_evidence: Ref | None = None
+
+    def legal_days(self) -> int:
+        """Days of the legal period (without Empresa Cidadã) for this absence."""
+        if self.kind != "maternity":
+            return {
+                "adoption": 120,
+                "paternity_equivalent": 120,
+                "miscarriage": 14,
+            }.get(self.kind) or paternity_days(self.start, self.fiscal_target)[0]
+        days = 120 + (self.medical_extension_days or 0)
+        if self.birth is not None and self.discharge is not None:
+            hospital = (self.discharge - self.birth).days
+            if hospital > 14:
+                days += hospital
+        return days
+
+    @model_validator(mode="after")
+    def _maternity(self) -> "Absence":
+        maternity_only = (self.birth, self.discharge, self.medical_extension_days)
+        if self.kind != "maternity" and any(x is not None for x in maternity_only):
+            raise ValueError("birth, discharge and medical extension only for maternity")
+        if self.fiscal_target is not None and self.kind not in ("paternity", "paternity_inss"):
+            raise ValueError("the fiscal target evidence only for the paternity leave")
+        if bool(self.medical_extension_days) != (self.medical_evidence is not None):
+            raise ValueError("the CLT art. 392 §2º extension requires the medical certificate")
+        if self.discharge is not None and (self.birth is None or self.discharge < self.birth):
+            raise ValueError("the discharge needs the birth and cannot precede it")
+        if self.birth is not None and not 0 <= (self.birth - self.start).days <= 28:
+            # Lei 8.213 art. 71: the benefit starts up to 28 days before the birth.
+            raise ValueError("maternity starts between 28 days before the birth and the birth")
+        return self
 
     @model_validator(mode="after")
     def _period(self) -> "Absence":
@@ -162,11 +217,12 @@ class Absence(ContractModel):
             raise ValueError(f"{self.kind} leave exists from 01/01/2027 (Lei 15.371/2026)")
         if self.kind in ("paternity_inss", "paternity_equivalent") and self.extension:
             raise ValueError(f"{self.kind} leave has no Empresa Cidadã extension (R1-FOLHA-048)")
+        legal = self.legal_days() if self.kind == "maternity" else 120
         allowed = {
-            "maternity": (120, 180),
+            "maternity": (legal, legal + 60),
             "adoption": (120, 180),
-            "paternity": paternity_days(self.start),
-            "paternity_inss": paternity_days(self.start),
+            "paternity": paternity_days(self.start, self.fiscal_target),
+            "paternity_inss": paternity_days(self.start, self.fiscal_target),
             "paternity_equivalent": (120, 0),
             "miscarriage": (14, 0),
         }.get(self.kind)
@@ -263,8 +319,45 @@ class CessionEnd(ContractModel):
     agreement: Ref
 
 
+class Pregnancy(ContractModel):
+    """R1-FOLHA-058: confirmation of pregnancy (ADCT art. 10, II, "b").
+
+    Opens the job stability that lasts until five months after the birth; the
+    birth comes with the maternity leave. Only the date and the evidence are
+    kept: no health data.
+    """
+
+    kind: Literal["pregnancy"]
+    start: Day
+    evidence: Ref
+
+
+class AccidentAllowance(ContractModel):
+    """R1-FOLHA-059: auxílio-acidente granted by the INSS (Lei 8.213/1991 art. 86).
+
+    It is an indemnity the Previdência pays every month, from the day after the
+    end of the auxílio-doença, without leave and together with the salary (§§2º
+    e 3º). The employer pays nothing and the contract is not suspended: the
+    receipt records it so the DP knows the benefit and the art. 118 stability.
+    """
+
+    kind: Literal["accident_allowance"]
+    start: Day
+    inss_benefit: Ref
+    evidence: Ref
+
+
 class Termination(ContractModel):
-    kind: Literal["dismissal", "resignation", "cause", "agreement", "expiry"]
+    kind: Literal[
+        "dismissal",
+        "resignation",
+        "cause",
+        "agreement",
+        "expiry",
+        # R1-FOLHA-022: CLT art. 433, I and III (eSocial Tabela 19, motivos 41 e 42).
+        "apprentice_performance",
+        "apprentice_school",
+    ]
     start: Day
     notice: Literal["worked", "indemnified", "waived", "unserved", "none"]
     notice_date: Day
@@ -286,6 +379,12 @@ class Termination(ContractModel):
     category_code: Ref
     union: Label
     cause_code: Ref
+    # R1-FOLHA-022: original term of an apprenticeship ended early by the employer
+    # without cause (CLT art. 479, half of the pay up to the term).
+    contract_term: Day | None = None
+    # R1-FOLHA-050 (closure): DP review that nets the 13º settled by the reverted
+    # termination; without it the event stays blocked (REINSTATEMENT_BONUS_REVIEW).
+    reinstatement_review: Ref | None = None
 
 
 class Reintegration(ContractModel):
@@ -331,6 +430,23 @@ class Reintegration(ContractModel):
         return self
 
 
+class AveragePolicy(ContractModel):
+    """R1-FOLHA-034: one reviewed version of the intermittent average (art. 37)."""
+
+    version: Annotated[str, Field(min_length=1, max_length=40)]
+    parcels: list[Literal["remuneration", "weekly_rest", "additions"]] = Field(
+        min_length=1, max_length=3
+    )
+    divisor: Literal["months_with_pay", "contract_months"]
+    basis: Ref
+    review: Ref
+    # R1-FOLHA-049: the length of the indemnified notice (and so the S-2299
+    # {dtProjFimAPI}) is part of the reviewed policy, because neither art. 37 nor
+    # the MOS says whether Lei 12.506/2011 applies to the intermittent contract.
+    # Without it an indemnified notice is refused; the engine never picks one.
+    notice_length: Literal["proportional_12506", "thirty_days"] | None = None
+
+
 class IntermittentTermination(ContractModel):
     """R1-FOLHA-034: rescisão do contrato intermitente (Portaria MTP 671/2021, art. 37).
 
@@ -350,9 +466,15 @@ class IntermittentTermination(ContractModel):
     fgts_termination_base: Amount = 0
     fund_statement: Ref | None = None
     cause_code: Annotated[str, Field(pattern=r"^[0-9]{2}$")]
+    # R1-FOLHA-034 (closure): the employer's own reviewed policy travels with the
+    # event and is sealed in the receipt (``basis`` and ``review`` are mandatory),
+    # so each client configures its accountant's method without a code change.
+    reviewed_policy: AveragePolicy | None = None
 
     @model_validator(mode="after")
     def _notice(self) -> "IntermittentTermination":
+        if self.reviewed_policy is not None and self.reviewed_policy.version != self.policy:
+            raise ValueError("the reviewed policy must carry the version the event names")
         allowed = {
             "dismissal": {"indemnified", "worked"},
             "agreement": {"indemnified", "worked"},
@@ -367,25 +489,13 @@ class IntermittentTermination(ContractModel):
         return self
 
 
-class AveragePolicy(ContractModel):
-    """R1-FOLHA-034: one reviewed version of the intermittent average (art. 37)."""
-
-    version: Annotated[str, Field(min_length=1, max_length=40)]
-    parcels: list[Literal["remuneration", "weekly_rest", "additions"]] = Field(
-        min_length=1, max_length=3
-    )
-    divisor: Literal["months_with_pay", "contract_months"]
-    basis: Ref
-    review: Ref
-    # R1-FOLHA-049: the length of the indemnified notice (and so the S-2299
-    # {dtProjFimAPI}) is part of the reviewed policy, because neither art. 37 nor
-    # the MOS says whether Lei 12.506/2011 applies to the intermittent contract.
-    # Without it an indemnified notice is refused; the engine never picks one.
-    notice_length: Literal["proportional_12506", "thirty_days"] | None = None
-
-
 # Versioned and governed: empty until a professional review approves a version.
 INTERMITTENT_AVERAGE_POLICIES: dict[str, AveragePolicy] = {}
+
+
+def average_policy(e: IntermittentTermination) -> AveragePolicy | None:
+    """The event's reviewed policy, or a governed registry version of that name."""
+    return e.reviewed_policy or INTERMITTENT_AVERAGE_POLICIES.get(e.policy)
 
 
 class Event(ContractModel):
@@ -408,7 +518,40 @@ class Event(ContractModel):
         | CessionEnd
         | Reintegration
         | IntermittentTermination
+        | Pregnancy
+        | AccidentAllowance
     ) = Field(discriminator="kind")
+
+
+# Optional fields added after T25 certification. A None value is left out of the
+# stored facts so every receipt issued before them keeps its digest.
+LATER_OPTIONAL = frozenset(
+    {
+        "reviewed_policy",
+        "contract_term",
+        "reinstatement_review",
+        "fiscal_target",
+        "birth",
+        "discharge",
+        "medical_extension_days",
+        "medical_evidence",
+        "benefit_from",
+        "benefit_until",
+        "inss_benefit",
+    }
+)
+
+
+def compact_facts(facts: dict[str, Any]) -> dict[str, Any]:
+    event = facts.get("event")
+    if isinstance(event, dict):
+        facts = {
+            **facts,
+            "event": {
+                k: v for k, v in event.items() if not (k in LATER_OPTIONAL and v is None)
+            },
+        }
+    return facts
 
 
 def ensure(ok: bool) -> None:
@@ -477,7 +620,15 @@ class Statement:
         )
 
 
-APPRENTICE_TERMINATIONS = frozenset({"expiry", "resignation", "cause"})
+# R1-FOLHA-022: CLT art. 433 (term or 24 years, I performance, II grave fault,
+# III school absence losing the year, IV the apprentice's request) and the early
+# dismissal by the employer, which pays art. 479 because §2º excludes it only for
+# the art. 433 hypotheses. Agreement (art. 484-A) has no rule for apprentices and
+# stays refused.
+APPRENTICE_TERMINATIONS = frozenset(
+    {"expiry", "resignation", "cause", "apprentice_performance", "apprentice_school", "dismissal"}
+)
+APPRENTICE_CAUSES = {"apprentice_performance": "41", "apprentice_school": "42"}
 
 
 def fund_rate(p: PayrollParameters, kind: EngagementKind) -> int:
@@ -548,7 +699,7 @@ def vacation(
             "irrf"
         ],
     }
-    s.fund = percentage(taxable + s.credits["Licença remunerada"], fund_rate(p, c.kind))
+    s.fund = fgts_due(taxable + s.credits["Licença remunerada"], fund_rate(p, c.kind))
     s.info = {
         "Fim": end.isoformat(),
         "Limite para pagamento": (e.start - 2 * ONE).isoformat(),
@@ -588,7 +739,7 @@ def bonus(
         }
     )
     s.info["Avos de 13º"] = months
-    s.fund += max(0, percentage(due, rate) - percentage(advance, rate))
+    s.fund += max(0, fgts_due(due, rate) - fgts_due(advance, rate))
 
 
 def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int) -> Statement:
@@ -601,7 +752,7 @@ def christmas(e: Christmas, base: int, c: Contract, person: Person, advance: int
         count = annual_months(c.start, until, e.excluded_months)
         ensure(count > 0)
         s.credits["1ª parcela 13º"] = ratio(base, count, 24)
-        s.fund = percentage(sum(s.credits.values()), fund_rate(p, c.kind))
+        s.fund = fgts_due(sum(s.credits.values()), fund_rate(p, c.kind))
         s.info["Avos considerados"] = count
         s.info["Prazo"] = f"{year}-11-30"
     else:
@@ -630,7 +781,16 @@ def leave(
         "Dias prévios vinculados": previous,
         "Benefício": "Depende da decisão do INSS",
     }
-    s.fund = percentage(
+    end = e.start + ONE * (e.days - 1)
+    if e.days >= RETURN_EXAM_DAYS:
+        # R1-FOLHA-058: NR-7 item 7.5.9, before the employee resumes the duties.
+        s.info["Exame de retorno (ASO)"] = (
+            f"Obrigatório antes do retorno em {(end + ONE).isoformat()} (NR-7, item 7.5.9)"
+        )
+    if e.kind == "accident" and e.days > paid:
+        # Lei 8.213/1991 art. 118: 12 months after the auxílio-doença acidentário ends.
+        s.info["Estabilidade acidentária até"] = months_after(end + ONE, 12).isoformat()
+    s.fund = fgts_due(
         ratio(base, e.days if e.kind == "accident" else paid, 30), fund_rate(p, kind)
     )
     return s
@@ -685,12 +845,7 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
     if e.kind == "unpaid":
         s.info["Contrato"] = "Suspenso, sem salário e sem depósito de FGTS no período"
         return s
-    legal = {
-        "maternity": 120,
-        "adoption": 120,
-        "paternity_equivalent": 120,
-        "miscarriage": 14,
-    }.get(e.kind) or paternity_days(e.start)[0]
+    legal = e.legal_days()
     rate = fund_rate(p, kind)
     if e.kind in PAID_BY_SOCIAL_SECURITY:
         # Benefit paid by the Previdência: not a credit of this employer; FGTS is
@@ -711,7 +866,7 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
             s.info["Empresa Cidadã"] = "Lei 11.770/2008"
             if e.kind == "adoption":
                 s.info["Incidências da prorrogação"] = MATERNITY_EXTENSION_INCIDENCES
-        s.fund = percentage(benefit + sum(s.credits.values()), rate)
+        s.fund = fgts_due(benefit + sum(s.credits.values()), rate)
         if e.kind == "paternity_inss":
             s.info.update(PARECER_4140)
         return s
@@ -725,6 +880,14 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
         s.credits["Salário-maternidade (compensável)"] = ratio(base, legal, 30)
         s.info["Compensação"] = "Lei 8.213/1991, art. 72, §1º"
         s.info["Contribuição patronal"] = "Não incide (STF, Tema 72)"
+        if legal > 120 + (e.medical_extension_days or 0):
+            s.info["Internação após o parto"] = (
+                "Lei 15.222/2025: CLT art. 392 §7º e Lei 8.213/1991 art. 71 §3º"
+            )
+        if e.medical_extension_days:
+            s.info["Atestado médico"] = "CLT art. 392 §2º (+2 semanas antes e/ou depois)"
+        if e.birth is not None:
+            s.info["Estabilidade gestante até"] = months_after(e.birth, 5).isoformat()
     elif e.start >= PATERNITY_2027:
         s.credits["Salário-paternidade (reembolsável)"] = ratio(base, legal, 30)
         s.info["Reembolso"] = (
@@ -745,7 +908,7 @@ def absence(e: Absence, base: int, kind: EngagementKind = EngagementKind.CLT) ->
             s.info["Incidências da prorrogação"] = MATERNITY_EXTENSION_INCIDENCES
     if e.extension is not None and e.start >= PATERNITY_2027 and e.kind == "paternity":
         s.info["Prorrogação"] = PARECER_4140_EXTENSION
-    s.fund = percentage(sum(s.credits.values()), rate)
+    s.fund = fgts_due(sum(s.credits.values()), rate)
     return s
 
 
@@ -810,7 +973,7 @@ def completed_months(start: date, end: date) -> int:
     return (end.year - start.year) * 12 + end.month - start.month - int(end.day < start.day)
 
 
-def recess(e: Recess, c: Contract) -> Statement:
+def recess(e: Recess, c: Contract, used: int = 0) -> Statement:
     """Lei 11.788/2008, art. 13: 30 days after one year, proportional before it.
 
     The bolsa keeps running during a paid recess (§1º); it is paid and taxed in
@@ -822,12 +985,14 @@ def recess(e: Recess, c: Contract) -> Statement:
     months = completed_months(e.cycle, e.start)
     ensure(months <= 23)  # one cycle at a time
     entitled = 30 if months >= 12 else 30 * months // 12
-    ensure(e.days <= entitled)
+    # Codex review of PR #707 (P2): recesses already taken in the same cycle count.
+    ensure(used + e.days <= entitled)
     s.info = {
         "Fim": (e.start + (e.days - 1) * ONE).isoformat(),
         "Base legal": "Lei 11.788/2008, art. 13",
         "Meses completos no ciclo": str(months),
         "Dias de direito": str(entitled),
+        "Dias já usufruídos no ciclo": str(used),
         "Remuneração": "Bolsa mantida no fechamento mensal (art. 13, §1º)",
         "Método proporcional": "2,5 dias por mês completo, validado pelo DP",
     }
@@ -838,17 +1003,24 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
     s = Statement()
     ensure(c.start <= e.notice_date <= e.start and c.start <= e.vacation_cycle <= e.start)
     ensure(e.balance_days <= min(30, (e.start - max(c.start, e.start.replace(day=1))).days + 1))
+    apprentice = c.kind == EngagementKind.APPRENTICE
     allowed = {
-        "dismissal": {"worked", "indemnified"},
+        "dismissal": {"none"} if apprentice else {"worked", "indemnified"},
         "agreement": {"worked", "indemnified"},
         "resignation": {"worked", "waived", "unserved"},
         "cause": {"none"},
         "expiry": {"none"},
+        "apprentice_performance": {"none"},
+        "apprentice_school": {"none"},
     }
     ensure(e.notice in allowed[e.kind])
-    # Apprentice early termination (CLT art. 433) and agreement need a reviewed legal
-    # basis that the engine does not infer; only term, resignation and cause run here.
-    ensure(c.kind != EngagementKind.APPRENTICE or e.kind in APPRENTICE_TERMINATIONS)
+    ensure(not apprentice or e.kind in APPRENTICE_TERMINATIONS)
+    ensure(apprentice or e.kind not in APPRENTICE_CAUSES)
+    ensure(e.kind not in APPRENTICE_CAUSES or e.cause_code == APPRENTICE_CAUSES[e.kind])
+    early = apprentice and e.kind == "dismissal"
+    # CLT art. 479 needs the original term; it is never inferred.
+    ensure(early == (e.contract_term is not None))
+    ensure(e.contract_term is None or e.contract_term > e.start)
     days = notice_days(c.start, e.start) if e.notice == "indemnified" else 0
     projected = e.start + days * ONE
     balance = ratio(base, e.balance_days, 30)
@@ -876,8 +1048,15 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
         "Aviso não cumprido": base if e.notice == "unserved" else 0,
         "Adiantamentos": e.advances,
     }
+    if early:
+        assert e.contract_term is not None
+        # Half of the pay the apprentice would receive up to the term (art. 479),
+        # Tabela 03 natureza 6104: indemnity, no INSS, IRRF or FGTS.
+        remaining = (e.contract_term - e.start).days
+        s.credits["Indenização art. 479 CLT"] = ratio(base, remaining, 60)
+        s.info["Termo original"] = e.contract_term.isoformat()
     rate = fund_rate(p, c.kind)
-    s.fund = percentage(balance + notice, rate)
+    s.fund = fgts_due(balance + notice, rate)
     if e.kind != "cause":
         count = annual_months(c.start, min(projected, date(year, 12, 31)), e.excluded_months)
         bonus(s, base, count, advance, person, p, rate)
@@ -886,10 +1065,10 @@ def termination(e: Termination, base: int, c: Contract, person: Person, advance:
             if next_count:
                 extra = ratio(base, next_count, 12)
                 s.credits["13º projetado no ano seguinte"] = extra
-                s.fund += percentage(extra, rate)
+                s.fund += fgts_due(extra, rate)
     elif advance:
         s.debits["Adiantamento 13º"] = advance
-    s.fine = percentage(
+    s.fine = fgts_due(
         e.fgts_termination_base, {"dismissal": 4000, "agreement": 2000}.get(e.kind, 0)
     )
     s.info = {
@@ -1002,6 +1181,69 @@ def reintegration(e: Reintegration) -> Statement:
     return s
 
 
+def months_after(day: date, months: int) -> date:
+    """Same day ``months`` later (last day of a shorter month)."""
+    index = day.year * 12 + day.month - 1 + months
+    year, month = divmod(index, 12)
+    return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
+
+
+def inss_days(e: Leave, employer_days: int) -> tuple[date, date] | None:
+    """Interval the INSS pays (from the 16th day of the episode), or None."""
+    if e.days <= employer_days:
+        return None
+    return e.start + employer_days * ONE, e.start + (e.days - 1) * ONE
+
+
+def overlap(first: date, last: date, a: date, b: date) -> int:
+    return max(0, (min(last, b) - max(first, a)).days + 1)
+
+
+# CLT art. 133, IV: more than six months of INSS benefit in the acquisition period.
+FORFEITURE_DAYS = 180
+# NR-7 item 7.5.9: return exam after 30 days or more away for illness or accident.
+RETURN_EXAM_DAYS = 30
+
+
+def benefit_months(year: int, spans: list[tuple[date, date]]) -> list[int]:
+    """Months of ``year`` the employer does not count for the 13º.
+
+    A month counts when the employer paid at least 15 days of it (Lei 4.090/1962
+    art. 1º §2º); the INSS pays the abono anual for the benefit months (Lei
+    8.213/1991 art. 40), so a month with fewer than 15 non-benefit days is left out.
+    """
+    out = []
+    for month in range(1, 13):
+        first = date(year, month, 1)
+        last = date(year, month, monthrange(year, month)[1])
+        covered = sum(overlap(first, last, a, b) for a, b in spans)
+        if covered and last.day - covered < 15:
+            out.append(month)
+    return out
+
+
+def accident_allowance(e: AccidentAllowance) -> Statement:
+    s = Statement()
+    s.info = {
+        "Início do auxílio-acidente": e.start.isoformat(),
+        "Benefício": e.inss_benefit,
+        "Pagamento": "Pelo INSS, todo mês, como indenização (Lei 8.213/1991, art. 86)",
+        "Folha": "Sem valor na folha: o salário continua normal (art. 86, §3º)",
+        "Afastamento": "Não há: o empregado trabalha normalmente",
+    }
+    return s
+
+
+def pregnancy(e: Pregnancy) -> Statement:
+    s = Statement()
+    s.info = {
+        "Confirmação da gravidez": e.start.isoformat(),
+        "Estabilidade": "Até 5 meses após o parto (ADCT art. 10, II, b)",
+        "Dispensa": "Bloqueada sem justa causa e por acordo durante a estabilidade",
+    }
+    return s
+
+
 def notice_days(first: date, last: date) -> int:
     """Aviso prévio proporcional (Lei 12.506/2011): 30 days plus 3 per full year, up to 90."""
     years = last.year - first.year - int((last.month, last.day) < (first.month, first.day))
@@ -1019,7 +1261,7 @@ def intermittent_termination(
     policy names. Vacation and 13º were paid with each convocation (CLT art.
     452-A §6º), so nothing proportional is paid again here.
     """
-    policy = INTERMITTENT_AVERAGE_POLICIES.get(e.policy)
+    policy = average_policy(e)
     if policy is None:
         raise ValueError("intermittent average policy not reviewed (R1-FOLHA-034)")
     ensure(bool(received))
@@ -1038,13 +1280,15 @@ def intermittent_termination(
         notice = ratio(average, days, 30 if e.reason == "dismissal" else 60)
     s.credits = {"Aviso prévio indenizado (média do art. 37)": notice}
     p = select(e.start)
-    s.fund = percentage(notice, fund_rate(p, c.kind))
-    s.fine = percentage(
+    s.fund = fgts_due(notice, fund_rate(p, c.kind))
+    s.fine = fgts_due(
         e.fgts_termination_base, {"dismissal": 4000, "agreement": 2000}.get(e.reason, 0)
     )
     s.info = {
         "Motivo": e.cause_code,
         "Política da média": policy.version,
+        "Revisão da política": policy.review,
+        "Fundamento da política": policy.basis,
         "Fundamento": "Portaria MTP 671/2021, art. 37",
         "Média apurada": average,
         "Divisor": divisor,

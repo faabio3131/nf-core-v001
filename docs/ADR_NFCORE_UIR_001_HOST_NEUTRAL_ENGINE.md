@@ -18,7 +18,7 @@ O ingresso de um consumidor consiste em registrar seu pack e provisionar sua ide
 
 - O Kordena mantém o motor local conforme WP-031 até decisão do proprietário.
 - `fm-command-v2` está fora do escopo da Onda 1.
-- A tabela legada `fm_iron_a1_delegations` mantém seu nome físico. Renomeá-la exige DDL e aprovação N3.
+- A tabela legada `fm_iron_a1_delegations` passa a se chamar `fm_a1_delegations` pela migração aditiva v28 (decisão do proprietário em 21/12/2026, sem exceção na baseline). O nome antigo só permanece no DDL histórico da v23 e na própria v28. Aplicar a v28 em produção continua exigindo a aprovação de migração governada (N3).
 - Bling é conector de entrada mantido pelo NFCore (como um provider), não consumidor do Fiscal Bridge.
 - fm-nfcore é o namespace do próprio portal NFCore.
 

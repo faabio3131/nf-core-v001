@@ -1,0 +1,335 @@
+{
+  "schema": "nfcore.documentary-municipal-replies/v1",
+  "date": "2026-12-23",
+  "baseline_main": "e9b930b325160560247c3774458fb73867a3685c",
+  "is_runtime_authority": false,
+  "scope": "Síntese documental de 24 municípios da fila de 116, com hashes de originais previamente recuperados. Sem dados pessoais e sem autoridade runtime.",
+  "counts": {
+    "municipalities": 24,
+    "messages_reviewed": 32,
+    "attachments_hashed": 8,
+    "hashes_not_in_744": 4,
+    "newly_promoted": 0
+  },
+  "municipalities": [
+    {
+      "ibge": "5102637",
+      "uf": "MT",
+      "municipality": "Campo Novo do Parecis",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Encaminhada à fiscalização; sem confirmação técnica.",
+      "remaining_gate": "Obter contrato Coplan, ato e XSD RTC.",
+      "attachments": []
+    },
+    {
+      "ibge": "5002704",
+      "uf": "MS",
+      "municipality": "Campo Grande",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "referencia_tecnica",
+      "reported": "Setor municipal indicou página oficial de parametrização de lote RPS.",
+      "remaining_gate": "Recuperar leiaute, WSDL/XSD e credenciamento.",
+      "attachments": []
+    },
+    {
+      "ibge": "3201407",
+      "uf": "ES",
+      "municipality": "Castelo",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Emissão exclusivamente nacional desde 01/01/2026; E&L permanece para consulta e recolhimento ISS conforme regime.",
+      "remaining_gate": "Obter ato integral e delimitar operações.",
+      "attachments": []
+    },
+    {
+      "ibge": "5208707",
+      "uf": "GO",
+      "municipality": "Goiânia",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "resposta_conflitante",
+      "reported": "Provedor indicou contrato municipal, mas incluiu dados de outros municípios nas respostas; não utilizar parâmetros de teste fornecidos como municipais.",
+      "remaining_gate": "Exigir contrato e parâmetros específicos de Goiânia.",
+      "attachments": [
+        {
+          "filename": "Manual_integracao_v101 (2).pdf",
+          "sha256": "92018d607d52490ecaa11dea508fc0c2ff335b6a36a5a2b56a59ab300239ebbf",
+          "already_in_audit_744": true,
+          "scope": "Manual genérico, já recuperado."
+        }
+      ]
+    },
+    {
+      "ibge": "5213103",
+      "uf": "GO",
+      "municipality": "Mineiros",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Fiscalização informou migração nacional de todos prestadores a partir de 01/01/2027; informou janelas distintas de cancelamento e substituição.",
+      "remaining_gate": "Revisar integralmente Decreto 609/2026 e preservar vigência histórica.",
+      "attachments": [
+        {
+          "filename": "DECRETO Nº 609-2026 NFSE.pdf",
+          "sha256": "189a5d7f24a3070fb39281c895f46552092da770242423a792134a9071d5f9d5",
+          "already_in_audit_744": false,
+          "scope": "OCR parcial confirmou ato e referência à virada 2027; revisão integral pendente."
+        }
+      ]
+    },
+    {
+      "ibge": "5208004",
+      "uf": "GO",
+      "municipality": "Formosa",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_parcial",
+      "reported": "TI informou leiaute nacional integrado ao sistema municipal; não confirmou exclusividade por regime.",
+      "remaining_gate": "Obter ato e contrato vigente.",
+      "attachments": []
+    },
+    {
+      "ibge": "3152501",
+      "uf": "MG",
+      "municipality": "Pouso Alegre",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Fiscalização informou mudança de não optantes do Simples em 01/01/2027; escrituração e guias permanecem Atende.Net; distingue prazo legal e limite técnico.",
+      "remaining_gate": "Obter ato integral, contrato legado e parâmetros.",
+      "attachments": []
+    },
+    {
+      "ibge": "3201902",
+      "uf": "ES",
+      "municipality": "Domingos Martins",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Informou canal nacional para Simples desde 01/11/2026; demais regimes no sistema municipal contratado e área de APIs.",
+      "remaining_gate": "Recuperar contrato, ambientes, atos e janelas.",
+      "attachments": []
+    },
+    {
+      "ibge": "3204906",
+      "uf": "ES",
+      "municipality": "São Mateus",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Ouvidoria registrou demanda, sem resposta de mérito.",
+      "remaining_gate": "Aguardar resposta técnica. Não divulgar código de acesso.",
+      "attachments": []
+    },
+    {
+      "ibge": "2312908",
+      "uf": "CE",
+      "municipality": "Sobral",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Finanças confirmou SpeedGov integrado ao ADN e indicou produção e suporte de homologação.",
+      "remaining_gate": "Recuperar WSDL/XSD RTC, autenticação e regime.",
+      "attachments": [
+        {
+          "filename": "CTM_Atualizado.pdf",
+          "sha256": "d163ea1e496359aba5c0d1080f59d6e9548281c1bc510f0cf5ecf52945afb894",
+          "already_in_audit_744": true,
+          "scope": "CTM histórico já recuperado."
+        }
+      ]
+    },
+    {
+      "ibge": "2301109",
+      "uf": "CE",
+      "municipality": "Aracati",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Fiscalização solicitou esclarecimento sobre representação e operação.",
+      "remaining_gate": "Aguardar documentação técnica.",
+      "attachments": []
+    },
+    {
+      "ibge": "5211503",
+      "uf": "GO",
+      "municipality": "Itumbiara",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Solicitação encaminhada internamente.",
+      "remaining_gate": "Obter contrato Centi e vigência.",
+      "attachments": []
+    },
+    {
+      "ibge": "5003702",
+      "uf": "MS",
+      "municipality": "Dourados",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Fiscalização declarou exclusividade do Emissor Nacional, com dois manuais nacionais anexos.",
+      "remaining_gate": "Obter ato e vigência municipal.",
+      "attachments": [
+        {
+          "filename": "Perguntas e respostas Emissor nacional.pdf",
+          "sha256": "aa45e008842f1c94e7e175f96df3f6354a23b45b6136db8ed87706d318b462f7",
+          "already_in_audit_744": false,
+          "scope": "FAQ nacional; não ato municipal."
+        },
+        {
+          "filename": "Manual emissor nacional atualizado.pdf",
+          "sha256": "83feac65df5f2bf47511f2b654ec08aaf249ada9bfcb67568c436be36d222ffb",
+          "already_in_audit_744": false,
+          "scope": "Guia nacional Web; não contrato municipal."
+        }
+      ]
+    },
+    {
+      "ibge": "2301000",
+      "uf": "CE",
+      "municipality": "Aquiraz",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Ouvidoria encaminhou e fiscalização indicou suporte Intersol.",
+      "remaining_gate": "Obter confirmação por regime e contrato.",
+      "attachments": []
+    },
+    {
+      "ibge": "2306405",
+      "uf": "CE",
+      "municipality": "Itapipoca",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Ouvidoria direcionou ao atendimento tributário.",
+      "remaining_gate": "Obter contrato, regime e atos.",
+      "attachments": []
+    },
+    {
+      "ibge": "1504208",
+      "uf": "PA",
+      "municipality": "Marabá",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "SEGFAZ direcionou a auditoria e setor de processos.",
+      "remaining_gate": "Obter contrato, regime e atos.",
+      "attachments": []
+    },
+    {
+      "ibge": "5211909",
+      "uf": "GO",
+      "municipality": "Jataí",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "referencia_tecnica",
+      "reported": "Fiscalização indicou Decreto 1202/2011 e documentação Centi.",
+      "remaining_gate": "Confirmar vigência 2026 e contrato RTC.",
+      "attachments": [
+        {
+          "filename": "1202 - REGULAMENTO NOTA FISCAL ELETRÔNICA (ALTERADO).PDF",
+          "sha256": "b46ed7c877eb75efbcf7660d2711643fc4dd5b6ca59056414bdfcb52dca5f9f2",
+          "already_in_audit_744": false,
+          "scope": "Decreto histórico de 2011; vigência atual pendente."
+        }
+      ]
+    },
+    {
+      "ibge": "3151800",
+      "uf": "MG",
+      "municipality": "Poços de Caldas",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Atendimento direcionou à fiscalização tributária.",
+      "remaining_gate": "Obter XSD e janelas conforme #744.",
+      "attachments": []
+    },
+    {
+      "ibge": "5107875",
+      "uf": "MT",
+      "municipality": "Sapezal",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Finanças informou coexistência Betha para regular e ADN para Simples.",
+      "remaining_gate": "Obter contrato, atos e parâmetros.",
+      "attachments": []
+    },
+    {
+      "ibge": "5102504",
+      "uf": "MT",
+      "municipality": "Cáceres",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Coordenação informou migração nacional para todos regimes, FISSLEX desativado em 2020, RLZ/SAT mantido na gestão fiscal e webservice.",
+      "remaining_gate": "Obter notificação e vigência, contrato RLZ e delimitar operações.",
+      "attachments": []
+    },
+    {
+      "ibge": "3202405",
+      "uf": "ES",
+      "municipality": "Guarapari",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Cadastro indicou canal fiscal sem resposta técnica.",
+      "remaining_gate": "Obter ato e regime.",
+      "attachments": []
+    },
+    {
+      "ibge": "5101803",
+      "uf": "MT",
+      "municipality": "Barra do Garças",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_municipal",
+      "reported": "Município informou COPLAN para demais regimes e Nacional para Simples; manual WS encaminhado.",
+      "remaining_gate": "Obter contrato XSD/WSDL RTC e regra temporal.",
+      "attachments": [
+        {
+          "filename": "Integração WebService.pdf",
+          "sha256": "cef21816fba2505daa4c575c38b98f6fc0129dd0df86f3d455d2a314d914192e",
+          "already_in_audit_744": true,
+          "scope": "Manual Coplan já recuperado."
+        }
+      ]
+    },
+    {
+      "ibge": "5201108",
+      "uf": "GO",
+      "municipality": "Anápolis",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "confirmacao_tecnica",
+      "reported": "Atendimento informou leiaute nacional ISSNet desde 01/08/2026 e parâmetros de RPS/DPS no contexto municipal; não autoriza nenhum tenant.",
+      "remaining_gate": "Obter XSD/WSDL, credenciamento e escopo por regime.",
+      "attachments": [
+        {
+          "filename": "Correlação entre Tributação Nacional X NBS X Classificação Tributária do IBS e da CBS X Situação Tributária do IBS e da CBS X Indicador de Operação - Final.xlsx",
+          "sha256": "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a",
+          "already_in_audit_744": true,
+          "scope": "Planilha nacional já recuperada."
+        }
+      ]
+    },
+    {
+      "ibge": "2601706",
+      "uf": "PE",
+      "municipality": "Belo Jardim",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "classification": "encaminhamento",
+      "reported": "Suporte municipal direcionou TI e indicou portal contribuinte sem comprovar contrato.",
+      "remaining_gate": "Resolver divergência de provedor e obter lei e contrato.",
+      "attachments": []
+    }
+  ]
+}

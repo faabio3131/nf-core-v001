@@ -147,7 +147,7 @@ def test_catalogue_and_history(database, tmp_path):
     assert send(c, old).status_code == 200
     assert send(c, dict(old, end="2019-11-01"), 1).status_code == 409
     assert send(c, old, 1, True).status_code == 200
-    with database._pool.connection() as raw:
+    with database._raw_pool.connection() as raw:
         assert raw.execute(
             "SELECT revision,actor,payload IS NULL FROM fm_dp_history ORDER BY revision"
         ).fetchall() == [(1, "operator", False), (2, "operator", True)]

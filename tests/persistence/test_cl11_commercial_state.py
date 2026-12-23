@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
+from support.tenant_rls import skip_when_rebuilding_pre_rls_schema, with_tenant_rls
 
 from kordena_fiscal.persistence.commercial_fulfillment import (
     postgres_canonical_commercial_database,
@@ -53,7 +54,7 @@ def database() -> PostgresFiscalDatabase:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
     database = PostgresFiscalDatabase(dsn)
-    assert database.initialize() == (*range(1, 20), 22, 23)
+    assert database.initialize() == with_tenant_rls((*range(1, 20), 22, 23, 28))
     try:
         yield database
     finally:
@@ -277,8 +278,10 @@ def test_migration_9_upgrades_an_existing_version_8_database() -> None:
 
     database = PostgresFiscalDatabase(dsn)
     try:
-        assert database.initialize() == (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23)
-        assert database.applied_migrations() == (*range(1, 20), 22, 23)
+        assert database.initialize() == with_tenant_rls(
+            (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 28)
+        )
+        assert database.applied_migrations() == with_tenant_rls((*range(1, 20), 22, 23, 28))
         with database.connection() as connection:
             assert connection.execute(
                 "SELECT document_id, tenant_id, unit_id FROM fm_fiscal_lifecycle"
@@ -368,6 +371,7 @@ def test_legal_name_becomes_immutable_after_claim_identity_resolution(
             uow.commercial.put_purchase(conflicting)
 
 
+@skip_when_rebuilding_pre_rls_schema
 def test_migration_10_upgrades_existing_version_9_state() -> None:
     dsn = _dsn()
     database = PostgresFiscalDatabase(dsn)
@@ -384,7 +388,7 @@ def test_migration_10_upgrades_existing_version_9_state() -> None:
     database = PostgresFiscalDatabase(dsn)
     try:
         assert database.initialize() == (10,)
-        assert database.applied_migrations() == (*range(1, 20), 22, 23)
+        assert database.applied_migrations() == (*range(1, 20), 22, 23, 28)
         with database.connection() as connection:
             columns = connection.execute(
                 """
@@ -441,6 +445,7 @@ def test_first_party_acquisition_is_durable_and_idempotency_is_hashed(
     assert row == ("c" * 64, "d" * 64)
 
 
+@skip_when_rebuilding_pre_rls_schema
 def test_migration_11_upgrades_existing_version_10_state() -> None:
     dsn = _dsn()
     database = PostgresFiscalDatabase(dsn)
@@ -456,7 +461,7 @@ def test_migration_11_upgrades_existing_version_10_state() -> None:
     database = PostgresFiscalDatabase(dsn)
     try:
         assert database.initialize() == (11,)
-        assert database.applied_migrations() == (*range(1, 20), 22, 23)
+        assert database.applied_migrations() == (*range(1, 20), 22, 23, 28)
         with database.connection() as connection:
             assert connection.execute(
                 "SELECT COUNT(*) FROM fm_commercial_acquisitions"
@@ -465,6 +470,7 @@ def test_migration_11_upgrades_existing_version_10_state() -> None:
         database.close()
 
 
+@skip_when_rebuilding_pre_rls_schema
 def test_migration_12_upgrades_existing_version_11_state() -> None:
     dsn = _dsn()
     database = PostgresFiscalDatabase(dsn)
@@ -485,7 +491,7 @@ def test_migration_12_upgrades_existing_version_11_state() -> None:
     database = PostgresFiscalDatabase(dsn)
     try:
         assert database.initialize() == (12,)
-        assert database.applied_migrations() == (*range(1, 20), 22, 23)
+        assert database.applied_migrations() == (*range(1, 20), 22, 23, 28)
         with database.connection() as connection:
             columns = connection.execute(
                 """

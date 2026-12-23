@@ -327,6 +327,8 @@ def test_personnel_and_monthly_projections(database, tmp_path):
         assert set(simulated) == set(EVENTS) - {
             "S-1005", "S-1298", "S-2190", "S-2205", "S-2300", "S-2399",
             "S-2231", "S-2298", "S-2306", "S-2210", "S-2220", "S-2240",
+            # R1-FOLHA-039: S-3000 has its own journey (test_r1_folha_operacional_b.py).
+            "S-3000",
         }
         assert len(c.get(URL).json()["history"]) == 20
 

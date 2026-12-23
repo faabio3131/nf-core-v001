@@ -39,7 +39,7 @@ test("inutilization has typed fields and retries the same internal durable inten
   expect(bodies[0]).toEqual(bodies[1]); expect(bodies[0].model).toBe(65);
   expect(bodies[0].tenant_id).toBeUndefined();
   await page.getByRole("button", {name: "Atualizar acompanhamento"}).click();
-  await expect(page.locator("#workspace")).toContainText("not_inferred_from_outbox");
+  await expect(page.locator("#workspace")).toContainText("Não deduzida da fila de saída");
   await expect(page.locator("#workspace")).not.toContainText("SYNTHETIC-INUTILIZATION-PROTOCOL");
   const response = await page.request.get(`${origin}/v1/portal/surfaces/inutilizations?unit_id=unit-a`);
   expect(response.status()).toBe(200);

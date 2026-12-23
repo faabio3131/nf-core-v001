@@ -14,6 +14,7 @@ from kordena_fiscal.domain.primitives import FiscalEnvironment
 from kordena_fiscal.persistence.payroll import Payroll
 from kordena_fiscal.tax.monthly_payroll import Amount
 from kordena_fiscal.tax.payroll_provisions import provision
+from kordena_fiscal.tax.payroll_regimes import christmas_terms
 
 Row = dict[str, Any]
 Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -145,6 +146,10 @@ def _build(
     )
     totals = monthly["result"]["totals"]
     amounts = {k: totals.get(k, 0) for k in FIELDS}
+    exempt = close.christmas_cpp_exempt()
+    # Codex review of PR #707 (P1): salário-família paid to workers is deducted
+    # from the previdenciário guide (Lei 8.213 art. 68), not left as payable.
+    family_offset = totals.get("cpp_offset", 0)
     cash: Row = {}
     refs: set[str] = set()
     required: set[str] = set()
@@ -193,18 +198,17 @@ def _build(
         credits = result["credits"]
         base = sum(
             credits.get(k, 0)
-            for k in (
-                "Férias",
-                "Terço de férias",
-                "Licença remunerada",
-                "50 Saldo salarial",
-                "13º salário",
-                "13º projetado no ano seguinte",
-            )
+            for k in ("Férias", "Terço de férias", "Licença remunerada", "50 Saldo salarial")
+        )
+        christmas = sum(
+            credits.get(k, 0) for k in ("13º salário", "13º projetado no ano seguinte")
         )
         charges = provision(base, 0, close.terms, 800)
+        # R1-FOLHA-053: a CPRB company pays no CPP on the 13º in 2025-2027
+        # (Lei 12.546 art. 9º-A §1º, Lei 14.973/2024); RAT and terceiros stay.
+        bonus = provision(christmas, 0, christmas_terms(close.terms, exempt), 800)
         for field in ("cpp", "rat", "third_party"):
-            amounts[field] += charges[field]
+            amounts[field] += charges[field] + bonus[field]
         for field in ("fgts", "fgts_fine"):
             amounts[field] += result[field]
         for field in ("gross", "inss", "irrf"):
@@ -252,7 +256,11 @@ def _build(
     )
     reinf = _reconcile(req.reinf, cnpj, m, refs)
     social = sum(amounts[k] for k in ("inss", "cpp", "rat", "third_party"))
-    guides = dict(previdenciario=social + reinf["inss"], irrf=amounts["irrf"] + reinf["irrf"])
+    _require(family_offset <= social, MISMATCH)
+    guides = dict(
+        previdenciario=social - family_offset + reinf["inss"],
+        irrf=amounts["irrf"] + reinf["irrf"],
+    )
     fgts = amounts["fgts"] + amounts["fgts_fine"]
     _require(
         req.esocial.receipt != req.reinf.receipt
@@ -285,6 +293,8 @@ def _build(
         payment_authorized=False,
         transmitted=False,
     )
+    if family_offset:
+        data["deductions"] = dict(salario_familia=family_offset)
     return {**data, "digest": digest([store.scope.identity_material, data])}
 
 

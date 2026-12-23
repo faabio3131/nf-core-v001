@@ -26,17 +26,26 @@ from lxml import etree
 
 from kordena_fiscal.domain import FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.issuance.nfe_nfse import NfseAuthorizationRequest
-from kordena_fiscal.issuance.nfse_dps_identity import national_dps_id
+from kordena_fiscal.issuance.nfse_dps_identity import is_national_nfse_key, national_dps_id
 from kordena_fiscal.xml.nfse_nacional_schema import national_nfse_receipt_validator
 from kordena_fiscal.xml.nfse_national_profiles import (
+    NFSE_1_02_PROFILE,
     NT009_RESTRICTED_PROFILE,
     PRODUCTION_PROFILE,
+    SCHEMA_VERSION_1_01,
+    SCHEMA_VERSION_1_02,
+    schema_version_for_profile,
     select_national_dps_profile,
 )
 from kordena_fiscal.xml.schema import XmlSchemaValidationError
 
 _MAX_RESPONSE = 4_194_304
 _NS = "http://www.sped.fazenda.gov.br/nfse"
+# Receipt profiles that may be *read*. NFSE_1_02_PROFILE is offline homologation
+# reading only (NT 009/2026 package of 2026-12-08); dispatch evidence and every
+# production path remain 1.01 (see select_national_dps_profile).
+_RECEIPT_PROFILES = frozenset({NT009_RESTRICTED_PROFILE, PRODUCTION_PROFILE, NFSE_1_02_PROFILE})
+_RECEIPT_VERSOES = frozenset({SCHEMA_VERSION_1_01, SCHEMA_VERSION_1_02})
 _DS = "http://www.w3.org/2000/09/xmldsig#"
 _C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
 _RSA_SHA256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
@@ -70,8 +79,17 @@ def require_national_receipt_signer_pins() -> frozenset[str]:
     return frozenset(part.lower() for part in parts)
 
 
-def _enforce_national_receipt_signer_pin(root: etree._Element) -> None:
-    """Bind the verified outer XMLDSig certificate to the operator's exact pin."""
+def _enforce_national_receipt_signer_pin(root: etree._Element, *, tp_amb: str = "1") -> None:
+    """Bind the verified outer XMLDSig certificate to the operator's exact pin.
+
+    Only produção restrita (tpAmb=2) may use an opted-in homologation mode, and
+    only while no pins are installed (see ``nfse_homologation_signer_trust``).
+    """
+    from kordena_fiscal.gateway.nfse_homologation_signer_trust import (
+        HomologationSignerTrust,
+        homologation_signer_trust,
+        receipt_signer_certificate,
+    )
     from kordena_fiscal.gateway.nfse_receipt_pki import (
         TRUST_MATERIAL_SETTINGS,
         NationalReceiptPkiError,
@@ -79,6 +97,24 @@ def _enforce_national_receipt_signer_pin(root: etree._Element) -> None:
     )
 
     if _TRUST_PINS_ENV not in os.environ:
+        try:
+            mode = homologation_signer_trust(tp_amb)
+        except FiscalValidationError:
+            raise NfseReceiptVerificationError(
+                "Invalid homologation NFS-e signer trust setting"
+            ) from None
+        if mode is HomologationSignerTrust.ICP_CHAIN:
+            try:
+                verify_national_receipt_pki(receipt_signer_certificate(root))
+            except (NationalReceiptPkiError, FiscalValidationError):
+                raise NfseReceiptVerificationError(
+                    "National NFS-e ICP path or revocation invalid"
+                ) from None
+            return
+        if mode is HomologationSignerTrust.FIRST_CONTACT:
+            # Cryptographic XMLDSig and canonical DPS binding already passed;
+            # the signer identity is recorded as NOT VERIFIED by the caller.
+            return
         if any(name in os.environ for name in TRUST_MATERIAL_SETTINGS):
             raise NfseReceiptVerificationError("National NFS-e signer trust pins unavailable")
         # Only synthetic callers may omit operational trust entirely.
@@ -246,12 +282,9 @@ def verify_outgoing_national_dps(
     return fingerprint
 
 
-def validate_nfse_receipt_integrity(raw: bytes, key: str) -> bytes:
+def validate_nfse_receipt_integrity(raw: bytes, key: str, *, versao: str = "1.01") -> bytes:
     """A bare key or unrelated XML can never produce AUTHORIZED."""
-    if (
-        not isinstance(key, str) or not key.isascii()
-        or not key.isdecimal() or len(key) != 50
-    ):
+    if not is_national_nfse_key(key, versao):
         raise NfseReceiptVerificationError("Invalid official NFS-e access key")
     if not isinstance(raw, bytes) or not 0 < len(raw) <= _MAX_RESPONSE:
         raise NfseReceiptVerificationError("Invalid official NFS-e receipt length")
@@ -281,12 +314,21 @@ def validate_nfse_receipt_integrity(raw: bytes, key: str) -> bytes:
         # corrupt deflate block. None of those may escape as an HTTP 500 or
         # be treated as an authorized fiscal document.
         raise NfseReceiptVerificationError("Invalid signed national NFS-e receipt") from None
-    validate_nfse_xml_integrity(xml, key)
+    validate_nfse_xml_integrity(xml, key, versao=versao)
     return xml
 
 
-def validate_nfse_xml_integrity(xml: bytes, key: str) -> etree._Element:
-    """Shared crypto boundary; municipal adapters apply their own XSD policy."""
+def validate_nfse_xml_integrity(
+    xml: bytes, key: str, *, versao: str = "1.01",
+) -> etree._Element:
+    """Shared crypto boundary; municipal adapters apply their own XSD policy.
+
+    ``versao`` is the single layout the caller's schema profile allows (1.01 by
+    default; 1.02 only through the offline homologation profile). Never inferred
+    from the document itself.
+    """
+    if versao not in _RECEIPT_VERSOES:
+        raise NfseReceiptVerificationError("Unsupported National NFS-e receipt layout")
     if not isinstance(xml, bytes) or not 0 < len(xml) <= _MAX_RESPONSE:
         raise NfseReceiptVerificationError("Invalid official NFS-e XML length")
     try:
@@ -297,7 +339,7 @@ def validate_nfse_xml_integrity(xml: bytes, key: str) -> etree._Element:
         raise NfseReceiptVerificationError("Invalid official NFS-e XML") from None
     if (
         root.tag != f"{{{_NS}}}NFSe"
-        or root.get("versao") != "1.01"
+        or root.get("versao") != versao
         or getattr(root.getroottree().docinfo, "doctype", None)
     ):
         raise NfseReceiptVerificationError("Non-official NFS-e XML receipt")
@@ -408,10 +450,13 @@ class NationalDispatchEvidence:
         from kordena_fiscal.gateway.nfse_national_homologation import parse_signed_dps_info
         from kordena_fiscal.xml.nfse_nacional_schema import national_dps_validator
 
-        if profile not in (PRODUCTION_PROFILE, NT009_RESTRICTED_PROFILE):
+        if profile not in (PRODUCTION_PROFILE, NT009_RESTRICTED_PROFILE, NFSE_1_02_PROFILE):
             raise NfseReceiptVerificationError("Unsupported archived DPS profile")
         info = parse_signed_dps_info(signed_dps)
-        national_dps_validator("1.01", profile=profile).validate_document(signed_dps)
+        version = schema_version_for_profile(profile)
+        if info.getroottree().getroot().get("versao") != version:
+            raise NfseReceiptVerificationError("Archived DPS layout differs from its profile")
+        national_dps_validator(version, profile=profile).validate_document(signed_dps)
         identity = NationalReceiptIdentity.from_dps_info(info)
         doc = request.document
         if (
@@ -502,10 +547,17 @@ def current_national_receipt_profile() -> str:
 def validate_national_nfse_xml(
     xml: bytes, key: str, *, expected: NationalReceiptIdentity, schema_profile: str,
 ) -> bytes:
-    """Validate archived or transported NFSe under an explicitly selected contract."""
-    root = validate_nfse_xml_integrity(xml, key)
-    if schema_profile not in (NT009_RESTRICTED_PROFILE, PRODUCTION_PROFILE):
+    """Validate archived or transported NFSe under an explicitly selected contract.
+
+    The 1.02 profile is accepted for offline homologation reading only: production
+    and dispatch evidence stay on 1.01 (select_national_dps_profile, PRODUCTION
+    gate). The profile is checked before any parsing and fixes the ``versao``.
+    """
+    if schema_profile not in _RECEIPT_PROFILES:
         raise NfseReceiptVerificationError("National NFSe receipt schema profile unsupported")
+    root = validate_nfse_xml_integrity(
+        xml, key, versao=schema_version_for_profile(schema_profile),
+    )
     try:
         national_nfse_receipt_validator(profile=schema_profile).validate_document(xml)
     except XmlSchemaValidationError:
@@ -528,7 +580,7 @@ def validate_national_nfse_xml(
         or key[9:23] != expected.cnpj
     ):
         raise NfseReceiptVerificationError("National NFSe receipt differs from canonical DPS")
-    _enforce_national_receipt_signer_pin(root)
+    _enforce_national_receipt_signer_pin(root, tp_amb=expected.environment)
     return xml
 
 
@@ -537,7 +589,11 @@ def validate_official_nfse_receipt(
     schema_profile: str | None = None,
 ) -> bytes:
     """National POST and GET require schema, integrity and request correlation."""
-    xml = validate_nfse_receipt_integrity(raw, key)
+    versao = (
+        schema_version_for_profile(schema_profile)
+        if schema_profile in _RECEIPT_PROFILES else "1.01"
+    )
+    xml = validate_nfse_receipt_integrity(raw, key, versao=versao)
     if expected is None or schema_profile is None:
         raise NfseReceiptVerificationError("National receipt requires explicit DPS and schema")
     payload = json.loads(raw)

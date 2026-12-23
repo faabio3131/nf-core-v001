@@ -117,3 +117,8 @@
 **Risco técnico identificado:** biblioteca NFS-e Nacional atualizada em 04/11/2026 publica `NFSe-ESQUEMAS_XSD-v1.01-20260209` e `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.01-20260209`, enquanto builder atual utiliza esquema v1.00. Fonte oficial: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual . Conciliar versão conforme produção/produção restrita, competência e NT009/RTC; **não** atualizar campo de versão sem instalar/validar schemas completos e fixtures. A regra federal de competência >= 01/11/2026 para ME/EPP Simples permite SEFIN nos quatro municípios e preserva o canal municipal aplicável em históricos/outros regimes.
 
 **Gate:** pesquisa normativa de canal `RESEARCHED_20_OF_20`; engenharia de contrato `PENDING_20_OF_20`, homologação externa `PENDING_20_OF_20`. Nenhum endpoint de transmissão ou binding municipal foi criado por este checkpoint, e nenhum deploy/merge autorizado. A numeração durável DPS está em PR #427 (Draft, CI própria); esta PR #423 mantém a cobertura MG-W1. Não promover Centro-Oeste antes do gate interno completo de MG.
+
+
+## Ingresso documental nacional - 21/12/2026
+
+Candidata documental de 27 UFs / 248 codigos IBGE: veja [checkpoints/NFV1_NATIONAL_DOCUMENTARY_INGESTION_2026-12-21.md](checkpoints/NFV1_NATIONAL_DOCUMENTARY_INGESTION_2026-12-21.md). Nenhum ID, gate, prioridade de engenharia ou provider promovido; pendencias externas preservadas. CI do HEAD final obrigatoria.

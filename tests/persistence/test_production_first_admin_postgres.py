@@ -6,6 +6,7 @@ import os
 
 import psycopg
 import pytest
+from support.tenant_rls import with_tenant_rls
 
 from kordena_fiscal.control_plane.models import ControlPlaneAuditAction
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
@@ -28,7 +29,7 @@ def test_first_admin_bootstrap_real_postgres_is_audited_and_one_time(
         raw.execute("CREATE SCHEMA public")
     db = PostgresFiscalDatabase(dsn)
     try:
-        assert db.initialize() == (*range(1, 20), 22, 23)
+        assert db.initialize() == with_tenant_rls((*range(1, 20), 22, 23, 28))
     finally:
         db.close()
 

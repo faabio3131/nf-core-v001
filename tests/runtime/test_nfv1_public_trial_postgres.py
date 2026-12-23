@@ -55,7 +55,7 @@ def test_real_postgres_trial_gate_is_atomic_and_denies_missing_schema() -> None:
         assert "198.51.100.24" not in str(records)
         assert gate_a.allow("198.51.100.25", now)
         assert gate_b.allow("198.51.100.24", now + timedelta(hours=1))
-        with database.connection() as connection:
+        with database.schema_maintenance(), database.connection() as connection:
             connection.execute("DROP TABLE fm_public_trial_rate_windows")
         assert not gate_a.allow("198.51.100.24", now)
     finally:

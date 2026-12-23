@@ -124,6 +124,10 @@ Fora do R1: compra real, eventos Cakto reais, deploy, promoção, homologação 
 2. Lacunas de Cajamar GAP-CAJ-02 (substituição) e GAP-CAJ-03 (PDF municipal), quando o contrato municipal for comprovado.
 3. Demais itens da seção 4 de `docs/coverage/NFCORE_V1_LAUNCH_MATRIX_PROPOSAL_2026-12-17.md`, incluindo regime normal de Santos e o canal de pessoa física de Louveira.
 
+### Curadoria documental nacional — controle de execução (22/12/2026)
+
+A execução documental autorizada dos seis lotes está consolidada em [Cronograma Nacional de Cobertura Documental](coverage/NFCORE_NATIONAL_DOCUMENTARY_EXECUTION_SCHEDULE_2026-12-22.md), subordinado à Master v4.2. A main certificou os lotes 1–5 (#728/#730/#732/#733/#735), 298/298 municípios reconciliados (100% do recorte prioritário documental); lote 3 (49 municípios) com CI #4193, governança #3591, T2 #2105, CI pós-merge #4195 e governança #3593 PASS; lote 4 (#733, 84 municípios) integrado em a81ed25aec67ddc2c90c33c4d2ec07f7bd792c77 com CI #4196, governança #3594 e T2 efetiva #2109 PASS; pós-merge #4199 e governança #3596 PASS; lote 5 (#735, 42 municípios Norte) integrado em 9f193835ef90086e8ae39395a13afd601bda6844 com CI #4204, gov #3601, T2 #2118 PASS; pós-merge #4208 e governança #3605 PASS; cinco confirmações #736 preservadas, pós #4203 e gov #3600 PASS; lote 6: #739 integrada em 455ed7c5d953d9809e22890d2c8b5bb78f5fad54; CI #4212, governança #3609 e T2 efetiva #2129 PASS; pós-merge #4215 e governança #3611 PASS. Os seis lotes estão integrados e certificados no recorte de reconciliação documental (CERTIFIED_DOCUMENTARY_RECONCILIATION); nenhuma homologação fiscal ou prontidão comercial inferida. As 11 evidências residuais do lote 2 estão materializadas. Catálogo preservado: 298 IBGE, 27 UFs, 38 grupos, sem promoção fiscal. O cronograma de cobertura, seus checkpoints e fila nominal são a referência da frente documental; não alteram o ledger 51/51, a ordem de implementação acima, H01–H06, bloqueios externos ou prontidão comercial.
+
 ## 7. Verificações específicas pendentes
 
 Contabo, Cakto e FM Command, todas somente leitura e feitas pelo proprietário. Lista exata em `docs/operations/NFCORE_V1_R0_OPERATIONS_RECORD_2026-12-17.md`, seção 6.
@@ -158,3 +162,32 @@ Contabo, Cakto e FM Command, todas somente leitura e feitas pelo proprietário. 
   nem os dois endereços da SEFAZ-RJ (DNS). A fonte da Portaria RFB 635/2025
   continua com divergência de integridade. Sem promoção de status da matriz,
   sem alteração da folha #707 ou dos estados dos 27 IDs, e sem CI desta V4.
+
+### Auditoria suplementar dos 116 municípios — 23/12/2026
+
+Base #742 `086f7d27e7357155989bd01f3b84248a37836db9`, pós-merge #4222 e governança #3618 PASS. Três blocos grandes (MG/ES 30, GO/MT/MS 48, CE/PE/AM/PA 38), 116/116 revisados nominalmente; 17 encerramentos anteriores declarados, 12 com escopo consultivo/pin histórico e cinco sem original recuperado; 99 outros pendentes. 106 pastas sem entradas visíveis; 15 binários municipais (14 únicos) e sete compartilhados recuperados. Nenhuma promoção nova; catálogo permanece 128/116/54 e 298/27/38. [Checkpoint](checkpoints/NFV1_NATIONAL_AUDIT_116_2026-12-23.md) e [matriz nominal](coverage/NFCORE_NATIONAL_AUDIT_116_2026-12-23.json). CI #4223, T2 #2145, merge e pós #4230 certificadas. Sem alterar runtime, ledger, bloqueios externos, deploy ou monitoramento automático.
+
+### Respostas municipais — 23/12/2026
+
+#744 integrada em `e9b930b325160560247c3774458fb73867a3685c`, CI #4223, governança #3619, T2 #2145, pós #4230 e governança #3623 PASS. Lote complementar: 24 IBGE da fila de 116; 32 mensagens examinadas; oito anexos conferidos (quatro novos hashes em relação à matriz). Nenhuma promoção: 128/116/54 e 298/27/38 preservados. A matriz de respostas não substitui a comprovação dos pacotes oficiais. [Checkpoint](checkpoints/NFV1_NATIONAL_MUNICIPAL_REPLIES_2026-12-23.md) e [matriz](coverage/NFCORE_NATIONAL_MUNICIPAL_REPLIES_2026-12-23.json). CI #4233, T2 #2153, merge e pós #4235 certificadas. Sem runtime, ativação, deploy ou monitoramento automático.
+
+### Recuperação complementar de fontes oficiais — 23/12/2026
+
+#746 integrada em `658b993c56773150a37fddf13c4f3ce275c351b8`, CI #4233, governança #3625, T2 #2153, pós #4235 e governança #3627 PASS. Revalidação das 116 pastas Drive: 106 sem entradas visíveis e dez com arquivos já conhecidos por nome. Recuperação de fontes oficiais em dez municípios de seis UFs, incluindo quatro originais do pacote oficial de Garanhuns, três artefatos selecionados para materialização. Nenhum município promovido: 298/27/38 e 128/116/54 permanecem. Consultar [checkpoint](checkpoints/NFV1_NATIONAL_OFFICIAL_SOURCE_RECOVERY_2026-12-23.md) e [matriz](coverage/NFCORE_NATIONAL_OFFICIAL_SOURCE_RECOVERY_2026-12-23.json). CI e T2 da candidata ainda pendentes; sem runtime, ledger, ativação, deploy ou monitoramento automático.
+
+### Promoção documental por IBGE — 23/12/2026
+
+Critério aprovado pelo proprietário: exclusividade vigente do Emissor Nacional, com fonte oficial e contrato Nacional já versionado, encerra a auditoria documental de emissão corrente, sem exigir ZIP local, RPS municipal ou evidências operacionais secundárias. Integração ao ADN, emissão restrita ao Simples e datas futuras não equivalem à exclusividade. Preservam-se competência histórica, exceções e bloqueios de autenticação, cancelamento/substituição, assinatura e homologação; nenhuma execução fiscal autorizada.
+
+Candidata histórica da #748, dependente da #747 (HEAD `0f8d6bd32477b4a2df6e0dfc0d83749fafcd73f9`): 25 promoções nominais, placar efetivo **153 auditados / 91 pendentes / 54 rede BR**; 298 IBGEs, 27 UFs, 38 grupos. Baseline histórico 128/116/54 permanece íntegro; consumir `DocumentaryGroup.status_for(ibge)` para status efetivo e `document_status` somente para reconciliação histórica. O anexo de 21/12 é histórico, não uma segunda autoridade. Contrato Nacional 1.02 já arquivado (10 XSDs), somente documental. Sem alterar emissor, gateway, XML, ledger ou ativar provedores. CI/T2/merge próprios estavam pendentes naquele checkpoint; ver integração abaixo. [Checkpoint](checkpoints/NFV1_NATIONAL_DOCUMENTARY_PROMOTION_2026-12-23.md).
+
+## Integração e pausa aprovada — 23/12/2026
+
+- #747 (fontes oficiais de dez municípios e Garanhuns): merge `6c209edecb467e2f3dbcdf387aaa08bd1de67190`, CI #4236, governança #3628, T2 #2156; pós-merge #4238 e governança #3630 SUCCESS.
+- #748 (25 promoções documentais): HEAD `3bc234b1b42c79b22f08168077248f83a015123a`, CI #4239, governança #3631, T2 efetiva #2158 SUCCESS (log confirma bloco completo). Merge `8c6a694838cdd0112c8301fd60e56c40d5cae994`, árvore idêntica `e08be864ad6bb36b7d806894440f0ab399d9a225`; governança pós-merge #3632 SUCCESS, CI integral #4240 em execução na conferência. Não declarar certificação pós-merge ainda.
+- CURRENT integrado: 153 auditados / 91 pendentes / 54 rede BR, 298 IBGE / 27 UFs / 38 grupos. Pausa da expansão em massa aprovada pelo proprietário, documentada na #748; lote adicional de seis municípios preservado sem merge na branch `docs/nfcore-national-exclusive-promotions-lote2-20261223`.
+- Próxima prioridade: primeira contabilidade piloto, começando pelo gate R2/C1 (NFV1-P05-T03), sem alterar ordem do ledger, sem deploy, ativação fiscal real ou monitoramento automático.
+
+### Primeira contabilidade piloto — 23/12/2026
+
+Preflight pontual corrigido: 10/10 checks Web, configuração fiscal plataforma positiva, sem homologação ou login real. Próximo gate R2/C1 NFV1-P05-T03, seguido dos gates existentes; não promover ledger. [Checkpoint do piloto](checkpoints/NFV1_ACCOUNTANT_PILOT_PREFLIGHT_2026-12-23.md).

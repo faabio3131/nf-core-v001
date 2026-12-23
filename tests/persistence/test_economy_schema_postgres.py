@@ -7,6 +7,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from psycopg import sql
+from support.tenant_rls import with_tenant_rls
 
 from kordena_fiscal.cognitive import CognitiveAdviceService, default_baselines
 from kordena_fiscal.cognitive.contracts import AdviceRequest
@@ -55,7 +56,7 @@ def test_real_postgres_economy_schema_scope_and_immutability(monkeypatch, tmp_pa
             assert ECONOMY_VERSION not in database.initialize()
             # Rehearse a real upgrade from the previously certified v25.
             # Do not change that migration or rebuild existing fiscal tables.
-            with database.connection() as conn:
+            with database.schema_maintenance(), database.connection() as conn:
                 for statement in ECONOMY_SCHEMA:
                     conn.execute(statement)
                 conn.execute(
@@ -66,7 +67,8 @@ def test_real_postgres_economy_schema_scope_and_immutability(monkeypatch, tmp_pa
                 enable_economy=True, economy_runtime_role=role_name,
             ) == (RECOVERY_AUTHORITY_VERSION,)
             assert database.initialize(enable_economy=True) == ()
-            assert database.applied_migrations()[-1] == RECOVERY_AUTHORITY_VERSION
+            tail = with_tenant_rls((RECOVERY_AUTHORITY_VERSION, 28))
+            assert database.applied_migrations()[-len(tail):] == tail
             monkeypatch.setenv("NFCORE_ECONOMY_ENABLED", "true")
             monkeypatch.setenv("NFCORE_ECONOMY_RUNTIME_ROLE", role_name)
             with database.economy(_scope(tenant="tenant-migration")) as scoped:

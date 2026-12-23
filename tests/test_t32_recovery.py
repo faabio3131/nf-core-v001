@@ -51,6 +51,13 @@ def data():
                 fap_review="fap",
                 legal_review="parecer",
                 cprb_review="cprb",
+                headcount=dict(
+                    term="termo",
+                    averages=[
+                        dict(year=2024, average_x100=1000, evidence="a24"),
+                        dict(year=2025, average_x100=1000, evidence="a25"),
+                    ],
+                ),
                 exclusions=[],
             ),
             payment=dict(

@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.persistence.iron_a1_delegation import (
-    IRON_A1_DELEGATION_SCHEMA,
+    A1_DELEGATION_RENAME_SCHEMA,
+    A1_DELEGATION_SCHEMA,
     IronA1DelegationStore,
 )
 from kordena_fiscal.web.app import AuthorizedBridgeContext, BridgeHttpContext, HttpContractError
@@ -28,8 +29,12 @@ _ORIGIN = "https://app.ironfitcore.com.br"
 class _Database:
     def __init__(self):
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
-        for statement in IRON_A1_DELEGATION_SCHEMA:
+        for statement in A1_DELEGATION_SCHEMA:
             self.db.execute(statement)
+        # v28 table rename (SQLite has no ALTER INDEX; the index name is irrelevant here).
+        for statement in A1_DELEGATION_RENAME_SCHEMA:
+            if statement.startswith("ALTER TABLE"):
+                self.db.execute(statement)
         self.db.execute("""CREATE TABLE fm_control_plane_audit (
             event_id TEXT PRIMARY KEY, occurred_at TEXT, actor_id TEXT, action TEXT,
             target_type TEXT, target_id TEXT, correlation_id TEXT, tenant_id TEXT, unit_id TEXT
@@ -142,8 +147,8 @@ def test_canonical_workload_direct_upload_and_status_without_credential_leaks():
     assert body["upload_path"] == "/v1/iron/a1/upload"
     token = body["delegation_token"]
     assert len(token) >= 40
-    assert token not in str(db.db.execute("SELECT * FROM fm_iron_a1_delegations").fetchall())
-    assert db.db.execute("SELECT COUNT(*) FROM fm_iron_a1_delegations").fetchone()[0] == 1
+    assert token not in str(db.db.execute("SELECT * FROM fm_a1_delegations").fetchall())
+    assert db.db.execute("SELECT COUNT(*) FROM fm_a1_delegations").fetchone()[0] == 1
 
     uploaded = client.post("/v1/iron/a1/upload",
                            headers={"Origin":_ORIGIN, "Content-Type":"application/json"},
@@ -190,7 +195,7 @@ def test_expired_token_foreign_origin_and_replay_are_denied():
     })
     assert preflight.status_code == 204
     assert preflight.headers["access-control-allow-origin"] == _ORIGIN
-    db.db.execute("UPDATE fm_iron_a1_delegations SET expires_at='2000-01-01T00:00:00+00:00'")
+    db.db.execute("UPDATE fm_a1_delegations SET expires_at='2000-01-01T00:00:00+00:00'")
     db.db.commit()
     assert client.post("/v1/iron/a1/upload",headers=headers,json={
         "delegation_token":token,"pfx_base64":base64.b64encode(b"test").decode(),
@@ -204,7 +209,7 @@ def test_exact_cnpj_profile_binding_no_foreign_host_and_no_production_delegation
                        json={"issuer_cnpj":_CNPJ,"actor_user_id":"owner"}).status_code == 403
     db.cnpj = "22333444000180"
     assert _prepare(client).status_code == 403
-    assert db.db.execute("SELECT COUNT(*) FROM fm_iron_a1_delegations").fetchone()[0] == 0
+    assert db.db.execute("SELECT COUNT(*) FROM fm_a1_delegations").fetchone()[0] == 0
     prod,_,_,_ = _fixture(environment=FiscalEnvironment.PRODUCTION)
     assert _prepare(prod).status_code == 403
     disabled,_,_,_ = _fixture(origin=None)
@@ -235,7 +240,7 @@ def test_store_token_is_hashed_and_one_time_with_real_sql_atomic_update():
                               environment="homologation",issuer_cnpj=_CNPJ,
                               allowed_origin=_ORIGIN,issued_by="owner",now=now)
     assert expires-now == timedelta(minutes=5)
-    assert db.db.execute("SELECT token_sha256 FROM fm_iron_a1_delegations").fetchone()[0] != token
+    assert db.db.execute("SELECT token_sha256 FROM fm_a1_delegations").fetchone()[0] != token
     args={"token":token,"origin":_ORIGIN,"now":now}
     assert store.consume(**args)["tenant_id"] == "tenant-a"
     assert store.consume(**args) is None
@@ -270,7 +275,7 @@ def test_body_size_caps_stream_without_materializing_request_body(monkeypatch):
     ).status_code == 413
     assert vault.calls == []
     digest_row = db.db.execute(
-        "SELECT consumed_at FROM fm_iron_a1_delegations"
+        "SELECT consumed_at FROM fm_a1_delegations"
     ).fetchone()
     assert digest_row == (None,)
 

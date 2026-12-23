@@ -30,6 +30,7 @@ from kordena_fiscal.tax.payroll_provisions import (
     movement,
     settlement,
 )
+from kordena_fiscal.tax.payroll_regimes import christmas_terms
 
 
 class Statement(ContractModel):
@@ -162,13 +163,16 @@ def statement(store: Payroll, req: Statement, monthly: Row, source: Row, previou
     balances: Row = {}
     dre: Row = {}
     contracts = {p.contract: historical(store, p.contract, p.revision) for p in close.pay}
+    bonus_terms = christmas_terms(close.terms, close.christmas_cpp_exempt())
     for code, a in mapping.items():
         ensure(sum(a.centers.values()) == 10000)
         line = lines.get(code, {})
         wages = sum(line.get(k, 0) for k in ("gross", "fgts", "cpp", "rat", "third_party"))
         held = contracts.get(code)
         apprentice = held is not None and held.kind == EngagementKind.APPRENTICE
-        actual = settlement(events.get(code, []), close.terms, 200 if apprentice else 800)
+        actual = settlement(
+            events.get(code, []), close.terms, 200 if apprentice else 800, bonus_terms
+        )
         actual["vacation"] += source["leave_delta"].get(code, 0)
         posted = allocate(
             dict(
@@ -182,7 +186,9 @@ def statement(store: Payroll, req: Statement, monthly: Row, source: Row, previou
         if code in contracts:
             contract = contracts[code]
             base = line["gross"] + source["extra"].get(code, 0)
-            additions = accrue(date.fromisoformat(req.competence), contract, a, base, close.terms)
+            additions = accrue(
+                date.fromisoformat(req.competence), contract, a, base, close.terms, bonus_terms
+            )
             for kind in CATEGORIES:
                 added = allocate(additions[kind], a.centers)
                 clear = actual["termination"] or (kind == "bonus" and actual["paid"])

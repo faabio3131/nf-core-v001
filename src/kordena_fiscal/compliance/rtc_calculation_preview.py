@@ -30,6 +30,11 @@ from kordena_fiscal.compliance.rtc_catalog import (
 from kordena_fiscal.compliance.rtc_evidence import verify_regulatory_artifact_bytes
 from kordena_fiscal.domain import FiscalValidationError, Money, TaxRegimeCode
 from kordena_fiscal.tax import TaxDecision, TaxRule, TaxRuleContext, TaxRuleEngine
+from kordena_fiscal.tax.rtc_2026_reference import (
+    RTC_2026_CBS_RATE,
+    RTC_2026_IBS_STATE_RATE,
+    RTC_2026_SOURCE,
+)
 
 _ALLOWED_ROUNDING = {"ROUND_HALF_UP": ROUND_HALF_UP, "ROUND_HALF_EVEN": ROUND_HALF_EVEN}
 _ALLOWED_QUANTA = {"0.01", "0.0001"}
@@ -185,9 +190,10 @@ def calculate_rule_bound_rtc_preview(
 # Law text: LC 214/2025, as amended by LC 227/2026, arts. 343, 346, 348.
 # https://www2.camara.leg.br/legin/fed/leicom/2025/
 # leicomplementar-214-16-janeiro-2025-796905-normaatualizada-pl.html
-_RTC_2026_IBS_STATE_REFERENCE = Decimal("0.1")
-_RTC_2026_CBS_REFERENCE = Decimal("0.9")
-_RTC_2026_SOURCE = "LC 214/2025 (atualizada), arts. 343, 346 e 348"
+# Single source shared with the NF-e pre-audit (tax.rtc_2026_reference).
+_RTC_2026_IBS_STATE_REFERENCE = RTC_2026_IBS_STATE_RATE
+_RTC_2026_CBS_REFERENCE = RTC_2026_CBS_RATE
+_RTC_2026_SOURCE = RTC_2026_SOURCE
 
 
 @dataclass(frozen=True, slots=True)

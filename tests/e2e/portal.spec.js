@@ -72,8 +72,11 @@ test("authenticated portal loads governed tenant context and real surface", asyn
   await expect(page.getByText("tenant-e2e · Proprietário")).toBeVisible();
   await expect(page.locator("#critical-state-title")).toHaveText("Bloqueado por dependência externa");
   await page.getByRole("button", { name: "Documentos" }).click();
+  // A tabela é a visão padrão; a lista original continua disponível na visão "Cartões".
+  await expect(page.locator(".nf-data-table").filter({hasText: "DOC-E2E-1"})).toBeVisible();
+  await page.getByRole("button", { name: "Cartões" }).click();
   await expect(page.locator(".grid-list .row strong").filter({hasText: "DOC-E2E-1"})).toBeVisible();
-  await expect(page.locator(".grid-list .row .badge").filter({hasText: "AUTHORIZED"})).toBeVisible();
+  await expect(page.locator(".grid-list .row .badge").filter({hasText: "Autorizado"})).toBeVisible();
 });
 
 for (const fiscalMutation of ["issueFiscalDocument", "cancelFiscalDocument"]) {
@@ -1009,14 +1012,14 @@ test("T21 central shares scope and operates the verified recovery and archive co
   await page.getByLabel("Competência da Central").fill("2026-01");
   const tabs=page.getByRole("navigation",{name:"Módulos da Central de Economia Fiscal"});
   await expect(tabs.getByRole("button")).toHaveText([
-    "Radar de oportunidades", "Recuperação e ledger", "Comparador de regimes",
+    "Radar de oportunidades", "Recuperação e controle de créditos", "Comparador de regimes",
     "Governança contábil", "Dossiês contábeis", "Fundo de Compensação do ICMS",
     "Linha do tempo da reforma", "Revisão de crédito presumido", "Revisão de cBenef",
   ]);
   await page.getByRole("button",{name:"Consultar oportunidades da unidade"}).click();
   await expect(page.getByText("Federal — consultado")).toBeVisible();
-  await tabs.getByRole("button",{name:"Recuperação e ledger"}).click();
-  await page.getByRole("button",{name:"Consultar recuperação e ledger"}).click();
+  await tabs.getByRole("button",{name:"Recuperação e controle de créditos"}).click();
+  await page.getByRole("button",{name:"Consultar recuperação e controle de créditos"}).click();
   await expect(page.getByText("Restituído · Principal R$ 92.233.720.368.547.758,07 · SELIC R$ 0,00", {exact:true})).toBeVisible();
   await expect(page.getByText(/Restituição · Pago \(simulado\)/)).toBeVisible();
   await tabs.getByRole("button",{name:"Comparador de regimes"}).click();
@@ -1064,7 +1067,7 @@ test("T32 · prévia contábil e confirmação vinculada ao arquivo no Portal", 
   await page.goto("/");
   await page.getByRole("button",{name:"Central de Economia Fiscal",exact:true}).click();
   await page.getByLabel("Competência da Central").fill("2026-01");
-  await page.getByRole("button",{name:"Recuperação e ledger"}).click();
+  await page.getByRole("button",{name:"Recuperação e controle de créditos"}).click();
   const post=page.getByRole("button",{name:"Registrar lote e dossiê"});
   const file=page.getByLabel("Auditoria INSS em JSON");
   const send=async name=>file.setInputFiles({name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(audit))});

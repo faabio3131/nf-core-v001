@@ -1,5 +1,7 @@
 """T26. Complementary statements from immutable T23/T24/T25 sources."""
 
+from calendar import monthrange
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from psycopg.types.json import Jsonb
@@ -8,6 +10,8 @@ from pydantic import Field
 from kordena_fiscal.application.monthly_payroll import (
     Close,
     Month,
+    _active_share,
+    _ceded,
     digest,
     history,
     month_index,
@@ -50,7 +54,11 @@ class Submission(ContractModel):
 
 
 def differences(before: Row, after: Row) -> Row:
-    return {k: v - before[k] for k, v in after.items() if type(v) is int}
+    keys = [k for k, v in after.items() if type(v) is int]
+    # Codex review of PR #707 (P2): an obligation can appear or vanish (e.g. the
+    # salário-família limit is crossed), so a missing side counts as zero.
+    keys += [k for k, v in before.items() if type(v) is int and k not in after]
+    return {k: after.get(k, 0) - before.get(k, 0) for k in keys}
 
 
 def revise(p: Pay, a: Agreement) -> Pay:
@@ -173,6 +181,8 @@ def simulate(store: Payroll, a: Agreement) -> Row:
             workers.add(c.worker)
         covered.update(changed)
         pay = [revise(p, a) if p.contract in changed else p for p in request.pay]
+        start = date.fromisoformat(month)
+        end = start.replace(day=monthrange(start.year, start.month)[1])
         after: Row = calculate(
             request.terms,
             pay,
@@ -182,6 +192,11 @@ def simulate(store: Payroll, a: Agreement) -> Row:
                 k: line.get("bank_opening", 0) for k, line in source["result"]["lines"].items()
             },
             params=params,
+            # Codex review of PR #707 (P2): keep pensions, loans, union dues and the
+            # salário-família of the source close, so the difference is the
+            # salary adjustment and its legal reflexes only.
+            obligations={o.worker: o for o in request.obligations},
+            active=_active_share(contracts, start, end, _ceded(store, contracts, start, end)),
         )
         before = source["result"]
         entry: Row = dict(
@@ -203,8 +218,12 @@ def simulate(store: Payroll, a: Agreement) -> Row:
     ensure(covered == selected)
     events = reflections(store, a, terms)
     totals = {
-        k: sum(m["totals"][k] for m in months)
+        k: sum(m["totals"].get(k, 0) for m in months)
         for k in ("gross", "net", "inss", "irrf", "fgts", "cpp", "rat", "third_party")
+    }
+    obligations = {
+        k: sum(m["totals"].get(k, 0) for m in months)
+        for k in ("alimony", "consigned", "union_due", "family_allowance")
     }
     for ref in events:
         d = ref["delta"]
@@ -218,8 +237,17 @@ def simulate(store: Payroll, a: Agreement) -> Row:
             elif key == "Adiantamento 13º":
                 totals["gross"] -= value
     ensure(
-        totals["gross"] > 0 and totals["net"] == totals["gross"] - totals["inss"] - totals["irrf"]
+        totals["gross"] > 0
+        and totals["net"]
+        == totals["gross"]
+        + obligations["family_allowance"]
+        - totals["inss"]
+        - totals["irrf"]
+        - obligations["alimony"]
+        - obligations["consigned"]
+        - obligations["union_due"]
     )
+    totals.update({k: v for k, v in obligations.items() if v})
     totals["expense"] = sum(totals[k] for k in ("gross", "fgts", "cpp", "rat", "third_party"))
     out = dict(
         version="nfcore.cct/2026.1",

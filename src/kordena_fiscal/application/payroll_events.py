@@ -12,10 +12,12 @@ from kordena_fiscal.cognitive.economy_contract import ContractModel
 from kordena_fiscal.domain.identifiers import Cnpj, Cpf
 from kordena_fiscal.domain.payroll import EngagementKind
 from kordena_fiscal.persistence.payroll import Payroll
+from kordena_fiscal.tax.monthly_payroll import fgts_due
 from kordena_fiscal.tax.payroll_events import (
-    INTERMITTENT_AVERAGE_POLICIES,
+    FORFEITURE_DAYS,
     ONE,
     Absence,
+    AccidentAllowance,
     CessionEnd,
     CessionStart,
     Christmas,
@@ -24,20 +26,29 @@ from kordena_fiscal.tax.payroll_events import (
     Event,
     IntermittentTermination,
     Leave,
+    Pregnancy,
     Recess,
     Reintegration,
     Rest,
     Termination,
     Vacation,
     absence,
+    accident_allowance,
+    average_policy,
+    benefit_months,
     cession,
     cession_periods,
     christmas,
+    compact_facts,
     convocation,
     ensure,
     fund_rate,
+    inss_days,
     intermittent_termination,
     leave,
+    months_after,
+    overlap,
+    pregnancy,
     recess,
     reintegration,
     rest,
@@ -46,7 +57,6 @@ from kordena_fiscal.tax.payroll_events import (
     vacation,
 )
 from kordena_fiscal.tax.payroll_parameters import select
-from kordena_fiscal.tax.quarterly_simulation import percentage
 
 
 class Identification(ContractModel):
@@ -78,7 +88,8 @@ def interval(e: Leave | Vacation | Absence | Recess | Rest) -> date:
 
 
 def _parcels(old: Convocation, e: IntermittentTermination) -> int:
-    policy = INTERMITTENT_AVERAGE_POLICIES[e.policy]
+    policy = average_policy(e)
+    assert policy is not None
     return sum(
         {
             "remuneration": old.remuneration,
@@ -126,7 +137,7 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     ensure((c.kind == EngagementKind.INTERN) == isinstance(e, Recess))
     if isinstance(e, Reintegration):
         return _reinstate(e, c, prior)
-    if isinstance(e, IntermittentTermination) and e.policy not in INTERMITTENT_AVERAGE_POLICIES:
+    if isinstance(e, IntermittentTermination) and average_policy(e) is None:
         # R1-FOLHA-034: no reviewed art. 37 average, no rescission calculation.
         raise Conflict("INTERMITTENT_AVERAGE_POLICY")
     ensure(e.start >= c.start and (not c.end or e.start <= c.end))
@@ -163,6 +174,13 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     settled = None
     received: list[tuple[date, int]] = []
     reopened = None
+    recess_used = 0
+    reverted_bonus = 0
+    # R1-FOLHA-058: INSS benefit spans, pregnancy and accident stability.
+    benefit: list[tuple[date, date]] = []
+    pregnant: date | None = None
+    births: list[date] = []
+    accident_until: date | None = None
     for row in reversed(prior):
         old = Event.model_validate(row["facts"]).event
         if isinstance(old, Reintegration):
@@ -178,10 +196,35 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
             if isinstance(e, (Christmas, Termination)) and old.start.year == e.start.year:
                 # The reverted termination settled this year's 13º; what the
                 # decision changes is reviewed, never netted automatically.
-                raise Conflict("REINSTATEMENT_BONUS_REVIEW")
+                if e.reinstatement_review is None:
+                    raise Conflict("REINSTATEMENT_BONUS_REVIEW")
+                # R1-FOLHA-050 (closure): with the DP review, the 13º paid by the
+                # reverted termination is netted as an advance of this year's 13º
+                # (MOS S-1.3, S-2298 item 4.4: the amount stays informed in S-2299).
+                # Codex review of PR #731 (P1): the reverted termination already
+                # deducted this year's earlier installments, which the history
+                # restores as ``advance``; only what it paid beyond them is netted.
+                result = row["result"]
+                reverted_bonus += result["credits"].get("13º salário", 0) - result[
+                    "deductions"
+                ].get("Adiantamento 13º", 0)
             continue
         if old.start > e.start:
             raise Conflict("EVENT_ORDER")
+        if isinstance(old, Leave):
+            paid = row.get("result", {}).get("details", {}).get("Dias do empregador")
+            span = inss_days(old, int(paid) if paid is not None else min(old.days, 15))
+            if span:
+                benefit.append(span)
+                if old.kind == "accident":
+                    until = months_after(span[1] + ONE, 12)
+                    accident_until = max(accident_until or until, until)
+        if isinstance(old, Pregnancy):
+            # Codex review of PR #731 (P1): the latest confirmation is the current
+            # pregnancy; an older, completed one never disables its protection.
+            pregnant = max(pregnant or old.start, old.start)
+        if isinstance(old, Absence) and old.kind == "maternity" and old.birth is not None:
+            births.append(old.birth)
         if isinstance(old, Convocation) and isinstance(e, IntermittentTermination):
             received.append((old.start, _parcels(old, e)))
         if isinstance(old, (Vacation, Leave, Absence)) and isinstance(
@@ -193,6 +236,8 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
             raise Conflict("EVENT_OVERLAP")
         if isinstance(old, (Recess, Rest)) and interval(old) >= e.start:
             raise Conflict("EVENT_OVERLAP")
+        if isinstance(old, Recess) and isinstance(e, Recess) and old.cycle == e.cycle:
+            recess_used += old.days
         if isinstance(old, Rest) and isinstance(e, Rest):
             if old.acquisition == e.acquisition:
                 rests.append(old)
@@ -230,6 +275,32 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
             advance = e.external_advance
         else:
             ensure(not e.advance_evidence)
+        ensure(e.reinstatement_review is None or reopened is not None)
+        advance += reverted_bonus
+    if isinstance(e, Vacation):
+        # CLT art. 133, IV: more than six months of INSS benefit in the acquisition
+        # period forfeits it; §2º: a new period starts on the return to work.
+        window_end = shifted(e.acquisition, 12) - ONE
+        on_benefit = sum(overlap(e.acquisition, window_end, a, b) for a, b in benefit)
+        if on_benefit > FORFEITURE_DAYS:
+            raise Conflict("VACATION_FORFEITED_INSS")
+    automatic: list[int] = []
+    if isinstance(e, (Christmas, Termination)) and benefit:
+        automatic = benefit_months(e.start.year, benefit)
+        merged = sorted(set(e.excluded_months) | set(automatic))
+        if merged != sorted(e.excluded_months):
+            e = e.model_copy(update=dict(excluded_months=merged))
+    if isinstance(e, Termination) and e.kind in ("dismissal", "agreement"):
+        # ADCT art. 10, II, "b": from the confirmation until five months after the birth.
+        if pregnant is not None and not any(b >= pregnant for b in births):
+            raise Conflict("STABILITY_PREGNANCY")  # confirmed and not yet born
+        # Codex review of PR #731 (P1): a recorded birth protects by itself, with or
+        # without the optional confirmation event.
+        if any(b <= e.start <= months_after(b, 5) for b in births):
+            raise Conflict("STABILITY_PREGNANCY")
+        if accident_until is not None and e.start <= accident_until:
+            # Lei 8.213/1991 art. 118.
+            raise Conflict("STABILITY_ACCIDENT")
     if isinstance(e, Vacation):
         s = vacation(e, base, c, f.person, holidays)
     elif isinstance(e, Leave):
@@ -239,24 +310,31 @@ def evaluate(f: Event, c: Contract, prior: list[dict[str, Any]]) -> dict[str, An
     elif isinstance(e, Convocation):
         s = convocation(e)
     elif isinstance(e, Recess):
-        s = recess(e, c)
+        s = recess(e, c, recess_used)
     elif isinstance(e, Rest):
         s = rest(e, c, rests)
     elif isinstance(e, Christmas):
         s = christmas(e, base, c, f.person, advance)
     elif isinstance(e, (CessionStart, CessionEnd)):
         s = cession(e)
+    elif isinstance(e, Pregnancy):
+        s = pregnancy(e)
+    elif isinstance(e, AccidentAllowance):
+        s = accident_allowance(e)
     elif isinstance(e, IntermittentTermination):
         s = intermittent_termination(e, received, c)
     else:
         s = termination(e, base, c, f.person, advance if settled is None else 0)
         if settled is not None:
             ensure(not e.external_advance and s.credits.get("13º salário") == settled)
-            s.fund -= percentage(settled, fund_rate(select(e.start), c.kind))
+            s.fund -= fgts_due(settled, fund_rate(select(e.start), c.kind))
             del s.credits["13º salário"]
             for key in ("Adiantamento 13º", "INSS 13º", "IRRF 13º"):
                 del s.debits[key]
             s.info["13º anual"] = "Liquidado em evento anterior"
+    if automatic:
+        # R1-FOLHA-058: months whose 13º the INSS pays as abono anual (Lei 8.213 art. 40).
+        s.info["Meses do 13º pagos pelo INSS"] = ",".join(str(m) for m in automatic)
     return s.finish()
 
 
@@ -304,7 +382,7 @@ def process(
         Cnpj(item.identity.cnpj)
         Cpf(item.identity.cpf)
         identity_digest = digest(item.identity.model_dump(mode="json"))
-        facts = f.model_dump(mode="json")
+        facts = compact_facts(f.model_dump(mode="json"))
         old = store.conn.execute(
             "SELECT payload FROM fm_dp_events WHERE event_key=%s", (item.key,)
         ).fetchone()

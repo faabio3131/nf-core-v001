@@ -16,7 +16,10 @@ from kordena_fiscal.issuance.nfse_dps_builder import build_sefin_signed_dps
 from kordena_fiscal.signing.nfse_xmldsig import append_nfse_signature
 from kordena_fiscal.vault import EphemeralCertificateMaterial
 from kordena_fiscal.xml.nfse_nacional_schema import national_nfse_receipt_validator
-from kordena_fiscal.xml.nfse_national_profiles import NT009_RESTRICTED_PROFILE
+from kordena_fiscal.xml.nfse_national_profiles import (
+    NFSE_1_02_PROFILE,
+    NT009_RESTRICTED_PROFILE,
+)
 
 NS = 'http://www.sped.fazenda.gov.br/nfse'
 TAG = '{' + NS + '}'
@@ -57,10 +60,17 @@ def key_for(dps: bytes, digit: str = '3') -> str:
 
 def complete_receipt(
     dps: bytes, material, *, key: str | None = None, issued_at=None,
-    schema_profile: str = NT009_RESTRICTED_PROFILE,
+    schema_profile: str | None = None,
 ) -> bytes:
-    """Include the actual submitted DPS, with its reserved serial and signed bytes."""
+    """Include the actual submitted DPS, with its reserved serial and signed bytes.
+
+    The receipt layout follows the submitted DPS ``versao`` unless a test pins
+    a profile explicitly (produção restrita transmits 1.02 since NT 009).
+    """
     dps_root = etree.fromstring(dps)
+    versao = dps_root.get('versao', '1.01')
+    if schema_profile is None:
+        schema_profile = NFSE_1_02_PROFILE if versao == '1.02' else NT009_RESTRICTED_PROFILE
     dps_info = dps_root.find(TAG + 'infDPS')
     assert dps_info is not None
     city = dps_info.findtext(TAG + 'cLocEmi')
@@ -68,7 +78,7 @@ def complete_receipt(
     assert city and cnpj
     private, cert, _ = pkcs12.load_key_and_certificates(material.pkcs12_bytes, material.password)
     assert isinstance(private, rsa.RSAPrivateKey) and cert is not None
-    root = etree.Element(TAG + 'NFSe', nsmap={None: NS}, versao='1.01')
+    root = etree.Element(TAG + 'NFSe', nsmap={None: NS}, versao=versao)
     info = etree.SubElement(root, TAG + 'infNFSe', Id='NFS' + (key or key_for(dps)))
 
     def child(parent, name, value):

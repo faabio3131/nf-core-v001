@@ -1,0 +1,974 @@
+{
+  "schema": "nfcore.national-expansion-documentary/v1",
+  "as_of": "2026-12-21",
+  "is_runtime_authority": false,
+  "groups": [
+    {
+      "uf": "AC",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1200401",
+        "1200203",
+        "1200252",
+        "1200104",
+        "1200609",
+        "1200500"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AC.md",
+        "00_PENDENCIAS_AC.md"
+      ]
+    },
+    {
+      "uf": "AL",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2704302",
+        "2700300",
+        "2704708",
+        "2707701",
+        "2706307",
+        "2708600"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AL.md",
+        "00_PENDENCIAS_AL.md"
+      ]
+    },
+    {
+      "uf": "AM",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "1302603",
+        "1301209",
+        "1301902",
+        "1302504",
+        "1303403",
+        "1304203"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AM.md",
+        "00_PENDENCIAS_AM.md"
+      ]
+    },
+    {
+      "uf": "AP",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1600303",
+        "1600600",
+        "1600279",
+        "1600501",
+        "1600402",
+        "1600535"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_AP.md",
+        "00_PENDENCIAS_AP.md"
+      ]
+    },
+    {
+      "uf": "BA",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2927408",
+        "2910800",
+        "2933307",
+        "2905701",
+        "2918407",
+        "2919207"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_BA.md",
+        "00_PENDENCIAS_BA.md"
+      ]
+    },
+    {
+      "uf": "BA",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2929206",
+        "2919553",
+        "2930709",
+        "2906501",
+        "2903201",
+        "2913606",
+        "2924009",
+        "2900702",
+        "2914802",
+        "2925303"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_BA_ONDA2.md",
+        "00_PENDENCIAS_BA_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "CE",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "2304400",
+        "2303709",
+        "2307650",
+        "2307304",
+        "2312908",
+        "2304285"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_CE.md",
+        "00_PENDENCIAS_CE.md"
+      ]
+    },
+    {
+      "uf": "CE",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "2304202",
+        "2301000",
+        "2305506",
+        "2306405",
+        "2305233",
+        "2313401",
+        "2307700",
+        "2301109",
+        "2311801",
+        "2312403"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+        "00_PENDENCIAS_CE_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "DF",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "5300108"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_DF_5300108.md",
+        "00_PENDENCIAS_DF_5300108.md"
+      ]
+    },
+    {
+      "uf": "ES",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "3205002",
+        "3205309",
+        "3205200",
+        "3201308",
+        "3203205",
+        "3201209"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_ES.md",
+        "00_PENDENCIAS_ES.md"
+      ]
+    },
+    {
+      "uf": "ES",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "3200607",
+        "3205101",
+        "3201506",
+        "3204906",
+        "3202405",
+        "3203908",
+        "3204559",
+        "3201407",
+        "3200904",
+        "3201902"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+        "00_PENDENCIAS_ES_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "GO",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5208707",
+        "5201405",
+        "5201108",
+        "5218805",
+        "5212501",
+        "5221858"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_GO.md",
+        "00_PENDENCIAS_GO.md"
+      ]
+    },
+    {
+      "uf": "GO",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5205109",
+        "5211909",
+        "5211503",
+        "5220454",
+        "5221403",
+        "5208004",
+        "5200258",
+        "5204508",
+        "5206206",
+        "5213103"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+        "00_PENDENCIAS_GO_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "MA",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2111300",
+        "2105302",
+        "2101400",
+        "2100055",
+        "2111201",
+        "2112209"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MA.md",
+        "00_PENDENCIAS_MA.md"
+      ]
+    },
+    {
+      "uf": "MG",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "3106200",
+        "3106705",
+        "3118601",
+        "3144805",
+        "3170206",
+        "3170107",
+        "3136702",
+        "3131307",
+        "3152501",
+        "3151800",
+        "3170701",
+        "3167202",
+        "3143302",
+        "3122306",
+        "3104007",
+        "3127701",
+        "3148004",
+        "3118007",
+        "3131703",
+        "3125101"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MG_20.md",
+        "00_PENDENCIAS_MG_20.md"
+      ]
+    },
+    {
+      "uf": "MS",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5002704",
+        "5003702",
+        "5008305",
+        "5003207",
+        "5006606",
+        "5005707"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MS.md",
+        "00_PENDENCIAS_MS.md"
+      ]
+    },
+    {
+      "uf": "MS",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5005400",
+        "5006200",
+        "5007208",
+        "5007802",
+        "5003256",
+        "5007901",
+        "5001003",
+        "5006002",
+        "5002951",
+        "5007695"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+        "00_PENDENCIAS_MS_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "MT",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5103403",
+        "5108402",
+        "5107602",
+        "5107909",
+        "5107925",
+        "5105259"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MT.md",
+        "00_PENDENCIAS_MT.md"
+      ]
+    },
+    {
+      "uf": "MT",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "5107040",
+        "5106224",
+        "5107958",
+        "5102637",
+        "5102678",
+        "5106752",
+        "5107875",
+        "5101803",
+        "5103502",
+        "5102504"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+        "00_PENDENCIAS_MT_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "PA",
+      "wave": 1,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "1501402",
+        "1500800",
+        "1506807",
+        "1504208",
+        "1505536",
+        "1501303"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PA.md",
+        "00_PENDENCIAS_PA.md"
+      ]
+    },
+    {
+      "uf": "PB",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2507507",
+        "2504009",
+        "2503209",
+        "2513703",
+        "2510808",
+        "2501807"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PB.md",
+        "00_PENDENCIAS_PB.md"
+      ]
+    },
+    {
+      "uf": "PE",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2611606",
+        "2607901",
+        "2609600",
+        "2604106",
+        "2611101",
+        "2602902"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PE.md",
+        "00_PENDENCIAS_PE.md"
+      ]
+    },
+    {
+      "uf": "PE",
+      "wave": 2,
+      "document_status": "docs_ready_audit_pending",
+      "municipality_codes": [
+        "2607208",
+        "2606200",
+        "2610707",
+        "2616407",
+        "2606804",
+        "2601706",
+        "2606002",
+        "2607752",
+        "2603454",
+        "2600054"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+        "00_PENDENCIAS_PE_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "PI",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "2211001",
+        "2207702",
+        "2208007",
+        "2203909",
+        "2208403",
+        "2202208"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PI.md",
+        "00_PENDENCIAS_PI.md"
+      ]
+    },
+    {
+      "uf": "PR",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4106902",
+        "4113700",
+        "4115200",
+        "4119905",
+        "4104808",
+        "4125506"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PR.md",
+        "00_PENDENCIAS_PR.md"
+      ]
+    },
+    {
+      "uf": "PR",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4101804",
+        "4108304",
+        "4118204",
+        "4109401",
+        "4119152",
+        "4127700",
+        "4105805",
+        "4104204",
+        "4103701",
+        "4127106"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_PR_ONDA2.md",
+        "00_PENDENCIAS_PR_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "RJ",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "3304557",
+        "3303302",
+        "3301702",
+        "3304904",
+        "3303500",
+        "3302403"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RJ.md",
+        "00_PENDENCIAS_RJ.md"
+      ]
+    },
+    {
+      "uf": "RJ",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "3301009",
+        "3303906",
+        "3300704",
+        "3306305",
+        "3304201",
+        "3300100",
+        "3305109",
+        "3302007",
+        "3300456",
+        "3303401"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RJ_ONDA2.md",
+        "00_PENDENCIAS_RJ_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "RN",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2408102",
+        "2408003",
+        "2403251",
+        "2412005",
+        "2407104",
+        "2402600"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RN.md",
+        "00_PENDENCIAS_RN.md"
+      ]
+    },
+    {
+      "uf": "RO",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1100205",
+        "1100122",
+        "1100304",
+        "1100023",
+        "1100049",
+        "1100114"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RO.md",
+        "00_PENDENCIAS_RO.md"
+      ]
+    },
+    {
+      "uf": "RR",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "1400100",
+        "1400472",
+        "1400050",
+        "1400159",
+        "1400209",
+        "1400308"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RR.md",
+        "00_PENDENCIAS_RR.md"
+      ]
+    },
+    {
+      "uf": "RS",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4314902",
+        "4305108",
+        "4304606",
+        "4314407",
+        "4316907",
+        "4309209"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RS.md",
+        "00_PENDENCIAS_RS.md"
+      ]
+    },
+    {
+      "uf": "RS",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4315602",
+        "4314100",
+        "4316808",
+        "4313409",
+        "4318705",
+        "4302105",
+        "4309308",
+        "4307005",
+        "4303103",
+        "4311403"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_RS_ONDA2.md",
+        "00_PENDENCIAS_RS_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "SC",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4205407",
+        "4209102",
+        "4202404",
+        "4216602",
+        "4208203",
+        "4204202"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SC.md",
+        "00_PENDENCIAS_SC.md"
+      ]
+    },
+    {
+      "uf": "SC",
+      "wave": 2,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "4208906",
+        "4204608",
+        "4202909",
+        "4211900",
+        "4216206",
+        "4201307",
+        "4209300",
+        "4202008",
+        "4211306",
+        "4215802"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SC_ONDA2.md",
+        "00_PENDENCIAS_SC_ONDA2.md"
+      ]
+    },
+    {
+      "uf": "SE",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "2800308",
+        "2804805",
+        "2802908",
+        "2803500",
+        "2802106",
+        "2806701"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SE.md",
+        "00_PENDENCIAS_SE.md"
+      ]
+    },
+    {
+      "uf": "SP",
+      "wave": 1,
+      "document_status": "requires_br_network_check",
+      "municipality_codes": [
+        "3505708",
+        "3547304",
+        "3534401",
+        "3525904",
+        "3523909",
+        "3518701",
+        "3548500",
+        "3518800",
+        "3551009",
+        "3556206",
+        "3527306",
+        "3545209",
+        "3531803",
+        "3550308",
+        "3509502",
+        "3552205",
+        "3548807",
+        "3552502",
+        "3522505",
+        "3525003",
+        "3528502",
+        "3503901",
+        "3509205"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_SP_RESTANTE_13.md",
+        "00_PENDENCIAS_SP_RESTANTE_13.md",
+        "NFCORE_SP22_OPERATION_READINESS_2026-11-12.json"
+      ]
+    },
+    {
+      "uf": "TO",
+      "wave": 1,
+      "document_status": "docs_audited",
+      "municipality_codes": [
+        "1721000",
+        "1702109",
+        "1709500",
+        "1718204",
+        "1716109",
+        "1705508"
+      ],
+      "source_documents": [
+        "00_RESUMO_EXECUTIVO_TO.md",
+        "00_PENDENCIAS_TO.md"
+      ]
+    }
+  ],
+  "national_documents": [
+    "00_RESUMO_EXECUTIVO_NFE_NFCE_2026.md",
+    "01_SCHEMAS_NTS_REFORMA_TRIBUTARIA_2026.md",
+    "02_MAPA_AUTORIZADORES_WS_27_UFS.md",
+    "03_EVENTOS_CONTINGENCIA_E_REGRAS_UF.md",
+    "04_DANFE_QRCODE_E_CASOS_DE_TESTE.md"
+  ],
+  "municipal_evidence_resource": "official/national_municipal_evidence_20261221.json",
+  "municipal_evidence_sha256": "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996",
+  "municipal_documentary_promotions": {
+    "as_of": "2026-12-23",
+    "national_contract": "contracts/official/drive_20261221/national_1_02",
+    "is_runtime_authority": false,
+    "municipalities": [
+      {
+        "ibge": "1302603",
+        "effective_from": "2026-01-01",
+        "scope": "Emissor Nacional para serviços desde 2026-01-01; Nota Manaus mantém fatos anteriores a 2026, respeitando exceções MEI. Segundo comunicado, cancelamento até 365 dias a partir do dia seguinte à emissão; até R$ 50 mil sem processo municipal, acima exige SIGED e solicitação nacional; aceite do tomador impede cancelamento até rejeição. Substituição até nove dias a partir do dia seguinte.",
+        "sources": [
+          "https://www.manaus.am.gov.br/semcom/prefeitura-semef-nfs-e/",
+          "https://www.manaus.am.gov.br/semef/2026/11/24/regulamentacao-cancelamento-notas-fiscais-de-servicos/",
+          "https://www.manaus.am.gov.br/semcom/esclarece-instabilidade-pontual-nfs-e/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "1500800",
+        "effective_from": "2026-01-01",
+        "scope": "FAQ oficial confirma exclusividade para PF/PJ estabelecidas; portal local preserva consulta, gestão e guias.",
+        "sources": [
+          "https://www.ananindeua.pa.gov.br/pagina/2655/nova-plataforma-nacional-de-nfs-e"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "1505536",
+        "effective_from": "2025-12-22",
+        "scope": "Todas as NFS-e migradas para Nacional; Desenvolve Cidade mantém arrecadação, guias e gestão.",
+        "sources": [
+          "https://parauapebas.pa.gov.br/destaque/emissao-de-notas-fiscais-a-partir-de-22-de-dezembro-de-2025/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "2303709",
+        "effective_from": "2026-12-01",
+        "scope": "ME/EPP Simples desde 2026-11-01; demais prestadores sujeitos a NFS-e desde 2026-12-01, ambos Nacional; sistema antigo fica para consulta e obrigações acessórias. DPS por modalidade: próprio 00001–49999, móvel 50000–69999, web 70000–79999, transcrição web 80000–89999.",
+        "sources": [
+          "https://sefin.caucaia.ce.gov.br/sefin-caucaia-orienta-contribuintes-do-iss-sobre-o-uso-do-emissor-nacional-da-nfs-e/",
+          "https://sefin.caucaia.ce.gov.br/sefin-caucaia-publica-comunicado-sobre-a-importacao-de-nfs-e-do-adn-para-a-dmiss-e-o-uso-das-series-da-dps/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3104007",
+        "effective_from": "2026-01-01",
+        "scope": "Comunicado informa PF/PJ, autônomos e empresas em emissão exclusiva Nacional desde 01/01/2026; municipal apenas consultas anteriores. Ato integral e homologação pendentes.",
+        "sources": [
+          "https://araxa.mg.gov.br/noticia/8610/prefeitura-de-araxa-orienta-prestadores-de-servico-sobre-nova-forma-de-emitir-nota-fiscal-em-2026 — comunicado 06/01/2026"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3106705",
+        "effective_from": "2026-01-01",
+        "scope": "Comunicados indicam uso exclusivo Nacional desde 01/01/2026, bloqueio integral do Ginfes em 20/03 e substituição até 180 dias (distinta de cancelamento); ato integral atualizado e homologação pendentes.",
+        "sources": [
+          "https://www.betim.mg.gov.br/portal/noticias/0/3/15592/betim-amplia-prazos-para-substituicao-e-cancelamento-de-notas-fiscais-diretamente-no-sistema — comunicado sobre Decreto 53.621/2026",
+          "https://www.betim.mg.gov.br/portal/noticias/0/3/14975/prefeitura-de-betim-chama-a-atencao-para-novo-padrao-de-emissao-de-notas-fiscais/ — 19/03/2026"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3118007",
+        "effective_from": "2026-01-01",
+        "scope": "Texto do ato arquivado: emissão NFS-e exclusiva no Nacional desde 01/01/2026 para PF/PJ obrigados; sistema municipal apenas administrativo; RPS legado substituído por DPS. Vigência posterior e homologação não comprovadas.",
+        "sources": [
+          "decreto_nf_eletronica_Congonhas.pdf — Decreto 8.227/2025, arts. 2–5; SHA-256 do PDF arquivado: 8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3122306",
+        "effective_from": "2026-01-01",
+        "scope": "Ato publicado: PF/PJ regularmente inscritos, emissão exclusiva Nacional desde 01/01/2026. Divergência da matriz histórica de novembro resolvida no recorte normativo, sem alterar runtime.",
+        "sources": [
+          "https://www.diariomunicipal.com.br/amm-mg/materia/AD2EA002 — Diário Oficial, Decreto 17.110/2025, arts. 1º e 4º"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3136702",
+        "effective_from": "2026-09-01",
+        "scope": "Aviso: emissão NFS-e exclusivamente Nacional a partir de 01/09/2026; PF autônoma não cadastrada como PJ usa RPA-e municipal, não NFS-e; escrituração/DAM permanecem municipais. Integral do ato e homologação pendentes.",
+        "sources": [
+          "https://nfse.pjf.mg.gov.br/ — aviso oficial sobre Decreto 17.913/2026"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3143302",
+        "effective_from": "2026-01-01",
+        "scope": "Publicação municipal (não substitui Diário Oficial): emissão exclusiva Nacional após cronograma final em 01/01/2026; confirmar versão oficial do Diário e vigência.",
+        "sources": [
+          "https://portal.montesclaros.mg.gov.br/portaria/secretarias/portariafinancas-n-05-14-de-outubro-de-2025 — arts. 1º, 4º e 5º"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3144805",
+        "effective_from": "2026-01-01",
+        "scope": "Texto do ato: emissor nacional para Simples e demais obrigados desde 01/01/2026; municipal permanece para consulta/DAM; não certificar vigência superveniente.",
+        "sources": [
+          "https://www.novalima.mg.gov.br/v1/storage/publications/portaria_semfa_n_15_2025_de_06_de_outubro_de_2025_1759762439282.pdf — Portaria SEMFA 15/2025, art. 3º"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3167202",
+        "effective_from": "2026-01-01",
+        "scope": "Portal informa substituição da emissão municipal pelo Nacional em 01/01/2026; guia ISS permanece municipal.",
+        "sources": [
+          "https://ibs.setelagoas.mg.gov.br/nfse.html — portal oficial de migração"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3200904",
+        "effective_from": "2026-01-01",
+        "scope": "Decreto 156/2025: PF/PJ sujeitas ao ISS usam Nacional; sistema anterior restrito ao histórico.",
+        "sources": [
+          "https://www.pmbsf.es.gov.br/uploads/lei/156-2025-1765558644.pdf#page=1"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3201407",
+        "effective_from": "2026-01-01",
+        "scope": "PF/PJ sujeitas ao ISS: Nacional exclusivo; E&L apenas gestão e consulta conforme confirmação municipal.",
+        "sources": [
+          "https://castelo.es.gov.br/castelo-divulga-mudanca-obrigatoria-no-sistema-de-emissao-de-notas-fiscais-a-partir-de-2026",
+          "NFCORE_NATIONAL_MUNICIPAL_REPLIES_2026-12-23.json — confirmação municipal"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3201506",
+        "effective_from": "2026-01-01",
+        "scope": "Decreto 32379/2026 arts. 2–3: PF/PJ estabelecidas, Nacional exclusivo; exceção DES-IF e histórico. Cancelamento nacional depende de ato local, sem default.",
+        "sources": [
+          "https://colatina.legonline.com.br/ato-normativo/compilado/24248"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3202405",
+        "effective_from": "2025-12-01",
+        "scope": "Portal oficial confirma emissão exclusivamente Nacional, sem inferir parâmetros de cancelamento.",
+        "sources": [
+          "https://www.guarapari.es.gov.br/pagina/ler/2270/nota-fiscal-de-servicos-eletronica-nfs-e"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5002951",
+        "effective_from": "2026-11-01",
+        "scope": "Decreto 5089/2026: todos os regimes sujeitos à NFS-e substituem emissor municipal pelo Nacional; histórico preservado.",
+        "sources": [
+          "https://www.chapadaodosul.ms.gov.br/portal/noticias/0/3/2926/emissao-de-notas-fiscais-de-servicos-pelo-sistema-nacional-sera-obrigatoria-a-partir-de-1-de-novembro/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5003702",
+        "effective_from": "2026-09-01",
+        "scope": "Nacional exclusivo para empresas estabelecidas; confirmação posterior da fiscalização com manuais nacionais. Fly e-notas preservado para guias e histórico.",
+        "sources": [
+          "https://cac.dourados.ms.gov.br/noticias/nfs-e-sera-obrigatoria-pelo-emissor-nacional",
+          "NFCORE_NATIONAL_MUNICIPAL_REPLIES_2026-12-23.json — confirmação municipal"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5007695",
+        "effective_from": "2026-10-01",
+        "scope": "Comunicado municipal informa substituição do emissor local pelo Nacional para prestadores abrangidos; API nacional indicada.",
+        "sources": [
+          "https://www.saogabriel.ms.gov.br/imprensa/noticia/sao-gabriel-do-oeste-adota-emissao-de-nota-fiscal-de-servico-pelo-emissor-nacional-a-partir-de-1o-de-outubro/9415"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5103403",
+        "effective_from": "2026-11-01",
+        "scope": "Exclusividade Nacional desde 2026-11-01, não setembro. Decreto 12.782 vigora da publicação e altera art. 9 do Decreto 5.358: cancelamento/substituição em autosserviço até sete dias da emissão original; sem identificação do tomador exige requerimento administrativo mesmo dentro do prazo. Não presumir parametrização efetivamente aplicada.",
+        "sources": [
+          "https://cuiaba.mt.gov.br/noticias/cuiaba-prorroga-prazo-para-emissao-de-nfs-e-pelo-emissor-nacional",
+          "https://gazetamunicipal.cuiaba.mt.gov.br/api/editions/viewPdf/12066#page=3"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5105259",
+        "effective_from": "2026-09-01",
+        "scope": "Comunicado posterior esclarece migração gradual desde julho, término do canal Fly e-Nota para emissão em 31/08 e exclusividade Nacional para estabelecidos desde 2026-09-01, mesmo após adiamento da obrigação nacional. Preservar diferença entre transição inicial e obrigatoriedade.",
+        "sources": [
+          "https://www.lucasdorioverde.mt.gov.br/site/noticias/15128",
+          "https://lucasdorioverde.mt.gov.br/site/noticias/emissao-de-nfs-e-sera-feita-exclusivamente-pelo-portal-nacional-a-partir-desta-terca-feira-7-14977"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5107040",
+        "effective_from": "2026-08-01",
+        "scope": "Decreto 2695/2026: todos os prestadores, qualquer regime, inclusive PF/autônomos, usam Nacional.",
+        "sources": [
+          "https://www.primaveradoleste.mt.gov.br/Imprensa/Noticias/Primavera-do-leste-adota-portal-nacional-para-emissao-de-notas-fiscais-de-servicos-a-partir-de-agosto-11843"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5107909",
+        "effective_from": "2026-12-01",
+        "scope": "Portal faz referência ao Decreto 289/2026: Nacional desde 2026-11-01 para Simples, ISS fixo e estimativa; desde 2026-12-01 para demais prestadores. Migração antecipada bloqueia nova emissão local; consulta histórica, nota avulsa e DAM permanecem no municipal.",
+        "sources": [
+          "https://financas.sinop.mt.gov.br/",
+          "https://www.sinop.mt.gov.br/portal/noticias/0/3/13999/reforma-tributaria-emissao-de-notas-fiscais-de-servicos-em-sinop-passa-a-seguir-novo-padrao-nacional/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5201405",
+        "effective_from": "2026-11-01",
+        "scope": "Emissão nacional exclusiva informada a partir de 2026-11-01 para prestadores de todos os regimes; não se infere protocolo para documentos anteriores.",
+        "sources": [
+          "https://aparecida.go.gov.br/aparecida-de-goiania-adota-emissao-exclusiva-de-nfs-e-pelo-portal-nacional-a-partir-de-novembro-2"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5205109",
+        "effective_from": "2026-08-01",
+        "scope": "Comunicado municipal informa exclusividade para prestadores; não presumir regras históricas.",
+        "sources": [
+          "https://www.producao.catalao.go.gov.br/avisos/comunicados/catalao-passa-a-utilizar-a-plataforma-nacional-da-nfs-e-a-partir-de-1o-de-agosto"
+        ],
+        "is_runtime_authority": false
+      }
+    ]
+  }
+}

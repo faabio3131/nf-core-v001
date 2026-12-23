@@ -64,10 +64,11 @@ def sign_nfse_dps_xml(
         raise FiscalValidationError("Assinatura DPS exige identidade A1 RSA")
 
     # The original DPS 1.00 XSD fixes RSA-SHA1; the official National
-    # 1.01 XMLDSig schema permits SHA-256. Select per signed schema version,
-    # never silently downgrade an unknown/modern DPS to SHA-1.
+    # 1.01 XMLDSig schema permits SHA-256, and 1.02 ships the byte-identical
+    # xmldsig-core-schema.xsd. Select per signed schema version, never
+    # silently downgrade an unknown/modern DPS to SHA-1.
     version = root.get("versao")
-    if version not in ("1.00", "1.01"):
+    if version not in ("1.00", "1.01", "1.02"):
         raise FiscalValidationError("DPS signature schema version is unsupported")
     append_nfse_signature(root, info, key, cert, legacy_abrasf=version == "1.00")
     return etree.tostring(root, encoding="utf-8", xml_declaration=True)

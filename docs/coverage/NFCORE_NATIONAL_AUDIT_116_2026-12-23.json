@@ -1,0 +1,3737 @@
+{
+  "schema": "nfcore.documentary-audit-review/v1",
+  "date": "2026-12-23",
+  "baseline_main": "086f7d27e7357155989bd01f3b84248a37836db9",
+  "scope": "Revisão suplementar dos 116 códigos com docs_ready_audit_pending; não é autoridade de status ou runtime.",
+  "is_runtime_authority": false,
+  "counts": {
+    "municipalities": 116,
+    "ufs": 9,
+    "groups": 13,
+    "folders_zero_visible": 106,
+    "direct_files": 17,
+    "municipal_binary_files": 15,
+    "municipal_binary_unique": 14,
+    "native_references": 2,
+    "regional_reports": 26,
+    "shared_files": 7,
+    "shared_folders_zero_visible": 8,
+    "newly_promoted": 0,
+    "dispositions": {
+      "awaiting_primary_evidence": 84,
+      "partial_evidence_open": 15,
+      "prior_closure_declared_primary_not_recovered": 5,
+      "prior_closure_declared_with_scoped_evidence": 12
+    }
+  },
+  "shared_folders": [
+    {
+      "folder": "NFCORE_COBERTURA_ES > 00_SEFAZ_ES_NFE_NFCE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_AM > 00_SEFAZ_AM_NFE_NFCE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_PA > 00_SEFAZ_PA_NFE_NFCE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_CE > 00_SEFAZ_CE_NFE_NFCE_MFE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_PE > 00_SEFAZ_PE_NFE_NFCE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_MS > 00_SEFAZ_MS_NFE_NFCE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_MT > 00_SEFAZ_MT_NFE_NFCE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_GO > 00_SEFAZ_GO_NFE_NFCE",
+      "visible_entries": 0
+    },
+    {
+      "folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 00_PADRAO_NACIONAL_DOCS",
+      "visible_entries": 7
+    }
+  ],
+  "shared_files": [
+    {
+      "filename": "esquemas_xsd_prod_restrita_20261124.zip",
+      "sha256": "1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0",
+      "archive_manifest_matches": [
+        "contracts/official/drive_20261221/manifest.json",
+        "contracts/official/drive_20261221_remaining/manifest.json",
+        "contracts/official/drive_20261221_schema_archive/manifest.json",
+        "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+      ],
+      "document_review": "Referência nacional compartilhada; hash reconferido, não prova canal municipal."
+    },
+    {
+      "filename": "nt007_se_cgnfse_v1_0.pdf",
+      "sha256": "24e46b39fcf73d40b8241147b2c0607159893fd5934f16f63f3103343972cf05",
+      "archive_manifest_matches": [
+        "contracts/official/drive_20261221/manifest.json",
+        "contracts/official/drive_20261221_remaining/manifest.json",
+        "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+      ],
+      "document_review": "Referência nacional compartilhada; hash reconferido, não prova canal municipal."
+    },
+    {
+      "filename": "manual_emissor_publico_api_snnfse_v1.pdf",
+      "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581",
+      "archive_manifest_matches": [
+        "contracts/official/drive_20261221/manifest.json",
+        "contracts/official/drive_20261221_remaining/manifest.json",
+        "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+      ],
+      "document_review": "Referência nacional compartilhada; hash reconferido, não prova canal municipal."
+    },
+    {
+      "filename": "manual_api_decisao_admin_judicial.pdf",
+      "sha256": "f6d39849f57ed48893fa435f69069edfaa1154b067c286e73514ff870814ce69",
+      "archive_manifest_matches": [
+        "contracts/official/drive_20261221/manifest.json",
+        "contracts/official/drive_20261221_remaining/manifest.json",
+        "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+      ],
+      "document_review": "Referência nacional compartilhada; hash reconferido, não prova canal municipal."
+    },
+    {
+      "filename": "nt009_se_cgnfse_v1_02.pdf",
+      "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0",
+      "archive_manifest_matches": [
+        "contracts/official/drive_20261221/manifest.json",
+        "contracts/official/drive_20261221_remaining/manifest.json",
+        "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+      ],
+      "document_review": "Referência nacional compartilhada; hash reconferido, não prova canal municipal."
+    },
+    {
+      "filename": "nt009_se_cgnfse_v1_01.pdf",
+      "sha256": "cc86c9402e317e84eb3a9f48bbd5e0b8e3dcd84f2645700190c84d45bf1ea58e",
+      "archive_manifest_matches": [
+        "contracts/official/drive_20261221/manifest.json",
+        "contracts/official/drive_20261221_remaining/manifest.json",
+        "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+      ],
+      "document_review": "Referência nacional compartilhada; hash reconferido, não prova canal municipal."
+    },
+    {
+      "filename": "nt008_se_cgnfse_danfse.pdf",
+      "sha256": "3d1dd84ec118f8c732af2f8ec874a9df0399a5cf08a8a97fd83ef19a9e823bf5",
+      "archive_manifest_matches": [
+        "contracts/official/drive_20261221/manifest.json",
+        "contracts/official/drive_20261221_remaining/manifest.json",
+        "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+      ],
+      "document_review": "Referência nacional compartilhada; hash reconferido, não prova canal municipal."
+    }
+  ],
+  "municipalities": [
+    {
+      "ibge": "1302603",
+      "uf": "AM",
+      "municipality": "Manaus",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_AM > 01_MANAUS_1302603",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_AM.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_AM.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter atos 6.743/6.944 e confirmar vigência/regime do Emissor Nacional."
+    },
+    {
+      "ibge": "1301209",
+      "uf": "AM",
+      "municipality": "Coari",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_AM > 02_COARI_1301209",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_AM.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_AM.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar integração local/ADN e contrato IBS/CBS."
+    },
+    {
+      "ibge": "1301902",
+      "uf": "AM",
+      "municipality": "Itacoatiara",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_AM > 03_ITACOATIARA_1301902",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_AM.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_AM.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar ISSWeb/Fiorilli, contrato e compartilhamento ADN."
+    },
+    {
+      "ibge": "1302504",
+      "uf": "AM",
+      "municipality": "Manacapuru",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_AM > 04_MANACAPURU_1302504",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_AM.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_AM.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar sistema próprio, documentação e transição ADN."
+    },
+    {
+      "ibge": "1303403",
+      "uf": "AM",
+      "municipality": "Parintins",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_AM > 05_PARINTINS_1303403",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_AM.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_AM.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar calendário escalonado, ato e canal aplicável."
+    },
+    {
+      "ibge": "1304203",
+      "uf": "AM",
+      "municipality": "Tefé",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_AM > 06_TEFE_1304203",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_AM.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_AM.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar Emissor Nacional, apuração e integração SIA."
+    },
+    {
+      "ibge": "2304400",
+      "uf": "CE",
+      "municipality": "Fortaleza",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 01_FORTALEZA_2304400",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar contrato API Nacional v2/homologação e vigência local."
+    },
+    {
+      "ibge": "2303709",
+      "uf": "CE",
+      "municipality": "Caucaia",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 02_CAUCAIA_2303709",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal e contrato vigente por regime."
+    },
+    {
+      "ibge": "2307650",
+      "uf": "CE",
+      "municipality": "Maracanaú",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 03_MARACANAU_2307650",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato SpeedGov DPS/ADN, XSD e ambiente."
+    },
+    {
+      "ibge": "2307304",
+      "uf": "CE",
+      "municipality": "Juazeiro do Norte",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 04_JUAZEIRO_DO_NORTE_2307304",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato SpeedGov DPS/ADN, XSD e ambiente."
+    },
+    {
+      "ibge": "2312908",
+      "uf": "CE",
+      "municipality": "Sobral",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 05_SOBRAL_2312908",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "CTM_Atualizado.pdf",
+          "sha256": "d163ea1e496359aba5c0d1080f59d6e9548281c1bc510f0cf5ecf52945afb894",
+          "archive_manifest_matches": [],
+          "document_review": "CTM histórico; não comprova contrato atual."
+        }
+      ],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "CTM recuperado (histórico); obter contrato SpeedGov RTC e norma vigente."
+    },
+    {
+      "ibge": "2304285",
+      "uf": "CE",
+      "municipality": "Eusébio",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 06_EUSEBIO_2304285",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar migração prevista 01/01/2027 e cancelamento no legado."
+    },
+    {
+      "ibge": "2304202",
+      "uf": "CE",
+      "municipality": "Crato",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 07_CRATO_2304202",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2301000",
+      "uf": "CE",
+      "municipality": "Aquiraz",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 08_AQUIRAZ_2301000",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2305506",
+      "uf": "CE",
+      "municipality": "Iguatu",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 09_IGUATU_2305506",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2306405",
+      "uf": "CE",
+      "municipality": "Itapipoca",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 10_ITAPIPOCA_2306405",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2305233",
+      "uf": "CE",
+      "municipality": "Horizonte",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 11_HORIZONTE_2305233",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2313401",
+      "uf": "CE",
+      "municipality": "Tianguá",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 12_TIANGUA_2313401",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2307700",
+      "uf": "CE",
+      "municipality": "Maranguape",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 13_MARANGUAPE_2307700",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2301109",
+      "uf": "CE",
+      "municipality": "Aracati",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 14_ARACATI_2301109",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2311801",
+      "uf": "CE",
+      "municipality": "Russas",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 15_RUSSAS_2311801",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal vigente por regime, contrato SpeedGov DPS/ADN, XSD RTC e credenciamento; confirmação autenticada ADN pendente."
+    },
+    {
+      "ibge": "2312403",
+      "uf": "CE",
+      "municipality": "São Gonçalo do Amarante",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_CE > 16_SAO_GONCALO_DO_AMARANTE_2312403",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_CE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar se FISCO oferece serviço SOAP/REST com RTC ou apenas portal; contrato e ato vigentes."
+    },
+    {
+      "ibge": "3200607",
+      "uf": "ES",
+      "municipality": "Aracruz",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 07_ARACRUZ_3200607",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver divergência E&L/ADN e vigência para Regime Regular."
+    },
+    {
+      "ibge": "3205101",
+      "uf": "ES",
+      "municipality": "Viana",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 08_VIANA_3205101",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Contrato E&L, WSDL/XSD e ato de 2025/2026."
+    },
+    {
+      "ibge": "3201506",
+      "uf": "ES",
+      "municipality": "Colatina",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 09_COLATINA_3201506",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional por regime."
+    },
+    {
+      "ibge": "3204906",
+      "uf": "ES",
+      "municipality": "São Mateus",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 10_SAO_MATEUS_3204906",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver divergência E&L/ADN; obter ato vigente."
+    },
+    {
+      "ibge": "3202405",
+      "uf": "ES",
+      "municipality": "Guarapari",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 11_GUARAPARI_3202405",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional por regime."
+    },
+    {
+      "ibge": "3203908",
+      "uf": "ES",
+      "municipality": "Nova Venécia",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 12_NOVA_VENECIA_3203908",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional por regime."
+    },
+    {
+      "ibge": "3204559",
+      "uf": "ES",
+      "municipality": "Santa Maria de Jetibá",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 13_SANTA_MARIA_DE_JETIBA_3204559",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter atos locais vigentes e comprovar canal."
+    },
+    {
+      "ibge": "3201407",
+      "uf": "ES",
+      "municipality": "Castelo",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 14_CASTELO_3201407",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional por regime."
+    },
+    {
+      "ibge": "3200904",
+      "uf": "ES",
+      "municipality": "Barra de São Francisco",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 15_BARRA_DE_SAO_FRANCISCO_3200904",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional por regime."
+    },
+    {
+      "ibge": "3201902",
+      "uf": "ES",
+      "municipality": "Domingos Martins",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_ES > 16_DOMINGOS_MARTINS_3201902",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_ES_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Contrato E&L, WSDL/XSD, credenciamento e ato vigente."
+    },
+    {
+      "ibge": "5208707",
+      "uf": "GO",
+      "municipality": "Goiânia",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 01_GOIANIA_5208707",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "Manual_integracao_v101 (2).pdf",
+          "sha256": "92018d607d52490ecaa11dea508fc0c2ff335b6a36a5a2b56a59ab300239ebbf",
+          "archive_manifest_matches": [],
+          "document_review": "Manual NotaControl genérico; não comprova vínculo municipal."
+        },
+        {
+          "filename": "REF_Manual_NotaControl_v101_2026.md",
+          "sha256": null,
+          "document_review": "Referência nativa lida; manual genérico, sem hash de exportação fixado."
+        }
+      ],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Manual NotaControl geral recuperado; contrato específico de Goiânia ainda não comprovado."
+    },
+    {
+      "ibge": "5201405",
+      "uf": "GO",
+      "municipality": "Aparecida de Goiânia",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 02_APARECIDA_DE_GOIANIA_5201405",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_primary_not_recovered",
+      "remaining_gate": "Fechamento declarado no relatório; obter ato original e escopo vigente."
+    },
+    {
+      "ibge": "5201108",
+      "uf": "GO",
+      "municipality": "Anápolis",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 03_ANAPOLIS_5201108",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "Correlação entre Tributação Nacional X NBS X Classificação Tributária do IBS e da CBS X Situação Tributária do IBS e da CBS X Indicador de Operação - Final.xlsx",
+          "sha256": "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_20261221_remaining/manifest.json",
+            "contracts/official/drive_lote3_20261222/availability_manifest.json"
+          ],
+          "document_review": "Planilha nacional: 11442 linhas, 11 colunas; não é contrato municipal."
+        },
+        {
+          "filename": "Correlação entre Tributação Nacional X NBS X Classificação Tributária do IBS e da CBS X Situação Tributária do IBS e da CBS X Indicador de Operação - Final.xlsx",
+          "sha256": "909d9ed408d73a02d6e2e14ff85e2da43c34d11d1648c03e65ab9fa0f596250a",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_20261221_remaining/manifest.json",
+            "contracts/official/drive_lote3_20261222/availability_manifest.json"
+          ],
+          "document_review": "Duplicata binária exata da outra planilha; não duplicar evidência."
+        },
+        {
+          "filename": "REF_Manual_NotaControl_v101_2026.md",
+          "sha256": null,
+          "document_review": "Referência nativa lida; manual genérico, sem hash de exportação fixado."
+        }
+      ],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Planilha nacional duplicada e referência genérica; obter contrato municipal ISSNet."
+    },
+    {
+      "ibge": "5218805",
+      "uf": "GO",
+      "municipality": "Rio Verde",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 04_RIO_VERDE_5218805",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Centi e confirmação de vigência."
+    },
+    {
+      "ibge": "5212501",
+      "uf": "GO",
+      "municipality": "Luziânia",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 05_LUZIANIA_5212501",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato do sistema próprio e confirmação de migração."
+    },
+    {
+      "ibge": "5221858",
+      "uf": "GO",
+      "municipality": "Valparaíso de Goiás",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 06_VALPARAISO_DE_GOIAS_5221858",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Governa/Publicenter e confirmação de vigência."
+    },
+    {
+      "ibge": "5205109",
+      "uf": "GO",
+      "municipality": "Catalão",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 07_CATALAO_5205109",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar ato e obrigações acessórias após desligamento legado."
+    },
+    {
+      "ibge": "5211909",
+      "uf": "GO",
+      "municipality": "Jataí",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 08_JATAI_5211909",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional."
+    },
+    {
+      "ibge": "5211503",
+      "uf": "GO",
+      "municipality": "Itumbiara",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 09_ITUMBIARA_5211503",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Centi e regra de roteamento por regime."
+    },
+    {
+      "ibge": "5220454",
+      "uf": "GO",
+      "municipality": "Senador Canedo",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 10_SENADOR_CANEDO_5220454",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver divergência ADN versus comunicado de corte em 15/12/2026."
+    },
+    {
+      "ibge": "5221403",
+      "uf": "GO",
+      "municipality": "Trindade",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 11_TRINDADE_5221403",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional."
+    },
+    {
+      "ibge": "5208004",
+      "uf": "GO",
+      "municipality": "Formosa",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 12_FORMOSA_5208004",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional."
+    },
+    {
+      "ibge": "5200258",
+      "uf": "GO",
+      "municipality": "Águas Lindas de Goiás",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 13_AGUAS_LINDAS_DE_GOIAS_5200258",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar ato e obrigações acessórias do legado."
+    },
+    {
+      "ibge": "5204508",
+      "uf": "GO",
+      "municipality": "Caldas Novas",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 14_CALDAS_NOVAS_5204508",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato WebISS e regra por regime."
+    },
+    {
+      "ibge": "5206206",
+      "uf": "GO",
+      "municipality": "Cristalina",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 15_CRISTALINA_5206206",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato e prova de vigência nacional."
+    },
+    {
+      "ibge": "5213103",
+      "uf": "GO",
+      "municipality": "Mineiros",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_GO > 16_MINEIROS_5213103",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_GO_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato GissOnline e regra por regime."
+    },
+    {
+      "ibge": "3106200",
+      "uf": "MG",
+      "municipality": "Belo Horizonte",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 01_BELO_HORIZONTE_3106200",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 2,
+      "prior_verified_field_scope": "Normas consultadas regulam o emissor nacional e cancelamento; a migração PJ possui cronograma inclusive PROEMP, não inferir PF/regime ou competência retroativa.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3106705",
+      "uf": "MG",
+      "municipality": "Betim",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 02_BETIM_3106705",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 2,
+      "prior_verified_field_scope": "Comunicados indicam uso exclusivo Nacional desde 01/01/2026, bloqueio integral do Ginfes em 20/03 e substituição até 180 dias (distinta de cancelamento); ato integral atualizado e homologação pendentes.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3118601",
+      "uf": "MG",
+      "municipality": "Contagem",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 03_CONTAGEM_3118601",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        },
+        {
+          "title": "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "Portaria_04_2026_Contagem.pdf",
+          "sha256": "b5521fd1428d6ea0450f6203ed766b1ee45bbb5f90e17b50551aaf88afd4ee1a",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+          ],
+          "document_review": "Portaria municipal já referenciada; não prova API."
+        }
+      ],
+      "prior_primary_evidence_count": 3,
+      "prior_verified_field_scope": "Portaria 04/2026 documenta transição ao ISS Digital; informativo de 12/08 confirma exclusividade do Nacional para ME/EPP SN desde 01/11/2026; informativo de 07/12 identifica Cidade360 e adiamento da alteração de leiaute NT009 municipal, mantendo o XML anterior até novo aviso. Não comprova regime exato do canal municipal, vigência posterior, fornecedor jurídico, janela ou API autenticada.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "API/Swagger produção e homologação, XSD e manual ISS Digital; confirmar janelas."
+    },
+    {
+      "ibge": "3144805",
+      "uf": "MG",
+      "municipality": "Nova Lima",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 04_NOVA_LIMA_3144805",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Texto do ato: emissor nacional para Simples e demais obrigados desde 01/01/2026; municipal permanece para consulta/DAM; não certificar vigência superveniente.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3170206",
+      "uf": "MG",
+      "municipality": "Uberlândia",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 05_UBERLANDIA_3170206",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Comunicado da Fazenda informa adesão ao Emissor Nacional em vigor desde 01/01/2026; exclusividade por regime ainda requer ato integral.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3170107",
+      "uf": "MG",
+      "municipality": "Uberaba",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 06_UBERABA_3170107",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        },
+        {
+          "title": "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "uberaba_webiss_prod.wsdl",
+          "sha256": "c69eb755d84bbc7589a6f7206d912476dfce4fd2c0bffe7a882e9e9573be6748",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+          ],
+          "document_review": "XML WSDL válido sintaticamente, 30 elementos operation; não comprova conectividade nem XSD RTC."
+        },
+        {
+          "filename": "uberaba_webiss_homol.wsdl",
+          "sha256": "ea0d38dfea5c32b7e58cf990b80505e1cca0b4c010f3f243daa7f94c594d76b0",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+          ],
+          "document_review": "XML WSDL válido sintaticamente, 30 elementos operation; não comprova conectividade nem XSD RTC."
+        }
+      ],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Plano de 2024 registra integração nacional como evolução futura; não prova conclusão nem contrato WebISS ou emissão Nacional atual.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Ambos WSDLs reconferidos; obter XSD WebISS RTC e ato de cancelamento/substituição."
+    },
+    {
+      "ibge": "3136702",
+      "uf": "MG",
+      "municipality": "Juiz de Fora",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 07_JUIZ_DE_FORA_3136702",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Aviso: emissão NFS-e exclusivamente Nacional a partir de 01/09/2026; PF autônoma não cadastrada como PJ usa RPA-e municipal, não NFS-e; escrituração/DAM permanecem municipais. Integral do ato e homologação pendentes.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3131307",
+      "uf": "MG",
+      "municipality": "Ipatinga",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 08_IPATINGA_3131307",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        },
+        {
+          "title": "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Comunicado de 30/12/2025, anterior à Res. 191/2026, anunciou continuidade do emissor municipal web/webservice. Não comprova vigência atual, versão ABRASF, contrato ou regime; nova consulta ao texto integral limitada.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Parametrização V8, XSD ABRASF 2.04, WSDL e cronograma formal."
+    },
+    {
+      "ibge": "3152501",
+      "uf": "MG",
+      "municipality": "Pouso Alegre",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 09_POUSO_ALEGRE_3152501",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        },
+        {
+          "title": "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 2,
+      "prior_verified_field_scope": "Referências históricas de lote e licitação; não comprovam fornecedor IPM ou SiGCORP em operação atual nem canal Nacional. Sem promoção de campos.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Obter ato de migração Regime Normal e prazos."
+    },
+    {
+      "ibge": "3151800",
+      "uf": "MG",
+      "municipality": "Poços de Caldas",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 10_POCOS_DE_CALDAS_3151800",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "NFe_cidades_Manual_WS_PN.pdf",
+          "sha256": "9563e85b4e8699172cf78ab79670861bb26c131d4cf34b6b5b21917e946b2e09",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+          ],
+          "document_review": "Manual de WS; falta XSD e confirmação vigente."
+        },
+        {
+          "filename": "Decreto_14932_2025_Pocos.pdf",
+          "sha256": "6b63cce745f0f9429eafb68712696bca8d8e5c521cb88fbbba380db5742c651b",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+          ],
+          "document_review": "Decreto existente; divergência de vigência preservada."
+        }
+      ],
+      "prior_primary_evidence_count": 2,
+      "prior_verified_field_scope": "Ato arquivado indica emissor próprio municipal e compartilhamento ao ambiente nacional. Data de vigência ambígua na extração OCR; regras supervenientes por regime, contrato vigente e roteamento duplo não comprovados.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Manual e decreto recuperados; falta XSD e vigência/janelas."
+    },
+    {
+      "ibge": "3170701",
+      "uf": "MG",
+      "municipality": "Varginha",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 11_VARGINHA_3170701",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "PL_79_2025_Varginha.pdf",
+          "sha256": "ecfb4cb34c07a70a2ecadc2b9b2734b8d0ac8c13f1c29752aeff7774fee72a4d",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+          ],
+          "document_review": "Projeto de lei, não ato promulgado."
+        }
+      ],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Página municipal Betha oferece ambiente de testes ERP; não prova operação atual, regra de regime, API/contrato ou homologação.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "PL recuperado não equivale à lei; falta manual/XSD Betha, homologação e decreto."
+    },
+    {
+      "ibge": "3167202",
+      "uf": "MG",
+      "municipality": "Sete Lagoas",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 12_SETE_LAGOAS_3167202",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Portal informa substituição da emissão municipal pelo Nacional em 01/01/2026; guia ISS permanece municipal.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3143302",
+      "uf": "MG",
+      "municipality": "Montes Claros",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 13_MONTES_CLAROS_3143302",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Publicação municipal (não substitui Diário Oficial): emissão exclusiva Nacional após cronograma final em 01/01/2026; confirmar versão oficial do Diário e vigência.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3122306",
+      "uf": "MG",
+      "municipality": "Divinópolis",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 14_DIVINOPOLIS_3122306",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Ato publicado: PF/PJ regularmente inscritos, emissão exclusiva Nacional desde 01/01/2026. Divergência da matriz histórica de novembro resolvida no recorte normativo, sem alterar runtime.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3104007",
+      "uf": "MG",
+      "municipality": "Araxá",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 15_ARAXA_3104007",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Comunicado informa PF/PJ, autônomos e empresas em emissão exclusiva Nacional desde 01/01/2026; municipal apenas consultas anteriores. Ato integral e homologação pendentes.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3127701",
+      "uf": "MG",
+      "municipality": "Governador Valadares",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 16_GOVERNADOR_VALADARES_3127701",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        },
+        {
+          "title": "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Ato de 2024 identifica NOBE, conflitante com relato E&L Cloud; RPS de contingência convertido até fechamento do livro, sem série/tipo técnico numerado comprovado. Vigência 2026 e contrato atual por operação/regime não verificados. Consulta ao PDF hoje redirecionou; conteúdo indexado e leitura anterior preservados.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Resolver NOBE versus E&L, contrato, RPS e ato vigente."
+    },
+    {
+      "ibge": "3148004",
+      "uf": "MG",
+      "municipality": "Patos de Minas",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 17_PATOS_DE_MINAS_3148004",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Comunicado delimita PJ prestadoras estabelecidas, exclusivo Nacional desde 01/01/2026; não extrapolar PF, vigência posterior ou emissão real.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3118007",
+      "uf": "MG",
+      "municipality": "Congonhas",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 18_CONGONHAS_3118007",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "decreto_nf_eletronica_Congonhas.pdf",
+          "sha256": "8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_20261221_remaining/manifest.json",
+            "contracts/official/drive_sp_mg_20261221/availability_manifest.json"
+          ],
+          "document_review": "Decreto já referenciado: escopo normativo; não prova homologação."
+        }
+      ],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Texto do ato arquivado: emissão NFS-e exclusiva no Nacional desde 01/01/2026 para PF/PJ obrigados; sistema municipal apenas administrativo; RPS legado substituído por DPS. Vigência posterior e homologação não comprovadas.",
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Encerramento declarado anteriormente; preservar limites da evidência primária consultiva acima; revalidar ato/escopo por regime e grupo antes de promoção."
+    },
+    {
+      "ibge": "3131703",
+      "uf": "MG",
+      "municipality": "Itabira",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 19_ITABIRA_3131703",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        },
+        {
+          "title": "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 1,
+      "prior_verified_field_scope": "Material de treinamento hospedado no município ilustra GOVBR ISS Digital para município-modelo, não comprova fabricante ou canal operacional de Itabira.",
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Obter documentação municipal específica (material genérico insuficiente)."
+    },
+    {
+      "ibge": "3125101",
+      "uf": "MG",
+      "municipality": "Extrema",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MUNICIPAL_MG_20 > 20_EXTREMA_3125101",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MG_20.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json",
+          "read": true,
+          "source": "github:docs/coverage/NFCORE_MG_W1_MUNICIPAL_CELLS_2026-11-11.json"
+        },
+        {
+          "title": "NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md",
+          "read": true,
+          "source": "github:docs/checkpoints/NFV1_SP_MG_REGULATORY_RECONCILIATION_2026-12-21.md"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_with_scoped_evidence",
+      "remaining_gate": "Pin histórico confirmado no código CURRENT; preservar escopo RTC, não inferir homologação; grupo MG ainda pendente."
+    },
+    {
+      "ibge": "5002704",
+      "uf": "MS",
+      "municipality": "Campo Grande",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 01_CAMPO_GRANDE_5002704",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter WSDL/XSD e homologação."
+    },
+    {
+      "ibge": "5003702",
+      "uf": "MS",
+      "municipality": "Dourados",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 02_DOURADOS_5003702",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar provedor, WSDL/XSD RTC."
+    },
+    {
+      "ibge": "5008305",
+      "uf": "MS",
+      "municipality": "Três Lagoas",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 03_TRES_LAGOAS_5008305",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Canal informativo ISSWEB confirmado; contrato, layout e autenticação faltam."
+    },
+    {
+      "ibge": "5003207",
+      "uf": "MS",
+      "municipality": "Corumbá",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 04_CORUMBA_5003207",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato ISSWeb, WSDL/XSD RTC."
+    },
+    {
+      "ibge": "5006606",
+      "uf": "MS",
+      "municipality": "Ponta Porã",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 05_PONTA_PORA_5006606",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar adesão nacional e vigência."
+    },
+    {
+      "ibge": "5005707",
+      "uf": "MS",
+      "municipality": "Naviraí",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 06_NAVIRAI_5005707",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter confirmação de canal, contrato e ato vigente."
+    },
+    {
+      "ibge": "5005400",
+      "uf": "MS",
+      "municipality": "Maracaju",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 07_MARACAJU_5005400",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver EN/Betha, RPS e cancelamento."
+    },
+    {
+      "ibge": "5006200",
+      "uf": "MS",
+      "municipality": "Nova Andradina",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 08_NOVA_ANDRADINA_5006200",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver EN/Betha, decreto e cancelamento assíncrono."
+    },
+    {
+      "ibge": "5007208",
+      "uf": "MS",
+      "municipality": "Rio Brilhante",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 09_RIO_BRILHANTE_5007208",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver EN/Betha e ato vigente."
+    },
+    {
+      "ibge": "5007802",
+      "uf": "MS",
+      "municipality": "Selvíria",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 10_SELVIRIA_5007802",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar desativação ISSWEB e ato vigente."
+    },
+    {
+      "ibge": "5003256",
+      "uf": "MS",
+      "municipality": "Costa Rica",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 11_COSTA_RICA_5003256",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver Fiorilli/Cidade360; WSDL/XSD RTC e homologação."
+    },
+    {
+      "ibge": "5007901",
+      "uf": "MS",
+      "municipality": "Sidrolândia",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 12_SIDROLANDIA_5007901",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Fiorilli RTC e cronograma."
+    },
+    {
+      "ibge": "5001003",
+      "uf": "MS",
+      "municipality": "Aparecida do Taboado",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 13_APARECIDA_DO_TABOADO_5001003",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar EN pleno e desativação ISSWEB."
+    },
+    {
+      "ibge": "5006002",
+      "uf": "MS",
+      "municipality": "Nova Alvorada do Sul",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 14_NOVA_ALVORADA_DO_SUL_5006002",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter WSDL/XSD Fiorilli RTC e homologação."
+    },
+    {
+      "ibge": "5002951",
+      "uf": "MS",
+      "municipality": "Chapadão do Sul",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 15_CHAPADAO_DO_SUL_5002951",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar encerramento Fiorilli e Decreto 5089/2026."
+    },
+    {
+      "ibge": "5007695",
+      "uf": "MS",
+      "municipality": "São Gabriel do Oeste",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MS > 16_SAO_GABRIEL_DO_OESTE_5007695",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MS_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar EN pleno, ato e regras locais."
+    },
+    {
+      "ibge": "5103403",
+      "uf": "MT",
+      "municipality": "Cuiabá",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 01_CUIABA_5103403",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_primary_not_recovered",
+      "remaining_gate": "Fechamento declarado no Drive; obter referência primária municipal e comprovar vigência por regime."
+    },
+    {
+      "ibge": "5108402",
+      "uf": "MT",
+      "municipality": "Várzea Grande",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 02_VARZEA_GRANDE_5108402",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_primary_not_recovered",
+      "remaining_gate": "Fechamento declarado no Drive; obter referência primária municipal e comprovar vigência por regime."
+    },
+    {
+      "ibge": "5107602",
+      "uf": "MT",
+      "municipality": "Rondonópolis",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 03_RONDONOPOLIS_5107602",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato ÁgiliBlue RTC e ato vigente."
+    },
+    {
+      "ibge": "5107909",
+      "uf": "MT",
+      "municipality": "Sinop",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 04_SINOP_5107909",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_primary_not_recovered",
+      "remaining_gate": "Fechamento declarado no Drive; obter referência primária municipal e comprovar vigência por regime."
+    },
+    {
+      "ibge": "5107925",
+      "uf": "MT",
+      "municipality": "Sorriso",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 05_SORRISO_5107925",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Ágili RTC e ato vigente."
+    },
+    {
+      "ibge": "5105259",
+      "uf": "MT",
+      "municipality": "Lucas do Rio Verde",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 06_LUCAS_DO_RIO_VERDE_5105259",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": true,
+      "review_disposition": "prior_closure_declared_primary_not_recovered",
+      "remaining_gate": "Fechamento declarado no Drive; obter referência primária municipal e comprovar vigência por regime."
+    },
+    {
+      "ibge": "5107040",
+      "uf": "MT",
+      "municipality": "Primavera do Leste",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 07_PRIMAVERA_DO_LESTE_5107040",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar desativação RLZ e ato vigente."
+    },
+    {
+      "ibge": "5106224",
+      "uf": "MT",
+      "municipality": "Nova Mutum",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 08_NOVA_MUTUM_5106224",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar corte EN e desligamento Coplan."
+    },
+    {
+      "ibge": "5107958",
+      "uf": "MT",
+      "municipality": "Tangará da Serra",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 09_TANGARA_DA_SERRA_5107958",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar desativação Centi e vigência EN."
+    },
+    {
+      "ibge": "5102637",
+      "uf": "MT",
+      "municipality": "Campo Novo do Parecis",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 10_CAMPO_NOVO_DO_PARECIS_5102637",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter WSDL/XSD Coplan RTC e cronograma."
+    },
+    {
+      "ibge": "5102678",
+      "uf": "MT",
+      "municipality": "Campo Verde",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 11_CAMPO_VERDE_5102678",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar EN pleno e ato vigente."
+    },
+    {
+      "ibge": "5106752",
+      "uf": "MT",
+      "municipality": "Pontes e Lacerda",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 12_PONTES_E_LACERDA_5106752",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Coplan Nacional 1.01 e endpoints."
+    },
+    {
+      "ibge": "5107875",
+      "uf": "MT",
+      "municipality": "Sapezal",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 13_SAPEZAL_5107875",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver coexistência Betha/EN e endpoints."
+    },
+    {
+      "ibge": "5101803",
+      "uf": "MT",
+      "municipality": "Barra do Garças",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 14_BARRA_DO_GARCAS_5101803",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "Integração WebService.pdf",
+          "sha256": "cef21816fba2505daa4c575c38b98f6fc0129dd0df86f3d455d2a314d914192e",
+          "archive_manifest_matches": [
+            "contracts/official/drive_20261221/manifest.json",
+            "contracts/official/drive_20261221_remaining/manifest.json",
+            "contracts/official/drive_lote3_20261222/availability_manifest.json"
+          ],
+          "document_review": "Manual Coplan genérico; não prova vínculo municipal vigente."
+        }
+      ],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Manual Coplan genérico recuperado; confirmar corte e Decreto 6001/2026."
+    },
+    {
+      "ibge": "5103502",
+      "uf": "MT",
+      "municipality": "Diamantino",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 15_DIAMANTINO_5103502",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver EN/Coplan e obter contrato se aplicável."
+    },
+    {
+      "ibge": "5102504",
+      "uf": "MT",
+      "municipality": "Cáceres",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_MT > 16_CACERES_5102504",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_MT_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver EN/RLZ DPS assíncrono e desativação FISSLEX."
+    },
+    {
+      "ibge": "1501402",
+      "uf": "PA",
+      "municipality": "Belém",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PA > 01_BELEM_1501402",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PA.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PA.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar DSF, contrato municipal e ADN."
+    },
+    {
+      "ibge": "1500800",
+      "uf": "PA",
+      "municipality": "Ananindeua",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PA > 02_ANANINDEUA_1500800",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PA.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PA.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter IN 001/2026 e comprovar canal por regime."
+    },
+    {
+      "ibge": "1506807",
+      "uf": "PA",
+      "municipality": "Santarém",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PA > 03_SANTAREM_1506807",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PA.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PA.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter Decreto 1.595/2025 e Portaria 024/2026; delimitar PGISS-SIAP."
+    },
+    {
+      "ibge": "1504208",
+      "uf": "PA",
+      "municipality": "Marabá",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PA > 04_MARABA_1504208",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PA.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PA.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar canal nacional versus ISSNet."
+    },
+    {
+      "ibge": "1505536",
+      "uf": "PA",
+      "municipality": "Parauapebas",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PA > 05_PARAUAPEBAS_1505536",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PA.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PA.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter ato de exclusividade nacional e delinear obrigações locais."
+    },
+    {
+      "ibge": "1501303",
+      "uf": "PA",
+      "municipality": "Barcarena",
+      "wave": 1,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PA > 06_BARCARENA_1501303",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PA.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PA.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Confirmar ISSNet/NotaControl, ato local e roteamento por regime."
+    },
+    {
+      "ibge": "2607208",
+      "uf": "PE",
+      "municipality": "Ipojuca",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 07_IPOJUCA_2607208",
+      "listing_result": "entries_visible",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [
+        {
+          "filename": "Decreto_710_2020_DMS_NFe_Portos_Substituos.pdf",
+          "sha256": "eda8c372cae10b82022a68349766eeb3dc56963f42685f5fe4f48a13bca1a883",
+          "archive_manifest_matches": [],
+          "document_review": "Decreto digitalizado de 2020; extração textual automática vazia; revisão OCR parcial, não substitui original."
+        },
+        {
+          "filename": "Portaria 05-2020 - Substitutos Tributários.pdf",
+          "sha256": "8d0d8fefbe8327fb8a5d98476545def632aabc15f5e40a31391eb1535d9e1d3b",
+          "archive_manifest_matches": [],
+          "document_review": "Portaria digitalizada de 2020; contém identificação de contribuintes; original excluído de publicação, OCR parcial."
+        },
+        {
+          "filename": "CÓDIGO TRIBUTÁRIO MUNICIPAL.pdf",
+          "sha256": "33a3c5163db852aa13ce68ecd841b5d943b73f94cb50dc212c31b3c8f3e2a2a6",
+          "archive_manifest_matches": [],
+          "document_review": "CTM histórico; não confirma contrato RTC ou vigência consolidada."
+        }
+      ],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Confirmação municipal do duplo canal arquivada; recuperar contrato local Tinus e parâmetros RTC; atos históricos recuperados."
+    },
+    {
+      "ibge": "2606200",
+      "uf": "PE",
+      "municipality": "Goiana",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 08_GOIANA_2606200",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Tinus RTC, autorização de WS e ato vigente."
+    },
+    {
+      "ibge": "2610707",
+      "uf": "PE",
+      "municipality": "Paulista",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 09_PAULISTA_2610707",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato GISS/Ginfes, XSD e endpoints RTC."
+    },
+    {
+      "ibge": "2616407",
+      "uf": "PE",
+      "municipality": "Vitória de Santo Antão",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 10_VITORIA_DE_SANTO_ANTAO_2616407",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Resolver divergência EN/Tinus e obter confirmação oficial."
+    },
+    {
+      "ibge": "2606804",
+      "uf": "PE",
+      "municipality": "Igarassu",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 11_IGARASSU_2606804",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Tinus RTC, endpoints e autorização WS."
+    },
+    {
+      "ibge": "2601706",
+      "uf": "PE",
+      "municipality": "Belo Jardim",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 12_BELO_JARDIM_2601706",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter Lei 3738/2025 e contrato Tributus."
+    },
+    {
+      "ibge": "2606002",
+      "uf": "PE",
+      "municipality": "Garanhuns",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 13_GARANHUNS_2606002",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Tinus RTC e autorização WS."
+    },
+    {
+      "ibge": "2607752",
+      "uf": "PE",
+      "municipality": "Itapissuma",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 14_ITAPISSUMA_2607752",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Identificar provedor municipal e contrato ABRASF/WS."
+    },
+    {
+      "ibge": "2603454",
+      "uf": "PE",
+      "municipality": "Camaragibe",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 15_CAMARAGIBE_2603454",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "awaiting_primary_evidence",
+      "remaining_gate": "Obter contrato Tinus/WSNFSE203, RTC e autorização WS."
+    },
+    {
+      "ibge": "2600054",
+      "uf": "PE",
+      "municipality": "Abreu e Lima",
+      "wave": 2,
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "drive_folder": "NFCORE_COBERTURA_PE > 16_ABREU_E_LIMA_2600054",
+      "listing_result": "zero_visible_entries",
+      "regional_reports": [
+        {
+          "title": "00_RESUMO_EXECUTIVO_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        },
+        {
+          "title": "00_PENDENCIAS_PE_ONDA2.md",
+          "read": true,
+          "source": "drive"
+        }
+      ],
+      "drive_files": [],
+      "prior_primary_evidence_count": 0,
+      "prior_verified_field_scope": null,
+      "declared_closed_in_drive": false,
+      "review_disposition": "partial_evidence_open",
+      "remaining_gate": "Roteamento por regime confirmado por prefeitura; obter contrato técnico municipal."
+    }
+  ]
+}

@@ -77,6 +77,7 @@ from kordena_fiscal.security.s2s import (
     WorkloadCredentialRecord,
 )
 from kordena_fiscal.security.secrets import SecretResolver
+from kordena_fiscal.tenant_access import request_access, system_access
 from kordena_fiscal.vault.contracts import FiscalSecretVault, SecretResolutionService
 from kordena_fiscal.vault.encrypted_a1 import EncryptedA1Vault
 from kordena_fiscal.web.app import create_app
@@ -212,22 +213,25 @@ class RuntimeApi:
             else:
                 self.database = database
                 try:
-                    self.composition = build_postgres_runtime_composition(
-                        database,
-                        workload_credentials=workload_credentials,
-                        security_audit_sink=security_audit_sink,
-                        fiscal_operation_handlers=fiscal_operation_handlers,
-                        fiscal_operation_handler_factory=fiscal_operation_handler_factory,
-                        service_registry_key=service_registry_key,
-                        metrics=metrics,
-                        enable_cakto_checkout=(
-                            settings.commercial_checkout_provider == "cakto"
-                        ),
-                        password_reset_ttl=timedelta(
-                            minutes=settings.password_reset_ttl_minutes
-                        ),
-                        cakto_claim_delivery=build_cakto_claim_delivery_from_environ(),
-                    )
+                    # Start-up wiring may read the canonical database before any
+                    # request exists: a named system purpose, never the owner.
+                    with system_access("bootstrap"):
+                        self.composition = build_postgres_runtime_composition(
+                            database,
+                            workload_credentials=workload_credentials,
+                            security_audit_sink=security_audit_sink,
+                            fiscal_operation_handlers=fiscal_operation_handlers,
+                            fiscal_operation_handler_factory=fiscal_operation_handler_factory,
+                            service_registry_key=service_registry_key,
+                            metrics=metrics,
+                            enable_cakto_checkout=(
+                                settings.commercial_checkout_provider == "cakto"
+                            ),
+                            password_reset_ttl=timedelta(
+                                minutes=settings.password_reset_ttl_minutes
+                            ),
+                            cakto_claim_delivery=build_cakto_claim_delivery_from_environ(),
+                        )
                 except Exception:
                     self._composition_boot_error = True
 
@@ -238,7 +242,7 @@ class RuntimeApi:
             if self._composition_boot_error or self.composition is None:
                 return False, "composition_unavailable"
             try:
-                with self.database.connection() as connection:
+                with system_access("readiness"), self.database.connection() as connection:
                     connection.execute("SELECT 1").fetchone()
                 if not self.database.applied_migrations():
                     return False, "schema_not_initialized"
@@ -609,6 +613,13 @@ def create_runtime_app(
     app.state.nfcore_tracer = runtime_tracer
     app.state.nfcore_production_authority = production_authority
     configure_edge_security(app, resolved)
+
+    @app.middleware("http")
+    async def scope_database_access(request: Request, call_next):  # type: ignore[no-untyped-def]
+        # One unbound access holder per request: authentication binds the
+        # principal; anything unbound fails closed when tenant RLS is enforced.
+        with request_access(request.url.path):
+            return await call_next(request)
 
     @app.middleware("http")
     async def observe_request(request: Request, call_next):  # type: ignore[no-untyped-def]
