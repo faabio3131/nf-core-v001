@@ -24,7 +24,7 @@
    * }} Helpers
    */
 
-  const AGGREGATION_GAP = "A API ainda não expõe esta agregação. O gráfico será ligado quando existir um endpoint de leitura para ela.";
+  const AGGREGATION_GAP = "A API ainda não oferece este total. O gráfico será ligado quando houver uma consulta de leitura para ele.";
   const PAGE_NOTE = "Somente os registros desta página (até 100). Não é o total do período.";
 
   function ui() { return target.NFUI.ui; }
@@ -93,7 +93,7 @@
   /** Arquivo técnico para suporte/auditoria: opcional, nunca exibido em tela.
    * @param {Record<string, unknown>} row */
   function technicalLog(row) {
-    return {label: "Baixar log técnico", onClick: () => {
+    return {label: "Baixar registro técnico", onClick: () => {
       const blob = new Blob([JSON.stringify(row, null, 2)], {type: "application/json"});
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -149,7 +149,7 @@
     const kpis = grid("nf-kpi-grid",
       ui().kpiCard({label: "Estado da produção", value: helpers.productionStateLabel(production), hint: "Mesmo estado do aviso no topo", tone: productionTone}),
       ui().kpiCard({label: "Unidades autorizadas", value: units.length ? ui().format.integer(units.length) : "—", hint: "No escopo da sua sessão"}),
-      ui().kpiCard({label: "Operações fiscais configuradas", value: ui().format.integer(operations.length), hint: "Operações que o backend aceita executar"}),
+      ui().kpiCard({label: "Operações fiscais configuradas", value: ui().format.integer(operations.length), hint: "Operações que o servidor aceita executar"}),
       ui().kpiCard({label: "Telas no seu menu", value: menuScreens ? ui().format.integer(menuScreens) : "—", hint: "Conforme o seu perfil"}),
     );
     const emissions = ui().chartCard({
@@ -157,14 +157,14 @@
       subtitle: "Série por período",
       height: 150,
       chart: null,
-      empty: {title: "Aguardando endpoint de agregação", reason: AGGREGATION_GAP},
+      empty: {title: "Aguardando dados de agregação da API", reason: AGGREGATION_GAP},
     });
     const mix = ui().chartCard({
-      title: "Mix de documentos",
+      title: "Composição por modelo",
       subtitle: "NF-e · NFC-e · NFS-e",
       height: 150,
       chart: null,
-      empty: {title: "Aguardando endpoint de agregação", reason: "A API ainda não informa o total por modelo de documento."},
+      empty: {title: "Aguardando dados de agregação da API", reason: "A API ainda não informa o total por modelo de documento."},
     });
     /** @type {{title:string, text?:string, tone?:string}[]} */
     const alerts = [];
@@ -176,7 +176,7 @@
     if (projection.organization_onboarded === false) alerts.push({title: "Organização ainda não cadastrada", text: "Conclua a configuração inicial para usar o portal.", tone: "warning"});
     else if (projection.basic_onboarding_complete === false) alerts.push({title: "Configuração inicial incompleta", text: "Cadastre ao menos uma unidade para operar.", tone: "warning"});
     if (projection.capability_readiness_configured === false) alerts.push({title: "Autoridade de capacidades não configurada", text: "A tela Capacidades fica bloqueada até essa configuração.", tone: "warning"});
-    if (projection.fiscal_operation_executor_configured === false) alerts.push({title: "Executor fiscal não composto", text: "Nenhuma operação fiscal pode ser executada neste servidor.", tone: "danger"});
+    if (projection.fiscal_operation_executor_configured === false) alerts.push({title: "Executor fiscal não configurado", text: "Nenhuma operação fiscal pode ser executada neste servidor.", tone: "danger"});
     if (!operations.length) alerts.push({title: "Nenhuma operação fiscal configurada", text: "Configure certificado e provedor para habilitar a emissão.", tone: "danger"});
     const alertCard = ui().chartCard({
       title: "Alertas operacionais", subtitle: "Estado comprovado pela API", height: 240,
@@ -214,8 +214,8 @@
       empty: {title: "Sem registros nesta página"},
     });
     const totals = ui().chartCard({
-      title: "Total por modelo e status no período", subtitle: "NF-e · NFC-e · NFS-e", height: 160,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: AGGREGATION_GAP},
+      title: "Total por modelo e situação no período", subtitle: "NF-e · NFC-e · NFS-e", height: 160,
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: AGGREGATION_GAP},
     });
     const table = tableCard("Documentos", rows, helpers, ["queryFiscalDocument", "cancelFiscalDocument", "reconcileFiscalOperation"]);
     insert(host, section(kpis, grid("nf-chart-grid", byState, totals), table), table);
@@ -332,7 +332,7 @@
     });
     const period = ui().chartCard({
       title: "Causas no período", subtitle: "Por código cStat e erro municipal", height: 160,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: AGGREGATION_GAP},
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: AGGREGATION_GAP},
     });
     const title = viewId === "errors" ? "Erros e rejeições" : "Conciliação";
     const table = tableCard(title, rows, helpers, viewId === "errors" ? ["queryFiscalDocument"] : ["reconcileFiscalOperation", "queryFiscalDocument"]);
@@ -488,14 +488,14 @@
     h2.textContent = "Cobertura por UF e município";
     heading.append(eyebrow, h2);
     header.append(heading);
-    const reason = "O portal ainda não tem um endpoint de leitura da matriz de cobertura municipal. Nenhum dado é mostrado até que ele exista.";
+    const reason = "A API ainda não oferece a consulta da matriz de cobertura municipal. Nenhum dado é mostrado até que ela exista.";
     const map = ui().chartCard({title: "Mapa das 27 UFs", subtitle: "Municípios cobertos por UF", height: 330,
       render: (/** @type {number} */ width) => charts().tileMap({width, label: "Mapa das 27 UFs sem dados de cobertura"}),
       note: "Todas as UFs aparecem neutras: sem dados da API."});
     const regions = ui().chartCard({title: "Municípios por região", subtitle: "Norte · Nordeste · Centro-Oeste · Sudeste · Sul", height: 330,
-      chart: null, empty: {title: "Aguardando endpoint de cobertura", reason}});
+      chart: null, empty: {title: "Aguardando dados de cobertura da API", reason}});
     const table = ui().chartCard({title: "Municípios", subtitle: "Busca por nome ou código IBGE, regime, data de corte, alíquota e retenção", height: 160,
-      chart: null, empty: {title: "Aguardando endpoint de cobertura", reason}});
+      chart: null, empty: {title: "Aguardando dados de cobertura da API", reason}});
     article.append(header, section(grid("nf-chart-grid", map, regions), table));
     workspace.replaceChildren(article);
   }

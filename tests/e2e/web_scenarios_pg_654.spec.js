@@ -167,7 +167,7 @@ test("Bling: loading, empty and success states against real PostgreSQL routes", 
 test("Bling: unavailable state when the multi-installation authority is not composed", async ({ page }) => {
   await login(page, withoutBling, "owner");
   await openView(page, "integrations", "Integrações");
-  await expect(page.locator(".bling-operations")).toContainText("Painel multi-tenant indisponível");
+  await expect(page.locator(".bling-operations")).toContainText("Painel de várias empresas indisponível");
   const status = await page.evaluate(async () => (await fetch(
     "/v1/portal/integrations/bling/installations/available?unit_id=unit-a", {credentials: "same-origin"})).status);
   expect(status).toBe(404); // same contract as production today (Bling not enabled)

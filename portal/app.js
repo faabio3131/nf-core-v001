@@ -4,7 +4,7 @@
 /** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean, isCurrent?:()=>boolean}} ApiOptions */
 
 const navigation = [
-  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["coverage", "Cobertura Municipal"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"], ["core", "Motor Fiscal Core"], ["cognitive", "Cognitivo"], ["ops", "Operações"]] },
+  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["coverage", "Cobertura Municipal"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"], ["core", "Motor Fiscal"], ["cognitive", "Cognitivo"], ["ops", "Operações"]] },
   { label: "Inteligência fiscal", items: [["sentinel", "Sentinela Normativo"], ["benefits", "Benefícios e Isenções"], ["recovery", "Recuperação Tributária"]] },
   { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["payroll", "Folha de Pagamento"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
   { label: "Plataforma", items: [["webhooks", "Webhooks"], ["webhook-egress", "Aprovação de saída"], ["integrations", "Integrações"], ["usage", "Uso"], ["billing", "Cobrança"], ["plans", "Planos"], ["pricing-admin", "Catálogo comercial"], ["commercial-release", "Liberação comercial"], ["checkout-admin", "Canais de venda e pagamento"], ["audit", "Auditoria"], ["support", "Suporte"], ["settings", "Configurações"]] },
@@ -31,7 +31,7 @@ const descriptions = {
   cognitive: "Pré-auditoria e classificação assistidas, sempre consultivas.",
   sentinel: "Sinais normativos de portais públicos e situação por UF, para revisão contábil.",
   benefits: "Catálogos de benefícios e isenções federais e estaduais (T08/T09).",
-  recovery: "Ciclo de vida dos créditos e ledger de recuperação (T15–T19 + SELIC), em simulação.",
+  recovery: "Ciclo de vida dos créditos e controle de créditos recuperáveis (T15–T19 + SELIC), em simulação.",
   payroll: "Folha de pagamento em homologação, com dados sintéticos.",
   "tax-reform": "Enquadramento do emitente e estado de adequação à Reforma Tributária, lidos da fonte fiscal canônica.",
   "fiscal-economy": "Oportunidades, recuperação, regimes, pareceres e dossiês em um único escopo fiscal autorizado.",
@@ -784,7 +784,7 @@ function appendNationalNfseCancellation(article) {
         : "Cancelamento ainda não confirmado. Consulte antes de qualquer nova ação.";
     } catch (error) {
       result.textContent = (error instanceof Error ? error.message : "Evento não confirmado")
-        + " Não reenvie. Reabra o documento e reconcilie o status oficial.";
+        + " Não reenvie. Reabra o documento e reconcilie a situação oficial.";
     }
   });
 }
@@ -2090,7 +2090,7 @@ async function api(path, options = {}) {
       A1_EXPIRED: "O certificado A1 está vencido ou ainda não é válido.",
       A1_CNPJ_MISMATCH: "O CNPJ do certificado é diferente do CNPJ informado.",
       CERTIFICATE_UNAVAILABLE: "Certificado A1 não localizado para o CNPJ. Acesse Configuração > Certificados.",
-      PORTAL_RUNTIME_NOT_READY: "Esta capacidade ainda não está disponível no runtime. Tente novamente após a configuração governada.",
+      PORTAL_RUNTIME_NOT_READY: "Esta capacidade ainda não está disponível no servidor. Tente novamente após a configuração governada.",
       RECOVERY_UNAVAILABLE: "Recuperação de créditos indisponível neste ambiente.",
       RECOVERY_SCOPE_FORBIDDEN: "Recuperação reservada ao escopo autorizado de homologação.",
       RECOVERY_EVIDENCE_INVALID: "Evidências fiscais indisponíveis ou inconsistentes. Revise as fontes antes de prosseguir.",
@@ -2122,8 +2122,8 @@ async function api(path, options = {}) {
       CAPABILITY_AUTHORITY_NOT_CONFIGURED: "Esta capacidade ainda não foi habilitada para a sua organização.",
       CAPABILITY_OR_PROFILE_NOT_CONFIGURED: "Capacidade ou perfil fiscal ainda não configurado para esta unidade.",
       FISCAL_ARTIFACT_KIND_INVALID: "Tipo de arquivo fiscal inválido. Escolha XML autorizado, DANFE ou PDF auxiliar.",
-      FISCAL_ARTIFACT_REFERENCE_INVALID: "Referência do documento inválida para download.",
-      FISCAL_ARTIFACT_READER_NOT_CONFIGURED: "O download de arquivos fiscais ainda não está disponível neste ambiente.",
+      FISCAL_ARTIFACT_REFERENCE_INVALID: "Referência do documento inválida para baixar o arquivo.",
+      FISCAL_ARTIFACT_READER_NOT_CONFIGURED: "Baixar arquivos fiscais ainda não está disponível neste ambiente.",
       FISCAL_RECOVERY_NOT_READY: "A recuperação de documentos ainda não está disponível neste ambiente.",
       INVALID_SURFACE_FILTER: "Filtro de pesquisa inválido. Ajuste os filtros e tente de novo.",
       INVALID_UNIT: "Unidade inválida. Selecione uma unidade autorizada.",
@@ -2295,6 +2295,8 @@ function tone(value) {
 /** @param {string} key */
 function fieldLabel(key) {
   const labels = {
+    // Rótulos em português para campos que antes apareciam com o nome técnico.
+    adapter_version: "Versão do adaptador", approval_status: "Situação da aprovação", approved_until: "Aprovado até", archived_at: "Arquivado em", attempt_generation: "Geração da tentativa", attempt_status: "Situação da tentativa", auxiliary_pdf_available: "PDF auxiliar disponível", auxiliary_pdf_status: "Situação do PDF auxiliar", available_surfaces: "Telas disponíveis", binding_environment: "Ambiente do vínculo", binding_id: "Identificador do vínculo", calculation_status: "Situação do cálculo", configuration_mode: "Modo de configuração", content_sha256: "Impressão digital do conteúdo (SHA-256)", crt: "CRT (regime tributário)", destination_id: "Identificador do destino", economy_center_available: "Central de Economia Fiscal disponível", economy_recovery_available: "Recuperação tributária disponível", event_protocol_reference: "Protocolo do evento", failure_recorded: "Falha registrada", federal_income_tax_regime: "Regime de tributação federal", federal_regime_status: "Situação do regime federal", fiscal_authorization: "Autorização fiscal", integration_host: "Endereço da integração", issue_codes: "Códigos de divergência", kind: "Tipo", material_resolution: "Leitura do material", media_type: "Tipo de arquivo", municipality_ibge: "Código IBGE do município", municipality_ibge_code: "Código IBGE do município", primary_cnae: "CNAE principal", profile_id: "Identificador do perfil", profile_version: "Versão do perfil", provider_id: "Identificador do provedor", provider_name: "Nome do provedor", provider_request_id: "Identificador do pedido no provedor", reference_kind: "Tipo de referência", rejection_code: "Código de rejeição", request_id: "Identificador do pedido", rps_number: "Número do RPS", rps_series: "Série do RPS", source_id: "Identificador da origem", source_type: "Tipo de origem", state_code: "UF", transmitted: "Transmitido", url: "Endereço",
     organization_onboarded: "Organização cadastrada", legal_name: "Razão social",
     unit_count: "Quantidade de unidades", authorized_units: "Unidades autorizadas",
     capability_readiness_configured: "Autoridade de capacidades configurada",
@@ -2332,6 +2334,8 @@ function fieldLabel(key) {
 
 /** @type {Record<string,string>} */
 const termLabels = {
+  // Situações e tipos que antes apareciam com o nome técnico em inglês.
+  lifecycle: "Ciclo de vida", archive: "Arquivo", outbox: "Fila de saída", fiscal_event: "Evento fiscal", reconciliation: "Conciliação", rtc_issuer: "Emissor RTC", webhook_delivery: "Entrega de notificação", in_flight: "Em andamento", retry_wait: "Aguardando nova tentativa", succeeded: "Concluído", dead_letter: "Falha definitiva", authorized: "Autorizado", rejected: "Rejeitado", error: "Erro", cancelled: "Cancelado", prepared: "Preparado", queued: "Na fila", completed: "Concluído", authorized_xml: "XML autorizado", danfe: "DANFE", configuration_recorded: "Configuração registrada", not_confirmed: "Não confirmado", not_attempted: "Não tentado", profile_effective: "Perfil em vigor", not_certified: "Não certificado", declaration_not_configured: "Declaração não configurada", fiscal_intent: "Intenção fiscal", human_account: "Conta de pessoa", organization: "Organização", unit: "Unidade", secret_reference: "Referência de segredo", fiscal_profile: "Perfil fiscal", pilot: "Piloto", cognitive_advice: "Orientação do cognitivo", webhook_egress: "Envio de notificações", customer_configuration: "Configuração do cliente", certificate: "Certificado", not_inferred_from_outbox: "Não deduzida da fila de saída",
   unavailable: "Indisponível", internal_only: "Somente uso interno", waitlist: "Lista de espera",
   ready_for_checkout_configuration: "Pronto para configurar pagamento", ready_for_commercial_review: "Pronto para revisão comercial",
   commercial_approved: "Aprovado comercialmente", excluded_unconfirmed: "Excluídos (não confirmados)", all: "Todas",
@@ -3129,7 +3133,7 @@ async function renderCheckoutAdmin() {
 /** @type {Record<string, {operation:string, permission:string, fields:[string,string,string][]}>} */
 const customerForms = {
   certificates: {operation: "configureCertificates", permission: "certificate.manage", fields: [["reference_id", "Referência governada (sem material secreto)", "text"], ["kind", "Tipo de referência", "choice:certificate=Certificado digital A1|csc=CSC da NFC-e|credentials=Credenciais do provedor"], ["provider_id", "Provedor (opcional para certificado)", "optional"]]},
-  providers: {operation: "configureProviders", permission: "integration.manage", fields: [["binding_id", "ID do vínculo", "text"], ["document_kind", "Documento", "choice:nfe=NF-e (55)|nfce=NFC-e (65)|nfse=NFS-e"], ["state_code", "UF", "text"], ["municipality_ibge_code", "Município IBGE (NFS-e)", "optional"], ["operation", "Operação", "choice:authorize=Autorização|query=Consulta|cancel=Cancelamento|inutilize=Inutilização|status=Status do serviço"], ["provider_id", "Provedor", "text"], ["enabled", "Vínculo habilitado", "checkbox"]]},
+  providers: {operation: "configureProviders", permission: "integration.manage", fields: [["binding_id", "ID do vínculo", "text"], ["document_kind", "Documento", "choice:nfe=NF-e (55)|nfce=NFC-e (65)|nfse=NFS-e"], ["state_code", "UF", "text"], ["municipality_ibge_code", "Município IBGE (NFS-e)", "optional"], ["operation", "Operação", "choice:authorize=Autorização|query=Consulta|cancel=Cancelamento|inutilize=Inutilização|status=Situação do serviço"], ["provider_id", "Provedor", "text"], ["enabled", "Vínculo habilitado", "checkbox"]]},
   webhooks: {operation: "configureWebhooks", permission: "integration.manage", fields: [["destination_id", "ID do destino", "text"], ["url", "HTTPS público com path explícito, sem query ou credenciais", "url"], ["enabled", "Solicitar entrega após aprovação da plataforma", "checkbox"]]},
   integrations: {operation: "configureIntegrations", permission: "integration.manage", fields: [["module_id", "ID do módulo", "text"], ["enabled", "Módulo habilitado", "checkbox"]]},
   settings: {operation: "configureSettings", permission: "configuration.write", fields: [["policy_id", "ID da política", "text"], ["provider_id", "Provedor", "text"], ["connect_timeout_seconds", "Tempo limite de conexão (segundos)", "number"], ["read_timeout_seconds", "Tempo limite de leitura (segundos)", "number"], ["max_attempts", "Máximo de tentativas", "number"], ["base_delay_seconds", "Espera inicial (segundos)", "number"], ["max_delay_seconds", "Espera máxima (segundos)", "number"], ["jitter_ratio", "Variação aleatória da espera entre tentativas (0 a 1)", "number"], ["circuit_failure_threshold", "Falhas para abrir circuito", "number"], ["circuit_recovery_seconds", "Recuperação do circuito (segundos)", "number"], ["circuit_success_threshold", "Sucessos para fechar circuito", "number"]]},
@@ -3370,7 +3374,7 @@ function appendEgressReview(article) {
   const status = document.createElement("p"); status.setAttribute("role", "status"); form.append(review, status);
   const decisionForm = document.createElement("form"); decisionForm.id = "egress-decision-form"; decisionForm.hidden = true;
   const expiry = configurationInput(decisionForm, "egress-expiry", "Validade da aprovação (ISO 8601 com fuso, até 30 dias)", "text");
-  const notice = document.createElement("p"); notice.textContent = "Somente autoridade canônica da plataforma. Não aprova a própria solicitação. Não realiza tráfego ou deploy.";
+  const notice = document.createElement("p"); notice.textContent = "Somente autoridade canônica da plataforma. Não aprova a própria solicitação. Não realiza tráfego nem publicação.";
   decisionForm.append(notice);
   /** @type {{url:string,version:number,path:string}|null} */
   let reviewed = null;
@@ -4393,7 +4397,7 @@ function appendErpCenter(article) {
   area.className = "erp-center";
   const title = document.createElement("h3"); title.textContent = "Central de integrações";
   const guide = document.createElement("p");
-  guide.textContent = "Vincule a unidade fiscal, conecte a empresa e revise os status antes de sincronizar. A autorização acontece no provedor. Não cole senhas ou chaves no Portal.";
+  guide.textContent = "Vincule a unidade fiscal, conecte a empresa e revise as situações antes de sincronizar. A autorização acontece no provedor. Não cole senhas ou chaves no Portal.";
   const status = document.createElement("p"); status.setAttribute("role", "status");
   const filters = document.createElement("div"); filters.className = "erp-filters";
   const cards = document.createElement("div"); cards.className = "erp-cards";
@@ -4479,21 +4483,21 @@ function appendBlingOperationsPanel(article, onReview) {
   webhookUrl.setAttribute("aria-label", "URL do webhook Bling");
   webhookLabel.append(webhookUrl);
   const mappingLabel = document.createElement("label");
-  mappingLabel.textContent = "ID do status autorizado no Bling";
+  mappingLabel.textContent = "ID da situação autorizada no Bling";
   const authorizedStatus = document.createElement("input");
   authorizedStatus.type = "number"; authorizedStatus.min = "1"; authorizedStatus.step = "1";
   mappingLabel.append(authorizedStatus);
   const rejectedLabel = document.createElement("label");
-  rejectedLabel.textContent = "ID do status rejeitado no Bling";
+  rejectedLabel.textContent = "ID da situação rejeitada no Bling";
   const rejectedStatus = document.createElement("input");
   rejectedStatus.type = "number"; rejectedStatus.min = "1"; rejectedStatus.step = "1";
   rejectedLabel.append(rejectedStatus);
   const policy = document.createElement("p"); policy.setAttribute("role","status");
   const mappingSave = document.createElement("button");
-  mappingSave.type = "button"; mappingSave.textContent = "Salvar mapeamento de status";
+  mappingSave.type = "button"; mappingSave.textContent = "Salvar mapeamento de situações";
   const setupMessage = document.createElement("p"); setupMessage.setAttribute("role", "status");
   if (new URLSearchParams(window.location.search).get("bling") === "connected") {
-    setupMessage.textContent = "Autorização do Bling recebida. Confira o status conectado da instalação.";
+    setupMessage.textContent = "Autorização do Bling recebida. Confira a situação da conexão da instalação.";
     const location = new URL(window.location.href);
     location.searchParams.delete("bling");
     window.history.replaceState({}, "", `${location.pathname}${location.search}${location.hash}`);
@@ -4628,7 +4632,7 @@ function appendBlingOperationsPanel(article, onReview) {
       if (health.has_dead_letter) {
         const alert = document.createElement("p"); alert.className = "form-error";
         alert.setAttribute("role", "alert");
-        alert.textContent = "Há eventos em dead-letter. Revise as causas antes de qualquer reprocessamento.";
+        alert.textContent = "Há eventos em falha definitiva. Revise as causas antes de qualquer reprocessamento.";
         jobs.prepend(alert);
       }
     } catch (error) {
@@ -4775,7 +4779,7 @@ function appendBlingOperationsPanel(article, onReview) {
     if (!Number.isSafeInteger(authorized) || authorized <= 0
       || !Number.isSafeInteger(rejected) || rejected <= 0 || authorized === rejected
       || !Number.isSafeInteger(revision) || revision < 1) {
-      setupMessage.textContent = "Informe dois IDs de status válidos e diferentes.";
+      setupMessage.textContent = "Informe dois IDs de situação válidos e diferentes.";
       return;
     }
     const epoch = selectionEpoch;
@@ -4809,10 +4813,10 @@ function appendBlingOperationsPanel(article, onReview) {
     rejectedStatus.value = selected?.dataset.rejected || "";
     setupMessage.textContent = "";
     metrics.textContent = ""; jobs.replaceChildren(); list.replaceChildren();
-    policy.textContent = !connected ? "Conecte a empresa antes de revisar os status."
+    policy.textContent = !connected ? "Conecte a empresa antes de revisar as situações."
       : authorizedStatus.value && rejectedStatus.value
         ? `Revisão ${selected.dataset.revision} · Autorizada ${authorizedStatus.value} · Rejeitada ${rejectedStatus.value}`
-        : "Sem mapeamento confirmado. O retorno de status depende da configuração.";
+        : "Sem mapeamento confirmado. O retorno da situação depende da configuração.";
     providerAction.disabled = !connected || !canMutate;
     oauthConnect.disabled = !active; mappingSave.disabled = !connected;
     cursor = null; next = null; providerCursor = null;
@@ -4862,7 +4866,7 @@ function appendBlingOperationsPanel(article, onReview) {
       await loadInstallations();
     } catch {
       clearOperationalProjection();
-      summary.textContent = "Painel multi-tenant indisponível. A revisão legada permanece sujeita às permissões e à configuração existentes.";
+      summary.textContent = "Painel de várias empresas indisponível. A revisão legada permanece sujeita às permissões e à configuração existentes.";
     }
   })();
 }
@@ -4897,7 +4901,7 @@ function appendBlingReview(article) {
       if (current !== generation) return;
       output.replaceChildren();
       const state = document.createElement("p");
-      state.textContent = `Situação: ${String(result.order?.state || "indisponível")}`; output.append(state);
+      state.textContent = `Situação: ${shown(result.order?.state || "indisponível")}`; output.append(state);
       for (const snapshot of Array.isArray(result.snapshots) ? result.snapshots : []) {
         const details = document.createElement("details");
         const summary = document.createElement("summary");
@@ -6482,7 +6486,7 @@ function renderEconomyCenter() {
   const section = document.createElement("section");
   section.className = "economy-section";
   const entries = [
-    ["radar", "Radar de oportunidades"], ["recovery", "Recuperação e ledger"],
+    ["radar", "Radar de oportunidades"], ["recovery", "Recuperação e controle de créditos"],
     ["regimes", "Comparador de regimes"], ["reviews", "Governança contábil"],
     ["dossiers", "Dossiês contábeis"], ["icms-fund", "Fundo de Compensação do ICMS"],
     ["rtc-timeline", "Linha do tempo da reforma"],
@@ -6800,7 +6804,7 @@ function appendFiscalItemReview(parent, scope, cbenef = false) {
   }
   economyLine(parent, cbenef
     ? "Informe uma NF-e emitida pela unidade e um item. A consulta lê o cBenef e o CST do XML arquivado e confere a vigência no ES ou RS. Não autoriza emissão."
-    : "Use o identificador de uma NF-e de aquisição arquivada e selecione o item. A consulta não reconhece crédito, não grava no ledger e não transmite.");
+    : "Use o identificador de uma NF-e de aquisição arquivada e selecione o item. A consulta não reconhece crédito, não grava no controle de créditos e não transmite.");
   const form = document.createElement("form");
   form.className = "economy-card";
   const feedback = document.createElement("p");
@@ -7020,7 +7024,7 @@ function appendPayrollRecovery(parent, scope) {
       if (data.simulation_only !== true || data.credit_recognized !== false) throw new Error("Resposta incompatível.");
       if (commit) {
         economyLine(result, (data.replay ? "Lote já registrado." : "Lote registrado.") +
-          " Consulte a aba Dossiês contábeis e atualize o ledger.");
+          " Consulte a aba Dossiês contábeis e atualize o controle de créditos.");
         finding = ""; return;
       }
       economyLine(result, "Original " + economyMoney(data.original_cents) + " · Revisado " +
@@ -7028,7 +7032,7 @@ function appendPayrollRecovery(parent, scope) {
       economyLine(result, "Diferença CPP " + economyMoney(data.cpp_delta) +
         " · Diferença RAT/FAP " + economyMoney(data.rat_delta));
       if (data.active_lots?.length) {
-        economyLine(result, "A competência já tem lote de INSS. Consulte o ledger e revise a necessidade de estorno antes de substituir o lote.");
+        economyLine(result, "A competência já tem lote de INSS. Consulte o controle de créditos e revise a necessidade de estorno antes de substituir o lote.");
         return;
       }
       if (data.status !== "potential") {
@@ -7053,21 +7057,21 @@ function appendPayrollRecovery(parent, scope) {
 function appendRecoveryLedger(parent, scope) {
   const section = document.createElement("section");
   section.className = "economy-card";
-  const heading = document.createElement("h4"); heading.textContent = "Créditos e restituições — ledger T18/T19";
+  const heading = document.createElement("h4"); heading.textContent = "Créditos e restituições — controle T18/T19";
   section.append(heading); parent.append(section);
   if (scope.environment !== "homologation" ||
       bootstrapState?.projection.economy_recovery_available !== true) {
-    economyLine(section, "Ledger de recuperação disponível somente em homologação interna.", "empty-state");
+    economyLine(section, "Controle de créditos disponível somente em homologação interna.", "empty-state");
     return;
   }
   const load = document.createElement("button"); load.type = "button";
-  load.textContent = "Consultar recuperação e ledger";
+  load.textContent = "Consultar recuperação e controle de créditos";
   const feedback = document.createElement("p"); feedback.setAttribute("role", "status");
   const output = document.createElement("div");
   section.append(load, feedback, output);
   const active = () => section.isConnected && scope.unit_id === selectedFiscalUnit &&
     scope.environment === selectedFiscalEnvironment && scope.competence === economyMonth + "-01";
-  const names = {identified:"Identificado", available:"Disponível no ledger",
+  const names = {identified:"Identificado", available:"Disponível no controle de créditos",
     reserved:"Reservado", compensated:"Compensado", reversed:"Estornado", restituted:"Restituído",
     released:"Liberado", compensation_reversed:"Compensação estornada",
     restitution_reversed:"Restituição estornada", selic_revalued:"Revaloração SELIC",
@@ -7271,7 +7275,7 @@ function appendDossierLibrary(parent, scope) {
               }
             }
             if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "application/zip") {
-              throw new Error("Download bloqueado: atualize a biblioteca e confira a autorização.");
+              throw new Error("Arquivo bloqueado: atualize a biblioteca e confira a autorização.");
             }
             const blob = await response.blob();
             if (!stillCurrent()) return;
