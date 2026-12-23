@@ -142,3 +142,10 @@ Validação local isolada PASS: SHA-256 da referência geográfica original (5.5
 
 - Dependência #747 integrada em `6c209edecb467e2f3dbcdf387aaa08bd1de67190`: CI #4236, governança #3628 e T2 efetiva #2156 PASS; árvore idêntica à candidata. Pós-merge #4238 em execução, governança #3630 PASS no momento da consulta.
 - #748: CI #4237 falhou no Ruff (quatro E501, limite 100 caracteres); tenant-rls, governança #3629 e completude #2155 PASS. Correção exclusivamente de quebra de linhas em dois arquivos Python; comparação local de AST, compilação e comprimento de linhas PASS. Nova CI integral e T2 pendentes; não certificar antes delas.
+
+## Integração e pausa aprovada — 23/12/2026
+
+- #747 (fontes oficiais de dez municípios e Garanhuns): merge `6c209edecb467e2f3dbcdf387aaa08bd1de67190`, CI #4236, governança #3628, T2 #2156; pós-merge #4238 e governança #3630 SUCCESS.
+- #748 (25 promoções documentais): HEAD `3bc234b1b42c79b22f08168077248f83a015123a`, CI #4239, governança #3631, T2 efetiva #2158 SUCCESS (log confirma bloco completo). Merge `8c6a694838cdd0112c8301fd60e56c40d5cae994`, árvore idêntica `e08be864ad6bb36b7d806894440f0ab399d9a225`; governança pós-merge #3632 SUCCESS, CI integral #4240 em execução na conferência. Não declarar certificação pós-merge ainda.
+- CURRENT integrado: 153 auditados / 91 pendentes / 54 rede BR, 298 IBGE / 27 UFs / 38 grupos. Pausa da expansão em massa aprovada pelo proprietário, documentada na #748; lote adicional de seis municípios preservado sem merge na branch `docs/nfcore-national-exclusive-promotions-lote2-20261223`.
+- Próxima prioridade: primeira contabilidade piloto, começando pelo gate R2/C1 (NFV1-P05-T03), sem alterar ordem do ledger, sem deploy, ativação fiscal real ou monitoramento automático.
