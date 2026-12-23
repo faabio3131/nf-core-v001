@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -39,6 +40,14 @@ _receipt_spec.loader.exec_module(_receipt_fixture)
 
 _NS = "http://www.sped.fazenda.gov.br/nfse"
 _DS = "http://www.w3.org/2000/09/xmldsig#"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _legacy_1_01_homologation_dispatch() -> Iterator[None]:
+    """This module pins the 1.01 contract, still supported as a host rollback."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("NFCORE_NFSE_HOMOLOGATION_DPS_VERSION", "1.01")
+        yield
 
 
 def parse_nfse_homologation_response(raw, **context):

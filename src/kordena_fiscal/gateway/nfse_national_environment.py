@@ -32,6 +32,31 @@ _ENVIRONMENT_SCHEMA_VERSIONS: dict[FiscalEnvironment, frozenset[str]] = {
     # Fail closed: no 1.02 production contract before external homologation.
     FiscalEnvironment.PRODUCTION: frozenset({"1.01"}),
 }
+# The single DPS layout each environment actually TRANSMITS. Produção restrita
+# carries NT 009 (DPS 1.02, XSD 2026-12-08) on the same pinned endpoint, so
+# homologation sends 1.02 by default. An operator may pin 1.01 on the host
+# (rollback for already prepared legacy documents). Production stays on 1.01,
+# behind its own review gate, until 1.02 is proven; no setting changes that.
+ENV_HOMOLOGATION_DPS_VERSION = "NFCORE_NFSE_HOMOLOGATION_DPS_VERSION"
+HOMOLOGATION_DISPATCH_SCHEMA_VERSION = "1.02"
+PRODUCTION_DISPATCH_SCHEMA_VERSION = "1.01"
+
+
+def national_dispatch_schema_version(
+    environment: FiscalEnvironment, *, env: Mapping[str, str] | None = None,
+) -> str:
+    """Return the DPS ``versao`` sent to SEFIN for this fiscal environment."""
+    if environment is FiscalEnvironment.PRODUCTION:
+        return PRODUCTION_DISPATCH_SCHEMA_VERSION
+    if environment is not FiscalEnvironment.HOMOLOGATION:
+        raise FiscalValidationError("Unsupported national fiscal environment")
+    source = os.environ if env is None else env
+    configured = source.get(ENV_HOMOLOGATION_DPS_VERSION)
+    if configured is None or configured == "":
+        return HOMOLOGATION_DISPATCH_SCHEMA_VERSION
+    if configured not in _ENVIRONMENT_SCHEMA_VERSIONS[FiscalEnvironment.HOMOLOGATION]:
+        raise FiscalValidationError("Invalid homologation NFS-e DPS version setting")
+    return configured
 
 
 @dataclass(frozen=True, slots=True)

@@ -5,6 +5,7 @@ import base64
 import gzip
 import importlib.util
 import json
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock
@@ -39,6 +40,14 @@ fixture = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fixture)
 N = '{http://www.sped.fazenda.gov.br/nfse}'
 D = '{http://www.w3.org/2000/09/xmldsig#}'
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _legacy_1_01_homologation_dispatch() -> Iterator[None]:
+    """This module pins the 1.01 contract, still supported as a host rollback."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("NFCORE_NFSE_HOMOLOGATION_DPS_VERSION", "1.01")
+        yield
 
 
 @pytest.fixture(scope='module')

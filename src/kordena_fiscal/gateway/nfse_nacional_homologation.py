@@ -27,9 +27,16 @@ from kordena_fiscal.gateway.authorization import (
 )
 from kordena_fiscal.gateway.fiscal_tls import RejectFiscalRedirects, build_fiscal_tls_context
 from kordena_fiscal.gateway.mg_nfse_channel_guard import require_mg_national_channel_eligibility
+from kordena_fiscal.gateway.nfse_homologation_signer_trust import (
+    HomologationSignerTrust,
+    effective_receipt_trust,
+    provider_adapter_version,
+    require_homologation_signer_material,
+)
 from kordena_fiscal.gateway.nfse_national_environment import (
     SEFIN_HOMOLOGATION_NFSE_URL,
     NationalEnvironmentProfile,
+    national_dispatch_schema_version,
     resolve_national_environment,
 )
 from kordena_fiscal.gateway.nfse_national_homologation import (
@@ -168,6 +175,9 @@ class NfseNacionalHomologationGateway:
         try:
             profile = resolve_national_environment(
                 document.scope.environment, env=self._environ,
+                schema_version=national_dispatch_schema_version(
+                    document.scope.environment, env=self._environ,
+                ),
             )
         except FiscalValidationError as exc:
             raise NfsePreDispatchError(str(exc)) from None
@@ -213,12 +223,18 @@ class NfseNacionalHomologationGateway:
             # must close that attempt locally rather than require a query.
             raise NfsePreDispatchError(str(exc)) from None
         if self._exchange is _LIVE_EXCHANGE:
-            pins = require_national_receipt_signer_pins()
-            from kordena_fiscal.gateway.nfse_receipt_pki import (
-                INVOICE_SIGNER_BUNDLE,
-                require_national_signer_pki_ready,
-            )
-            require_national_signer_pki_ready(pins, bundle_env=INVOICE_SIGNER_BUNDLE)
+            # Production always needs approved pins + ICP chain/CRL. Only
+            # produção restrita may use an opted-in homologation signer mode.
+            trust = effective_receipt_trust(request.document.scope.environment)
+            if trust is HomologationSignerTrust.PINNED:
+                pins = require_national_receipt_signer_pins()
+                from kordena_fiscal.gateway.nfse_receipt_pki import (
+                    INVOICE_SIGNER_BUNDLE,
+                    require_national_signer_pki_ready,
+                )
+                require_national_signer_pki_ready(pins, bundle_env=INVOICE_SIGNER_BUNDLE)
+            else:
+                require_homologation_signer_material(trust)
             from kordena_fiscal.runtime.native_nfse_policy import (
                 require_current_national_treatment_for_live_dispatch,
             )
@@ -374,6 +390,7 @@ class NfseNacionalHomologationGateway:
             raise OfficialNfseTransportError("Resposta SEFIN sem homologação válida") from None
 
         key = result.get("chaveAcesso")
+        adapter_version = "1.0"
         invoice_reference: str | None = None
         authorized_xml: bytes | None = None
         rejection_code: str | None = None
@@ -391,6 +408,15 @@ class NfseNacionalHomologationGateway:
             status = AuthorizationStatus.AUTHORIZED
             invoice_reference = key
             authorized_xml = parsed["xml"].encode("utf-8")
+            try:
+                adapter_version = provider_adapter_version(
+                    effective_receipt_trust(environment_profile.tp_amb_text),
+                    authorized_xml,
+                )
+            except FiscalValidationError:
+                raise OfficialNfseTransportError(
+                    "NFS-e Nacional signer audit marker unavailable"
+                ) from None
         else:
             rejections = parse_national_nfse_rejections(result)
             if rejections:
@@ -405,7 +431,7 @@ class NfseNacionalHomologationGateway:
             status=status, scope=document.scope, document_id=document.document_id,
             idempotency_key=request.idempotency_key,
             request_fingerprint=request.request_fingerprint,
-            provider=GatewayProviderMetadata(environment_profile.provider_label, "1.0"),
+            provider=GatewayProviderMetadata(environment_profile.provider_label, adapter_version),
             provider_request_id=result["idDps"][:512]
             if isinstance(result.get("idDps"), str) else None,
             invoice_reference=invoice_reference,

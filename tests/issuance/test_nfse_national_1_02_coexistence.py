@@ -293,9 +293,26 @@ def test_1_02_series_contract_matches_nt009_range():
         )
 
 
-def test_live_sefin_dispatch_path_stays_pinned_to_1_01():
+def test_live_sefin_dispatch_sends_1_02_in_homologation_only(monkeypatch):
+    from kordena_fiscal.gateway.nfse_national_environment import (
+        ENV_HOMOLOGATION_DPS_VERSION,
+        national_dispatch_schema_version,
+    )
+
+    monkeypatch.delenv(ENV_HOMOLOGATION_DPS_VERSION, raising=False)
+    # Production keeps its 1.01 contract (and its own review gate).
     assert SEFIN_DISPATCH_SCHEMA_VERSION == "1.01"
+    assert national_dispatch_schema_version(FiscalEnvironment.PRODUCTION, env={
+        ENV_HOMOLOGATION_DPS_VERSION: "1.02",
+    }) == "1.01"
+    # Produção restrita transmits NT 009 / DPS 1.02 by default.
+    assert validate_sefin_dps_input(_document()) == NFSE_1_02_PROFILE
+    # Host rollback to the 1.01 contract, and invalid values fail closed.
+    monkeypatch.setenv(ENV_HOMOLOGATION_DPS_VERSION, "1.01")
     assert validate_sefin_dps_input(_document()) == NT009_RESTRICTED_PROFILE
+    monkeypatch.setenv(ENV_HOMOLOGATION_DPS_VERSION, "1.03")
+    with pytest.raises(FiscalValidationError, match="DPS version setting"):
+        validate_sefin_dps_input(_document())
 
 
 # RF-003 -- environment binding ------------------------------------------------

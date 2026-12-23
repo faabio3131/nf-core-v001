@@ -7,6 +7,7 @@ from __future__ import annotations
 from lxml import etree
 
 from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.issuance.nfse_dps_identity import is_national_nfse_key
 
 _NS = "http://www.sped.fazenda.gov.br/nfse"
 _MAX_XML = 2_097_152
@@ -31,7 +32,8 @@ def render_authorized_national_danfse(xml_bytes: bytes) -> bytes:
     xml_id = infos[0].get("Id", "")
     if (
         not xml_id.startswith("NFS") or len(xml_id) != 53
-        or not xml_id[3:].isascii() or not xml_id[3:].isdecimal()
+        # Archived XML without ``versao`` keeps the original numeric 1.01 key.
+        or not is_national_nfse_key(xml_id[3:], root.get("versao", "1.01"))
     ):
         raise FiscalValidationError("DANFSe exige chave nacional de 50 dígitos")
     try:

@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+from collections.abc import Iterator
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -139,6 +140,14 @@ TENANT = "tenant-native"
 UNIT = "unit-cajamar"
 IBGE = "3509205"
 ROUTE = "/v1/portal/operations/prepareNativeNfse"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _legacy_1_01_homologation_dispatch() -> Iterator[None]:
+    """This module pins the 1.01 contract, still supported as a host rollback."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("NFCORE_NFSE_HOMOLOGATION_DPS_VERSION", "1.01")
+        yield
 
 
 def _database(

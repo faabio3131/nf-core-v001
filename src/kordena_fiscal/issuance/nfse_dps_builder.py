@@ -53,6 +53,8 @@ _NFSE_NS = "http://www.sped.fazenda.gov.br/nfse"
 # profile and XSD package; the live SEFIN dispatch path stays on 1.01 until
 # the 1.02 external homologation is proven and an explicit change enables it.
 _SCHEMA_VERSION = SCHEMA_VERSION_1_01
+# Production dispatch layout. Homologation (produção restrita) transmits 1.02;
+# see ``national_dispatch_schema_version`` for the per-environment binding.
 SEFIN_DISPATCH_SCHEMA_VERSION = SCHEMA_VERSION_1_01
 _VER_APLIC = "nfcore-dps-v1"  # TSVerAplic: TSString, maxLength 20
 _CENT = Decimal("0.01")
@@ -464,15 +466,24 @@ def validate_sefin_dps_input(document: NfseCanonicalDocument) -> str:
     Dispatch uses the active endpoint release, not the backdated competence or
     issue date. A prepared legacy document is checked again before transmission.
     """
+    from kordena_fiscal.gateway.nfse_national_environment import (
+        national_dispatch_schema_version,
+    )
+
     if document.scope.environment not in (
         FiscalEnvironment.HOMOLOGATION, FiscalEnvironment.PRODUCTION,
     ):
         raise FiscalValidationError("Unsupported SEFIN fiscal environment")
     profile = select_national_dps_profile(
-        environment=document.scope.environment, schema_version=SEFIN_DISPATCH_SCHEMA_VERSION,
+        environment=document.scope.environment,
+        schema_version=national_dispatch_schema_version(document.scope.environment),
         effective_on=datetime.now(UTC).date(),
     )
-    if profile == NT009_RESTRICTED_PROFILE and document.dps_series >= 90000:
+    # NT 009 keeps the DPS series range (1..89999) in 1.01 and 1.02.
+    if (
+        profile in (NT009_RESTRICTED_PROFILE, NFSE_1_02_PROFILE)
+        and document.dps_series >= 90000
+    ):
         raise FiscalValidationError("NT009 DPS series must be between 1 and 89999")
     return profile
 
