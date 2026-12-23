@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   const target = /** @type {any} */ (window);
-  const GAP = "A API ainda não expõe esta agregação. O gráfico será ligado quando existir um endpoint de leitura para ela.";
+  const GAP = "A API ainda não oferece este total. O gráfico será ligado quando houver uma consulta de leitura para ele.";
 
   /**
    * @typedef {{
@@ -114,7 +114,7 @@
     });
     const history = ui().chartCard({
       title: "Histórico mensal", subtitle: "Consumo por mês", height: 160,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: GAP},
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: GAP},
     });
     insertBefore(host, section(kpis, grid("nf-chart-grid", meters, history)));
   }
@@ -136,19 +136,19 @@
   async function core(article, helpers) {
     const body = document.createElement("div");
     article.append(body);
-    loading(body, "Lendo a composição do runtime…");
+    loading(body, "Lendo a composição do motor fiscal…");
     /** @type {any} */
     let profile;
     try { profile = await helpers.read("/runtime/profile"); } catch (error) {
       if (!helpers.isCurrent()) return;
-      body.replaceChildren(ui().emptyState("Composição do runtime indisponível", errorText(error)));
+      body.replaceChildren(ui().emptyState("Composição do motor fiscal indisponível", errorText(error)));
       return;
     }
     if (!helpers.isCurrent()) return;
     const handlers = list(profile?.fiscal_operation_handlers_configured);
     /** @type {{label:string, key:string, ok:boolean, detail:string}[]} */
     const nodes = [
-      {label: "API", key: "portal_executor_configured", ok: profile?.portal_executor_configured === true, detail: "Executor do portal composto"},
+      {label: "API", key: "portal_executor_configured", ok: profile?.portal_executor_configured === true, detail: "Executor do portal configurado"},
       {label: "Validador", key: "fiscal_operation_handlers_configured", ok: handlers.length > 0, detail: `${handlers.length} operação(ões) fiscal(is) composta(s)`},
       {label: "SEFAZ", key: "fiscal_provider_transport_real_configured", ok: profile?.fiscal_provider_transport_real_configured === true, detail: "Transporte fiscal real configurado"},
       {label: "ADN", key: "fiscal_runtime_external_execution_ready", ok: profile?.fiscal_runtime_external_execution_ready === true, detail: "Execução externa completa (NF-e e NFS-e Nacional)"},
@@ -156,28 +156,28 @@
     ];
     const pipeline = document.createElement("ol");
     pipeline.className = "nf-pipeline";
-    pipeline.setAttribute("aria-label", "Pipeline fiscal");
+    pipeline.setAttribute("aria-label", "Fluxo fiscal");
     for (const node of nodes) {
       const item = document.createElement("li");
       item.className = `nf-pipeline-node ${node.ok ? "success" : "warning"}`;
       const title = document.createElement("strong"); title.textContent = node.label;
       const detail = document.createElement("span"); detail.textContent = node.detail;
       item.append(title, ui().statusBadge(node.ok ? "Configurado" : "Não configurado", node.ok ? "success" : "warning"), detail);
-      item.title = "Campo da API: " + node.key;
+      item.title = "Informação técnica: " + node.key;
       pipeline.append(item);
     }
     const kpis = grid("nf-kpi-grid",
-      ui().kpiCard({label: "Nós configurados", value: `${nodes.filter((n) => n.ok).length} de ${nodes.length}`, hint: "Composição do runtime"}),
-      ui().kpiCard({label: "Operações compostas", value: ui().format.integer(handlers.length), hint: "Handlers fiscais"}),
-      ui().kpiCard({label: "Latência p50 / p95", value: "—", hint: "Aguardando endpoint de métricas"}),
-      ui().kpiCard({label: "Taxa de sucesso", value: "—", hint: "Aguardando endpoint de métricas"}),
+      ui().kpiCard({label: "Nós configurados", value: `${nodes.filter((n) => n.ok).length} de ${nodes.length}`, hint: "Composição do motor fiscal"}),
+      ui().kpiCard({label: "Operações fiscais ativas", value: ui().format.integer(handlers.length), hint: "Operações que o servidor executa"}),
+      ui().kpiCard({label: "Latência p50 / p95", value: "—", hint: "Aguardando métricas da API"}),
+      ui().kpiCard({label: "Taxa de sucesso", value: "—", hint: "Aguardando métricas da API"}),
     );
-    const pipelineCard = ui().chartCard({title: "Pipeline fiscal", subtitle: "API → Validador → SEFAZ → ADN → Cofre", height: 150, chart: pipeline,
-      note: "Indica configuração do runtime, não homologação de documentos de nenhum cliente."});
-    const throughput = ui().chartCard({title: "Throughput", subtitle: "Documentos processados por período", height: 200,
-      chart: null, empty: {title: "Aguardando endpoint de métricas", reason: GAP}});
+    const pipelineCard = ui().chartCard({title: "Fluxo fiscal", subtitle: "API → Validador → SEFAZ → ADN → Cofre", height: 150, chart: pipeline,
+      note: "Mostra a configuração do servidor, não a homologação de documentos de nenhum cliente."});
+    const throughput = ui().chartCard({title: "Volume processado", subtitle: "Documentos processados por período", height: 200,
+      chart: null, empty: {title: "Aguardando métricas da API", reason: GAP}});
     const events = ui().chartCard({title: "Eventos recentes", subtitle: "Ver Documentos, Emissões e Conciliação para os eventos por unidade", height: 200,
-      chart: null, empty: {title: "Sem feed consolidado de eventos", reason: "Os eventos continuam nas telas de Documentos, Emissões e Conciliação, por unidade."}});
+      chart: null, empty: {title: "Sem lista consolidada de eventos", reason: "Os eventos continuam nas telas de Documentos, Emissões e Conciliação, por unidade."}});
     body.replaceChildren(section(kpis, pipelineCard, grid("nf-chart-grid nf-even", throughput, events)));
   }
 
@@ -186,12 +186,12 @@
   function cognitive(article, helpers) {
     const gauges = ["Confiança da pré-auditoria", "Confiança da classificação"].map((title) => ui().chartCard({
       title, subtitle: "Medidor radial", height: 180,
-      chart: null, empty: {title: "Aguardando endpoint de métricas", reason: "As métricas do cognitivo existem só na API do FM Command; o portal ainda não as expõe."},
+      chart: null, empty: {title: "Aguardando métricas da API", reason: "As métricas do cognitivo existem só na API do FM Command; o portal ainda não as expõe."},
     }));
     const anomalies = ui().chartCard({title: "Anomalias detectadas x resolvidas", subtitle: "Por período", height: 200,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: GAP}});
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: GAP}});
     const precision = ui().chartCard({title: "Precisão por categoria tributária", subtitle: "ICMS · ISS · PIS/Cofins · IBS/CBS", height: 200,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: GAP}});
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: GAP}});
     const actions = document.createElement("div");
     actions.className = "nf-alerts";
     const recommendation = ui().alertList([
@@ -341,12 +341,12 @@
     if (!helpers.unit) { body.append(ui().emptyState("Nenhuma unidade autorizada", "Selecione uma unidade para consultar a recuperação.")); return; }
     const competence = previousCompetence();
     const host = document.createElement("div");
-    const load = button("Consultar recuperação e ledger", "primary");
+    const load = button("Consultar recuperação e controle de créditos", "primary");
     const intro = ui().emptyState("Recuperação ainda não consultada",
       `Competência ${competence.slice(5, 7)}/${competence.slice(0, 4)}. Valores de simulação; nenhum crédito é reconhecido.`);
     host.append(intro, load);
     const history = ui().chartCard({title: "Evolução mensal do saldo recuperável", subtitle: "Por competência", height: 180,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: GAP}});
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: GAP}});
     const toCenter = button("Abrir a Central de Economia Fiscal");
     toCenter.addEventListener("click", () => helpers.navigate("fiscal-economy"));
     body.append(section(host, history, toCenter));
@@ -366,7 +366,7 @@
   }
 
   const STAGES = /** @type {[string,string,string][]} */ ([
-    ["identified", "Identificado", "primary"], ["available", "Disponível no ledger", "primary"],
+    ["identified", "Identificado", "primary"], ["available", "Disponível no controle de créditos", "primary"],
     ["reserved", "Reservado", "warning"], ["compensated", "Compensado", "success"], ["restituted", "Restituído", "success"],
   ]);
 
@@ -385,15 +385,15 @@
     const findings = list(data?.findings);
     const kpis = grid("nf-kpi-grid",
       ui().kpiCard({label: "Achados revisados", value: data?.findings_status === "reviewed" ? ui().format.integer(findings.length) : "—", hint: data?.findings_status === "reviewed" ? "Fonte revisada" : "Fonte indisponível; não equivale a zero"}),
-      ui().kpiCard({label: "Disponível no ledger", value: totals.available !== undefined ? ui().format.money(totals.available / 100) : "—", hint: "Principal, simulação"}),
+      ui().kpiCard({label: "Disponível no controle de créditos", value: totals.available !== undefined ? ui().format.money(totals.available / 100) : "—", hint: "Principal, simulação"}),
       ui().kpiCard({label: "Compensado", value: totals.compensated !== undefined ? ui().format.money(totals.compensated / 100) : "—", hint: "Principal, simulação"}),
       ui().kpiCard({label: "Alertas de capacidade", value: ui().format.integer(list(data?.capacity?.alerts).length), hint: "Escopo completo", tone: list(data?.capacity?.alerts).length ? "warning" : "success"}),
     );
     const funnelItems = STAGES.filter(([key]) => totals[key] !== undefined).map(([key, label, tone]) => ({label, value: Math.max(0, totals[key] / 100), tone}));
-    const funnel = ui().chartCard({title: "Ciclo de vida do crédito", subtitle: "Principal por etapa do ledger (simulação)", height: 190,
+    const funnel = ui().chartCard({title: "Ciclo de vida do crédito", subtitle: "Principal por etapa do controle de créditos (simulação)", height: 190,
       render: funnelItems.length ? (/** @type {number} */ width) => charts().hbar({width, items: funnelItems, format: (/** @type {number} */ n) => ui().format.money(n)}) : undefined,
-      note: valid ? "Somatório dos tributos da competência. Nenhum crédito reconhecido." : "Algum valor do ledger veio fora do formato esperado e foi deixado de fora.",
-      empty: {title: "Nenhum lote registrado no recorte", reason: "O ledger não tem saldos para esta competência."}});
+      note: valid ? "Somatório dos tributos da competência. Nenhum crédito reconhecido." : "Algum valor do controle de créditos veio fora do formato esperado e foi deixado de fora.",
+      empty: {title: "Nenhum lote registrado no recorte", reason: "O controle de créditos não tem saldos para esta competência."}});
     host.replaceChildren(section(kpis, funnel));
   }
 
@@ -403,12 +403,12 @@
     const units = list(helpers.bootstrap?.projection?.authorized_units).filter((u) => list(u.environments).includes("homologation"));
     const kpis = grid("nf-kpi-grid",
       ui().kpiCard({label: "Unidades com folha", value: ui().format.integer(units.length), hint: "Habilitadas em homologação"}),
-      ui().kpiCard({label: "Custo total da folha", value: "—", hint: "Aguardando endpoint de agregação"}),
-      ui().kpiCard({label: "Encargos", value: "—", hint: "Aguardando endpoint de agregação"}),
+      ui().kpiCard({label: "Custo total da folha", value: "—", hint: "Aguardando dados de agregação da API"}),
+      ui().kpiCard({label: "Encargos", value: "—", hint: "Aguardando dados de agregação da API"}),
       ui().kpiCard({label: "Transmissão eSocial", value: "Simulada", hint: "Sem transmissão real"}),
     );
     const byRegime = ui().chartCard({title: "Custo e encargos por regime tributário", subtitle: "Barras agrupadas por regime", height: 200,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: GAP}});
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: GAP}});
     const checks = ui().chartCard({title: "Conformidade", subtitle: "Estado da folha no NFCore", height: 200, chart: ui().checklist([
       {title: "Dados sintéticos em homologação", text: "Sem transmissão ao eSocial ou pagamento real.", state: "warning"},
       {title: "Leiaute eSocial S-1.3", text: "Homologação externa com o eSocial ainda pendente.", state: "neutral"},

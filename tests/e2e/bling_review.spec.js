@@ -39,7 +39,7 @@ test("Bling review pins a snapshot, escapes supplier text and requires explicit 
   await page.getByLabel("Documento fiscal preparado no NFCore").fill("prepared-1");
   await page.getByLabel("Revisei o pedido e a correspondência com o documento fiscal preparado.").check();
   await page.getByRole("button", {name: "Aprovar envio"}).click();
-  await expect(page.getByText("Situação: queued", {exact: true})).toBeVisible();
+  await expect(page.getByText("Situação: Na fila", {exact: true})).toBeVisible();
   expect(approved).toBe(true);
 });
 
@@ -88,7 +88,7 @@ test("native preparation reviews recipient and posts only scoped fiscal facts", 
   await page.getByLabel("Autorização da operação — pagamento 1").fill("TEST123");
   await page.getByLabel("Revisei o pedido, o destinatário e a política fiscal indicada.").check();
   await page.getByRole("button", {name: "Preparar e enviar NF-e"}).click();
-  await expect(page.getByText("Situação: queued", {exact: true})).toBeVisible();
+  await expect(page.getByText("Situação: Na fila", {exact: true})).toBeVisible();
   expect(queued).toBe(true);
 });
 
@@ -157,7 +157,7 @@ test("Bling mission control lists scoped jobs and recovers missing orders with C
   await page.getByRole("button", {name: "Integrações", exact: true}).click();
   await expect(page.getByRole("heading", {name: "Centro de Operações Bling"})).toBeVisible();
   await expect(page.getByText("Pedido #9001 · review_required")).toBeVisible();
-  await expect(page.getByText(/Há eventos em dead-letter/)).toBeVisible();
+  await expect(page.getByText(/Há eventos em falha definitiva/)).toBeVisible();
   await page.getByRole("button", {name: "Localizar pedidos que não chegaram pelo webhook"}).click();
   await expect(page.getByText("Pedido #9002: ausente no NFCore")).toBeVisible();
   await page.getByRole("button", {name: "Recuperar para revisão"}).click();

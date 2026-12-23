@@ -41,7 +41,7 @@ for (const width of [390, 1280]) {
     await expect(page.getByText(/Retorno · concluído/)).toBeVisible();
     await page.getByLabel("Instalação Bling vinculada à unidade").selectOption("b".repeat(32));
     await expect(page.getByText(/Revisão 5 · Autorizada 31/)).toHaveCount(0);
-    await expect(page.getByRole("button",{name:"Salvar mapeamento de status"})).toBeDisabled();
+    await expect(page.getByRole("button",{name:"Salvar mapeamento de situações"})).toBeDisabled();
     await page.locator("#fiscal-environment-filter").selectOption("production");
     await expect(center).toContainText("Selecione uma unidade em homologação");
     await expect(page.locator(".bling-operations")).toHaveCount(0);

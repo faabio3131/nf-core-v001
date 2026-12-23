@@ -57,7 +57,7 @@
     "fiscal_intent.resumed": {label: "Operação fiscal retomada", tone: "primary"},
     "fiscal_intent.blocked": {label: "Operação fiscal bloqueada", tone: "danger"},
     "customer_configuration.changed": {label: "Configuração alterada", tone: "warning"},
-    "webhook_egress.decided": {label: "Saída de webhook decidida", tone: "warning"},
+    "webhook_egress.decided": {label: "Envio de notificação decidido", tone: "warning"},
     "human_account.created": {label: "Usuário criado", tone: "primary"},
     "human_account.updated": {label: "Usuário atualizado", tone: "warning"},
     "organization.onboarded": {label: "Organização cadastrada", tone: "success"},
@@ -252,7 +252,7 @@
     });
     const period = ui().chartCard({
       title: "Emissões por período", subtitle: "Autorizadas, rejeitadas e em fila", height: 160,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: kit().AGGREGATION_GAP},
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: kit().AGGREGATION_GAP},
     });
     const table = kit().tableCard("Emissões", rows, helpers, ["queryFiscalDocument", "reconcileFiscalOperation"]);
     kit().insert(host, kit().section(kpis, assistedCard(helpers),
@@ -315,7 +315,7 @@
     });
     const critical = ui().chartCard({
       title: "Ações críticas por período", subtitle: "Bloqueios, retiradas de certificado e mudanças de acesso", height: 160,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: kit().AGGREGATION_GAP},
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: kit().AGGREGATION_GAP},
     });
     const card = ui().h("article", "nf-card");
     const head = ui().h("div", "nf-card-head");
@@ -410,7 +410,7 @@
     });
     const latency = ui().chartCard({
       title: "Latência p50/p95 e vazão", subtitle: "Por conector e por período", height: 160,
-      chart: null, empty: {title: "Aguardando endpoint de agregação", reason: kit().AGGREGATION_GAP},
+      chart: null, empty: {title: "Aguardando dados de agregação da API", reason: kit().AGGREGATION_GAP},
     });
     const eventsCard = ui().chartCard({
       title: "Eventos de inutilização", subtitle: kit().PAGE_NOTE, height: 140,

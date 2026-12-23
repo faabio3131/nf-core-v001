@@ -114,7 +114,7 @@ for (const [width,height] of [[1920,1080],[1366,768],[768,1024],[390,844]]) {
     await geometry(page);
     await page.screenshot({path:testInfo.outputPath("webhooks.png"),fullPage:true});
     await openView(page,"Integrações");
-    await expect(workspace.getByText(/Painel multi-tenant indisponível/)).toBeVisible();
+    await expect(workspace.getByText(/Painel de várias empresas indisponível/)).toBeVisible();
     for (const selector of [".bling-operations-queue",".bling-operations-jobs",".bling-provider-recovery"]) {
       await expect(workspace.locator(selector)).toBeHidden();
     }
