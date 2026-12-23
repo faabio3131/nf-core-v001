@@ -15,6 +15,7 @@ import base64
 import gzip
 import importlib.util
 import json
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -73,6 +74,14 @@ _receipt_spec.loader.exec_module(_receipt_fixture)
 _NOW = datetime(2026, 11, 6, 12, 0, tzinfo=UTC)
 _ISSUER_CNPJ = Cnpj("11222333000181")
 _PASSWORD = b"synthetic-only-password"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _legacy_1_01_homologation_dispatch() -> Iterator[None]:
+    """This module pins the 1.01 contract, still supported as a host rollback."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("NFCORE_NFSE_HOMOLOGATION_DPS_VERSION", "1.01")
+        yield
 
 
 def _pfx() -> bytes:

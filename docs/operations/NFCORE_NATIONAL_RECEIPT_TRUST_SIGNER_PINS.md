@@ -114,3 +114,53 @@ Não provisionado nesta sessão; a produção não ganha aprovação. OCSP onlin
 perfis de delegação não suportados, carimbo RFC 3161 e renovação LTV são
 requisitos distintos. Fonte: https://www.rfc-editor.org/rfc/rfc6960.html.
 Testes escritos, não executados.
+
+## Homologação: envio 1.02 e modos de confiança do signatário (23/12/2026)
+
+**Status:** PR em rascunho, sem merge, deploy, emissão real ou chamada à SEFIN.
+
+### Envio 1.02 na produção restrita
+
+A produção restrita publica o leiaute NT 009 (DPS 1.02, XSD 08/12/2026) no mesmo
+endpoint já pinado (`sefin.producaorestrita.nfse.gov.br/API/SefinNacional/nfse`).
+O envio de homologação passa a sair em **1.02** por padrão, com a chave nova da
+NFS-e (código aleatório alfanumérico de 4 posições), evidência de despacho 1.02,
+leitura do recibo e consulta pela chave nova. A produção continua em 1.01, atrás do
+próprio gate de revisão; nenhuma configuração altera isso.
+
+```text
+# opcional, só para voltar o envio de homologação ao contrato 1.01
+NFCORE_NFSE_HOMOLOGATION_DPS_VERSION=1.01
+```
+
+Valor diferente de vazio, `1.01` ou `1.02` bloqueia a preparação (fail-closed).
+Cancelamento por evento (101101) segue no contrato 1.01: notas emitidas em 1.02
+ainda não podem ser canceladas pelo NFCore até a migração dos eventos.
+
+### Modos de confiança, só em tpAmb=2
+
+Sem pins instalados, o host pode optar por um modo mais fraco **apenas para a
+produção restrita**:
+
+```text
+NFCORE_NFSE_HOMOLOGATION_SIGNER_TRUST=icp-chain      # ou first-contact
+```
+
+- `icp-chain`: exige `NFCORE_NFSE_RECEIPT_CA_BUNDLE`, `NFCORE_NFSE_RECEIPT_CRL_BUNDLE`
+  e `NFCORE_NFSE_RECEIPT_ROOT_SHA256` válidos (material público do ITI) antes de
+  qualquer rede; o signatário do recibo precisa encadear até a raiz pinada, sem
+  revogação. Não exige pins de folha.
+- `first-contact`: sem pins e sem PKI. A assinatura XMLDSig do recibo continua
+  verificada criptograficamente e amarrada à DPS canônica, mas o signatário é
+  registrado como **não conferido**: o resultado fiscal grava
+  `adapter_version = 1.0+signer-nao-conferido:<32 hex do SHA-256 do certificado>`.
+  Use esse hash só como pista para o pedido oficial; nunca o instale como pin sem
+  confirmação por canal oficial.
+
+Regras invariáveis:
+- tpAmb=1 (produção) ignora a variável: pins + cadeia ICP/LCR continuam obrigatórios.
+- Pins instalados sempre vencem o modo fraco.
+- Valor desconhecido bloqueia antes de A1 e rede.
+- Política fiscal revisada (`NFCORE_NFSE_FISCAL_POLICY_ROOT`), vínculo de provedor,
+  A1 do mesmo CNPJ e numeração durável continuam obrigatórios.
+- Eventos (cancelamento) não usam esses modos.

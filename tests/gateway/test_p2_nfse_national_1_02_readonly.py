@@ -1,9 +1,13 @@
 """Prompt 2 (22/12/2026) — NFS-e Nacional 1.02 somente leitura, coexistindo com 1.01.
 
 Recibo e evento 1.02 passam a ser validados offline (XSD 1.02 pinado + assinatura)
-quando o chamador escolhe o perfil 1.02 de homologação. Continuam travados:
-produção (1.02 e o próprio corte da 1.01), evidência de despacho, consulta legada
-por data, envio de DPS 1.02 à SEFIN e a chave alfanumérica da 1.02.
+quando o chamador escolhe o perfil 1.02 de homologação. Desde 23/12/2026 a
+produção restrita também ENVIA DPS 1.02, com evidência de despacho e chave
+alfanumérica da 1.02. Continuam travados: produção (1.02 e o próprio corte da
+1.01) e a consulta legada por data, que segue só em 1.01.
+
+Este módulo fixa o envio de homologação em 1.01 (rollback do host) para manter
+o recibo 1.01 como base de comparação.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ import base64
 import gzip
 import importlib.util
 import json
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -62,6 +67,13 @@ receipts = _load("p2_national_receipt_fixture", TESTS / "support/national_receip
 wiring = _load(
     "p2_nfse_wiring", TESTS / "runtime/test_nfv1_nfse_dps_builder_and_preaudit_wiring.py",
 )
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _legacy_1_01_homologation_dispatch() -> Iterator[None]:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("NFCORE_NFSE_HOMOLOGATION_DPS_VERSION", "1.01")
+        yield
 
 
 def _envelope(xml: bytes) -> bytes:
@@ -138,24 +150,40 @@ def test_unknown_profile_fails_before_reading(chain) -> None:  # type: ignore[no
         )
 
 
-def test_dispatch_evidence_and_dated_query_stay_on_1_01(chain) -> None:  # type: ignore[no-untyped-def]
-    with pytest.raises(NfseReceiptVerificationError, match="Unsupported archived DPS profile"):
-        NationalDispatchEvidence.capture(chain["request"], NFSE_1_02_PROFILE, chain["dps102"])
+def test_dispatch_evidence_accepts_1_02_and_dated_query_stays_on_1_01(chain) -> None:  # type: ignore[no-untyped-def]
+    evidence = NationalDispatchEvidence.capture(
+        chain["request"], NFSE_1_02_PROFILE, chain["dps102"],
+    )
+    assert evidence.schema_profile == NFSE_1_02_PROFILE
+    decoded = NationalDispatchEvidence.decode(evidence.encode(), chain["request"])
+    assert decoded.signed_dps == chain["dps102"] and decoded.identity == evidence.identity
+    # A 1.01 DPS can never be archived under the 1.02 contract or the reverse.
+    with pytest.raises(NfseReceiptVerificationError, match="layout differs"):
+        NationalDispatchEvidence.capture(
+            chain["request"], NT009_RESTRICTED_PROFILE, chain["dps102"],
+        )
     with pytest.raises(NfseReceiptVerificationError):
         legacy_national_receipt_context(chain["xml102"], chain["key"], chain["request"])
 
 
-def test_1_02_alphanumeric_key_is_still_refused(chain) -> None:  # type: ignore[no-untyped-def]
-    # TSChaveNFSe 1.02 allows letters in positions 46-49; supporting it crosses
-    # persistence and query layers and stays for external homologation.
+def test_1_02_alphanumeric_key_shape_is_bound_to_its_layout(chain) -> None:  # type: ignore[no-untyped-def]
+    # TSChaveNFSe 1.02 allows letters in the 4-character random code (46-49).
     key = chain["key"][:45] + "AB1C" + chain["key"][49]
-    with pytest.raises(NfseReceiptVerificationError, match="access key"):
+    assert _parse_key(json.dumps({"chaveAcesso": key}).encode(), key[:7]) == key
+    # Accepted shape, but still bound to the signed infNFSe/@Id of the receipt.
+    with pytest.raises(NfseReceiptVerificationError, match="different access key"):
         validate_official_nfse_receipt(
             _envelope(chain["xml102"]), key, expected=chain["expected102"],
             schema_profile=NFSE_1_02_PROFILE,
         )
+    # The 1.01 layout keeps its numeric-only key.
+    with pytest.raises(NfseReceiptVerificationError, match="access key"):
+        validate_official_nfse_receipt(
+            _envelope(chain["xml101"]), key, expected=chain["expected101"],
+            schema_profile=NT009_RESTRICTED_PROFILE,
+        )
     with pytest.raises(OfficialNfseTransportError, match="access key"):
-        _parse_key(json.dumps({"chaveAcesso": key}).encode(), key[:7])
+        _parse_key(json.dumps({"chaveAcesso": key[:45] + "ab1c" + key[49]}).encode(), key[:7])
 
 
 @pytest.fixture(scope="module")
@@ -198,7 +226,7 @@ def test_event_1_02_is_read_in_homologation_only(events) -> None:  # type: ignor
         )
 
 
-def test_legacy_transport_never_sends_a_1_02_dps(chain) -> None:  # type: ignore[no-untyped-def]
+def test_low_level_transport_sends_a_1_02_dps_to_producao_restrita(chain) -> None:  # type: ignore[no-untyped-def]
     calls: list[bytes] = []
 
     def exchange(body: bytes, context: object, timeout: float) -> bytes:
@@ -208,6 +236,22 @@ def test_legacy_transport_never_sends_a_1_02_dps(chain) -> None:  # type: ignore
     transport = NfseNationalHomologationTransport(
         certificate=chain["material"], exchange=exchange,  # type: ignore[arg-type]
     )
-    with pytest.raises(OfficialNfseTransportError, match="Leiaute da DPS"):
+    # The 1.02 DPS reaches the exchange; an empty answer is never AUTHORIZED.
+    with pytest.raises(OfficialNfseTransportError, match="não autorizou"):
         transport.submit_signed_dps(chain["dps102"])
+    assert len(calls) == 1
+    sent = json.loads(calls[0])
+    assert gzip.decompress(base64.b64decode(sent["dpsXmlGZipB64"])) == chain["dps102"]
+
+
+def test_low_level_transport_refuses_unknown_layout(chain) -> None:  # type: ignore[no-untyped-def]
+    calls: list[bytes] = []
+    root = etree.fromstring(chain["dps102"])
+    root.set("versao", "1.03")
+    transport = NfseNationalHomologationTransport(
+        certificate=chain["material"],
+        exchange=lambda body, *_: calls.append(body) or b"{}",  # type: ignore[arg-type,func-returns-value]
+    )
+    with pytest.raises(OfficialNfseTransportError, match="Leiaute da DPS"):
+        transport.submit_signed_dps(etree.tostring(root))
     assert calls == []

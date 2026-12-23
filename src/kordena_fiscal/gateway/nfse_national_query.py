@@ -51,7 +51,10 @@ from kordena_fiscal.issuance.nfe_nfse import (
     NfseAuthorizationRequest,
     NfseAuthorizationResult,
 )
-from kordena_fiscal.issuance.nfse_dps_identity import national_dps_id
+from kordena_fiscal.issuance.nfse_dps_identity import (
+    is_any_national_nfse_key,
+    national_dps_id,
+)
 from kordena_fiscal.vault import EphemeralCertificateMaterial
 from kordena_fiscal.vault.a1_preflight import validate_a1_for_issuer
 
@@ -86,7 +89,9 @@ def _parse_key(raw: bytes, municipality: str) -> str:
     if not isinstance(payload, dict) or not isinstance(payload.get("chaveAcesso"), str):
         raise OfficialNfseTransportError("National DPS query has no confirmed access key")
     key: str = payload["chaveAcesso"]
-    if not key.isascii() or not key.isdecimal() or len(key) != 50:
+    # 1.01 keys are numeric; 1.02 keys carry an alphanumeric random code.
+    # The receipt validation that follows binds the key to its exact layout.
+    if not is_any_national_nfse_key(key):
         raise OfficialNfseTransportError("Invalid official NFS-e access key")
     if not key.startswith(municipality[:2]):
         raise OfficialNfseTransportError("Official NFS-e key does not match issuer UF")
@@ -203,12 +208,24 @@ class NfseNationalHomologationQueryGateway:
             raise OfficialNfseTransportError("National NFS-e query provider is not bound")
         # A read-only recovery must not trust an arbitrary XMLDSig leaf either.
         if self._get is _LIVE_GET:
-            pins = require_national_receipt_signer_pins()
-            from kordena_fiscal.gateway.nfse_receipt_pki import (
-                INVOICE_SIGNER_BUNDLE,
-                require_national_signer_pki_ready,
+            from kordena_fiscal.gateway.nfse_homologation_signer_trust import (
+                HomologationSignerTrust,
+                effective_receipt_trust,
+                require_homologation_signer_material,
             )
-            require_national_signer_pki_ready(pins, bundle_env=INVOICE_SIGNER_BUNDLE)
+            try:
+                trust = effective_receipt_trust(scope.environment)
+                if trust is not HomologationSignerTrust.PINNED:
+                    require_homologation_signer_material(trust)
+            except FiscalValidationError as exc:
+                raise OfficialNfseTransportError(str(exc)) from None
+            if trust is HomologationSignerTrust.PINNED:
+                pins = require_national_receipt_signer_pins()
+                from kordena_fiscal.gateway.nfse_receipt_pki import (
+                    INVOICE_SIGNER_BUNDLE,
+                    require_national_signer_pki_ready,
+                )
+                require_national_signer_pki_ready(pins, bundle_env=INVOICE_SIGNER_BUNDLE)
         issuer_cnpj = document.issuer.cnpj.value
         material = self._resolve_certificate(scope, issuer_cnpj)
         validate_a1_for_issuer(

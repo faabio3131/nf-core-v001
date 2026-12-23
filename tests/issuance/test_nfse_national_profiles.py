@@ -14,6 +14,7 @@ from kordena_fiscal.domain import FiscalEnvironment, FiscalValidationError, Mone
 from kordena_fiscal.issuance.nfse_dps_builder import build_signed_dps
 from kordena_fiscal.xml.nfse_nacional_schema import national_dps_validator
 from kordena_fiscal.xml.nfse_national_profiles import (
+    NFSE_1_02_PROFILE,
     NT009_OFFICIAL_HASHES,
     NT009_RESTRICTED_PROFILE,
     PRODUCTION_PROFILE,
@@ -108,7 +109,8 @@ def test_nt009_series_boundary_preserves_legacy_municipal_contract(series, accep
         build_signed_dps(_request(document), _certificate()),
     )
     if accepted:
-        assert validate_sefin_dps_input(document) == NT009_RESTRICTED_PROFILE
+        # Produção restrita transmits 1.02 (NT 009), same 1..89999 series range.
+        assert validate_sefin_dps_input(document) == NFSE_1_02_PROFILE
     else:
         with pytest.raises(FiscalValidationError, match="series"):
             validate_sefin_dps_input(document)
