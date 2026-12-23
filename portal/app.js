@@ -1656,7 +1656,7 @@ function appendBarueriEventReconciliation(article) {
     // consultation returned pending. It never submits another municipal event.
     const queryKey = crypto.randomUUID();
     submit.disabled = true;
-    status.textContent = "Consultando status, retorno e comprovante fiscal vinculado ao RPS...";
+    status.textContent = "Consultando situação, retorno e comprovante fiscal vinculado ao RPS...";
     try {
       const outcome = await api("/v1/portal/operations/reconcileBarueriNfseCancellation", {
         method: "POST",
@@ -2849,11 +2849,11 @@ async function renderPricingAdmin() {
     if (profile.environment === "staging") {
       const setup = document.createElement("section");
       const explanation = document.createElement("p");
-      explanation.textContent = "Staging: registrar a referência já aprovada do segredo de trial no cofre canônico. A ação exige administração da plataforma, não cria preços nem ativa pagamentos.";
+      explanation.textContent = "Ambiente de testes (staging): registrar a referência já aprovada do segredo de trial no cofre canônico. A ação exige administração da plataforma, não cria preços nem ativa pagamentos.";
       const bind = document.createElement("button");
       bind.type = "button";
       bind.className = "secondary";
-      bind.textContent = "Registrar assinatura comercial do staging";
+      bind.textContent = "Registrar assinatura comercial do ambiente de testes";
       const result = document.createElement("p");
       result.setAttribute("role", "status");
       bind.addEventListener("click", async () => {
