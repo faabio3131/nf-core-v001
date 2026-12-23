@@ -151,7 +151,8 @@ def run_preflight(portal_origin: str, api_origin: str) -> dict[str, object]:
     api = _https_origin(api_origin)
     portal_status, portal_html = _probe(portal + "/")
     bootstrap_status, _ = _probe(portal + "/v1/portal/bootstrap")
-    script_status, portal_script = _probe(portal + "/app.js")
+    # The production static bundle exceeds the default API response bound.
+    script_status, portal_script = _probe(portal + "/app.js", max_bytes=1024 * 1024)
     live_code, live_text = _probe(api + "/health/live")
     ready_code, ready_text = _probe(api + "/health/ready")
     profile_code, profile_text = _probe(api + "/runtime/profile")

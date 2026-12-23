@@ -118,6 +118,7 @@ def test_reject_non_https_or_credential_bearing_pilot_origins(url: str) -> None:
 
 def test_endpoint_probe_uses_expected_read_only_routes_and_never_posts() -> None:
     calls: list[str] = []
+    limits: dict[str, int] = {}
     results = {
         "/": (200, "NFCore"),
         "/v1/portal/bootstrap": (401, ""),
@@ -133,6 +134,7 @@ def test_endpoint_probe_uses_expected_read_only_routes_and_never_posts() -> None
 
     def fake_probe(url: str, *, max_bytes: int = 131072) -> tuple[int, str]:
         calls.append(url)
+        limits[url] = max_bytes
         for path in sorted(results, key=len, reverse=True):
             if url.endswith(path):
                 return results[path]
@@ -142,6 +144,8 @@ def test_endpoint_probe_uses_expected_read_only_routes_and_never_posts() -> None
         result = run_preflight("https://app.nfcore.com.br", "https://api.nfcore.com.br")
     assert result["web_pilot_ready"] is True
     assert len(calls) == 6
+    assert limits["https://app.nfcore.com.br/app.js"] == 1024 * 1024
+    assert all(limit == 131072 for url, limit in limits.items() if not url.endswith("/app.js"))
     assert all(url.startswith("https://") for url in calls)
     assert all("tenant" not in url and "token" not in url for url in calls)
 
