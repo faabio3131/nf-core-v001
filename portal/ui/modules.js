@@ -430,6 +430,7 @@
       else if (viewId === "benefits") await benefits(context.article, context.helpers);
       else if (viewId === "recovery") recovery(context.article, context.helpers);
       else if (viewId === "payroll") payroll(context.article, context.helpers);
+      else if (viewId === "ops") await target.NFUI.operations?.screen(context.article, context.helpers);
     } catch {
       if (context.helpers.isCurrent()) context.article.append(ui().emptyState("Não foi possível montar esta tela", "Tente novamente em instantes."));
     }

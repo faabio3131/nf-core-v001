@@ -129,6 +129,8 @@
     const fragment = window.location.hash;
     // Fragmentos que não são rota (ex.: token de recuperação) nunca são sobrescritos.
     if (fragment && !ROUTE.test(fragment)) return;
+    // Sem fragmento já é a Visão geral; não empilhar outra entrada (o Voltar continua funcionando).
+    if (!fragment && viewId === "overview") return;
     try {
       window.history.pushState(null, "", `${window.location.pathname}${window.location.search}#/${viewId}`);
     } catch { /* o endereço por tela é opcional */ }
@@ -143,7 +145,8 @@
     if (!listening) {
       listening = true;
       window.addEventListener("popstate", () => {
-        const viewId = routeFromHash();
+        // A entrada sem fragmento é a Visão geral que o portal abre ao entrar.
+        const viewId = window.location.hash === "" ? "overview" : routeFromHash();
         if (viewId && navigate && isAllowed(options.nav, viewId)) navigate(viewId);
       });
     }

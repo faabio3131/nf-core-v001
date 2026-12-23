@@ -4,7 +4,7 @@
 /** @typedef {{method?:string, headers?:Record<string,string>, body?:string, stepUpRetried?:boolean, isCurrent?:()=>boolean}} ApiOptions */
 
 const navigation = [
-  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["coverage", "Cobertura Municipal"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"], ["core", "Motor Fiscal Core"], ["cognitive", "Cognitivo"]] },
+  { label: "Operação", items: [["overview", "Visão geral"], ["documents", "Documentos"], ["issuances", "Emissões"], ["inutilizations", "Inutilização"], ["errors", "Erros"], ["reconciliation", "Conciliação"], ["coverage", "Cobertura Municipal"], ["tax-reform", "Reforma Tributária"], ["fiscal-economy", "Central de Economia Fiscal"], ["core", "Motor Fiscal Core"], ["cognitive", "Cognitivo"], ["ops", "Operações"]] },
   { label: "Inteligência fiscal", items: [["sentinel", "Sentinela Normativo"], ["benefits", "Benefícios e Isenções"], ["recovery", "Recuperação Tributária"]] },
   { label: "Configuração", items: [["onboarding", "Configuração inicial"], ["companies", "Empresas"], ["units", "Unidades"], ["environments", "Ambientes"], ["capabilities", "Capacidades"], ["fiscal-registry", "Cadastros fiscais"], ["payroll", "Folha de Pagamento"], ["certificates", "Certificados"], ["providers", "Provedores"], ["users", "Usuários"]] },
   { label: "Plataforma", items: [["webhooks", "Webhooks"], ["webhook-egress", "Aprovação de saída"], ["integrations", "Integrações"], ["usage", "Uso"], ["billing", "Cobrança"], ["plans", "Planos"], ["pricing-admin", "Catálogo comercial"], ["commercial-release", "Liberação comercial"], ["checkout-admin", "Canais de venda e pagamento"], ["audit", "Auditoria"], ["support", "Suporte"], ["settings", "Configurações"]] },
@@ -27,6 +27,7 @@ const descriptions = {
   reconciliation: "Convergência segura entre estado interno e provedor.",
   coverage: "Cobertura municipal 2026 por UF e município.",
   core: "Composição do motor fiscal: API, validador, SEFAZ, ADN e cofre.",
+  ops: "Fila de operações fiscais: situação, novas tentativas e falhas definitivas.",
   cognitive: "Pré-auditoria e classificação assistidas, sempre consultivas.",
   sentinel: "Sinais normativos de portais públicos e situação por UF, para revisão contábil.",
   benefits: "Catálogos de benefícios e isenções federais e estaduais (T08/T09).",
@@ -1843,6 +1844,12 @@ function openFiscalOperationFor(operation, row) {
   if (!option) return false;
   operationId.value = operation;
   operationUnit.value = selectedFiscalUnit;
+  // Nenhum identificador de uma operação anterior pode sobrar para a linha escolhida.
+  for (const input of [operationDocument, operationAccessKey, operationAuthorizationProtocol, operationCancelJustification,
+    operationInutilizationSeries, operationInutilizationFirst, operationInutilizationLast, operationInutilizationJustification]) {
+    input.value = "";
+  }
+  operationError.textContent = "";
   configureOperationForm();
   if (typeof row.document_id === "string" && !operationDocument.disabled) operationDocument.value = row.document_id;
   if (typeof row.access_key === "string" && /^[0-9]{44}$/.test(row.access_key)) operationAccessKey.value = row.access_key;
@@ -1872,14 +1879,15 @@ function nfuiHelpers() {
 }
 
 /** Telas da Fase 2 montadas pela camada visual (portal/ui/modules.js). */
-const nfuiModuleViews = new Set(["core", "cognitive", "sentinel", "benefits", "recovery", "payroll"]);
+const nfuiModuleViews = new Set(["core", "cognitive", "sentinel", "benefits", "recovery", "payroll", "ops"]);
 
 /** Telas novas herdam a visibilidade de telas que o backend já autoriza.
  * @param {string} id @param {Set<string>} allowed */
 function nfuiSurfaceGate(id, allowed) {
   /** @type {Record<string, string[]>} */
   const gates = {coverage: ["capabilities"], core: ["capabilities"], cognitive: ["errors", "reconciliation"],
-    sentinel: ["fiscal-economy"], benefits: ["fiscal-economy"], recovery: ["fiscal-economy"], payroll: ["units"]};
+    sentinel: ["fiscal-economy"], benefits: ["fiscal-economy"], recovery: ["fiscal-economy"], payroll: ["units"],
+    ops: ["issuances", "inutilizations"]};
   return (gates[id] || []).some((surface) => allowed.has(surface));
 }
 
@@ -1887,7 +1895,8 @@ function nfuiSurfaceGate(id, allowed) {
  * @param {string} viewId @param {number} generation */
 function nfuiModuleHelpers(viewId, generation) {
   const readable = ["/runtime/profile", "/v1/portal/cognitive/economy/normative-alerts",
-    "/v1/portal/cognitive/economy/state-jurisdictions", "/v1/portal/cognitive/economy/federal-programs"];
+    "/v1/portal/cognitive/economy/state-jurisdictions", "/v1/portal/cognitive/economy/federal-programs",
+    "/v1/portal/surfaces/issuances", "/v1/portal/surfaces/inutilizations"];
   return {
     ...nfuiHelpers(),
     isCurrent: () => generation === surfaceGeneration && currentView === viewId,
