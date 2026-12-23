@@ -729,5 +729,246 @@
     "04_DANFE_QRCODE_E_CASOS_DE_TESTE.md"
   ],
   "municipal_evidence_resource": "official/national_municipal_evidence_20261221.json",
-  "municipal_evidence_sha256": "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996"
+  "municipal_evidence_sha256": "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996",
+  "municipal_documentary_promotions": {
+    "as_of": "2026-12-23",
+    "national_contract": "contracts/official/drive_20261221/national_1_02",
+    "is_runtime_authority": false,
+    "municipalities": [
+      {
+        "ibge": "1302603",
+        "effective_from": "2026-01-01",
+        "scope": "Emissor Nacional para serviços desde 2026-01-01; Nota Manaus mantém fatos anteriores a 2026, respeitando exceções MEI. Segundo comunicado, cancelamento até 365 dias a partir do dia seguinte à emissão; até R$ 50 mil sem processo municipal, acima exige SIGED e solicitação nacional; aceite do tomador impede cancelamento até rejeição. Substituição até nove dias a partir do dia seguinte.",
+        "sources": [
+          "https://www.manaus.am.gov.br/semcom/prefeitura-semef-nfs-e/",
+          "https://www.manaus.am.gov.br/semef/2026/11/24/regulamentacao-cancelamento-notas-fiscais-de-servicos/",
+          "https://www.manaus.am.gov.br/semcom/esclarece-instabilidade-pontual-nfs-e/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "1500800",
+        "effective_from": "2026-01-01",
+        "scope": "FAQ oficial confirma exclusividade para PF/PJ estabelecidas; portal local preserva consulta, gestão e guias.",
+        "sources": [
+          "https://www.ananindeua.pa.gov.br/pagina/2655/nova-plataforma-nacional-de-nfs-e"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "1505536",
+        "effective_from": "2025-12-22",
+        "scope": "Todas as NFS-e migradas para Nacional; Desenvolve Cidade mantém arrecadação, guias e gestão.",
+        "sources": [
+          "https://parauapebas.pa.gov.br/destaque/emissao-de-notas-fiscais-a-partir-de-22-de-dezembro-de-2025/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "2303709",
+        "effective_from": "2026-12-01",
+        "scope": "ME/EPP Simples desde 2026-11-01; demais prestadores sujeitos a NFS-e desde 2026-12-01, ambos Nacional; sistema antigo fica para consulta e obrigações acessórias. DPS por modalidade: próprio 00001–49999, móvel 50000–69999, web 70000–79999, transcrição web 80000–89999.",
+        "sources": [
+          "https://sefin.caucaia.ce.gov.br/sefin-caucaia-orienta-contribuintes-do-iss-sobre-o-uso-do-emissor-nacional-da-nfs-e/",
+          "https://sefin.caucaia.ce.gov.br/sefin-caucaia-publica-comunicado-sobre-a-importacao-de-nfs-e-do-adn-para-a-dmiss-e-o-uso-das-series-da-dps/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3104007",
+        "effective_from": "2026-01-01",
+        "scope": "Comunicado informa PF/PJ, autônomos e empresas em emissão exclusiva Nacional desde 01/01/2026; municipal apenas consultas anteriores. Ato integral e homologação pendentes.",
+        "sources": [
+          "https://araxa.mg.gov.br/noticia/8610/prefeitura-de-araxa-orienta-prestadores-de-servico-sobre-nova-forma-de-emitir-nota-fiscal-em-2026 — comunicado 06/01/2026"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3106705",
+        "effective_from": "2026-01-01",
+        "scope": "Comunicados indicam uso exclusivo Nacional desde 01/01/2026, bloqueio integral do Ginfes em 20/03 e substituição até 180 dias (distinta de cancelamento); ato integral atualizado e homologação pendentes.",
+        "sources": [
+          "https://www.betim.mg.gov.br/portal/noticias/0/3/15592/betim-amplia-prazos-para-substituicao-e-cancelamento-de-notas-fiscais-diretamente-no-sistema — comunicado sobre Decreto 53.621/2026",
+          "https://www.betim.mg.gov.br/portal/noticias/0/3/14975/prefeitura-de-betim-chama-a-atencao-para-novo-padrao-de-emissao-de-notas-fiscais/ — 19/03/2026"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3118007",
+        "effective_from": "2026-01-01",
+        "scope": "Texto do ato arquivado: emissão NFS-e exclusiva no Nacional desde 01/01/2026 para PF/PJ obrigados; sistema municipal apenas administrativo; RPS legado substituído por DPS. Vigência posterior e homologação não comprovadas.",
+        "sources": [
+          "decreto_nf_eletronica_Congonhas.pdf — Decreto 8.227/2025, arts. 2–5; SHA-256 do PDF arquivado: 8551c822ab08041d5c110c1d23dd35d224e4cd6aadde51b73072887cc60ab464"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3122306",
+        "effective_from": "2026-01-01",
+        "scope": "Ato publicado: PF/PJ regularmente inscritos, emissão exclusiva Nacional desde 01/01/2026. Divergência da matriz histórica de novembro resolvida no recorte normativo, sem alterar runtime.",
+        "sources": [
+          "https://www.diariomunicipal.com.br/amm-mg/materia/AD2EA002 — Diário Oficial, Decreto 17.110/2025, arts. 1º e 4º"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3136702",
+        "effective_from": "2026-09-01",
+        "scope": "Aviso: emissão NFS-e exclusivamente Nacional a partir de 01/09/2026; PF autônoma não cadastrada como PJ usa RPA-e municipal, não NFS-e; escrituração/DAM permanecem municipais. Integral do ato e homologação pendentes.",
+        "sources": [
+          "https://nfse.pjf.mg.gov.br/ — aviso oficial sobre Decreto 17.913/2026"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3143302",
+        "effective_from": "2026-01-01",
+        "scope": "Publicação municipal (não substitui Diário Oficial): emissão exclusiva Nacional após cronograma final em 01/01/2026; confirmar versão oficial do Diário e vigência.",
+        "sources": [
+          "https://portal.montesclaros.mg.gov.br/portaria/secretarias/portariafinancas-n-05-14-de-outubro-de-2025 — arts. 1º, 4º e 5º"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3144805",
+        "effective_from": "2026-01-01",
+        "scope": "Texto do ato: emissor nacional para Simples e demais obrigados desde 01/01/2026; municipal permanece para consulta/DAM; não certificar vigência superveniente.",
+        "sources": [
+          "https://www.novalima.mg.gov.br/v1/storage/publications/portaria_semfa_n_15_2025_de_06_de_outubro_de_2025_1759762439282.pdf — Portaria SEMFA 15/2025, art. 3º"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3167202",
+        "effective_from": "2026-01-01",
+        "scope": "Portal informa substituição da emissão municipal pelo Nacional em 01/01/2026; guia ISS permanece municipal.",
+        "sources": [
+          "https://ibs.setelagoas.mg.gov.br/nfse.html — portal oficial de migração"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3200904",
+        "effective_from": "2026-01-01",
+        "scope": "Decreto 156/2025: PF/PJ sujeitas ao ISS usam Nacional; sistema anterior restrito ao histórico.",
+        "sources": [
+          "https://www.pmbsf.es.gov.br/uploads/lei/156-2025-1765558644.pdf#page=1"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3201407",
+        "effective_from": "2026-01-01",
+        "scope": "PF/PJ sujeitas ao ISS: Nacional exclusivo; E&L apenas gestão e consulta conforme confirmação municipal.",
+        "sources": [
+          "https://castelo.es.gov.br/castelo-divulga-mudanca-obrigatoria-no-sistema-de-emissao-de-notas-fiscais-a-partir-de-2026",
+          "NFCORE_NATIONAL_MUNICIPAL_REPLIES_2026-12-23.json — confirmação municipal"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3201506",
+        "effective_from": "2026-01-01",
+        "scope": "Decreto 32379/2026 arts. 2–3: PF/PJ estabelecidas, Nacional exclusivo; exceção DES-IF e histórico. Cancelamento nacional depende de ato local, sem default.",
+        "sources": [
+          "https://colatina.legonline.com.br/ato-normativo/compilado/24248"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3202405",
+        "effective_from": "2025-12-01",
+        "scope": "Portal oficial confirma emissão exclusivamente Nacional, sem inferir parâmetros de cancelamento.",
+        "sources": [
+          "https://www.guarapari.es.gov.br/pagina/ler/2270/nota-fiscal-de-servicos-eletronica-nfs-e"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5002951",
+        "effective_from": "2026-11-01",
+        "scope": "Decreto 5089/2026: todos os regimes sujeitos à NFS-e substituem emissor municipal pelo Nacional; histórico preservado.",
+        "sources": [
+          "https://www.chapadaodosul.ms.gov.br/portal/noticias/0/3/2926/emissao-de-notas-fiscais-de-servicos-pelo-sistema-nacional-sera-obrigatoria-a-partir-de-1-de-novembro/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5003702",
+        "effective_from": "2026-09-01",
+        "scope": "Nacional exclusivo para empresas estabelecidas; confirmação posterior da fiscalização com manuais nacionais. Fly e-notas preservado para guias e histórico.",
+        "sources": [
+          "https://cac.dourados.ms.gov.br/noticias/nfs-e-sera-obrigatoria-pelo-emissor-nacional",
+          "NFCORE_NATIONAL_MUNICIPAL_REPLIES_2026-12-23.json — confirmação municipal"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5007695",
+        "effective_from": "2026-10-01",
+        "scope": "Comunicado municipal informa substituição do emissor local pelo Nacional para prestadores abrangidos; API nacional indicada.",
+        "sources": [
+          "https://www.saogabriel.ms.gov.br/imprensa/noticia/sao-gabriel-do-oeste-adota-emissao-de-nota-fiscal-de-servico-pelo-emissor-nacional-a-partir-de-1o-de-outubro/9415"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5103403",
+        "effective_from": "2026-11-01",
+        "scope": "Exclusividade Nacional desde 2026-11-01, não setembro. Decreto 12.782 vigora da publicação e altera art. 9 do Decreto 5.358: cancelamento/substituição em autosserviço até sete dias da emissão original; sem identificação do tomador exige requerimento administrativo mesmo dentro do prazo. Não presumir parametrização efetivamente aplicada.",
+        "sources": [
+          "https://cuiaba.mt.gov.br/noticias/cuiaba-prorroga-prazo-para-emissao-de-nfs-e-pelo-emissor-nacional",
+          "https://gazetamunicipal.cuiaba.mt.gov.br/api/editions/viewPdf/12066#page=3"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5105259",
+        "effective_from": "2026-09-01",
+        "scope": "Comunicado posterior esclarece migração gradual desde julho, término do canal Fly e-Nota para emissão em 31/08 e exclusividade Nacional para estabelecidos desde 2026-09-01, mesmo após adiamento da obrigação nacional. Preservar diferença entre transição inicial e obrigatoriedade.",
+        "sources": [
+          "https://www.lucasdorioverde.mt.gov.br/site/noticias/15128",
+          "https://lucasdorioverde.mt.gov.br/site/noticias/emissao-de-nfs-e-sera-feita-exclusivamente-pelo-portal-nacional-a-partir-desta-terca-feira-7-14977"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5107040",
+        "effective_from": "2026-08-01",
+        "scope": "Decreto 2695/2026: todos os prestadores, qualquer regime, inclusive PF/autônomos, usam Nacional.",
+        "sources": [
+          "https://www.primaveradoleste.mt.gov.br/Imprensa/Noticias/Primavera-do-leste-adota-portal-nacional-para-emissao-de-notas-fiscais-de-servicos-a-partir-de-agosto-11843"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5107909",
+        "effective_from": "2026-12-01",
+        "scope": "Portal faz referência ao Decreto 289/2026: Nacional desde 2026-11-01 para Simples, ISS fixo e estimativa; desde 2026-12-01 para demais prestadores. Migração antecipada bloqueia nova emissão local; consulta histórica, nota avulsa e DAM permanecem no municipal.",
+        "sources": [
+          "https://financas.sinop.mt.gov.br/",
+          "https://www.sinop.mt.gov.br/portal/noticias/0/3/13999/reforma-tributaria-emissao-de-notas-fiscais-de-servicos-em-sinop-passa-a-seguir-novo-padrao-nacional/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5201405",
+        "effective_from": "2026-11-01",
+        "scope": "Emissão nacional exclusiva informada a partir de 2026-11-01 para prestadores de todos os regimes; não se infere protocolo para documentos anteriores.",
+        "sources": [
+          "https://aparecida.go.gov.br/aparecida-de-goiania-adota-emissao-exclusiva-de-nfs-e-pelo-portal-nacional-a-partir-de-novembro-2"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5205109",
+        "effective_from": "2026-08-01",
+        "scope": "Comunicado municipal informa exclusividade para prestadores; não presumir regras históricas.",
+        "sources": [
+          "https://www.producao.catalao.go.gov.br/avisos/comunicados/catalao-passa-a-utilizar-a-plataforma-nacional-da-nfs-e-a-partir-de-1o-de-agosto"
+        ],
+        "is_runtime_authority": false
+      }
+    ]
+  }
 }

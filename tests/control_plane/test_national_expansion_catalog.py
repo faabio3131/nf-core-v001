@@ -208,3 +208,42 @@ def test_sp_mg_contract_delta_preserves_historical_scope() -> None:
             "NFV1_SP_MG_CONTRACT_EVIDENCE_DELTA_2026-12-21.md"
             in by_code[code]["source_documents"]
         )
+
+
+def test_effective_municipal_documentary_promotions() -> None:
+    groups = national_expansion_catalog()
+    statuses = {
+        code: group.status_for(code) for group in groups for code in group.municipality_codes
+    }
+    assert len(statuses) == 298
+    assert sum(s is DocumentaryStatus.DOCS_AUDITED for s in statuses.values()) == 153
+    assert sum(s is DocumentaryStatus.DOCS_READY_AUDIT_PENDING for s in statuses.values()) == 91
+    assert sum(s is DocumentaryStatus.REQUIRES_BR_NETWORK_CHECK for s in statuses.values()) == 54
+    assert statuses["1302603"] is DocumentaryStatus.DOCS_AUDITED
+    assert statuses["2304400"] is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
+    assert statuses["5218805"] is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
+    assert statuses["3550308"] is DocumentaryStatus.REQUIRES_BR_NETWORK_CHECK
+    with pytest.raises(ValueError):
+        groups[0].status_for("9999999")
+
+
+@pytest.mark.parametrize(
+    "case", ["network", "duplicate", "future", "authority", "source", "unknown"],
+)
+def test_reject_invalid_documentary_promotions(case: str) -> None:
+    data = json.loads(_raw())
+    rows = data["municipal_documentary_promotions"]["municipalities"]
+    if case == "network":
+        rows[0]["ibge"] = "3550308"
+    elif case == "duplicate":
+        rows.append(rows[0])
+    elif case == "future":
+        rows[0]["effective_from"] = "2027-01-01"
+    elif case == "authority":
+        rows[0]["is_runtime_authority"] = True
+    elif case == "source":
+        rows[0]["sources"] = []
+    else:
+        rows[0]["ibge"] = "9999999"
+    with pytest.raises(ValueError):
+        _parse_catalog(json.dumps(data).encode())

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 from functools import lru_cache
 from importlib.resources import files
@@ -14,7 +15,7 @@ from kordena_fiscal.runtime.ibge_municipality_catalog import municipality_catalo
 
 from .national_priority_inventory import NAT_PRIORITY_PILOTS
 
-CATALOG_SHA256 = "617d2640465c518de3349e0c3c8b67e6fbc90161332c4bb304184926319bb3e2"
+CATALOG_SHA256 = "4496313ad0832ec5528c9a57d91767151b8924e5fd8608d57c9b3403fb0e46a8"
 CATALOG_RESOURCE = "official/national_expansion_20261221.json"
 EVIDENCE_RESOURCE = "official/national_municipal_evidence_20261221.json"
 EVIDENCE_SHA256 = "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996"
@@ -37,6 +38,15 @@ class DocumentaryGroup:
     document_status: DocumentaryStatus
     municipality_codes: tuple[str, ...]
     source_documents: tuple[str, ...]
+    audited_municipality_codes: tuple[str, ...] = ()
+
+    def status_for(self, municipality_code: str) -> DocumentaryStatus:
+        """Effective documentary status; group status remains the historical baseline."""
+        if municipality_code not in self.municipality_codes:
+            raise ValueError("municipality not in documentary group")
+        if municipality_code in self.audited_municipality_codes:
+            return DocumentaryStatus.DOCS_AUDITED
+        return self.document_status
 
 
 def _sources(value: object) -> tuple[str, ...]:
@@ -60,6 +70,7 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
         or set(data) != {
             "schema", "as_of", "is_runtime_authority", "groups", "national_documents",
             "municipal_evidence_resource", "municipal_evidence_sha256",
+            "municipal_documentary_promotions",
         }
         or data["schema"] != "nfcore.national-expansion-documentary/v1"
         or data["as_of"] != "2026-12-21"
@@ -70,6 +81,39 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
     ):
         raise ValueError("documentary catalog schema")
     _sources(data["national_documents"])
+    promotions = data["municipal_documentary_promotions"]
+    if (
+        not isinstance(promotions, dict)
+        or set(promotions) != {
+            "as_of", "national_contract", "is_runtime_authority", "municipalities",
+        }
+        or promotions["as_of"] != "2026-12-23"
+        or promotions["national_contract"] != "contracts/official/drive_20261221/national_1_02"
+        or promotions["is_runtime_authority"] is not False
+        or not isinstance(promotions["municipalities"], list)
+    ):
+        raise ValueError("documentary promotions schema")
+    promoted: set[str] = set()
+    for promotion in promotions["municipalities"]:
+        if (
+            not isinstance(promotion, dict)
+            or set(promotion) != {
+                "ibge", "effective_from", "scope", "sources", "is_runtime_authority",
+            }
+            or not isinstance(promotion["ibge"], str)
+            or promotion["ibge"] in promoted
+            or promotion["is_runtime_authority"] is not False
+            or not isinstance(promotion["effective_from"], str)
+            or date.fromisoformat(promotion["effective_from"])
+            > date.fromisoformat(promotions["as_of"])
+            or not isinstance(promotion["scope"], str)
+            or not promotion["scope"].strip()
+            or not isinstance(promotion["sources"], list)
+            or not promotion["sources"]
+            or any(not isinstance(s, str) or not s.strip() for s in promotion["sources"])
+        ):
+            raise ValueError("documentary promotion evidence")
+        promoted.add(promotion["ibge"])
     geography = municipality_catalog()
     groups: list[DocumentaryGroup] = []
     seen: set[str] = set()
@@ -104,9 +148,14 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
             ):
                 raise ValueError("unknown, duplicate or mismatched IBGE code")
             seen.add(code)
+        audited = tuple(code for code in codes if code in promoted)
+        if audited and status is not DocumentaryStatus.DOCS_READY_AUDIT_PENDING:
+            raise ValueError("promotion requires previous pending status")
         groups.append(DocumentaryGroup(uf, wave, status, tuple(codes), _sources(
             row["source_documents"],
-        )))
+        ), audited))
+    if not promoted <= seen:
+        raise ValueError("unknown promoted municipality")
     if len(groups) != 38 or len(seen) != 298 or len({g.uf for g in groups}) != 27:
         raise ValueError("snapshot completeness")
     if any(pilot.municipality_ibge not in seen for pilot in NAT_PRIORITY_PILOTS):
@@ -118,7 +167,7 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
 def _validate_municipal_evidence(
     raw: bytes, groups: tuple[DocumentaryGroup, ...],
 ) -> None:
-    """Check the one-to-one documentary metadata annex; it cannot enable providers."""
+    """Validate the immutable baseline annex against baseline group status."""
     data = json.loads(raw)
     if (
         not isinstance(data, dict)
