@@ -14,6 +14,7 @@
    *   fieldLabel:(key:string)=>string,
    *   displayField:(key:string, value:unknown)=>string,
    *   productionStateLabel:(value:unknown)=>string,
+   *   productionState?:string,
    *   bootstrap:any,
    *   unit:string,
    *   environment:string,
@@ -140,14 +141,16 @@
     const projection = helpers.bootstrap?.projection || {};
     const units = list(projection.authorized_units);
     const operations = list(projection.configured_fiscal_operations);
-    const surfaces = list(projection.available_surfaces);
-    const production = projection.production_state || projection.readiness;
+    // Mesmo estado do aviso do topo: sem estado na API, a produção segue aguardando aprovação humana.
+    const production = helpers.productionState || projection.production_state || projection.readiness || "HUMAN_APPROVAL_REQUIRED";
     const productionTone = /^(READY|APPROVED)$/i.test(String(production || "")) ? "success" : "warning";
+    // Conta as telas que o menu mostra para esta sessão (inclui as telas visuais derivadas de permissões já concedidas).
+    const menuScreens = document.querySelectorAll("#nav .nav-button[data-view]").length;
     const kpis = grid("nf-kpi-grid",
-      ui().kpiCard({label: "Estado da produção", value: helpers.productionStateLabel(production), hint: "Lido da API autenticada", tone: productionTone}),
+      ui().kpiCard({label: "Estado da produção", value: helpers.productionStateLabel(production), hint: "Mesmo estado do aviso no topo", tone: productionTone}),
       ui().kpiCard({label: "Unidades autorizadas", value: units.length ? ui().format.integer(units.length) : "—", hint: "No escopo da sua sessão"}),
-      ui().kpiCard({label: "Operações fiscais configuradas", value: ui().format.integer(operations.length), hint: "Executores compostos no backend"}),
-      ui().kpiCard({label: "Telas disponíveis", value: ui().format.integer(surfaces.length), hint: "Conforme suas permissões"}),
+      ui().kpiCard({label: "Operações fiscais configuradas", value: ui().format.integer(operations.length), hint: "Operações que o backend aceita executar"}),
+      ui().kpiCard({label: "Telas no seu menu", value: menuScreens ? ui().format.integer(menuScreens) : "—", hint: "Conforme o seu perfil"}),
     );
     const emissions = ui().chartCard({
       title: "Emissões autorizadas x rejeitadas",
@@ -168,9 +171,12 @@
     if (productionTone !== "success") {
       alerts.push({title: "Produção bloqueada", text: "A emissão real só é liberada depois que o sistema comprovar as condições e houver aprovação humana.", tone: "warning"});
     }
-    for (const [key, value] of Object.entries(projection)) {
-      if (value === false) alerts.push({title: helpers.fieldLabel(key), text: "Ainda não confirmado pelo sistema.", tone: "warning"});
-    }
+    // Só pendências reais da configuração. Indicadores de recurso por perfil (ex.: dossiê do contador,
+    // Central de Economia Fiscal) não são alerta: dizem apenas se aquela tela existe para esta sessão.
+    if (projection.organization_onboarded === false) alerts.push({title: "Organização ainda não cadastrada", text: "Conclua a configuração inicial para usar o portal.", tone: "warning"});
+    else if (projection.basic_onboarding_complete === false) alerts.push({title: "Configuração inicial incompleta", text: "Cadastre ao menos uma unidade para operar.", tone: "warning"});
+    if (projection.capability_readiness_configured === false) alerts.push({title: "Autoridade de capacidades não configurada", text: "A tela Capacidades fica bloqueada até essa configuração.", tone: "warning"});
+    if (projection.fiscal_operation_executor_configured === false) alerts.push({title: "Executor fiscal não composto", text: "Nenhuma operação fiscal pode ser executada neste servidor.", tone: "danger"});
     if (!operations.length) alerts.push({title: "Nenhuma operação fiscal configurada", text: "Configure certificado e provedor para habilitar a emissão.", tone: "danger"});
     const alertCard = ui().chartCard({
       title: "Alertas operacionais", subtitle: "Estado comprovado pela API", height: 240,
@@ -178,10 +184,12 @@
       empty: {title: "Nenhum alerta", reason: "O sistema não retornou pendências para este escopo."},
     });
     const health = ui().chartCard({
-      title: "Saúde por unidade", subtitle: "Ambientes habilitados (homologação e produção)", height: 240,
+      title: "Ambientes por unidade", subtitle: "Homologação e produção habilitadas em cada unidade", height: 240,
       chart: units.length ? ui().meters(units.slice(0, 6).map((/** @type {any} */ unit) => {
-        const enabled = list(unit.environments).length;
-        return {label: String(unit.display_name || unit.unit_id), value: `${enabled} de 2`, ratio: enabled / 2, tone: enabled >= 2 ? "success" : "warning"};
+        const environments = list(unit.environments);
+        const production = environments.includes("production"), homologation = environments.includes("homologation");
+        const value = production && homologation ? "Homologação e produção" : production ? "Só produção" : homologation ? "Só homologação" : "Nenhum ambiente";
+        return {label: String(unit.display_name || unit.unit_id), value, ratio: environments.length / 2, tone: production ? "success" : "primary"};
       })) : null,
       empty: {title: "Sem unidades no escopo", reason: "A API não retornou unidades autorizadas para esta sessão."},
     });

@@ -1863,6 +1863,7 @@ function nfuiHelpers() {
     && bootstrapState?.projection.economy_center_available === true;
   return {
     fieldLabel, displayField, productionStateLabel,
+    productionState: bootstrapState?.projection.production_state || bootstrapState?.projection.readiness || safetyStates.approval,
     bootstrap: bootstrapState,
     unit: selectedFiscalUnit,
     environment: selectedFiscalEnvironment,
