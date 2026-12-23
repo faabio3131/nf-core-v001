@@ -15,7 +15,7 @@ from kordena_fiscal.runtime.ibge_municipality_catalog import municipality_catalo
 
 from .national_priority_inventory import NAT_PRIORITY_PILOTS
 
-CATALOG_SHA256 = "4496313ad0832ec5528c9a57d91767151b8924e5fd8608d57c9b3403fb0e46a8"
+CATALOG_SHA256 = "d024cf92d4430a13e4cdb38b847c59d7cfd30b3e6bd04fe89724672e53b39428"
 CATALOG_RESOURCE = "official/national_expansion_20261221.json"
 EVIDENCE_RESOURCE = "official/national_municipal_evidence_20261221.json"
 EVIDENCE_SHA256 = "0fe118da9a8645fe5cf33d5207857ace9bc25866422839bda20244eddc9b6996"

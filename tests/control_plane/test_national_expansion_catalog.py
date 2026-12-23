@@ -216,10 +216,14 @@ def test_effective_municipal_documentary_promotions() -> None:
         code: group.status_for(code) for group in groups for code in group.municipality_codes
     }
     assert len(statuses) == 298
-    assert sum(s is DocumentaryStatus.DOCS_AUDITED for s in statuses.values()) == 153
-    assert sum(s is DocumentaryStatus.DOCS_READY_AUDIT_PENDING for s in statuses.values()) == 91
+    assert sum(s is DocumentaryStatus.DOCS_AUDITED for s in statuses.values()) == 159
+    assert sum(s is DocumentaryStatus.DOCS_READY_AUDIT_PENDING for s in statuses.values()) == 85
     assert sum(s is DocumentaryStatus.REQUIRES_BR_NETWORK_CHECK for s in statuses.values()) == 54
     assert statuses["1302603"] is DocumentaryStatus.DOCS_AUDITED
+    for code in ("5108402", "1506807", "5102504", "3200607", "5107602", "5007208"):
+        assert statuses[code] is DocumentaryStatus.DOCS_AUDITED
+    for code in ("3152501", "2616407", "5006200", "1303403"):
+        assert statuses[code] is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
     assert statuses["2304400"] is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
     assert statuses["5218805"] is DocumentaryStatus.DOCS_READY_AUDIT_PENDING
     assert statuses["3550308"] is DocumentaryStatus.REQUIRES_BR_NETWORK_CHECK

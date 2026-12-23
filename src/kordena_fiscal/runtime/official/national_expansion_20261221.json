@@ -968,6 +968,60 @@
           "https://www.producao.catalao.go.gov.br/avisos/comunicados/catalao-passa-a-utilizar-a-plataforma-nacional-da-nfs-e-a-partir-de-1o-de-agosto"
         ],
         "is_runtime_authority": false
+      },
+      {
+        "ibge": "5108402",
+        "effective_from": "2026-01-01",
+        "scope": "Decreto 91/2025, arts. 2–3: emissão nacional obrigatória para contribuintes PF/PJ obrigados à NFS-e, calendário integral em 01/01/2026. Sistema local para consulta e DAM; não inferir autorização de emissão histórica.",
+        "sources": [
+          "https://diario.varzeagrande.mt.gov.br/api/api/editions/viewPdf/9132#page=2"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "1506807",
+        "effective_from": "2026-01-01",
+        "scope": "Decreto 1595/2025, arts. 3, 7–9: NFS-e pelo ambiente nacional; NFSA-e permanece municipal, assim como PGISS histórico e DAM. Auditoria restrita à NFS-e ordinária.",
+        "sources": [
+          "https://transparencia.santarem.pa.gov.br/storage/attachments/decreto-no-15952025-gappms-de-18-de-dezembro-de-2025-vxhB62.pdf"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5102504",
+        "effective_from": "2026-11-01",
+        "scope": "Comunicado oficial prorrogou a adoção obrigatória para 01/11/2026; emissão exclusivamente nacional, Cidadão Online permanece para gestão, consulta e guias.",
+        "sources": [
+          "https://www.caceres.mt.gov.br/Noticias/Prefeitura-prorroga-para-1-de-novembro-utilizacao-obrigatoria-do-ambiente-nacional-da-nfs-e-11322/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "3200607",
+        "effective_from": "2026-11-01",
+        "scope": "Diário oficial edição 3117, p. 29: emissão nacional exclusiva para todos os contribuintes emitentes, encerramento do emissor municipal a partir de 01/11/2026.",
+        "sources": [
+          "https://ioes.dio.es.gov.br/portal/edicoes/download/11590#page=29"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5107602",
+        "effective_from": "2026-11-01",
+        "scope": "Decreto 13.549 e comunicado municipal: emissão nacional para todas as empresas, inclusive fora do Simples; histórico, cancelamento/substituição de documentos locais e guias permanecem no sistema municipal.",
+        "sources": [
+          "https://www.rondonopolis.mt.gov.br/noticias/prefeitura-reforca-que-micro-e-empresas-de-pequeno-porte-devem-usar-a-plataforma-nacional-para-emissao-de-notas/"
+        ],
+        "is_runtime_authority": false
+      },
+      {
+        "ibge": "5007208",
+        "effective_from": "2026-11-01",
+        "scope": "Diário oficial 625 de 25/08/2026, arts. 6–8: emissão municipal vedada desde 01/11/2026, histórico preservado; regras locais de cancelamento/substituição permanecem aplicáveis.",
+        "sources": [
+          "https://www.dosp.com.br/exibe_do.php?i=ODY5MTE1#page=3"
+        ],
+        "is_runtime_authority": false
       }
     ]
   }
