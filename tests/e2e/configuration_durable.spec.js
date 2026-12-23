@@ -20,6 +20,8 @@ test("customer configuration views expose governed forms while keeping metadata 
     await expect(page.locator("#workspace")).toContainText("Cadastro não comprova");
     await expect(page.locator("#workspace")).not.toContainText("SYNTHETIC_QUERY_MUST_NOT_ESCAPE");
     await expect(page.locator("#workspace")).not.toContainText("callback.example.invalid");
+    // Onda 1: Certificados e Provedores guardam o formulário técnico na configuração avançada.
+    if (["Certificados", "Provedores"].includes(label)) await page.locator("#advanced-configuration > summary").click();
     await expect(page.locator("#customer-configuration-form")).toBeVisible();
   }
   await page.locator("#fiscal-unit-filter").selectOption("unit-b");

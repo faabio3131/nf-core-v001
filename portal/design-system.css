@@ -598,3 +598,130 @@ table.nf-table.nf-table-static tbody tr { cursor: default; }
 .nf-choice-hint { font-size: 12px; color: var(--nf-text-2); font-weight: 400; }
 .nf-view-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .nf-view-links button { min-height: 44px; }
+
+/* ---------- Onda 1 (contabilidade multi-CNPJ): seletor global, abas, assistente ----------
+ * Somente tokens --nf-*: os mesmos valores valem para o Modo Claro e o Modo Escuro. */
+.top-actions:has(.nf-scope) { grid-template-columns: minmax(0, 1fr) repeat(3, max-content); }
+.top-actions:has(.nf-scope) .nf-authority-discreet { grid-column: 1 / -1; justify-self: end; }
+.nf-authority-discreet,
+html[data-theme] .top-actions .nf-authority-discreet {
+  min-height: 0; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  color: var(--nf-text-3); background: transparent; border: 1px solid var(--nf-border);
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
+}
+.nf-scope {
+  display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 8px; min-width: 0;
+  padding: 6px 8px; border-radius: 12px; border: 1px solid var(--nf-border); background: var(--nf-surface);
+}
+.nf-scope[hidden] { display: none; }
+.nf-scope-field { display: grid; gap: 2px; min-width: 120px; flex: 1 1 150px; }
+html[data-theme] .shell .nf-scope-field { color: var(--nf-text-3); }
+.nf-scope-caption {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+  letter-spacing: .02em; color: var(--nf-text-3);
+}
+.nf-scope-caption svg, .nf-scope-lock svg { width: 14px; height: 14px; flex: 0 0 auto; }
+html[data-theme] .shell .nf-scope select { min-height: 36px; padding: 6px 10px; font-size: 13px; font-weight: 600; width: 100%; }
+.nf-scope-lock {
+  display: inline-flex; align-items: center; gap: 6px; align-self: center; padding: 5px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 650; color: var(--nf-warning-ink); background: var(--nf-warning-soft);
+}
+.nf-scope-lock[hidden] { display: none; }
+.nf-scope.is-blocked { border-color: var(--nf-chart-warning); box-shadow: inset 3px 0 0 var(--nf-chart-warning); }
+@media (min-width: 761px) and (max-width: 1180px) {
+  .top-actions:has(.nf-scope) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .top-actions .nf-scope, .top-actions .nf-authority-discreet { grid-column: 1 / -1; max-width: 100%; justify-self: stretch; }
+}
+@media (max-width: 760px) {
+  .top-actions:has(.nf-scope) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .top-actions .nf-scope, .top-actions .nf-authority-discreet { grid-column: 1 / -1; max-width: 100%; justify-self: stretch; }
+  .nf-scope { flex-wrap: wrap; }
+  .nf-scope-field { flex-basis: 100%; }
+}
+
+/* Abas de documento em Emissões. */
+.nf-doc-tabs {
+  display: grid; gap: 10px; margin: 14px 0; padding: 14px; border-radius: 14px;
+  border: 1px solid var(--nf-border); background: var(--nf-surface-2);
+}
+.nf-tablist { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--nf-border); padding-bottom: 8px; }
+.nf-tab {
+  min-height: 40px; padding: 8px 16px; border-radius: 10px; border: 1px solid transparent; cursor: pointer;
+  background: transparent; color: var(--nf-text-2); font-weight: 600; font-size: 14px;
+}
+.nf-tab:hover { background: var(--nf-surface-hover); color: var(--nf-text); }
+.nf-tab[aria-selected="true"] { background: var(--nf-primary-soft); color: var(--nf-primary-ink); border-color: var(--nf-primary); }
+html[data-theme="light"] .nf-tab[aria-selected="true"] { color: var(--nf-primary-strong); }
+.nf-tab-context { margin: 0; font-size: 13px; color: var(--nf-text-2); }
+.nf-tabpanel { display: grid; gap: 14px; min-width: 0; }
+.nf-tabpanel[hidden] { display: none; }
+
+/* Blocos recolhidos (configuração avançada e parâmetros normativos). */
+.nf-advanced {
+  margin: 12px 0; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--nf-border-strong);
+  background: var(--nf-surface);
+}
+.nf-advanced > summary { cursor: pointer; font-weight: 650; color: var(--nf-text); min-height: 32px; display: list-item; }
+.nf-advanced[open] > summary { margin-bottom: 8px; }
+.nf-advanced .form-hint { color: var(--nf-text-2); font-size: 13px; }
+
+/* Reforma Tributária: módulos consultivos. */
+.nf-consultive {
+  display: grid; gap: 12px; margin: 14px 0; padding: 14px; border-radius: 14px;
+  border: 1px solid var(--nf-chart-success); background: var(--nf-success-soft);
+}
+.nf-consultive-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.nf-consultive-head h3 { margin: 0 0 4px; color: var(--nf-text); font-size: 15px; }
+.nf-consultive-head .form-hint { margin: 0; color: var(--nf-text-2); }
+.nf-consultive-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.nf-consultive-tile {
+  display: grid; gap: 4px; text-align: left; min-height: 64px; padding: 10px 12px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--nf-border); background: var(--nf-surface); color: var(--nf-text);
+}
+.nf-consultive-tile:hover { background: var(--nf-surface-hover); border-color: var(--nf-border-strong); }
+.nf-consultive-tile strong { font-size: 14px; }
+.nf-consultive-tile span { font-size: 12px; color: var(--nf-text-2); }
+.nf-consultive-target { scroll-margin-top: 24px; }
+
+/* Empresas: hub e assistente de 4 etapas. */
+.nf-client-hub {
+  display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border-radius: 14px;
+  border: 1px solid var(--nf-border); background: var(--nf-surface-2);
+}
+.nf-client-hub-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.nf-client-hub-head h3 { margin: 0 0 4px; color: var(--nf-text); }
+.nf-client-hub-head .form-hint { margin: 0; color: var(--nf-text-2); max-width: 70ch; }
+.nf-client-hub-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.nf-client-hub-actions button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.nf-client-hub-actions svg { width: 16px; height: 16px; }
+.nf-wizard { display: grid; gap: 14px; padding: 14px; border-radius: 12px; border: 1px solid var(--nf-border); background: var(--nf-surface); }
+.nf-wizard-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nf-wizard-steps li {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--nf-border); color: var(--nf-text-2); font-size: 13px; font-weight: 600;
+}
+.nf-wizard-steps li.is-current { border-color: var(--nf-primary); background: var(--nf-primary-soft); color: var(--nf-text); }
+.nf-wizard-steps li.is-done { color: var(--nf-success-ink); }
+.nf-wizard-mark {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; flex: 0 0 auto; border-radius: 999px;
+  border: 1px solid currentColor; font-size: 12px;
+}
+.nf-wizard-mark svg { width: 14px; height: 14px; }
+.nf-wizard-body { display: grid; gap: 12px; min-width: 0; }
+.nf-wizard-body h4 { margin: 0 0 4px; color: var(--nf-text); font-size: 15px; }
+.nf-wizard-body .form-hint { margin: 0; color: var(--nf-text-2); }
+.nf-wizard-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.nf-wizard-nav button, .nf-wizard-close { min-height: 44px; }
+.nf-wizard-close { justify-self: start; }
+.nf-check-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--nf-border); background: var(--nf-surface-2);
+}
+.nf-check-row input { margin-top: 3px; width: 18px; height: 18px; }
+.nf-check-row span { display: grid; gap: 2px; }
+.nf-check-row strong { color: var(--nf-text); }
+.nf-check-row small { color: var(--nf-text-2); font-size: 12px; }
+.nf-wizard-results { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--nf-text-2); }
+@media (max-width: 760px) {
+  .nf-wizard-steps { grid-template-columns: minmax(0, 1fr); }
+}

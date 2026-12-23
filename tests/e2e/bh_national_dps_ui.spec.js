@@ -52,6 +52,8 @@ test("BH reviewed cTribMun and NBS use the shared native preparation contract", 
     taker_municipality_ibge: "3106200", taker_postal_code: "30110000",
     source_normative: "urn:nfcore:synthetic:reviewed:2026", rule_version: "1",
   };
+  // Onda 1: referência e versão da regra ficam em "Parâmetros normativos avançados".
+  await form.locator("#native-nfse-normative-advanced > summary").click();
   for (const [key, value] of Object.entries(values)) {
     await form.locator('input[name="' + key + '"]').fill(value);
   }
