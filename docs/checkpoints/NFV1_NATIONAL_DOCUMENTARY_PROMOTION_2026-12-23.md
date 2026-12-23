@@ -137,3 +137,8 @@ Cada linha mantém o gate técnico ou de confirmação indispensável da auditor
 ## Verificação
 
 Validação local isolada PASS: SHA-256 da referência geográfica original (5.571 IBGE), pins catálogo/anexo, 298/27/38, placar baseline e efetivo, seis rejeições negativas (rede BR, duplicata, data futura, autoridade, fonte ausente e IBGE desconhecido), compilação sintática. Dependências de domínio isoladas; Pytest/Ruff/Mypy indisponíveis no executor. CI #4236 da #747 ainda com quality em execução; tenant-rls, execução e completude verdes. A candidata depende da integração da #747. A CI integral é necessária antes da certificação/merge. Nenhum artefato ZIP novo, dado privado ou credencial publicado.
+
+### Revalidação de CI — 23/12/2026
+
+- Dependência #747 integrada em `6c209edecb467e2f3dbcdf387aaa08bd1de67190`: CI #4236, governança #3628 e T2 efetiva #2156 PASS; árvore idêntica à candidata. Pós-merge #4238 em execução, governança #3630 PASS no momento da consulta.
+- #748: CI #4237 falhou no Ruff (quatro E501, limite 100 caracteres); tenant-rls, governança #3629 e completude #2155 PASS. Correção exclusivamente de quebra de linhas em dois arquivos Python; comparação local de AST, compilação e comprimento de linhas PASS. Nova CI integral e T2 pendentes; não certificar antes delas.

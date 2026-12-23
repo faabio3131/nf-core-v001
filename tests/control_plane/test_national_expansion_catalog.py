@@ -212,7 +212,9 @@ def test_sp_mg_contract_delta_preserves_historical_scope() -> None:
 
 def test_effective_municipal_documentary_promotions() -> None:
     groups = national_expansion_catalog()
-    statuses = {code: group.status_for(code) for group in groups for code in group.municipality_codes}
+    statuses = {
+        code: group.status_for(code) for group in groups for code in group.municipality_codes
+    }
     assert len(statuses) == 298
     assert sum(s is DocumentaryStatus.DOCS_AUDITED for s in statuses.values()) == 153
     assert sum(s is DocumentaryStatus.DOCS_READY_AUDIT_PENDING for s in statuses.values()) == 91
@@ -225,7 +227,9 @@ def test_effective_municipal_documentary_promotions() -> None:
         groups[0].status_for("9999999")
 
 
-@pytest.mark.parametrize("case", ["network", "duplicate", "future", "authority", "source", "unknown"])
+@pytest.mark.parametrize(
+    "case", ["network", "duplicate", "future", "authority", "source", "unknown"],
+)
 def test_reject_invalid_documentary_promotions(case: str) -> None:
     data = json.loads(_raw())
     rows = data["municipal_documentary_promotions"]["municipalities"]

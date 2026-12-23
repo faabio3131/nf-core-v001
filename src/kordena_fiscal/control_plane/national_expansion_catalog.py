@@ -84,7 +84,9 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
     promotions = data["municipal_documentary_promotions"]
     if (
         not isinstance(promotions, dict)
-        or set(promotions) != {"as_of", "national_contract", "is_runtime_authority", "municipalities"}
+        or set(promotions) != {
+            "as_of", "national_contract", "is_runtime_authority", "municipalities",
+        }
         or promotions["as_of"] != "2026-12-23"
         or promotions["national_contract"] != "contracts/official/drive_20261221/national_1_02"
         or promotions["is_runtime_authority"] is not False
@@ -102,7 +104,8 @@ def _parse_catalog(raw: bytes) -> tuple[DocumentaryGroup, ...]:
             or promotion["ibge"] in promoted
             or promotion["is_runtime_authority"] is not False
             or not isinstance(promotion["effective_from"], str)
-            or date.fromisoformat(promotion["effective_from"]) > date.fromisoformat(promotions["as_of"])
+            or date.fromisoformat(promotion["effective_from"])
+            > date.fromisoformat(promotions["as_of"])
             or not isinstance(promotion["scope"], str)
             or not promotion["scope"].strip()
             or not isinstance(promotion["sources"], list)
