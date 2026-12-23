@@ -162,3 +162,7 @@ Contabo, Cakto e FM Command, todas somente leitura e feitas pelo proprietário. 
   nem os dois endereços da SEFAZ-RJ (DNS). A fonte da Portaria RFB 635/2025
   continua com divergência de integridade. Sem promoção de status da matriz,
   sem alteração da folha #707 ou dos estados dos 27 IDs, e sem CI desta V4.
+
+### Auditoria suplementar dos 116 municípios — 23/12/2026
+
+Base #742 `086f7d27e7357155989bd01f3b84248a37836db9`, pós-merge #4222 e governança #3618 PASS. Três blocos grandes (MG/ES 30, GO/MT/MS 48, CE/PE/AM/PA 38), 116/116 revisados nominalmente; 17 encerramentos anteriores declarados, 12 com escopo consultivo/pin histórico e cinco sem original recuperado; 99 outros pendentes. 106 pastas sem entradas visíveis; 15 binários municipais (14 únicos) e sete compartilhados recuperados. Nenhuma promoção nova; catálogo permanece 128/116/54 e 298/27/38. [Checkpoint](checkpoints/NFV1_NATIONAL_AUDIT_116_2026-12-23.md) e [matriz nominal](coverage/NFCORE_NATIONAL_AUDIT_116_2026-12-23.json). CI, T2 e merge da candidata pendentes de certificação. Sem alterar runtime, ledger, bloqueios externos, deploy ou monitoramento automático.
