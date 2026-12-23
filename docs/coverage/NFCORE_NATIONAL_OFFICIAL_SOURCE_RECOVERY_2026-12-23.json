@@ -1,0 +1,274 @@
+{
+  "schema": "nfcore.documentary-official-source-recovery/v1",
+  "date": "2026-12-23",
+  "baseline_main": "658b993c56773150a37fddf13c4f3ce275c351b8",
+  "scope": "Complemento consultivo por município à auditoria #744 e respostas #746; não é autoridade de status ou runtime.",
+  "is_runtime_authority": false,
+  "counts": {
+    "municipal_folders_relisted": 116,
+    "folders_zero_visible": 106,
+    "folders_with_entries": 10,
+    "new_direct_filenames_in_prior_folders": 0,
+    "municipalities_with_supplementary_official_sources": 10,
+    "ufs": 6,
+    "newly_promoted": 0,
+    "original_packages_recovered": 4,
+    "original_artifacts_selected": 3
+  },
+  "prior_audit": "NFCORE_NATIONAL_AUDIT_116_2026-12-23.json",
+  "replies": "NFCORE_NATIONAL_MUNICIPAL_REPLIES_2026-12-23.json",
+  "archive_manifest": "../../contracts/official/drive_garanhuns_20261223/manifest.json",
+  "municipalities": [
+    {
+      "ibge": "1302603",
+      "uf": "AM",
+      "municipality": "Manaus",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Obter atos 6.743/6.944 e confirmar vigência/regime do Emissor Nacional.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://www.manaus.am.gov.br/semcom/prefeitura-semef-nfs-e/",
+          "published_date": "2025-12-17",
+          "kind": "comunicado municipal",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        },
+        {
+          "url": "https://www.manaus.am.gov.br/semef/2026/11/24/regulamentacao-cancelamento-notas-fiscais-de-servicos/",
+          "published_date": "2026-11-24",
+          "kind": "comunicado sobre Decreto 6.944",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        },
+        {
+          "url": "https://www.manaus.am.gov.br/semcom/esclarece-instabilidade-pontual-nfs-e/",
+          "published_date": null,
+          "kind": "orientação de competência histórica",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "Emissor Nacional para serviços desde 2026-01-01; Nota Manaus mantém fatos anteriores a 2026, respeitando exceções MEI. Segundo comunicado, cancelamento até 365 dias a partir do dia seguinte à emissão; até R$ 50 mil sem processo municipal, acima exige SIGED e solicitação nacional; aceite do tomador impede cancelamento até rejeição. Substituição até nove dias a partir do dia seguinte.",
+      "remaining_gate": "Recuperar textos integrais dos Decretos 6.743/6.944 e parâmetros vigentes; comprovar contrato e homologação."
+    },
+    {
+      "ibge": "2304400",
+      "uf": "CE",
+      "municipality": "Fortaleza",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Confirmar contrato API Nacional v2/homologação e vigência local.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://ibs.sefin.fortaleza.ce.gov.br/upload/conteudo/3835/fod0g5fzt.a4d1492.pdf#page=1",
+          "published_date": "2026-10-29",
+          "kind": "Comunicado SEFIN 08/2026",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "ME/EPP Simples: Nacional para serviços desde 2026-11-01. DPS, não RPS: aplicativo próprio 00001–49999; móvel 50000–69999; web 70000–79999; transcrição web 80000–89999. Importação ADN para EFS-e prevista desde 12/11, não comprovada em operação.",
+      "remaining_gate": "Contrato e ambientes, regras demais regimes, prazo municipal de conversão, arredondamento e janela de cancelamento."
+    },
+    {
+      "ibge": "2303709",
+      "uf": "CE",
+      "municipality": "Caucaia",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Confirmar canal e contrato vigente por regime.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://sefin.caucaia.ce.gov.br/sefin-caucaia-orienta-contribuintes-do-iss-sobre-o-uso-do-emissor-nacional-da-nfs-e/",
+          "published_date": "2026-11-19",
+          "kind": "orientação SEFIN",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        },
+        {
+          "url": "https://sefin.caucaia.ce.gov.br/sefin-caucaia-publica-comunicado-sobre-a-importacao-de-nfs-e-do-adn-para-a-dmiss-e-o-uso-das-series-da-dps/",
+          "published_date": "2026-11-05",
+          "kind": "orientação SEFIN",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "ME/EPP Simples desde 2026-11-01; demais prestadores sujeitos a NFS-e desde 2026-12-01, ambos Nacional; sistema antigo fica para consulta e obrigações acessórias. DPS por modalidade: próprio 00001–49999, móvel 50000–69999, web 70000–79999, transcrição web 80000–89999.",
+      "remaining_gate": "Recuperar ato integral e contrato aplicável, cancelamento, arredondamento e vigência do canal histórico."
+    },
+    {
+      "ibge": "5201405",
+      "uf": "GO",
+      "municipality": "Aparecida de Goiânia",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Fechamento declarado no relatório; obter ato original e escopo vigente.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://aparecida.go.gov.br/aparecida-de-goiania-adota-emissao-exclusiva-de-nfs-e-pelo-portal-nacional-a-partir-de-novembro-2",
+          "published_date": "2026-10-29",
+          "kind": "comunicado da Fazenda municipal",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "Emissão nacional exclusiva informada a partir de 2026-11-01 para prestadores de todos os regimes; não se infere protocolo para documentos anteriores.",
+      "remaining_gate": "Recuperar ato integral, operações históricas, parâmetros locais e homologação."
+    },
+    {
+      "ibge": "5218805",
+      "uf": "GO",
+      "municipality": "Rio Verde",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Obter contrato Centi e confirmação de vigência.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://www.rioverde.go.gov.br/wp-content/uploads/2026/12/Comunicado-NFS-e-Portal-Nacional.pdf#page=1",
+          "published_date": "2026-12-01",
+          "kind": "comunicado da Fazenda municipal",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "ME/EPP Simples: Nacional desde 2026-11-01; migração para emissão exclusivamente Nacional de demais regimes anunciada para 2027-01-01 (futura na data da auditoria). Referência a emissor próprio integrado ao ADN no período anterior.",
+      "remaining_gate": "Confirmar corte em 2027, contrato histórico Centi e atos, autenticação, regras de cancelamento e arredondamento."
+    },
+    {
+      "ibge": "5003702",
+      "uf": "MS",
+      "municipality": "Dourados",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Confirmar provedor, WSDL/XSD RTC.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://cac.dourados.ms.gov.br/noticias/nfs-e-sera-obrigatoria-pelo-emissor-nacional",
+          "published_date": "2026-07-21",
+          "kind": "comunicado da Fazenda municipal",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "Comunicado de julho anuncia Nacional obrigatório a partir de 2026-09-01 para empresas estabelecidas, com e-notas Fly para guias, consultas e cancelamento de documentos locais. Publicação anterior à Resolução 191/2026; não prova que o corte anunciado ocorreu.",
+      "remaining_gate": "Conferir ato integral e eventual reprogramação, contrato legado e RTC; reconciliar com respostas #746."
+    },
+    {
+      "ibge": "5103403",
+      "uf": "MT",
+      "municipality": "Cuiabá",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Fechamento declarado no Drive; obter referência primária municipal e comprovar vigência por regime.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://cuiaba.mt.gov.br/noticias/cuiaba-prorroga-prazo-para-emissao-de-nfs-e-pelo-emissor-nacional",
+          "published_date": "2026-08-24",
+          "kind": "comunicado municipal",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        },
+        {
+          "url": "https://gazetamunicipal.cuiaba.mt.gov.br/api/editions/viewPdf/12066#page=3",
+          "published_date": "2026-12-16",
+          "kind": "Decreto 12.782/2026, Gazeta 1513 Suplementar",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "Exclusividade Nacional desde 2026-11-01, não setembro. Decreto 12.782 vigora da publicação e altera art. 9 do Decreto 5.358: cancelamento/substituição em autosserviço até sete dias da emissão original; sem identificação do tomador exige requerimento administrativo mesmo dentro do prazo. Não presumir parametrização efetivamente aplicada.",
+      "remaining_gate": "Recuperar original isolado do decreto (a edição integral inclui dados de terceiros), conferir parametrização, operações antigas e homologação."
+    },
+    {
+      "ibge": "5107909",
+      "uf": "MT",
+      "municipality": "Sinop",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Fechamento declarado no Drive; obter referência primária municipal e comprovar vigência por regime.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://financas.sinop.mt.gov.br/",
+          "published_date": null,
+          "kind": "portal da Secretaria de Finanças",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        },
+        {
+          "url": "https://www.sinop.mt.gov.br/portal/noticias/0/3/13999/reforma-tributaria-emissao-de-notas-fiscais-de-servicos-em-sinop-passa-a-seguir-novo-padrao-nacional/",
+          "published_date": null,
+          "kind": "orientação municipal",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "Portal faz referência ao Decreto 289/2026: Nacional desde 2026-11-01 para Simples, ISS fixo e estimativa; desde 2026-12-01 para demais prestadores. Migração antecipada bloqueia nova emissão local; consulta histórica, nota avulsa e DAM permanecem no municipal.",
+      "remaining_gate": "Recuperar Decreto 289 integral, limites de avulsa, parâmetros de cancelamento e contrato legado."
+    },
+    {
+      "ibge": "5105259",
+      "uf": "MT",
+      "municipality": "Lucas do Rio Verde",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Fechamento declarado no Drive; obter referência primária municipal e comprovar vigência por regime.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://www.lucasdorioverde.mt.gov.br/site/noticias/15128",
+          "published_date": "2026-09-03",
+          "kind": "comunicado municipal",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        },
+        {
+          "url": "https://lucasdorioverde.mt.gov.br/site/noticias/emissao-de-nfs-e-sera-feita-exclusivamente-pelo-portal-nacional-a-partir-desta-terca-feira-7-14977",
+          "published_date": "2026-07-06",
+          "kind": "comunicado inicial",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "Comunicado posterior esclarece migração gradual desde julho, término do canal Fly e-Nota para emissão em 31/08 e exclusividade Nacional para estabelecidos desde 2026-09-01, mesmo após adiamento da obrigação nacional. Preservar diferença entre transição inicial e obrigatoriedade.",
+      "remaining_gate": "Obter ofício circular/ato integral, operações do histórico e parâmetros locais."
+    },
+    {
+      "ibge": "2606002",
+      "uf": "PE",
+      "municipality": "Garanhuns",
+      "catalog_status": "docs_ready_audit_pending",
+      "is_runtime_authority": false,
+      "prior_gate": "Obter contrato Tinus RTC e autorização WS.",
+      "source_review": "verified_scoped_official_content",
+      "sources": [
+        {
+          "url": "https://garanhuns.pe.gov.br/prefeitura-de-garanhuns-realiza-formacao-tecnica-e-anuncia-implantacao-de-novo-sistema-tributario-municipal/",
+          "published_date": null,
+          "kind": "notícia municipal e pasta de documentação oficial vinculada",
+          "accessed_date": "2026-12-23",
+          "original_sha256": null
+        }
+      ],
+      "verified_documentary_scope": "Apresentação oficial: MEI e ME/EPP Simples (competências desde 01/11/2026) usam Nacional; demais contribuintes: emissor municipal GPI previsto para 18/01/2027, sujeito a regulamentação. SIAT até 14/01; pausa municipal de 15 a 17/01, sem presumir indisponibilidade nacional. XSD ABRASF 2.04 revisão 1.02 tem série RPS de 1 a 5 caracteres e tipos 1/2/3; isso não determina série ou tipo escolhido pelo município.",
+      "remaining_gate": "Recuperar ato municipal vigente, credenciamento, WSDL, ambiente e dependência XMLDSig, parâmetros, confirmar corte GPI na data; não presumir Tinus vigente nem ativar E&L."
+    }
+  ],
+  "unresolved_source_search": [
+    {
+      "ibge": "5108402",
+      "municipality": "Várzea Grande",
+      "uf": "MT",
+      "result": "Não localizada publicação municipal suficiente para definir corte e regime. Portal de terceiro não prova vínculo contratual vigente.",
+      "is_runtime_authority": false
+    }
+  ]
+}

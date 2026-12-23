@@ -1,0 +1,77 @@
+{
+  "schema": "nfcore.documentary-original-recovery/v1",
+  "date": "2026-12-23",
+  "is_runtime_authority": false,
+  "municipality": {
+    "ibge": "2606002",
+    "name": "Garanhuns",
+    "uf": "PE"
+  },
+  "source": "https://garanhuns.pe.gov.br/prefeitura-de-garanhuns-realiza-formacao-tecnica-e-anuncia-implantacao-de-novo-sistema-tributario-municipal/",
+  "package": "Garanhuns — pasta de documentação oficial indicada pela Prefeitura",
+  "originals": [
+    {
+      "filename": "Garanhuns vai mudar de sistema tributário – Encontro técnico 10_12_2026 (oficial).pdf",
+      "doc_type": "PDF",
+      "sha256": "564e1f7846f9a1844c62a13ed96c37143972f42deb87b1fcc21f887fcb53c6ea",
+      "status": "materializado",
+      "size_bytes": 127769,
+      "materialized_path": "apresentacao.pdf",
+      "review": "11 páginas extraídas e revisadas visualmente; contatos institucionais, sem dados de contribuintes."
+    },
+    {
+      "filename": "layout_rps_2.04_102.zip",
+      "doc_type": "ZIP",
+      "sha256": "94e9a6d04ad3da82d9b5d2278e9883ef36ad3090f3c13785c1c88a1b1803927f",
+      "status": "parcialmente_materializado",
+      "size_bytes": 2997611,
+      "materialized_path": null,
+      "review": "20 entradas, inclui exemplos XML, planilhas e manual; XSD e nota de versão selecionados sem dados sensíveis. Outros membros não publicados sem revisão individual."
+    },
+    {
+      "filename": "Manuais_NFS-e.zip",
+      "doc_type": "ZIP",
+      "sha256": "d6fb6b62f9d3429fa6fa086a19050a938cb3377d2b54122e9d7a5bc1d5d8d048",
+      "status": "pendente_revisao_publicacao",
+      "size_bytes": 1229865,
+      "materialized_path": null,
+      "review": "Sete guias de operação; não publicar capturas e exemplos antes de revisar dados sensíveis."
+    },
+    {
+      "filename": "importacao_aceites_v3.zip",
+      "doc_type": "ZIP",
+      "sha256": "117599baede754b3e20bde21a4103620886962a5687e6121c2dfb2ea960ca3f7",
+      "status": "pendente_revisao_publicacao",
+      "size_bytes": 354369,
+      "materialized_path": null,
+      "review": "Três membros: exemplos JSON de autenticação/aceite e manual. Originais não publicados por risco de dados sensíveis não auditados."
+    }
+  ],
+  "extracted": [
+    {
+      "filename": "nfse_v2-04.xsd",
+      "doc_type": "XSD",
+      "source_archive": "layout_rps_2.04_102.zip",
+      "member": "nfse_v2-04.xsd",
+      "sha256": "fcf7493040972fdbce0f7a212a1f24c7cf186423d2987b167fc63ae7c88df401",
+      "size_bytes": 60572,
+      "status": "materializado",
+      "review": "XML parse OK; namespace ABRASF; import XMLDSig não incluído no ZIP. Contrato não compilado, sem validação operacional."
+    },
+    {
+      "filename": "notas-v102.pdf",
+      "doc_type": "PDF",
+      "source_archive": "layout_rps_2.04_102.zip",
+      "member": "AtualizacaoDeVersao_1.02/NotasDeVersao.pdf",
+      "sha256": "6d0e3382c0b666a64d52c23cbd6aa63fe0e86fa05fb126d453ddc64556968be6",
+      "size_bytes": 79646,
+      "status": "materializado",
+      "review": "Página única revisada textual e visualmente; atualização de regimes especiais, não confundir com XSD do padrão nacional 1.02."
+    }
+  ],
+  "deduplication": {
+    "previous_manifests_checked": 9,
+    "sha256_matches": 0
+  },
+  "limits": "Nenhum arquivo XML de exemplo/JSON de autenticação, ZIP integral não revisado ou dados de contribuinte publicados. Não habilita provedor, nem homologa. URLs individuais e identificadores do Drive omitidos; rastreabilidade pelo anúncio municipal público, nome, tamanho e SHA-256."
+}
