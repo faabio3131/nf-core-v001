@@ -424,6 +424,11 @@ for (const [view, label, operation, fields] of [
       return route.fulfill({json: {status: "configuration_recorded", version: 1, approval_status: view === "webhooks" ? "pending" : undefined}});
     });
     await page.goto("/"); await page.getByRole("button", {name: label, exact: true}).click();
+    // Onda 1: em Certificados e Provedores o formulário técnico fica na configuração avançada.
+    if (["certificates", "providers"].includes(view)) {
+      await expect(page.locator("#customer-configuration-form")).toBeHidden();
+      await page.locator("#advanced-configuration > summary").click();
+    }
     for (const [field, value] of Object.entries(fields)) {
       const control = page.locator(`#configuration-${field}`);
       // Fixed technical values are Portuguese-labelled selects; free values stay text inputs.

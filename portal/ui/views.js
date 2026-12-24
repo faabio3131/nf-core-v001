@@ -15,6 +15,8 @@
    *   displayField:(key:string, value:unknown)=>string,
    *   productionStateLabel:(value:unknown)=>string,
    *   productionState?:string,
+   *   productionStateFromApi?:boolean,
+   *   menuScreenCount?:number,
    *   bootstrap:any,
    *   unit:string,
    *   environment:string,
@@ -144,13 +146,21 @@
     // Mesmo estado do aviso do topo: sem estado na API, a produção segue aguardando aprovação humana.
     const production = helpers.productionState || projection.production_state || projection.readiness || "HUMAN_APPROVAL_REQUIRED";
     const productionTone = /^(READY|APPROVED)$/i.test(String(production || "")) ? "success" : "warning";
-    // Conta as telas que o menu mostra para esta sessão (inclui as telas visuais derivadas de permissões já concedidas).
-    const menuScreens = document.querySelectorAll("#nav .nav-button[data-view]").length;
+    // Valor curto e legível; o detalhe é o mesmo texto do aviso no topo. Sem estado na API, a produção segue bloqueada.
+    const productionValue = productionTone === "success" ? "Liberada" : "Bloqueada";
+    const productionHint = `${helpers.productionStateLabel(production)}${helpers.productionStateFromApi ? "" : " (a API não informa liberação)"}`;
+    // Mesma contagem do menu lateral desta sessão (inclui as telas visuais derivadas de permissões já concedidas).
+    const menuScreens = typeof helpers.menuScreenCount === "number" && helpers.menuScreenCount > 0
+      ? helpers.menuScreenCount : document.querySelectorAll("#nav .nav-button[data-view]").length;
+    const productionCard = ui().kpiCard({label: "Estado da produção", value: productionValue, hint: productionHint, tone: productionTone});
+    productionCard.id = "kpi-production-state";
+    const screensCard = ui().kpiCard({label: "Telas disponíveis", value: menuScreens ? ui().format.integer(menuScreens) : "—", hint: "As mesmas do menu lateral desta sessão"});
+    screensCard.id = "kpi-available-screens";
     const kpis = grid("nf-kpi-grid",
-      ui().kpiCard({label: "Estado da produção", value: helpers.productionStateLabel(production), hint: "Mesmo estado do aviso no topo", tone: productionTone}),
+      productionCard,
       ui().kpiCard({label: "Unidades autorizadas", value: units.length ? ui().format.integer(units.length) : "—", hint: "No escopo da sua sessão"}),
       ui().kpiCard({label: "Operações fiscais configuradas", value: ui().format.integer(operations.length), hint: "Operações que o servidor aceita executar"}),
-      ui().kpiCard({label: "Telas no seu menu", value: menuScreens ? ui().format.integer(menuScreens) : "—", hint: "Conforme o seu perfil"}),
+      screensCard,
     );
     const emissions = ui().chartCard({
       title: "Emissões autorizadas x rejeitadas",
