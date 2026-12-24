@@ -222,8 +222,13 @@ class DurableHumanPortalExecutor:
         danfe_renderer: Callable[[bytes], bytes] | None = None,
         danfse_renderer: Callable[[bytes], bytes] | None = None,
         danfce_renderer: Callable[[bytes], bytes] | None = None,
+        fiscal_settings_vault: Any = None,
     ) -> None:
         self._unit_of_work_factory = unit_of_work_factory
+        # Sealed per-unit fiscal settings share the A1 Vault key and directory;
+        # when not injected they are loaded once from the same deployment settings.
+        self._fiscal_settings_vault = fiscal_settings_vault
+        self._fiscal_settings_vault_loaded = fiscal_settings_vault is not None
         self._operation_executor = operation_executor
         self._user_administration = user_administration
         self._commercial_reader = commercial_reader
@@ -246,6 +251,28 @@ class DurableHumanPortalExecutor:
             )
             if capability_readiness is not None
             else None
+        )
+
+    def _settings_vault(self) -> Any:
+        if not self._fiscal_settings_vault_loaded:
+            self._fiscal_settings_vault_loaded = True
+            from kordena_fiscal.vault.fiscal_settings import EncryptedFiscalSettingsVault
+
+            try:
+                self._fiscal_settings_vault = EncryptedFiscalSettingsVault.from_environ()
+            except (ValueError, OSError, FiscalValidationError):
+                self._fiscal_settings_vault = None
+        return self._fiscal_settings_vault
+
+    def fiscal_settings(
+        self, *, authority: AuthenticatedHuman, unit_id: str, environment: str,
+    ) -> Mapping[str, Any]:
+        """Current NFS-e defaults and masked NFC-e CSC for one unit/environment."""
+        from .fiscal_settings import read_fiscal_settings
+
+        return read_fiscal_settings(
+            factory=self._unit_of_work_factory, vault=self._settings_vault(),
+            authority=authority, unit_id=unit_id, environment=environment,
         )
 
     def payroll_employer(self, scope: ExecutionScope) -> tuple[str, str, str] | None:
@@ -968,6 +995,14 @@ class DurableHumanPortalExecutor:
             return self._change_fiscal_profile_crt(authority=authority, payload=payload)
         if operation_id == "updateFiscalProfile":
             return self._update_fiscal_profile(authority=authority, payload=payload)
+        if operation_id in {"configureNfseDefaults", "configureNfceCsc"}:
+            from .fiscal_settings import configure_fiscal_settings
+
+            return configure_fiscal_settings(
+                factory=self._unit_of_work_factory, vault=self._settings_vault(),
+                authority=authority, operation_id=operation_id, payload=payload,
+                idempotency_key=idempotency_key,
+            )
         if operation_id == "declareFederalRegime":
             return self._declare_federal_regime(
                 authority=authority, payload=payload, idempotency_key=idempotency_key

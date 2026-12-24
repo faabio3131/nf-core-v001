@@ -830,6 +830,40 @@ function appendNativeNfsePreparation(article) {
   const result = document.createElement("p"); result.id = "native-nfse-result";
   result.setAttribute("role", "status"); result.setAttribute("aria-live", "polite");
   form.append(withholding, reviewedLabel, substitution, submit, result); article.append(form);
+  // Padrões salvos em Configurações preenchem só campos vazios; a revisão humana continua obrigatória.
+  const defaultsHint = document.createElement("p");
+  defaultsHint.className = "form-hint"; defaultsHint.id = "native-nfse-defaults-hint"; defaultsHint.hidden = true;
+  form.insertBefore(defaultsHint, withholding);
+  const defaultsUnit = selectedFiscalUnit;
+  /** @type {string|null} */
+  let defaultRate = null;
+  const suggestIss = () => {
+    if (!defaultRate) return;
+    const gross = Number(inputs.gross_amount.value.trim());
+    const deduction = Number(inputs.deduction_amount.value.trim() || "0");
+    const base = gross - deduction;
+    const suggestion = Number.isFinite(base) && base > 0
+      ? ` Sugestão de ISS pela alíquota padrão: R$ ${(Math.round(base * Number(defaultRate)) / 100).toFixed(2)} — confira antes de informar.`
+      : "";
+    defaultsHint.textContent = `Padrões de NFS-e da unidade aplicados aos campos vazios (ISS ${defaultRate}%). Revise cada valor.${suggestion}`;
+  };
+  if (defaultsUnit) {
+    void nfseDefaultsFor(defaultsUnit, "homologation").then((defaults) => {
+      if (!defaults || !form.isConnected || selectedFiscalUnit !== defaultsUnit) return;
+      if (!inputs.national_taxation_code.value && typeof defaults.national_taxation_code === "string") {
+        inputs.national_taxation_code.value = defaults.national_taxation_code;
+      }
+      if (!inputs.municipal_service_code.value && typeof defaults.municipal_service_code === "string") {
+        inputs.municipal_service_code.value = defaults.municipal_service_code;
+      }
+      if (!select.value && typeof defaults.iss_withheld === "boolean") select.value = defaults.iss_withheld ? "true" : "false";
+      defaultRate = typeof defaults.iss_rate === "string" ? defaults.iss_rate : null;
+      defaultsHint.hidden = false;
+      suggestIss();
+    });
+  }
+  inputs.gross_amount.addEventListener("input", suggestIss);
+  inputs.deduction_amount.addEventListener("input", suggestIss);
   /** @type {{fingerprint:string,key:string}|null} */
   let attempt = null;
   form.addEventListener("submit", async event => {
@@ -2356,6 +2390,14 @@ async function api(path, options = {}) {
       FISCAL_PROFILE_UNCHANGED: "Nenhum campo do perfil foi alterado.",
       PROVIDER_BINDING_IDENTITY_CONFLICT: "Já existe um vínculo para este documento e operação (ou o identificador pertence a outro vínculo). Edite o vínculo existente.",
       PROVIDER_BINDING_VERSION_CONFLICT: "O vínculo mudou desde a leitura. Recarregue a tela para usar a versão atual.",
+      FISCAL_SETTINGS_INVALID: "Unidade ou ambiente inválido para a configuração fiscal.",
+      FISCAL_SETTINGS_FORBIDDEN: "Sem permissão para alterar a configuração fiscal desta unidade.",
+      FISCAL_SETTINGS_CONFLICT: "A configuração fiscal mudou desde a leitura. Recarregue a tela para usar a versão atual.",
+      FISCAL_SETTINGS_VAULT_UNAVAILABLE: "O cofre de configuração fiscal ainda não está ativo neste servidor. Nada foi salvo.",
+      FISCAL_SETTINGS_UNREADABLE: "A configuração fiscal salva não pôde ser lida do cofre.",
+      FISCAL_SETTINGS_NOT_READY: "A configuração fiscal ainda não está disponível neste servidor.",
+      NFSE_DEFAULTS_INVALID: "Padrões de NFS-e inválidos. A alíquota de ISS deve ficar entre 2% e 5% e o cTribNac ter 6 dígitos.",
+      NFCE_CSC_INVALID: "CSC inválido. O identificador tem até 6 dígitos e o CSC de 16 a 36 letras ou números.",
       FEDERAL_REGIME_INVALID: "Regime, data de início ou evidência inválidos. O regime precisa combinar com o CRT do perfil e a data deve ser posterior à declaração atual.",
       FEDERAL_REGIME_CONFLICT: "Esta tentativa já foi usada com dados diferentes. Recarregue a página e tente de novo.",
       EGRESS_FORBIDDEN: "Apenas a administração da plataforma pode alterar destinos externos.",
@@ -4850,6 +4892,7 @@ async function renderSurface(viewId) {
         appendAdvancedConfiguration(article, viewId, rows);
       } else appendCustomerConfiguration(article, viewId, rows);
       if (viewId === "integrations") appendErpCenter(article);
+      if (viewId === "settings" && selectedFiscalUnit) appendFiscalSettingsPanel(article, selectedFiscalUnit, selectedFiscalEnvironment);
       article.append(notice);
     }
     if (viewId === "companies") appendClientHub(article);
@@ -5186,6 +5229,174 @@ function wizardNavigation(body, buttons) {
   body.append(bar);
 }
 
+/** Configuração fiscal self-service da unidade: padrões de NFS-e (ISS) e CSC da NFC-e.
+ * O CSC nunca volta em texto claro: a leitura traz só o identificador e o final mascarado.
+ * @param {HTMLElement} container @param {string} unit @param {string} environment */
+function appendFiscalSettingsPanel(container, unit, environment) {
+  const permissions = bootstrapState?.permissions || [];
+  if (!unit || !permissions.includes("configuration.write")) return;
+  const section = document.createElement("section");
+  section.className = "panel-form nf-fiscal-settings"; section.id = "fiscal-settings-panel";
+  const heading = document.createElement("h3");
+  heading.textContent = "Configuração fiscal da unidade";
+  const hint = document.createElement("p"); hint.className = "form-hint";
+  hint.textContent = `Unidade ${unit} · ${environment === "production" ? "produção" : "homologação"}. `
+    + "Os padrões de NFS-e só preenchem o formulário de preparação; cada nota continua revisada por você antes de transmitir.";
+  const status = document.createElement("p"); status.id = "fiscal-settings-status"; status.setAttribute("role", "status");
+  status.textContent = "Lendo a configuração fiscal salva...";
+  section.append(heading, hint, status);
+  container.append(section);
+  /** @type {Record<string,string>} */
+  const keys = {};
+  /** @param {string} operation @param {number} expectedVersion @param {Record<string, unknown>} values */
+  const save = async (operation, expectedVersion, values) => {
+    const body = JSON.stringify({unit_id: unit, environment, expected_version: expectedVersion, values});
+    const key = keys[`${operation}:${body}`] ||= crypto.randomUUID();
+    return api(`/v1/portal/operations/${operation}`, {
+      method: "POST", headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": key}, body,
+    });
+  };
+  const load = async () => {
+    /** @type {Record<string, any>} */
+    let settings;
+    try {
+      settings = await api(`/v1/portal/fiscal-settings?${new URLSearchParams({unit_id: unit, environment})}`);
+    } catch (error) {
+      if (!section.isConnected) return;
+      status.textContent = `Configuração fiscal indisponível: ${errorMessage(error)}`;
+      return;
+    }
+    if (!section.isConnected) return;
+    section.querySelectorAll("form").forEach((item) => item.remove());
+    const nfse = /** @type {Record<string, unknown>} */ (settings?.nfse || {});
+    const nfce = /** @type {Record<string, unknown>} */ (settings?.nfce || {});
+    status.textContent = settings?.vault_available === false
+      ? "O cofre de configuração fiscal ainda não está ativo neste servidor. Os valores não podem ser salvos."
+      : "";
+    section.append(nfseForm(nfse), nfceForm(nfce));
+  };
+  /** @param {Record<string, unknown>} nfse */
+  const nfseForm = (nfse) => {
+    const form = document.createElement("form"); form.id = "fiscal-settings-nfse"; form.className = "panel-form";
+    const title = document.createElement("h4"); title.textContent = "NFS-e — padrões de ISS e serviço";
+    const version = Number(nfse.version || 0);
+    const current = document.createElement("p"); current.className = "form-hint"; current.id = "fiscal-settings-nfse-current";
+    current.textContent = nfse.configured
+      ? `Salvo na versão ${version}: ISS ${text(nfse.iss_rate)}%, cTribNac ${text(nfse.national_taxation_code)}, ${nfse.iss_withheld ? "ISS retido" : "ISS não retido"}.`
+      : "Ainda não configurado nesta unidade e ambiente.";
+    form.append(title, current);
+    /** @type {Array<[string, string, string, string, boolean]>} */
+    const specs = [
+      ["iss_rate", "Alíquota de ISS (%) — entre 2 e 5", "[0-9](\\.[0-9]{1,2})?", text(nfse.iss_rate || ""), true],
+      ["national_taxation_code", "Código de tributação nacional padrão — cTribNac (6 dígitos)", "[0-9]{6}", text(nfse.national_taxation_code || ""), true],
+      ["municipal_service_code", "Código municipal de serviço (opcional)", "", text(nfse.municipal_service_code || ""), false],
+    ];
+    /** @type {Record<string, HTMLInputElement>} */
+    const inputs = {};
+    for (const [name, labelText, pattern, value, required] of specs) {
+      const label = document.createElement("label"); label.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "text"; input.name = name; input.id = "fiscal-settings-" + name.replaceAll("_", "-");
+      if (pattern) input.pattern = pattern;
+      input.required = required; input.autocomplete = "off"; input.maxLength = 64;
+      input.value = value === "—" ? "" : value;
+      label.append(input); form.append(label); inputs[name] = input;
+    }
+    const withheldLabel = document.createElement("label"); withheldLabel.textContent = "Retenção do ISS padrão";
+    const withheld = document.createElement("select"); withheld.name = "iss_withheld"; withheld.id = "fiscal-settings-iss-withheld"; withheld.required = true;
+    for (const [value, caption] of [["", "Selecione"], ["false", "ISS não retido"], ["true", "ISS retido pelo tomador"]]) {
+      const option = document.createElement("option"); option.value = value; option.textContent = caption; withheld.append(option);
+    }
+    if (nfse.configured) withheld.value = nfse.iss_withheld ? "true" : "false";
+    withheldLabel.append(withheld); form.append(withheldLabel);
+    const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary";
+    submit.textContent = "Salvar padrões de NFS-e";
+    const result = document.createElement("p"); result.id = "fiscal-settings-nfse-result"; result.setAttribute("role", "status");
+    form.append(submit, result);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      submit.disabled = true; result.textContent = "Salvando padrões de NFS-e...";
+      try {
+        const saved = await save("configureNfseDefaults", version, {
+          iss_rate: inputs.iss_rate.value.trim(),
+          national_taxation_code: inputs.national_taxation_code.value.trim(),
+          municipal_service_code: inputs.municipal_service_code.value.trim(),
+          iss_withheld: withheld.value === "true",
+        });
+        result.textContent = `Padrões de NFS-e salvos (versão ${Number(saved?.version || version + 1)}).`;
+        await load();
+        const after = document.getElementById("fiscal-settings-status");
+        if (after) after.textContent = result.textContent;
+      } catch (error) {
+        result.textContent = errorMessage(error);
+        submit.disabled = false;
+      }
+    });
+    return form;
+  };
+  /** @param {Record<string, unknown>} nfce */
+  const nfceForm = (nfce) => {
+    const form = document.createElement("form"); form.id = "fiscal-settings-nfce"; form.className = "panel-form";
+    const title = document.createElement("h4"); title.textContent = "NFC-e — CSC (código de segurança do contribuinte)";
+    const version = Number(nfce.version || 0);
+    const current = document.createElement("p"); current.className = "form-hint"; current.id = "fiscal-settings-nfce-current";
+    current.textContent = nfce.csc_configured
+      ? `CSC salvo na versão ${version}: identificador ${text(nfce.csc_id)}, ${text(nfce.csc_masked)}. O valor completo não é exibido; para trocar, informe o novo CSC.`
+      : "Nenhum CSC salvo nesta unidade e ambiente.";
+    form.append(title, current);
+    const canManage = permissions.includes("certificate.manage");
+    const idLabel = document.createElement("label"); idLabel.textContent = "Identificador do CSC — idToken (até 6 dígitos)";
+    const cscId = document.createElement("input");
+    cscId.type = "text"; cscId.name = "csc_id"; cscId.id = "fiscal-settings-csc-id"; cscId.pattern = "[0-9]{1,6}";
+    cscId.required = true; cscId.autocomplete = "off"; cscId.maxLength = 6; cscId.inputMode = "numeric";
+    idLabel.append(cscId);
+    const cscLabel = document.createElement("label"); cscLabel.textContent = "CSC (16 a 36 letras ou números)";
+    const csc = document.createElement("input");
+    // Campo de segredo: nunca preenchido com o valor salvo e limpo logo após o envio.
+    csc.type = "password"; csc.name = "csc"; csc.id = "fiscal-settings-csc"; csc.pattern = "[A-Za-z0-9]{16,36}";
+    csc.required = true; csc.autocomplete = "new-password"; csc.maxLength = 36; csc.spellcheck = false;
+    cscLabel.append(csc);
+    const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary";
+    submit.textContent = nfce.csc_configured ? "Substituir CSC" : "Salvar CSC";
+    const result = document.createElement("p"); result.id = "fiscal-settings-nfce-result"; result.setAttribute("role", "status");
+    if (!canManage) {
+      cscId.disabled = true; csc.disabled = true; submit.disabled = true;
+      result.textContent = "Salvar o CSC exige a permissão de gestão de certificados.";
+    }
+    form.append(idLabel, cscLabel, submit, result);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      submit.disabled = true; result.textContent = "Selando o CSC no cofre...";
+      const values = {csc_id: cscId.value.trim(), csc: csc.value.trim()};
+      csc.value = "";
+      try {
+        const saved = await save("configureNfceCsc", version, values);
+        const message = `CSC salvo (versão ${Number(saved?.version || version + 1)}): ${text(saved?.csc_masked)}.`;
+        await load();
+        const after = document.getElementById("fiscal-settings-status");
+        if (after) after.textContent = message;
+      } catch (error) {
+        result.textContent = errorMessage(error);
+        submit.disabled = false;
+      }
+    });
+    return form;
+  };
+  void load();
+}
+
+/** Lê os padrões de NFS-e salvos para preencher o formulário de preparação (somente sugestão).
+ * @param {string} unit @param {string} environment @returns {Promise<Record<string, unknown>|null>} */
+async function nfseDefaultsFor(unit, environment) {
+  try {
+    const settings = await api(`/v1/portal/fiscal-settings?${new URLSearchParams({unit_id: unit, environment})}`);
+    const nfse = settings?.nfse;
+    return nfse && typeof nfse === "object" && nfse.configured === true ? /** @type {Record<string, unknown>} */ (nfse) : null;
+  } catch { return null; }
+}
+
 /** @param {string} title @param {string} [hint] */
 function wizardHeading(title, hint) {
   const wrap = document.createElement("div");
@@ -5462,6 +5673,7 @@ async function wizardStepProviders(body, state) {
     } finally { submit.disabled = !allowed; }
   });
   body.append(form);
+  appendFiscalSettingsPanel(body, state.unit, "homologation");
   wizardNavigation(body, [
     ["Voltar", "ghost", () => goToWizardStep(2)],
     ["Configuração avançada em Provedores", "ghost", () => { setFiscalScope(state.unit, "homologation", {render: false}); void renderSurface("providers"); }],

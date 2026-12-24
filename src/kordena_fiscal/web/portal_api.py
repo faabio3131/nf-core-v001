@@ -105,6 +105,8 @@ _OPERATION_PERMISSIONS: dict[str, PortalPermission] = {
     "declareFederalRegime": PortalPermission.CONFIGURATION_WRITE,
     "changeFiscalProfileCrt": PortalPermission.CONFIGURATION_WRITE,
     "updateFiscalProfile": PortalPermission.CONFIGURATION_WRITE,
+    "configureNfseDefaults": PortalPermission.CONFIGURATION_WRITE,
+    "configureNfceCsc": PortalPermission.CERTIFICATE_MANAGE,
     "prepareExtremaNfse": PortalPermission.CONFIGURATION_WRITE,
     "prepareNativeNfse": PortalPermission.DOCUMENT_ISSUE,
     "reviewNativeSale": PortalPermission.DOCUMENT_ISSUE,
@@ -149,6 +151,7 @@ STEP_UP_OPERATIONS = frozenset({
     "declareFederalRegime",
     "changeFiscalProfileCrt",
     "updateFiscalProfile",
+    "configureNfceCsc",
     "createUser",
     "updateUser",
 })
@@ -164,6 +167,8 @@ _IDEMPOTENT_MUTATIONS = {
     "declareFederalRegime",
     "changeFiscalProfileCrt",
     "updateFiscalProfile",
+    "configureNfseDefaults",
+    "configureNfceCsc",
     "prepareExtremaNfse",
     "prepareNativeNfse",
     "prepareNativeSale",
@@ -1158,6 +1163,24 @@ def create_portal_router(
             return {"rows": contracts()}
         except (ImportError, OSError, ValueError, KeyError, RuntimeError):
             raise HTTPException(503, detail={"code": "ERP_CATALOG_UNAVAILABLE"}) from None
+
+    @router.get("/fiscal-settings")
+    def fiscal_settings(
+        request: Request, response: Response, unit_id: str,
+        environment: FiscalEnvironment = FiscalEnvironment.HOMOLOGATION,
+    ) -> dict[str, Any]:
+        """NFS-e defaults and the masked NFC-e CSC of one unit and environment."""
+        auth = authority(request)
+        if not unit_id.strip() or len(unit_id) > 128:
+            raise HTTPException(422, detail={"code": "INVALID_UNIT"})
+        _authorized(auth, PortalPermission.CONFIGURATION_WRITE, unit_id=unit_id)
+        response.headers["Cache-Control"] = "no-store"
+        reader = getattr(require_executor(), "fiscal_settings", None)
+        if not callable(reader):
+            raise HTTPException(503, detail={"code": "FISCAL_SETTINGS_NOT_READY"})
+        result = dict(reader(authority=auth, unit_id=unit_id, environment=environment.value))
+        _safe_payload(result)
+        return result
 
     @router.get("/bootstrap")
     async def bootstrap(request: Request) -> dict[str, Any]:
