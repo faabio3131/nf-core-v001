@@ -113,9 +113,10 @@ def _context(request):
         idempotency_key=None,
     )
 
-def _fixture(*, environment=FiscalEnvironment.HOMOLOGATION, origin=_ORIGIN, vault_available=True):
-    db = _Database()
-    vault = _Vault()
+def _fixture(*, environment=FiscalEnvironment.HOMOLOGATION, origin=_ORIGIN, vault_available=True,
+             db=None, vault=None):
+    db = db or _Database()
+    vault = vault or _Vault()
     security = _Security(environment=environment)
     app = FastAPI()
     app.include_router(create_iron_a1_router(
@@ -319,3 +320,54 @@ def test_withdraw_invalidates_issued_grant_and_replay_cannot_remove_replacement(
     assert client.post(path, headers=_workload_headers(), json=payload).status_code == 409
     assert vault.evidence is not None
     assert "withdrawIronA1" in security.calls
+
+
+
+def test_upload_resolves_token_under_its_purpose_then_acts_only_for_that_tenant():
+    """With tenant RLS enforced the upload has no principal: the token lookup runs
+    under the narrow ``a1_delegation`` purpose and everything after it (profile,
+    consumption, Vault) acts for the token's tenant alone."""
+    from kordena_fiscal.tenant_access import DatabaseAccess, current_access
+
+    seen: list[DatabaseAccess | None] = []
+
+    class RecordedDatabase(_Database):
+        @contextmanager
+        def connection(self):
+            seen.append(current_access())
+            with super().connection() as conn:
+                yield conn
+
+        @contextmanager
+        def __call__(self):
+            seen.append(current_access())
+            with super().__call__() as uow:
+                yield uow
+
+    class RecordedVault(_Vault):
+        def provision(self, **kwargs):
+            seen.append(current_access())
+            return super().provision(**kwargs)
+
+    client, _db, _vault, _ = _fixture(db=RecordedDatabase(), vault=RecordedVault())
+    token = _prepare(client).json()["delegation_token"]
+    seen.clear()
+    uploaded = client.post("/v1/iron/a1/upload",
+                           headers={"Origin": _ORIGIN, "Content-Type": "application/json"},
+                           json={"delegation_token": token,
+                                 "pfx_base64": base64.b64encode(b"synthetic-pfx").decode(),
+                                 "password": "sample-only"})
+    assert uploaded.status_code == 200
+    assert seen[0] == DatabaseAccess(purpose="a1_delegation")
+    assert len(seen) >= 3
+    assert all(access == DatabaseAccess(tenant_id="tenant-a") for access in seen[1:])
+    assert current_access() is None
+
+    seen.clear()
+    invalid = client.post("/v1/iron/a1/upload",
+                          headers={"Origin": _ORIGIN, "Content-Type": "application/json"},
+                          json={"delegation_token": "x" * 48,
+                                "pfx_base64": base64.b64encode(b"synthetic-pfx").decode(),
+                                "password": "sample-only"})
+    assert invalid.status_code == 409
+    assert seen == [DatabaseAccess(purpose="a1_delegation")]

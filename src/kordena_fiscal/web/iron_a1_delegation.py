@@ -29,6 +29,7 @@ from kordena_fiscal.persistence.iron_a1_delegation import (
 )
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.signing.contracts import InvalidCertificateMaterialError
+from kordena_fiscal.tenant_access import system_access, tenant_access
 from kordena_fiscal.vault.encrypted_a1 import A1VaultUnavailable, EncryptedA1Vault
 from kordena_fiscal.web.app import (
     AuthorizedBridgeContext,
@@ -338,14 +339,25 @@ def create_iron_a1_router(
         except (ValueError, UnicodeError, binascii.Error, TypeError):
             return denied("INVALID_A1_UPLOAD", 400)
 
-        # Lock the same scope for upload, issuance and withdrawal.
-        record = store.lookup_scope(token=body["delegation_token"], origin=origin)
+        # The upload carries no human or bridge principal: only the one-time token
+        # says which tenant it is for. Resolve it under its own narrow system
+        # purpose, then act for exactly that tenant (tenant RLS v27).
+        with system_access("a1_delegation"):
+            record = store.lookup_scope(token=body["delegation_token"], origin=origin)
         if (
             record is None
             or record["host_namespace"] != "fm.iron"
             or record["environment"] != "homologation"
         ):
             return denied("IRON_A1_DELEGATION_INVALID", 409)
+        with tenant_access(record["tenant_id"]):
+            return _store_delegated_a1(record, body, pfx, password, origin, denied, headers)
+
+    def _store_delegated_a1(
+        record: dict[str, str], body: dict[str, str], pfx: bytes, password: bytes,
+        origin: str, denied: Callable[[str, int], JSONResponse], headers: dict[str, str],
+    ) -> JSONResponse:
+        assert vault is not None
         scope = ExecutionScope(
             host_namespace="fm.iron", tenant_id=record["tenant_id"],
             unit_id=record["unit_id"], environment=FiscalEnvironment.HOMOLOGATION,
