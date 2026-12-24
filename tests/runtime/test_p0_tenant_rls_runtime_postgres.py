@@ -193,6 +193,42 @@ def test_unauthenticated_routes_map_to_one_named_purpose_only() -> None:
     assert route_purpose("/v1/portal/bootstrap") is None
     assert route_purpose("/v1/auth/login") is None
     assert route_purpose("/v1/admin/pricing") is None
+    # The delegated A1 upload is not a system route: only its token lookup is.
+    assert route_purpose("/v1/iron/a1/upload") is None
+
+
+def test_delegated_a1_token_is_found_only_under_its_purpose_then_its_tenant(enforced) -> None:
+    from kordena_fiscal.persistence.iron_a1_delegation import IronA1DelegationStore
+
+    dsn, _tenant_role, system_role = enforced
+    database = PostgresFiscalDatabase(dsn, max_pool_size=2)
+    try:
+        database.initialize()
+        store = IronA1DelegationStore(database.connection)
+        origin = "https://app.ironfitcore.example"
+        with request_access(), tenant_access(TENANTS[0]):
+            token, _ = store.issue(
+                host_namespace="fm.iron", tenant_id=TENANTS[0], unit_id="unit-1",
+                environment="homologation", issuer_cnpj="11222333000181",
+                allowed_origin=origin, issued_by="user-owner-1",
+            )
+        with request_access("/v1/iron/a1/upload"):
+            # The upload request itself is unbound: no fallback reaches the table.
+            with pytest.raises(TenantAccessError):
+                store.lookup_scope(token=token, origin=origin)
+            with system_access("a1_delegation"), database.connection() as conn:
+                assert conn.execute("SELECT current_user").fetchone() == (system_role,)
+            with system_access("a1_delegation"):
+                record = store.lookup_scope(token=token, origin=origin)
+            assert record is not None and record["tenant_id"] == TENANTS[0]
+            # The other tenant cannot see or consume it; its own tenant can, once.
+            with tenant_access(TENANTS[1]):
+                assert store.consume(token=token, origin=origin) is None
+            with tenant_access(record["tenant_id"]):
+                assert store.consume(token=token, origin=origin) == record
+                assert store.consume(token=token, origin=origin) is None
+    finally:
+        database.close()
 
 
 def test_outbox_worker_claims_every_tenant_under_the_worker_purpose(enforced) -> None:
