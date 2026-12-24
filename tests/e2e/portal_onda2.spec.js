@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
 // Onda 2 do portal: autoatendimento fiscal. Somente fixtures sintéticas no navegador, sem dados de clientes.
-const evidenceDir = ".artifacts/onda2";
+// Mesmo diretório que a CI publica como evidência visual do portal (nfcore-portal-ux-<sha>).
+const evidenceDir = ".artifacts/p02-t07";
 const SAO_BERNARDO = "3548708";
 const SYNTHETIC_CNPJ = "11222333000181";
 
