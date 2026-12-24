@@ -69,6 +69,8 @@ def _scope(
 ) -> ExecutionScope:
     if not isinstance(unit_id, str) or not unit_id.strip() or len(unit_id) > 128:
         raise _error(400, "FISCAL_SETTINGS_INVALID", "Unidade inválida")
+    if not isinstance(environment, str):
+        raise _error(400, "FISCAL_SETTINGS_INVALID", "Ambiente inválido")
     try:
         selected = FiscalEnvironment(environment)
     except ValueError:
