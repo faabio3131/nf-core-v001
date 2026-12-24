@@ -429,6 +429,8 @@ button.danger { background: rgba(128, 34, 55, .38); color: #ffdbe1; border-color
 }
 .assurance-strip strong { color: #e4f8ff; }
 /* Fail-closed readiness is never hidden, only compacted outside the overview. */
+/* Aviso de produção some quando o servidor confirma a liberação. */
+.assurance-strip[hidden] { display: none; }
 .shell.is-operational-view .assurance-strip { padding: 8px 12px; margin-bottom: 12px; }
 .shell.is-operational-view .assurance-icon { width: 24px; height: 24px; }
 .assurance-icon {

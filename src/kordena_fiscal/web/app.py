@@ -300,6 +300,8 @@ def create_app(
     command_operational_usage_router: APIRouter | None = None,
     fiscal_registry_router: APIRouter | None = None,
     fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
+    production_authorities: tuple[Any, ...] = (),
+    production_grants_readable: bool = True,
 ) -> FastAPI:
     """Create the web adapter without granting fiscal authority by default."""
 
@@ -450,6 +452,8 @@ def create_app(
                 fiscal_registry_unit_enabled=fiscal_registry_unit_enabled,
                 certificate_vault=certificate_vault,
                 mfa=human_mfa,
+                production_authorities=production_authorities,
+                production_grants_readable=production_grants_readable,
             )
         )
         if pricing_administration is not None:

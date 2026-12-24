@@ -249,12 +249,26 @@ class NfseNationalHomologationQueryGateway:
         authorized_xml = _validate_official_nfse(
             raw, key, expected=expected, schema_profile=profile,
         )
+        # Same audit marker as the authorization path: a note recovered by query
+        # in a weaker homologation trust mode keeps "signer nao conferido".
+        from kordena_fiscal.gateway.nfse_homologation_signer_trust import (
+            effective_receipt_trust,
+            provider_adapter_version,
+        )
+        try:
+            provider = GatewayProviderMetadata(_PROVIDER_ID, provider_adapter_version(
+                effective_receipt_trust(scope.environment), authorized_xml,
+            ))
+        except FiscalValidationError:
+            raise OfficialNfseTransportError(
+                "NFS-e Nacional signer audit marker unavailable"
+            ) from None
         return NfseAuthorizationResult(
             status=AuthorizationStatus.AUTHORIZED,
             scope=scope, document_id=document.document_id,
             idempotency_key=request.idempotency_key,
             request_fingerprint=request.request_fingerprint,
-            provider=_PROVIDER,
+            provider=provider,
             provider_request_id=dps_id,
             invoice_reference=key,
             authorized_xml=authorized_xml,

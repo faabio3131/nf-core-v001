@@ -229,8 +229,32 @@ function currentProductionState() {
   return text(bootstrapState?.projection.production_state || bootstrapState?.projection.readiness || safetyStates.approval);
 }
 
-function productionUnlocked() {
-  return /^(READY|APPROVED)$/i.test(currentProductionState());
+/** Unidades liberadas pelo servidor (trava real de produção, lida das liberações humanas).
+ * @returns {string[]|null} null quando a API não informa a trava por unidade. */
+function productionReleasedUnits() {
+  const lock = bootstrapState?.projection.production_lock;
+  if (!lock || typeof lock !== "object") return null;
+  const released = /** @type {{released_units?: unknown}} */ (lock).released_units;
+  return Array.isArray(released) ? released.filter((item) => typeof item === "string") : null;
+}
+
+/** @param {string} [unit] */
+function productionUnlocked(unit = selectedFiscalUnit) {
+  if (!/^(READY|APPROVED)$/i.test(currentProductionState())) return false;
+  const released = productionReleasedUnits();
+  return released === null ? true : released.includes(unit);
+}
+
+/** Aviso do topo com o estado real da trava de produção vindo do servidor; some quando liberada. */
+function renderProductionBanner() {
+  const productionState = currentProductionState();
+  const released = /^(READY|APPROVED)$/i.test(productionState);
+  criticalTitle.textContent = productionStateLabel(productionState);
+  criticalCopy.textContent = released
+    ? "Estado confirmado pelo sistema; as operações continuam sujeitas às permissões do seu perfil e às regras fiscais."
+    : "Produção permanece bloqueada: a emissão real só é liberada depois que o sistema comprovar as condições necessárias e houver aprovação humana.";
+  const banner = document.getElementById("critical-state");
+  if (banner) banner.hidden = released;
 }
 
 /** @param {string} environment @param {boolean} configuration */
@@ -368,6 +392,13 @@ function syncGlobalScope() {
  * @param {string} unit @param {string} environment @param {{render?:boolean}} [options] */
 function setFiscalScope(unit, environment, options = {}) {
   const changed = unit !== selectedFiscalUnit || environment !== selectedFiscalEnvironment;
+  // Troca feita pela pessoa (cabeçalho ou filtro da tela) com o assistente aberto em outra unidade:
+  // o assistente fecha de forma explícita em vez de devolver a seleção para a unidade dele.
+  if (changed && options.render !== false && clientWizard?.unit
+      && (unit !== clientWizard.unit || environment !== "homologation")) {
+    clientWizard = null;
+    clientWizardClosedNotice = "O assistente de cliente foi fechado porque você trocou a unidade ou o ambiente no seletor. Abra de novo para continuar.";
+  }
   selectedFiscalUnit = unit;
   selectedFiscalEnvironment = environment;
   normalizeFiscalScope();
@@ -799,6 +830,40 @@ function appendNativeNfsePreparation(article) {
   const result = document.createElement("p"); result.id = "native-nfse-result";
   result.setAttribute("role", "status"); result.setAttribute("aria-live", "polite");
   form.append(withholding, reviewedLabel, substitution, submit, result); article.append(form);
+  // Padrões salvos em Configurações preenchem só campos vazios; a revisão humana continua obrigatória.
+  const defaultsHint = document.createElement("p");
+  defaultsHint.className = "form-hint"; defaultsHint.id = "native-nfse-defaults-hint"; defaultsHint.hidden = true;
+  form.insertBefore(defaultsHint, withholding);
+  const defaultsUnit = selectedFiscalUnit;
+  /** @type {string|null} */
+  let defaultRate = null;
+  const suggestIss = () => {
+    if (!defaultRate) return;
+    const gross = Number(inputs.gross_amount.value.trim());
+    const deduction = Number(inputs.deduction_amount.value.trim() || "0");
+    const base = gross - deduction;
+    const suggestion = Number.isFinite(base) && base > 0
+      ? ` Sugestão de ISS pela alíquota padrão: R$ ${(Math.round(base * Number(defaultRate)) / 100).toFixed(2)} — confira antes de informar.`
+      : "";
+    defaultsHint.textContent = `Padrões de NFS-e da unidade aplicados aos campos vazios (ISS ${defaultRate}%). Revise cada valor.${suggestion}`;
+  };
+  if (defaultsUnit) {
+    void nfseDefaultsFor(defaultsUnit, "homologation").then((defaults) => {
+      if (!defaults || !form.isConnected || selectedFiscalUnit !== defaultsUnit) return;
+      if (!inputs.national_taxation_code.value && typeof defaults.national_taxation_code === "string") {
+        inputs.national_taxation_code.value = defaults.national_taxation_code;
+      }
+      if (!inputs.municipal_service_code.value && typeof defaults.municipal_service_code === "string") {
+        inputs.municipal_service_code.value = defaults.municipal_service_code;
+      }
+      if (!select.value && typeof defaults.iss_withheld === "boolean") select.value = defaults.iss_withheld ? "true" : "false";
+      defaultRate = typeof defaults.iss_rate === "string" ? defaults.iss_rate : null;
+      defaultsHint.hidden = false;
+      suggestIss();
+    });
+  }
+  inputs.gross_amount.addEventListener("input", suggestIss);
+  inputs.deduction_amount.addEventListener("input", suggestIss);
   /** @type {{fingerprint:string,key:string}|null} */
   let attempt = null;
   form.addEventListener("submit", async event => {
@@ -2037,6 +2102,7 @@ function nfuiHelpers() {
     fieldLabel, displayField, productionStateLabel,
     productionState: currentProductionState(),
     productionStateFromApi: typeof (bootstrapState?.projection.production_state ?? bootstrapState?.projection.readiness) === "string",
+    productionReleasedUnits: productionReleasedUnits(),
     menuScreenCount: navigationScreenCount,
     bootstrap: bootstrapState,
     unit: selectedFiscalUnit,
@@ -2320,6 +2386,18 @@ async function api(path, options = {}) {
       FISCAL_PROFILE_CONFLICT: "O perfil fiscal mudou desde que a tela foi aberta. Recarregue a página e tente de novo.",
       INVALID_FISCAL_PROFILE: "Dados do perfil fiscal inválidos. Confira os campos e o CRT escolhido.",
       FISCAL_PROFILE_FORBIDDEN: "Só o dono ou um administrador pode alterar o perfil fiscal desta unidade.",
+      FISCAL_PROFILE_CNPJ_IMMUTABLE: "O CNPJ identifica o emitente e não muda na edição. Para outro CNPJ, cadastre outra unidade.",
+      FISCAL_PROFILE_UNCHANGED: "Nenhum campo do perfil foi alterado.",
+      PROVIDER_BINDING_IDENTITY_CONFLICT: "Já existe um vínculo para este documento e operação (ou o identificador pertence a outro vínculo). Edite o vínculo existente.",
+      PROVIDER_BINDING_VERSION_CONFLICT: "O vínculo mudou desde a leitura. Recarregue a tela para usar a versão atual.",
+      FISCAL_SETTINGS_INVALID: "Unidade ou ambiente inválido para a configuração fiscal.",
+      FISCAL_SETTINGS_FORBIDDEN: "Sem permissão para alterar a configuração fiscal desta unidade.",
+      FISCAL_SETTINGS_CONFLICT: "A configuração fiscal mudou desde a leitura. Recarregue a tela para usar a versão atual.",
+      FISCAL_SETTINGS_VAULT_UNAVAILABLE: "O cofre de configuração fiscal ainda não está ativo neste servidor. Nada foi salvo.",
+      FISCAL_SETTINGS_UNREADABLE: "A configuração fiscal salva não pôde ser lida do cofre.",
+      FISCAL_SETTINGS_NOT_READY: "A configuração fiscal ainda não está disponível neste servidor.",
+      NFSE_DEFAULTS_INVALID: "Padrões de NFS-e inválidos. A alíquota de ISS deve ficar entre 2% e 5% e o cTribNac ter 6 dígitos.",
+      NFCE_CSC_INVALID: "CSC inválido. O identificador tem até 6 dígitos e o CSC de 16 a 36 letras ou números.",
       FEDERAL_REGIME_INVALID: "Regime, data de início ou evidência inválidos. O regime precisa combinar com o CRT do perfil e a data deve ser posterior à declaração atual.",
       FEDERAL_REGIME_CONFLICT: "Esta tentativa já foi usada com dados diferentes. Recarregue a página e tente de novo.",
       EGRESS_FORBIDDEN: "Apenas a administração da plataforma pode alterar destinos externos.",
@@ -3533,6 +3611,15 @@ function appendCustomerConfiguration(article, viewId, rows) {
   });
   const selectionLabel = document.createElement("label"); selectionLabel.textContent = "Editar cadastro existente";
   selectionLabel.append(existing); form.prepend(selectionLabel);
+  // Provedores: a versão vem sempre do servidor (0 para vínculo novo) e o identificador de um vínculo
+  // existente não muda; o servidor recusa versão desatualizada ou um segundo vínculo para a mesma célula.
+  const versionFromServer = viewId === "providers";
+  if (versionFromServer) {
+    revision.readOnly = true;
+    const hint = document.createElement("p"); hint.className = "form-hint"; hint.id = "provider-version-hint";
+    hint.textContent = "Para alterar um vínculo, escolha-o em \"Editar cadastro existente\": a versão lida agora vai junto e o identificador fica fixo.";
+    form.append(hint);
+  }
   existing.addEventListener("change", () => {
     const row = existing.value === "" ? null : rows.filter((item) => viewId === "certificates" || item.record_type === viewId)[Number(existing.value)];
     revision.value = String(row?.version || 0);
@@ -3541,6 +3628,8 @@ function appendCustomerConfiguration(article, viewId, rows) {
       if (input.type === "checkbox") input.checked = value === true;
       else input.value = value == null ? "" : String(value);
     }
+    const bindingInput = inputs.get("binding_id");
+    if (versionFromServer && bindingInput) bindingInput.readOnly = row !== null;
   });
   const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary";
   submit.textContent = viewId === "webhooks" ? "Solicitar destino" : "Salvar configuração";
@@ -4088,6 +4177,7 @@ function appendRtcIssuerSummary(article, rows) {
     const crtLabels = {"1":"Simples Nacional", "2":"Simples — excesso de sublimite",
       "3":"Regime normal (CRT)", "4":"MEI"};
     grid.append(
+      ...(issuer.cnpj ? [rowElement({item: "CNPJ", value: issuer.cnpj})] : []),
       rowElement({item: "Estabelecimento", value: issuer.legal_name}),
       rowElement({item: "Código CRT (NF-e/NFC-e)", value: crtLabels[String(issuer.crt)] || "Não reconhecido"}),
       rowElement({item: "CNAE principal", value: issuer.primary_cnae}),
@@ -4130,6 +4220,13 @@ function appendRtcIssuerSummary(article, rows) {
       && ["owner", "admin"].includes(bootstrapState.role)
       && Number.isInteger(Number(issuer.profile_version))) {
     appendCrtChange(section, String(issuer.crt), Number(issuer.profile_version));
+    if (profileEditable(/** @type {Record<string, unknown>} */ (issuer))) {
+      const editBox = document.createElement("details"); editBox.className = "nf-advanced";
+      const editSummary = document.createElement("summary"); editSummary.textContent = "Editar cadastro completo do emitente";
+      editBox.append(editSummary);
+      appendProfileEdit(editBox, /** @type {Record<string, unknown>} */ (issuer));
+      section.append(editBox);
+    }
   }
   section.append(calc);
   article.append(section);
@@ -4190,6 +4287,113 @@ function appendCrtChange(section, currentCrt, version, after = () => renderSurfa
       await after();
     } catch (error) {
       statusLine.textContent = error instanceof Error ? error.message : "Mudança de CRT recusada.";
+      submit.disabled = false;
+    }
+  });
+  section.append(form);
+}
+
+/** O servidor devolve todos os campos cadastrais do perfil vigente (necessários para editar sem redigitar).
+ * @param {Record<string, unknown>} profile */
+function profileEditable(profile) {
+  return ["street", "number", "district", "municipality_name", "postal_code"].every((key) => typeof profile[key] === "string")
+    && typeof profile.state_registration_exempt === "boolean";
+}
+
+/** Edição cadastral completa: nova versão do perfil (a atual fica no histórico). O CNPJ não muda.
+ * @param {HTMLElement} section @param {Record<string, unknown>} profile @param {() => unknown} [after] */
+function appendProfileEdit(section, profile, after = () => renderSurface("tax-reform")) {
+  const version = Number(profile.profile_version);
+  const rawCnpj = profile.cnpj;
+  const issuerCnpj = typeof rawCnpj === "string" ? rawCnpj : "";
+  const form = document.createElement("form");
+  form.className = "panel-form rtc-profile-form"; form.id = "rtc-profile-edit";
+  form.setAttribute("aria-label", "Editar cadastro do emitente");
+  const heading = document.createElement("h3"); heading.textContent = "Editar cadastro do emitente";
+  const note = document.createElement("p"); note.className = "form-hint";
+  note.textContent = `Cria a versão ${version + 1} do perfil fiscal, valendo a partir de agora. A versão ${version} é encerrada e continua no histórico e na auditoria. O CNPJ identifica o emitente e não é alterado aqui.`;
+  form.append(heading, note);
+  if (issuerCnpj) {
+    const cnpjLabel = document.createElement("label"); cnpjLabel.textContent = "CNPJ do emitente";
+    const cnpjInput = document.createElement("input"); cnpjInput.name = "cnpj"; cnpjInput.value = issuerCnpj;
+    cnpjInput.readOnly = true; cnpjLabel.append(cnpjInput); form.append(cnpjLabel);
+  }
+  /** @type {Record<string,HTMLInputElement>} */
+  const fields = {};
+  for (const [name, labelText, pattern] of [
+    ["legal_name", "Razão social", ""],
+    ["primary_cnae", "CNAE principal (7 dígitos)", "[0-9]{7}"],
+    ["state_registration", "Inscrição estadual (se aplicável)", ""],
+    ["municipal_registration", "Inscrição municipal (IM, se aplicável)", ""],
+    ["street", "Logradouro", ""],
+    ["number", "Número", ""],
+    ["district", "Bairro", ""],
+    ["municipality_name", "Município", ""],
+    ["state_code", "UF (2 letras)", "[A-Za-z]{2}"],
+    ["municipality_ibge_code", "Código IBGE municipal (7 dígitos)", "[0-9]{7}"],
+    ["postal_code", "CEP (8 dígitos)", "[0-9]{8}"],
+  ]) {
+    const label = document.createElement("label"); label.textContent = labelText;
+    const input = document.createElement("input"); input.name = name; input.autocomplete = "off";
+    input.required = !["state_registration", "municipal_registration"].includes(name);
+    if (pattern) input.pattern = pattern;
+    input.value = typeof profile[name] === "string" ? String(profile[name]) : "";
+    label.append(input); fields[name] = input; form.append(label);
+  }
+  const crtLabel = document.createElement("label"); crtLabel.textContent = "CRT da NF-e/NFC-e";
+  const crt = document.createElement("select"); crt.name = "crt"; crt.required = true;
+  for (const [code, label] of [["1", "Simples Nacional"], ["2", "Simples com sublimite"],
+    ["3", "Regime normal (Lucro Presumido ou Lucro Real)"], ["4", "MEI"]]) {
+    const option = document.createElement("option"); option.value = code; option.textContent = label; crt.append(option);
+  }
+  crt.value = String(profile.crt);
+  crtLabel.append(crt);
+  const exemptLabel = document.createElement("label");
+  const exempt = document.createElement("input"); exempt.type = "checkbox"; exempt.name = "state_registration_exempt";
+  exempt.checked = profile.state_registration_exempt === true;
+  exemptLabel.append(exempt, document.createTextNode(" Isento de inscrição estadual"));
+  const syncExempt = () => {
+    fields.state_registration.disabled = exempt.checked;
+    fields.state_registration.required = !exempt.checked;
+    if (exempt.checked) fields.state_registration.value = "";
+  };
+  exempt.addEventListener("change", syncExempt); syncExempt();
+  const confirmLabel = document.createElement("label");
+  const confirm = document.createElement("input"); confirm.type = "checkbox"; confirm.required = true; confirm.name = "confirm_profile_edit";
+  confirmLabel.append(confirm, " Confirmo os dados cadastrais conforme a documentação do emitente.");
+  const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary";
+  submit.textContent = "Salvar nova versão do perfil";
+  const statusLine = document.createElement("p"); statusLine.setAttribute("role", "status"); statusLine.className = "form-error";
+  form.append(crtLabel, exemptLabel, confirmLabel, submit, statusLine);
+  /** @type {{fingerprint:string,key:string}|null} */
+  let attempt = null;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    /** @type {Record<string, unknown>} */
+    const payload = {
+      unit_id: selectedFiscalUnit, environment: selectedFiscalEnvironment, expected_version: version,
+      legal_name: fields.legal_name.value.trim(), crt: Number(crt.value),
+      primary_cnae: fields.primary_cnae.value.trim(),
+      state_registration: fields.state_registration.value.trim(), state_registration_exempt: exempt.checked,
+      municipal_registration: fields.municipal_registration.value.trim(),
+      street: fields.street.value.trim(), number: fields.number.value.trim(), district: fields.district.value.trim(),
+      municipality_name: fields.municipality_name.value.trim(), state_code: fields.state_code.value.trim().toUpperCase(),
+      municipality_ibge_code: fields.municipality_ibge_code.value.trim(), postal_code: fields.postal_code.value.trim(),
+    };
+    if (issuerCnpj) payload.cnpj = issuerCnpj;
+    const fingerprint = JSON.stringify(payload);
+    if (!attempt || attempt.fingerprint !== fingerprint) attempt = {fingerprint, key: crypto.randomUUID()};
+    submit.disabled = true; statusLine.textContent = "Registrando a nova versão do perfil fiscal...";
+    try {
+      await api("/v1/portal/operations/updateFiscalProfile", {
+        method: "POST", headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": attempt.key}, body: fingerprint,
+      });
+      attempt = null;
+      fiscalProfileCache.clear();
+      await after();
+    } catch (error) {
+      statusLine.textContent = error instanceof Error ? error.message : "A edição do perfil foi recusada.";
       submit.disabled = false;
     }
   });
@@ -4688,6 +4892,7 @@ async function renderSurface(viewId) {
         appendAdvancedConfiguration(article, viewId, rows);
       } else appendCustomerConfiguration(article, viewId, rows);
       if (viewId === "integrations") appendErpCenter(article);
+      if (viewId === "settings" && selectedFiscalUnit) appendFiscalSettingsPanel(article, selectedFiscalUnit, selectedFiscalEnvironment);
       article.append(notice);
     }
     if (viewId === "companies") appendClientHub(article);
@@ -4853,6 +5058,8 @@ function appendConsultiveHighlights(article, rows, modules) {
 /** @typedef {{step:number, mode:"new"|"existing", unit:string, cnpj:string, keys:Record<string,string>}} ClientWizardState */
 /** @type {ClientWizardState|null} */
 let clientWizard = null;
+/** Aviso único exibido em Empresas depois que uma troca de escopo fechou o assistente. */
+let clientWizardClosedNotice = "";
 const clientWizardSteps = ["Dados e perfil fiscal", "Certificado A1", "Documentos e provedores", "Prontidão"];
 
 function canCreateUnit() {
@@ -4913,6 +5120,7 @@ async function reloadBootstrapQuietly() {
   const state = await api("/v1/portal/bootstrap");
   bootstrapState = state;
   authorityContext.textContent = `${state.tenant_id} · ${shown(state.role)}`;
+  renderProductionBanner();
   buildNavigation();
   document.querySelectorAll(".nav-button").forEach((element) => {
     const button = /** @type {HTMLElement} */ (element);
@@ -4958,6 +5166,13 @@ function appendClientHub(article) {
   }
   head.append(copy, actions);
   hub.append(head);
+  if (clientWizardClosedNotice && !clientWizard) {
+    const closed = document.createElement("p");
+    closed.className = "form-hint"; closed.id = "client-wizard-closed"; closed.setAttribute("role", "status");
+    closed.textContent = clientWizardClosedNotice;
+    hub.append(closed);
+  }
+  clientWizardClosedNotice = "";
   if (clientWizard) hub.append(renderClientWizard());
   const header = article.querySelector(".panel-header");
   if (header) header.after(hub); else article.prepend(hub);
@@ -5012,6 +5227,174 @@ function wizardNavigation(body, buttons) {
     bar.append(button);
   }
   body.append(bar);
+}
+
+/** Configuração fiscal self-service da unidade: padrões de NFS-e (ISS) e CSC da NFC-e.
+ * O CSC nunca volta em texto claro: a leitura traz só o identificador e o final mascarado.
+ * @param {HTMLElement} container @param {string} unit @param {string} environment */
+function appendFiscalSettingsPanel(container, unit, environment) {
+  const permissions = bootstrapState?.permissions || [];
+  if (!unit || !permissions.includes("configuration.write")) return;
+  const section = document.createElement("section");
+  section.className = "panel-form nf-fiscal-settings"; section.id = "fiscal-settings-panel";
+  const heading = document.createElement("h3");
+  heading.textContent = "Configuração fiscal da unidade";
+  const hint = document.createElement("p"); hint.className = "form-hint";
+  hint.textContent = `Unidade ${unit} · ${environment === "production" ? "produção" : "homologação"}. `
+    + "Os padrões de NFS-e só preenchem o formulário de preparação; cada nota continua revisada por você antes de transmitir.";
+  const status = document.createElement("p"); status.id = "fiscal-settings-status"; status.setAttribute("role", "status");
+  status.textContent = "Lendo a configuração fiscal salva...";
+  section.append(heading, hint, status);
+  container.append(section);
+  /** @type {Record<string,string>} */
+  const keys = {};
+  /** @param {string} operation @param {number} expectedVersion @param {Record<string, unknown>} values */
+  const save = async (operation, expectedVersion, values) => {
+    const body = JSON.stringify({unit_id: unit, environment, expected_version: expectedVersion, values});
+    const key = keys[`${operation}:${body}`] ||= crypto.randomUUID();
+    return api(`/v1/portal/operations/${operation}`, {
+      method: "POST", headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": key}, body,
+    });
+  };
+  const load = async () => {
+    /** @type {Record<string, any>} */
+    let settings;
+    try {
+      settings = await api(`/v1/portal/fiscal-settings?${new URLSearchParams({unit_id: unit, environment})}`);
+    } catch (error) {
+      if (!section.isConnected) return;
+      status.textContent = `Configuração fiscal indisponível: ${errorMessage(error)}`;
+      return;
+    }
+    if (!section.isConnected) return;
+    section.querySelectorAll("form").forEach((item) => item.remove());
+    const nfse = /** @type {Record<string, unknown>} */ (settings?.nfse || {});
+    const nfce = /** @type {Record<string, unknown>} */ (settings?.nfce || {});
+    status.textContent = settings?.vault_available === false
+      ? "O cofre de configuração fiscal ainda não está ativo neste servidor. Os valores não podem ser salvos."
+      : "";
+    section.append(nfseForm(nfse), nfceForm(nfce));
+  };
+  /** @param {Record<string, unknown>} nfse */
+  const nfseForm = (nfse) => {
+    const form = document.createElement("form"); form.id = "fiscal-settings-nfse"; form.className = "panel-form";
+    const title = document.createElement("h4"); title.textContent = "NFS-e — padrões de ISS e serviço";
+    const version = Number(nfse.version || 0);
+    const current = document.createElement("p"); current.className = "form-hint"; current.id = "fiscal-settings-nfse-current";
+    current.textContent = nfse.configured
+      ? `Salvo na versão ${version}: ISS ${text(nfse.iss_rate)}%, cTribNac ${text(nfse.national_taxation_code)}, ${nfse.iss_withheld ? "ISS retido" : "ISS não retido"}.`
+      : "Ainda não configurado nesta unidade e ambiente.";
+    form.append(title, current);
+    /** @type {Array<[string, string, string, string, boolean]>} */
+    const specs = [
+      ["iss_rate", "Alíquota de ISS (%) — entre 2 e 5", "[0-9](\\.[0-9]{1,2})?", text(nfse.iss_rate || ""), true],
+      ["national_taxation_code", "Código de tributação nacional padrão — cTribNac (6 dígitos)", "[0-9]{6}", text(nfse.national_taxation_code || ""), true],
+      ["municipal_service_code", "Código municipal de serviço (opcional)", "", text(nfse.municipal_service_code || ""), false],
+    ];
+    /** @type {Record<string, HTMLInputElement>} */
+    const inputs = {};
+    for (const [name, labelText, pattern, value, required] of specs) {
+      const label = document.createElement("label"); label.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "text"; input.name = name; input.id = "fiscal-settings-" + name.replaceAll("_", "-");
+      if (pattern) input.pattern = pattern;
+      input.required = required; input.autocomplete = "off"; input.maxLength = 64;
+      input.value = value === "—" ? "" : value;
+      label.append(input); form.append(label); inputs[name] = input;
+    }
+    const withheldLabel = document.createElement("label"); withheldLabel.textContent = "Retenção do ISS padrão";
+    const withheld = document.createElement("select"); withheld.name = "iss_withheld"; withheld.id = "fiscal-settings-iss-withheld"; withheld.required = true;
+    for (const [value, caption] of [["", "Selecione"], ["false", "ISS não retido"], ["true", "ISS retido pelo tomador"]]) {
+      const option = document.createElement("option"); option.value = value; option.textContent = caption; withheld.append(option);
+    }
+    if (nfse.configured) withheld.value = nfse.iss_withheld ? "true" : "false";
+    withheldLabel.append(withheld); form.append(withheldLabel);
+    const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary";
+    submit.textContent = "Salvar padrões de NFS-e";
+    const result = document.createElement("p"); result.id = "fiscal-settings-nfse-result"; result.setAttribute("role", "status");
+    form.append(submit, result);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      submit.disabled = true; result.textContent = "Salvando padrões de NFS-e...";
+      try {
+        const saved = await save("configureNfseDefaults", version, {
+          iss_rate: inputs.iss_rate.value.trim(),
+          national_taxation_code: inputs.national_taxation_code.value.trim(),
+          municipal_service_code: inputs.municipal_service_code.value.trim(),
+          iss_withheld: withheld.value === "true",
+        });
+        result.textContent = `Padrões de NFS-e salvos (versão ${Number(saved?.version || version + 1)}).`;
+        await load();
+        const after = document.getElementById("fiscal-settings-status");
+        if (after) after.textContent = result.textContent;
+      } catch (error) {
+        result.textContent = errorMessage(error);
+        submit.disabled = false;
+      }
+    });
+    return form;
+  };
+  /** @param {Record<string, unknown>} nfce */
+  const nfceForm = (nfce) => {
+    const form = document.createElement("form"); form.id = "fiscal-settings-nfce"; form.className = "panel-form";
+    const title = document.createElement("h4"); title.textContent = "NFC-e — CSC (código de segurança do contribuinte)";
+    const version = Number(nfce.version || 0);
+    const current = document.createElement("p"); current.className = "form-hint"; current.id = "fiscal-settings-nfce-current";
+    current.textContent = nfce.csc_configured
+      ? `CSC salvo na versão ${version}: identificador ${text(nfce.csc_id)}, ${text(nfce.csc_masked)}. O valor completo não é exibido; para trocar, informe o novo CSC.`
+      : "Nenhum CSC salvo nesta unidade e ambiente.";
+    form.append(title, current);
+    const canManage = permissions.includes("certificate.manage");
+    const idLabel = document.createElement("label"); idLabel.textContent = "Identificador do CSC — idToken (até 6 dígitos)";
+    const cscId = document.createElement("input");
+    cscId.type = "text"; cscId.name = "csc_id"; cscId.id = "fiscal-settings-csc-id"; cscId.pattern = "[0-9]{1,6}";
+    cscId.required = true; cscId.autocomplete = "off"; cscId.maxLength = 6; cscId.inputMode = "numeric";
+    idLabel.append(cscId);
+    const cscLabel = document.createElement("label"); cscLabel.textContent = "CSC (16 a 36 letras ou números)";
+    const csc = document.createElement("input");
+    // Campo de segredo: nunca preenchido com o valor salvo e limpo logo após o envio.
+    csc.type = "password"; csc.name = "csc"; csc.id = "fiscal-settings-csc"; csc.pattern = "[A-Za-z0-9]{16,36}";
+    csc.required = true; csc.autocomplete = "new-password"; csc.maxLength = 36; csc.spellcheck = false;
+    cscLabel.append(csc);
+    const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary";
+    submit.textContent = nfce.csc_configured ? "Substituir CSC" : "Salvar CSC";
+    const result = document.createElement("p"); result.id = "fiscal-settings-nfce-result"; result.setAttribute("role", "status");
+    if (!canManage) {
+      cscId.disabled = true; csc.disabled = true; submit.disabled = true;
+      result.textContent = "Salvar o CSC exige a permissão de gestão de certificados.";
+    }
+    form.append(idLabel, cscLabel, submit, result);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      submit.disabled = true; result.textContent = "Selando o CSC no cofre...";
+      const values = {csc_id: cscId.value.trim(), csc: csc.value.trim()};
+      csc.value = "";
+      try {
+        const saved = await save("configureNfceCsc", version, values);
+        const message = `CSC salvo (versão ${Number(saved?.version || version + 1)}): ${text(saved?.csc_masked)}.`;
+        await load();
+        const after = document.getElementById("fiscal-settings-status");
+        if (after) after.textContent = message;
+      } catch (error) {
+        result.textContent = errorMessage(error);
+        submit.disabled = false;
+      }
+    });
+    return form;
+  };
+  void load();
+}
+
+/** Lê os padrões de NFS-e salvos para preencher o formulário de preparação (somente sugestão).
+ * @param {string} unit @param {string} environment @returns {Promise<Record<string, unknown>|null>} */
+async function nfseDefaultsFor(unit, environment) {
+  try {
+    const settings = await api(`/v1/portal/fiscal-settings?${new URLSearchParams({unit_id: unit, environment})}`);
+    const nfse = settings?.nfse;
+    return nfse && typeof nfse === "object" && nfse.configured === true ? /** @type {Record<string, unknown>} */ (nfse) : null;
+  } catch { return null; }
 }
 
 /** @param {string} title @param {string} [hint] */
@@ -5109,11 +5492,17 @@ async function wizardStepProfile(body, state) {
     if (!body.querySelector("form")) body.append(wizardHeading("Sem permissão para cadastrar o perfil", "O cadastro do perfil fiscal exige permissão de configuração."));
     return;
   }
-  body.append(wizardHeading("Perfil fiscal vigente", "Lido da fonte fiscal canônica. A API atual não devolve o CNPJ; informe-o abaixo para conferir o A1."));
+  const rawCnpj = profile.cnpj;
+  const apiCnpj = typeof rawCnpj === "string" && /^[0-9A-Z]{14}$/.test(rawCnpj) ? rawCnpj : "";
+  if (apiCnpj) state.cnpj = apiCnpj;
+  body.append(wizardHeading("Perfil fiscal vigente", apiCnpj
+    ? "Lido da fonte fiscal canônica, com o CNPJ do emitente. O CNPJ segue para o certificado A1 na etapa 2."
+    : "Lido da fonte fiscal canônica. Este servidor não devolve o CNPJ; informe-o abaixo para conferir o A1."));
   /** @type {Record<string,string>} */
   const crtLabels = {"1": "Simples Nacional", "2": "Simples com sublimite", "3": "Regime normal (Lucro Presumido ou Lucro Real)", "4": "MEI"};
   const grid = document.createElement("div"); grid.className = "grid-list";
   grid.append(
+    ...(apiCnpj ? [rowElement({item: "CNPJ do emitente", value: apiCnpj})] : []),
     rowElement({item: "Razão social", value: profile.legal_name}),
     rowElement({item: "CRT", value: crtLabels[String(profile.crt)] || "Não reconhecido"}),
     rowElement({item: "CNAE principal", value: profile.primary_cnae}),
@@ -5121,25 +5510,41 @@ async function wizardStepProfile(body, state) {
     rowElement({item: "Versão do perfil", value: profile.profile_version}),
   );
   body.append(grid);
-  const cnpjLabel = document.createElement("label"); cnpjLabel.textContent = "CNPJ do emitente (14 dígitos)";
-  const cnpj = document.createElement("input"); cnpj.id = "client-wizard-cnpj"; cnpj.inputMode = "numeric";
-  cnpj.pattern = "[0-9]{14}"; cnpj.maxLength = 14; cnpj.value = state.cnpj; cnpj.autocomplete = "off";
-  cnpj.addEventListener("input", () => { state.cnpj = cnpj.value.trim(); });
-  cnpjLabel.append(cnpj); body.append(cnpjLabel);
+  /** @type {HTMLInputElement|null} */
+  let cnpj = null;
+  if (!apiCnpj) {
+    const cnpjLabel = document.createElement("label"); cnpjLabel.textContent = "CNPJ do emitente (14 dígitos)";
+    const input = document.createElement("input"); input.id = "client-wizard-cnpj"; input.inputMode = "numeric";
+    input.pattern = "[0-9]{14}"; input.maxLength = 14; input.value = state.cnpj; input.autocomplete = "off";
+    input.addEventListener("input", () => { state.cnpj = input.value.trim(); });
+    cnpjLabel.append(input); body.append(cnpjLabel);
+    cnpj = input;
+  }
   if (bootstrapState?.permissions.includes("configuration.write") && ["owner", "admin"].includes(String(bootstrapState?.role))
       && Number.isInteger(Number(profile.profile_version))) {
-    const crtBox = document.createElement("details"); crtBox.className = "nf-advanced";
-    const crtSummary = document.createElement("summary"); crtSummary.textContent = "Alterar CRT (cria nova versão do perfil)";
-    crtBox.append(crtSummary);
-    appendCrtChange(crtBox, String(profile.crt), Number(profile.profile_version), () => renderSurface("companies"));
-    const limits = document.createElement("p"); limits.className = "form-hint";
-    limits.textContent = "Os demais campos do perfil não têm edição na API atual; o regime federal é declarado em Reforma Tributária.";
-    crtBox.append(limits);
-    body.append(crtBox);
+    if (profileEditable(profile)) {
+      const editBox = document.createElement("details"); editBox.className = "nf-advanced"; editBox.id = "client-wizard-profile-edit";
+      const editSummary = document.createElement("summary"); editSummary.textContent = "Editar cadastro do emitente (cria nova versão do perfil)";
+      editBox.append(editSummary);
+      appendProfileEdit(editBox, profile, () => renderSurface("companies"));
+      body.append(editBox);
+    } else {
+      const crtBox = document.createElement("details"); crtBox.className = "nf-advanced";
+      const crtSummary = document.createElement("summary"); crtSummary.textContent = "Alterar CRT (cria nova versão do perfil)";
+      crtBox.append(crtSummary);
+      appendCrtChange(crtBox, String(profile.crt), Number(profile.profile_version), () => renderSurface("companies"));
+      const limits = document.createElement("p"); limits.className = "form-hint";
+      limits.textContent = "Este servidor ainda não devolve os demais campos do perfil; o regime federal é declarado em Reforma Tributária.";
+      crtBox.append(limits);
+      body.append(crtBox);
+    }
   }
   wizardNavigation(body, [["Continuar para o certificado A1", "primary", () => {
-    if (cnpj.value && !cnpj.checkValidity()) { cnpj.reportValidity(); return; }
-    state.cnpj = cnpj.value.trim(); goToWizardStep(2);
+    if (cnpj) {
+      if (cnpj.value && !cnpj.checkValidity()) { cnpj.reportValidity(); return; }
+      state.cnpj = cnpj.value.trim();
+    }
+    goToWizardStep(2);
   }]]);
 }
 
@@ -5211,7 +5616,7 @@ async function wizardStepProviders(body, state) {
     submit.disabled = true; results.replaceChildren(); status.textContent = "Gravando vínculos de provedor...";
     try {
       const existing = await providerRows(state.unit);
-      let created = 0, kept = 0, failed = 0;
+      let created = 0, updated = 0, kept = 0, failed = 0;
       for (const [, kind, provider] of selected) {
         for (const operation of providerOperations[kind]) {
           // O identificador do vínculo é único em todo o servidor: unidade + documento + operação + sufixo estável.
@@ -5225,21 +5630,36 @@ async function wizardStepProviders(body, state) {
           const item = document.createElement("li");
           const same = existing.find((row) => row.document_kind === kind && row.operation === operation
             && row.state_code === values.state_code && String(row.municipality_ibge_code || "") === values.municipality_ibge_code);
-          const clash = existing.find((row) => row.binding_id === values.binding_id);
-          if (same || clash) {
-            kept += 1;
-            item.textContent = `${shown(kind)} · ${providerOperationLabels[operation]}: já existia (${text((same || clash)?.provider_id)}); mantido sem alteração.`;
+          const clash = !same && existing.find((row) => row.binding_id === values.binding_id);
+          if (clash) {
+            failed += 1;
+            item.textContent = `${shown(kind)} · ${providerOperationLabels[operation]}: identificador já usado por outro vínculo; ajuste em Provedores.`;
             results.append(item); continue;
           }
-          const payload = {unit_id: state.unit, environment: "homologation", expected_version: 0, values};
+          if (same && text(same.provider_id) === String(provider) && same.enabled === true) {
+            kept += 1;
+            item.textContent = `${shown(kind)} · ${providerOperationLabels[operation]}: já vinculado a ${text(same.provider_id)} (versão ${Number(same.version || 0)}); mantido.`;
+            results.append(item); continue;
+          }
+          // Vínculo existente com outro provedor (ex.: perfil mudou de regime) ou desligado:
+          // atualiza o MESMO vínculo, com a versão lida agora (o servidor recusa versão desatualizada).
+          const expectedVersion = same ? Number(same.version || 0) : 0;
+          if (same) values.binding_id = text(same.binding_id);
+          const payload = {unit_id: state.unit, environment: "homologation", expected_version: expectedVersion, values};
           const fingerprint = JSON.stringify(payload);
           const key = state.keys[`provider:${fingerprint}`] ||= crypto.randomUUID();
           try {
-            await api("/v1/portal/operations/configureProviders", {
+            const saved = await api("/v1/portal/operations/configureProviders", {
               method: "POST", headers: {"X-CSRF-Token": csrfToken(), "Idempotency-Key": key}, body: fingerprint,
             });
-            created += 1;
-            item.textContent = `${shown(kind)} · ${providerOperationLabels[operation]}: vínculo gravado com ${provider}.`;
+            const savedVersion = Number(saved?.version || expectedVersion + 1);
+            if (same) {
+              updated += 1;
+              item.textContent = `${shown(kind)} · ${providerOperationLabels[operation]}: vínculo atualizado de ${text(same.provider_id)} para ${provider} (versão ${savedVersion}).`;
+            } else {
+              created += 1;
+              item.textContent = `${shown(kind)} · ${providerOperationLabels[operation]}: vínculo gravado com ${provider}.`;
+            }
           } catch (error) {
             failed += 1;
             item.textContent = `${shown(kind)} · ${providerOperationLabels[operation]}: não gravado (${errorMessage(error)}). Ajuste na configuração avançada de Provedores.`;
@@ -5247,12 +5667,13 @@ async function wizardStepProviders(body, state) {
           results.append(item);
         }
       }
-      status.textContent = `${created} vínculo(s) gravado(s), ${kept} já existente(s), ${failed} com falha. Vínculo gravado não comprova homologação.`;
+      status.textContent = `${created} vínculo(s) gravado(s), ${updated} atualizado(s), ${kept} já existente(s), ${failed} com falha. Vínculo gravado não comprova homologação.`;
     } catch (error) {
       status.textContent = errorMessage(error);
     } finally { submit.disabled = !allowed; }
   });
   body.append(form);
+  appendFiscalSettingsPanel(body, state.unit, "homologation");
   wizardNavigation(body, [
     ["Voltar", "ghost", () => goToWizardStep(2)],
     ["Configuração avançada em Provedores", "ghost", () => { setFiscalScope(state.unit, "homologation", {render: false}); void renderSurface("providers"); }],
@@ -6001,11 +6422,7 @@ function applyBootstrap(state) {
   showApp();
   authorityContext.textContent = `${state.tenant_id} · ${shown(state.role)}`;
   runtimeState.textContent = "API autenticada conectada";
-  const productionState = state.projection.production_state || state.projection.readiness || safetyStates.approval;
-  criticalTitle.textContent = productionStateLabel(productionState);
-  criticalCopy.textContent = /^(READY|APPROVED)$/i.test(text(productionState))
-    ? "Estado confirmado pelo sistema; as operações continuam sujeitas às permissões do seu perfil e às regras fiscais."
-    : "Produção permanece bloqueada: a emissão real só é liberada depois que o sistema comprovar as condições necessárias e houver aprovação humana.";
+  renderProductionBanner();
   buildNavigation();
   restoreFiscalScope();
   syncGlobalScope();

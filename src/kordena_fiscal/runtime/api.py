@@ -47,6 +47,7 @@ from kordena_fiscal.compliance.nfse_preaudit import (
     extrema_abrasf_service_preaudit,
     nfse_preaudit,
 )
+from kordena_fiscal.domain import FiscalValidationError
 from kordena_fiscal.gateway.nfse_national_environment import load_nfse_production_authority
 from kordena_fiscal.gateway.production_activation import ProductionExecutionAuthority
 from kordena_fiscal.issuance.nfse_dps_builder import build_sefin_signed_dps
@@ -1238,6 +1239,19 @@ def create_runtime_app(
         )
         registry_unit_enabled = partial(fiscal_registry_unit_enabled, runtime.database)
 
+    # Read-only view of the human production grants for the portal lock banner.
+    # The fiscal handlers keep enforcing the exact grant per cell at execution.
+    portal_production_authorities: list[ProductionExecutionAuthority] = []
+    portal_production_grants_readable = True
+    if production_authority is not None:
+        portal_production_authorities.append(production_authority)
+    try:
+        portal_nfse_grants = load_nfse_production_authority(os.environ)
+    except FiscalValidationError:
+        portal_nfse_grants = None
+        portal_production_grants_readable = False
+    if portal_nfse_grants is not None:
+        portal_production_authorities.append(portal_nfse_grants)
     # Fiscal production stays false unless a governed authority is explicitly injected.
     app.mount(
         "/",
@@ -1259,6 +1273,8 @@ def create_runtime_app(
             economy_center_available=economy_center_available,
             economy_recovery_available=recovery_service is not None,
             certificate_vault=certificate_vault,
+            production_authorities=tuple(portal_production_authorities),
+            production_grants_readable=portal_production_grants_readable,
             iron_a1_database=runtime.database,
             iron_a1_allowed_origin=os.environ.get("NFCORE_IRON_A1_ALLOWED_ORIGIN"),
             pricing_administration=pricing_administration,

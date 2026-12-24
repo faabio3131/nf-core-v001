@@ -358,6 +358,24 @@ class ProductionExecutionAuthority:
     def production_activated(self) -> bool:
         return self.active_count > 0
 
+    def released_units(self, tenant_id: str) -> frozenset[str]:
+        """Units of one tenant with at least one active human AUTHORIZE grant.
+
+        Read-only projection for the portal; it never creates, widens or
+        reinterprets a grant. Query/cancel-only cells do not release issuance.
+        """
+        try:
+            tenant = _token(tenant_id, "tenant_id")
+        except FiscalValidationError:
+            return frozenset()
+        return frozenset(
+            key.unit_id
+            for key, record in self._latest.items()
+            if key.tenant_id == tenant
+            and key.operation is ProviderOperation.AUTHORIZE
+            and record.state is ProductionActivationState.ACTIVE
+        )
+
     def require_key(self, key: ProductionActivationKey) -> ProductionActivationRecord:
         """Exact-cell lookup for transports that do not build a ProviderRequest."""
         record = self._latest.get(key)

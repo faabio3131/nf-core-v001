@@ -304,3 +304,57 @@ def test_live_low_level_post_in_first_contact_reaches_tls_only_in_homologation(
     with pytest.raises(RuntimeError, match="tls reached"):
         gateway.submit_signed_dps(receipt["dps"])
     tls.assert_called_once()
+
+
+# -- read-only recovery (query) keeps the same audit marker ---------------------
+
+def _query_case(monkeypatch):  # type: ignore[no-untyped-def]
+    from kordena_fiscal.gateway import nfse_national_query as query
+    from kordena_fiscal.gateway.nfse_national_receipt import NationalDispatchEvidence
+    from kordena_fiscal.issuance.nfe_nfse import NfseAuthorizationRequest
+
+    request, material = _fixture.sample()
+    scope = replace(request.document.scope, host_namespace="synthetic-query-host")
+    request = NfseAuthorizationRequest.build(replace(
+        request.document, scope=scope,
+        issuer=replace(request.document.issuer, scope=scope),
+    ))
+    dps = build_sefin_signed_dps(request, material)
+    xml = _fixture.complete_receipt(dps, material)
+    key = _fixture.key_for(dps)
+    evidence = NationalDispatchEvidence.capture(request, NFSE_1_02_PROFILE, dps)
+    monkeypatch.setattr(query, "validate_a1_for_issuer", Mock())
+    monkeypatch.setattr(query, "build_fiscal_tls_context", Mock())
+    exchange = Mock(side_effect=[json.dumps({"chaveAcesso": key}).encode(), _envelope(xml)])
+    resolver = Mock()
+    resolver.resolve_provider_id.return_value = "nfse-nacional-producao-restrita"
+    gateway = query.NfseNationalHomologationQueryGateway(
+        provider_resolver=resolver, resolve_certificate=lambda *_: material,
+        exchange_get=exchange, load_dispatch=lambda _request: evidence,
+    )
+    _, cert, _ = pkcs12.load_key_and_certificates(material.pkcs12_bytes, material.password)
+    assert cert is not None
+    return gateway, request, xml, cert.fingerprint(hashes.SHA256()).hex()
+
+
+def test_query_recovered_note_keeps_unverified_signer_marker_in_first_contact(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(ENV_HOMOLOGATION_SIGNER_TRUST, "first-contact")
+    gateway, request, xml, fingerprint = _query_case(monkeypatch)
+    result = gateway.query(request)
+    assert result.status is AuthorizationStatus.AUTHORIZED
+    assert result.authorized_xml == xml
+    assert result.provider.provider_name == "nfse-nacional-producao-restrita"
+    assert result.provider.adapter_version == "1.0+signer-nao-conferido:" + fingerprint[:32]
+
+
+def test_query_recovered_note_keeps_plain_marker_when_pins_govern(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(ENV_HOMOLOGATION_SIGNER_TRUST, "first-contact")
+    gateway, request, _xml, fingerprint = _query_case(monkeypatch)
+    monkeypatch.setenv(_PINS, fingerprint)
+    result = gateway.query(request)
+    assert result.status is AuthorizationStatus.AUTHORIZED
+    assert result.provider.adapter_version == "1.0"
