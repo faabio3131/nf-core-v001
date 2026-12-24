@@ -573,9 +573,21 @@ class DurableHumanPortalExecutor:
                 "status": "profile_effective",
                 "profile_id": issuer.profile_id,
                 "profile_version": issuer.version,
+                "cnpj": issuer.cnpj.value,
                 "legal_name": issuer.legal_name,
                 "crt": int(issuer.tax_regime),
                 "primary_cnae": issuer.primary_cnae.value,
+                "state_registration": issuer.state_registration.number or "",
+                "state_registration_exempt": issuer.state_registration.exempt,
+                "municipal_registration": (
+                    issuer.municipal_registration.number
+                    if issuer.municipal_registration is not None else ""
+                ),
+                "street": issuer.address.street,
+                "number": issuer.address.number,
+                "district": issuer.address.district,
+                "municipality_name": issuer.address.municipality_name,
+                "postal_code": issuer.address.postal_code,
                 "state_code": issuer.address.jurisdiction.state_code,
                 "municipality_ibge_code": issuer.address.jurisdiction.municipality_ibge_code,
                 "effective_from": issuer.effective_from.isoformat(),
@@ -954,6 +966,8 @@ class DurableHumanPortalExecutor:
             )
         if operation_id == "changeFiscalProfileCrt":
             return self._change_fiscal_profile_crt(authority=authority, payload=payload)
+        if operation_id == "updateFiscalProfile":
+            return self._update_fiscal_profile(authority=authority, payload=payload)
         if operation_id == "declareFederalRegime":
             return self._declare_federal_regime(
                 authority=authority, payload=payload, idempotency_key=idempotency_key
@@ -1510,6 +1524,158 @@ class DurableHumanPortalExecutor:
             "crt": int(successor.tax_regime), "replay": False,
         }
 
+    def _update_fiscal_profile(
+        self,
+        *,
+        authority: AuthenticatedHuman,
+        payload: Mapping[str, Any],
+    ) -> Mapping[str, Any]:
+        """Full registration edit as a new profile version, effective now.
+
+        Same compare-and-set and history rules as the CRT change: the open
+        version is closed at the same instant and stays in the audit history.
+        The CNPJ is the issuer identity and is never edited here; when the
+        browser sends it, it must match the effective profile.
+        """
+        from dataclasses import replace
+
+        from kordena_fiscal.domain import (
+            BrazilianJurisdiction,
+            CnaeCode,
+            Cnpj,
+            FiscalAddress,
+            MunicipalRegistration,
+            StateRegistration,
+            TaxRegimeCode,
+        )
+
+        required = {
+            "unit_id", "environment", "expected_version", "legal_name", "crt",
+            "primary_cnae", "state_registration", "state_registration_exempt",
+            "street", "number", "district", "municipality_name", "state_code",
+            "municipality_ibge_code", "postal_code",
+        }
+        optional = {"municipal_registration", "cnpj"}
+        try:
+            if not required.issubset(payload) or set(payload) - required - optional:
+                raise ValueError("invalid issuer profile edit fields")
+            text_keys = (required | optional) - {
+                "crt", "state_registration_exempt", "expected_version",
+            }
+            if any(
+                not isinstance(payload[item], str) for item in text_keys if item in payload
+            ):
+                raise ValueError("issuer profile string fields required")
+            if type(payload["crt"]) is not int or type(payload["expected_version"]) is not int:
+                raise ValueError("CRT and version must be integers")
+            if type(payload["state_registration_exempt"]) is not bool:
+                raise ValueError("state registration exemption must be boolean")
+            if payload["state_registration_exempt"] and payload["state_registration"].strip():
+                raise ValueError("exempt issuer cannot declare state registration number")
+            unit_id = payload["unit_id"].strip()
+            environment = FiscalEnvironment(payload["environment"])
+            authority.assert_permission(PortalPermission.CONFIGURATION_WRITE, unit_id=unit_id)
+            if authority.account.role.value not in {"owner", "admin"}:
+                raise HumanAuthorizationError("Profile edit requires owner or admin")
+            municipal = payload.get("municipal_registration", "").strip()
+            state_registration = StateRegistration(
+                state_code=payload["state_code"],
+                number=(None if payload["state_registration_exempt"]
+                        else payload["state_registration"]),
+                exempt=payload["state_registration_exempt"],
+            )
+            address = FiscalAddress(
+                street=payload["street"], number=payload["number"],
+                district=payload["district"],
+                municipality_name=payload["municipality_name"],
+                jurisdiction=BrazilianJurisdiction(
+                    state_code=payload["state_code"],
+                    municipality_ibge_code=payload["municipality_ibge_code"],
+                ),
+                postal_code=payload["postal_code"],
+            )
+            facts: dict[str, Any] = {
+                "legal_name": payload["legal_name"].strip(),
+                "tax_regime": TaxRegimeCode(payload["crt"]),
+                "primary_cnae": CnaeCode(payload["primary_cnae"]),
+                "state_registration": state_registration,
+                "municipal_registration": (
+                    MunicipalRegistration(municipal) if municipal else None
+                ),
+            }
+            now = datetime.now(UTC)
+            with self._unit_of_work_factory() as uow:
+                current = uow.control_plane.resolve_profile(
+                    host_namespace="fm-nfcore", tenant_id=authority.tenant_id,
+                    unit_id=unit_id, environment=environment, instant=now,
+                )
+            if current is None:
+                raise _portal_error(
+                    409, "FISCAL_PROFILE_REQUIRED", "Cadastre o perfil fiscal do emitente",
+                )
+            if "cnpj" in payload and Cnpj(payload["cnpj"]) != current.cnpj:
+                raise _portal_error(
+                    409, "FISCAL_PROFILE_CNPJ_IMMUTABLE",
+                    "O CNPJ identifica o emitente e não é alterado nesta edição",
+                )
+
+            def same(profile: Any) -> bool:
+                return bool(
+                    profile.legal_name == facts["legal_name"]
+                    and profile.tax_regime is facts["tax_regime"]
+                    and profile.primary_cnae == facts["primary_cnae"]
+                    and profile.state_registration == facts["state_registration"]
+                    and profile.municipal_registration == facts["municipal_registration"]
+                    and profile.address.street == address.street
+                    and profile.address.number == address.number
+                    and profile.address.district == address.district
+                    and profile.address.municipality_name == address.municipality_name
+                    and profile.address.jurisdiction == address.jurisdiction
+                    and profile.address.postal_code == address.postal_code
+                )
+
+            if current.version == payload["expected_version"] + 1 and same(current):
+                return {
+                    "status": "profile_superseded", "version": current.version,
+                    "replay": True,
+                }
+            if current.version != payload["expected_version"]:
+                raise _portal_error(
+                    409, "FISCAL_PROFILE_CONFLICT", "Recarregue o perfil fiscal",
+                )
+            if same(current):
+                raise _portal_error(
+                    400, "FISCAL_PROFILE_UNCHANGED", "Nenhum campo do perfil foi alterado",
+                )
+            successor = replace(
+                current, version=current.version + 1,
+                address=replace(address, complement=current.address.complement),
+                effective_from=now, effective_to=None,
+                scope=replace(
+                    current.scope, correlation_id="profile-edit-" + uuid4().hex[:16],
+                ),
+                **facts,
+            )
+            actor = AdminPrincipal(
+                actor_id=authority.account.account_id,
+                permissions=frozenset({ControlPlanePermission.PROFILE_WRITE}),
+                tenant_ids=frozenset({authority.tenant_id}),
+            )
+            DurableControlPlaneService(self._unit_of_work_factory).supersede_fiscal_profile(
+                actor=actor, previous=current, successor=successor,
+            )
+        except HumanAuthorizationError as exc:
+            raise _portal_error(403, "FISCAL_PROFILE_FORBIDDEN", "Profile scope denied") from exc
+        except ControlPlaneConflictError as exc:
+            raise _portal_error(
+                409, "FISCAL_PROFILE_CONFLICT", "Recarregue o perfil fiscal",
+            ) from exc
+        except (FiscalValidationError, ValueError, TypeError, KeyError) as exc:
+            raise _portal_error(400, "INVALID_FISCAL_PROFILE", "Invalid issuer profile") from exc
+        return {
+            "status": "profile_superseded", "version": successor.version, "replay": False,
+        }
+
     def _declare_federal_regime(
         self,
         *,
@@ -1844,7 +2010,26 @@ class DurableHumanPortalExecutor:
             )
         except (ControlPlaneAuthorizationError, HumanAuthorizationError) as exc:
             raise _portal_error(403, "CONFIGURATION_FORBIDDEN", "Configuration denied") from exc
-        except (ControlPlaneConflictError, PersistenceConflictError) as exc:
+        except ControlPlaneConflictError as exc:
+            if surface_id == "providers" and "identity" in str(exc):
+                # Another binding already owns this document/jurisdiction/operation
+                # cell: update that binding (same id, its version) instead.
+                raise _portal_error(
+                    409, "PROVIDER_BINDING_IDENTITY_CONFLICT",
+                    "Este documento e operação já têm um vínculo; edite o vínculo existente",
+                ) from exc
+            raise _portal_error(409, "CONFIGURATION_CONFLICT", "Reload current version") from exc
+        except PersistenceConflictError as exc:
+            if surface_id == "providers" and "identity" in str(exc):
+                raise _portal_error(
+                    409, "PROVIDER_BINDING_IDENTITY_CONFLICT",
+                    "Este identificador de vínculo já pertence a outro documento ou município",
+                ) from exc
+            if surface_id == "providers":
+                raise _portal_error(
+                    409, "PROVIDER_BINDING_VERSION_CONFLICT",
+                    "O vínculo mudou desde a leitura; recarregue a versão atual",
+                ) from exc
             raise _portal_error(409, "CONFIGURATION_CONFLICT", "Reload current version") from exc
         except ControlPlaneNotFoundError as exc:
             raise _portal_error(404, "CONFIGURATION_NOT_FOUND", "Configuration not found") from exc

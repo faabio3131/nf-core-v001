@@ -104,6 +104,7 @@ _OPERATION_PERMISSIONS: dict[str, PortalPermission] = {
     "registerFiscalProfile": PortalPermission.CONFIGURATION_WRITE,
     "declareFederalRegime": PortalPermission.CONFIGURATION_WRITE,
     "changeFiscalProfileCrt": PortalPermission.CONFIGURATION_WRITE,
+    "updateFiscalProfile": PortalPermission.CONFIGURATION_WRITE,
     "prepareExtremaNfse": PortalPermission.CONFIGURATION_WRITE,
     "prepareNativeNfse": PortalPermission.DOCUMENT_ISSUE,
     "reviewNativeSale": PortalPermission.DOCUMENT_ISSUE,
@@ -147,6 +148,7 @@ STEP_UP_OPERATIONS = frozenset({
     "registerFiscalProfile",
     "declareFederalRegime",
     "changeFiscalProfileCrt",
+    "updateFiscalProfile",
     "createUser",
     "updateUser",
 })
@@ -161,6 +163,7 @@ _IDEMPOTENT_MUTATIONS = {
     "registerFiscalProfile",
     "declareFederalRegime",
     "changeFiscalProfileCrt",
+    "updateFiscalProfile",
     "prepareExtremaNfse",
     "prepareNativeNfse",
     "prepareNativeSale",
@@ -339,8 +342,42 @@ def create_portal_router(
     fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
     certificate_vault: EncryptedA1Vault | None = None,
     mfa: HumanMfaService | None = None,
+    production_authorities: tuple[Any, ...] = (),
+    production_grants_readable: bool = True,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal", tags=["human-portal"])
+
+    def production_lock(auth: AuthenticatedHuman, units: object) -> dict[str, Any]:
+        """Server truth of the production lock, read from injected human grants.
+
+        Informational only: emission still requires the exact grant for the
+        cell at execution time. Nothing here can release production.
+        """
+        configured: dict[str, str] = {}
+        if isinstance(units, list):
+            for item in units:
+                if isinstance(item, dict) and isinstance(item.get("unit_id"), str):
+                    configured[item["unit_id"].strip().lower()] = item["unit_id"]
+        released: set[str] = set()
+        if production_grants_readable:
+            for grant_authority in production_authorities:
+                reader = getattr(grant_authority, "released_units", None)
+                if callable(reader):
+                    released.update(str(unit) for unit in reader(auth.tenant_id))
+        allowed = (
+            None if auth.account.unit_ids is None
+            else {unit.strip().lower() for unit in auth.account.unit_ids}
+        )
+        visible = sorted(
+            configured[unit] for unit in released
+            if unit in configured and (allowed is None or unit in allowed)
+        )
+        return {
+            "locked": not visible,
+            "released_units": visible,
+            "source": "server_production_grants" if production_grants_readable
+            else "production_grants_unreadable",
+        }
 
     def authority(request: Request) -> AuthenticatedHuman:
         auth = _authenticated(request, identity, now=datetime.now(UTC))
@@ -1178,6 +1215,16 @@ def create_portal_router(
             if projection["economy_center_available"] and "fiscal-economy" not in normalized:
                 normalized.append("fiscal-economy")
             projection["available_surfaces"] = normalized
+        lock = production_lock(auth, projection.get("authorized_units"))
+        projection["production_lock"] = lock
+        declared = projection.get("production_state")
+        if not lock["locked"]:
+            projection["production_state"] = "APPROVED"
+        elif not isinstance(declared, str) or declared.strip().upper() in {
+            "", "READY", "APPROVED",
+        }:
+            # Fail closed: without an active grant nothing reads as released.
+            projection["production_state"] = "HUMAN_APPROVAL_REQUIRED"
         _safe_payload(projection)
         unit_ids = sorted(auth.account.unit_ids) if auth.account.unit_ids is not None else None
         return {

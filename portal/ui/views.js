@@ -16,6 +16,7 @@
    *   productionStateLabel:(value:unknown)=>string,
    *   productionState?:string,
    *   productionStateFromApi?:boolean,
+   *   productionReleasedUnits?:string[]|null,
    *   menuScreenCount?:number,
    *   bootstrap:any,
    *   unit:string,
@@ -148,7 +149,10 @@
     const productionTone = /^(READY|APPROVED)$/i.test(String(production || "")) ? "success" : "warning";
     // Valor curto e legível; o detalhe é o mesmo texto do aviso no topo. Sem estado na API, a produção segue bloqueada.
     const productionValue = productionTone === "success" ? "Liberada" : "Bloqueada";
-    const productionHint = `${helpers.productionStateLabel(production)}${helpers.productionStateFromApi ? "" : " (a API não informa liberação)"}`;
+    const released = Array.isArray(helpers.productionReleasedUnits) ? helpers.productionReleasedUnits : null;
+    const productionHint = productionTone === "success" && released
+      ? `Liberada pelo servidor em ${released.length} unidade(s): ${released.join(", ")}`
+      : `${helpers.productionStateLabel(production)}${helpers.productionStateFromApi ? "" : " (a API não informa liberação)"}`;
     // Mesma contagem do menu lateral desta sessão (inclui as telas visuais derivadas de permissões já concedidas).
     const menuScreens = typeof helpers.menuScreenCount === "number" && helpers.menuScreenCount > 0
       ? helpers.menuScreenCount : document.querySelectorAll("#nav .nav-button[data-view]").length;
