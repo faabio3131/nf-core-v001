@@ -18,7 +18,6 @@ import os
 import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
@@ -29,6 +28,7 @@ from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.product.command_commercial import CommandBinding
 from kordena_fiscal.product.commercial_fulfillment import CommercialFulfillmentError
 from kordena_fiscal.runtime.production_gsm import production_config
+from kordena_fiscal.runtime.secret_manager import SecretBindingAdministration
 from kordena_fiscal.security.human_identity import HumanIdentityService
 from kordena_fiscal.security.secret_binding import SecretBinding
 from kordena_fiscal.security.secrets import SecretResolutionError
@@ -52,13 +52,6 @@ _FIELDS = frozenset({
 _SECRET_ID = re.compile(r"[A-Za-z0-9_-]{1,255}")
 
 
-class _SecretAdministration(Protocol):
-    def put(
-        self, *, actor: object, binding: SecretBinding, expected_revision: int,
-        correlation_id: str,
-    ) -> None: ...
-
-
 def _int(value: object, *, minimum: int) -> int:
     if type(value) is not int or value < minimum:
         raise ValueError
@@ -67,7 +60,7 @@ def _int(value: object, *, minimum: int) -> int:
 
 def create_production_command_binding_router(
     identity: HumanIdentityService,
-    administration: _SecretAdministration,
+    administration: SecretBindingAdministration,
     database: PostgresFiscalDatabase,
     *,
     store: CommandCommercialStore | None = None,
