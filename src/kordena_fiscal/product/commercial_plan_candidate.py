@@ -10,6 +10,8 @@ import json
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from kordena_fiscal.persistence.commercial_access import FISCAL_CNPJS_METRIC
+from kordena_fiscal.product.billing import UsageQuota
 from kordena_fiscal.product.pricing import (
     BillingCadence,
     CommercialPricingConfiguration,
@@ -128,10 +130,10 @@ def build_canonical_candidate(
                     per_document_amount=_money(item.get("overage_unit_price_brl")),
                 )
             )
-        # Included volume and per-minute throttling are NOT period-hard quotas:
-        # publishing UsageQuota documents=300 would silently disable overage
-        # after document 300, and RPM is not a monthly quota.
-        # Dedicated durable metering/rate-limiter integration must enforce them.
+        # The CNPJ ceiling is a hard plan limit (Bloco Comercial 1): it becomes the
+        # fiscal.cnpjs quota enforced by persistence.commercial_access. Included
+        # volume stays out until the owner picks hard limit vs. overage: publishing
+        # fiscal.documents=300 blocks document 301, and RPM is not a monthly quota.
         plans.append(
             PlanDefinition(
                 plan_id=key,
@@ -144,7 +146,10 @@ def build_canonical_candidate(
                 trial_days=14,
                 tags=("unpublished", "director-proposal-20261103"),
                 enabled=False,
-                periodic_quotas=(),
+                periodic_quotas=(
+                    () if cnpj_limit is None
+                    else (UsageQuota(FISCAL_CNPJS_METRIC, int(cnpj_limit)),)
+                ),
             )
         )
     return CommercialPricingConfiguration(

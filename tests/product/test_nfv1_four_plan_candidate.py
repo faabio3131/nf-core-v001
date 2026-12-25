@@ -19,9 +19,14 @@ def test_four_plans_are_unpublished_and_share_same_edition() -> None:
     assert len(candidate.prices) == 8
     assert all(not plan.enabled for plan in candidate.plans)
     assert {p.edition_id for p in candidate.plans} == {"nfcore-total-feature-parity"}
-    # Included docs/RPM are NOT hard period quotas: overage is allowed
-    # as commercial policy; rate limiting belongs to the runtime.
-    assert all(not p.periodic_quotas for p in candidate.plans)
+    # Only the CNPJ ceiling is a hard plan quota (Bloco Comercial 1); included
+    # documents and RPM are not, until the owner picks hard limit vs. overage.
+    quotas = {p.plan_id: {(q.metric_id, q.limit) for q in p.periodic_quotas}
+              for p in candidate.plans}
+    assert quotas == {
+        "starter": {("fiscal.cnpjs", 2)}, "pro": {("fiscal.cnpjs", 5)},
+        "business": {("fiscal.cnpjs", 20)}, "enterprise": set(),
+    }
 
 
 def test_trial_is_not_fiscal_activation() -> None:
