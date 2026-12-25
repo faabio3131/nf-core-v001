@@ -83,3 +83,4 @@ def test_plan_limit_raised_by_the_fiscal_guard_maps_to_402(tmp_path: Path) -> No
     response = _onboard(web, csrf, "d")
     assert response.status_code == 402
     assert response.json()["detail"]["code"] == "COMMERCIAL_CNPJ_LIMIT_REACHED"
+    assert "upgrade" in response.json()["detail"]["message"]

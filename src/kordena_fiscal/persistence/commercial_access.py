@@ -37,6 +37,39 @@ FISCAL_DOCUMENTS_METRIC = "fiscal.documents"
 FISCAL_CNPJS_METRIC = "fiscal.cnpjs"
 ALLOWED_STATUSES = frozenset({"trial", "active", "grace"})
 
+# What the customer reads when the plan refuses new work. The monthly document
+# allowance is a hard cap: no overage is charged, the customer upgrades instead.
+COMMERCIAL_ACCESS_MESSAGES: dict[str, str] = {
+    "COMMERCIAL_DOCUMENT_LIMIT_REACHED": (
+        "Sua empresa atingiu o limite de notas do plano neste mês. Para continuar "
+        "emitindo agora, faça o upgrade para um plano maior com a equipe NFCore; "
+        "sem upgrade, a emissão volta no início do próximo ciclo do plano."
+    ),
+    "COMMERCIAL_CNPJ_LIMIT_REACHED": (
+        "Sua empresa atingiu o limite de CNPJs do plano. Para cadastrar outro CNPJ, "
+        "faça o upgrade para um plano maior com a equipe NFCore."
+    ),
+    "COMMERCIAL_ACCESS_REVOKED": (
+        "O plano do NFCore desta empresa está cancelado ou suspenso. As notas já "
+        "emitidas continuam disponíveis para consulta. Para voltar a emitir, "
+        "regularize a assinatura com a equipe NFCore."
+    ),
+    "COMMERCIAL_PERIOD_EXPIRED": (
+        "O período pago do plano terminou. Para voltar a emitir, renove a "
+        "assinatura com a equipe NFCore."
+    ),
+    "COMMERCIAL_SUBSCRIPTION_INVALID": (
+        "Não foi possível confirmar o plano desta empresa. Fale com a equipe NFCore."
+    ),
+}
+
+
+def customer_message(code: str) -> str:
+    """Customer-facing text for a commercial denial code."""
+    return COMMERCIAL_ACCESS_MESSAGES.get(
+        code, "O plano do NFCore desta empresa não permite esta operação.",
+    )
+
 
 class CommercialAccessDenied(Exception):  # noqa: N818 - domain wording
     """The tenant's commercial plan does not allow this new fiscal work.
@@ -254,10 +287,12 @@ class CommercialAccessGuard:
 
 __all__ = [
     "ALLOWED_STATUSES",
+    "COMMERCIAL_ACCESS_MESSAGES",
     "FISCAL_CNPJS_METRIC",
     "FISCAL_DOCUMENTS_METRIC",
     "CommercialAccessDenied",
     "CommercialAccessGuard",
     "CommercialStanding",
+    "customer_message",
     "monthly_window_start",
 ]

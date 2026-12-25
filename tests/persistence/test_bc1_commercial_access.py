@@ -130,3 +130,12 @@ def test_plan_without_quotas_has_no_limits() -> None:
     for _ in range(10):
         guard.assert_new_document(_scope())
     guard.assert_cnpj("tenant-pro", "11444777000161")
+
+
+def test_limit_messages_tell_the_customer_to_upgrade_and_never_promise_overage() -> None:
+    from kordena_fiscal.persistence.commercial_access import customer_message
+
+    for code in ("COMMERCIAL_DOCUMENT_LIMIT_REACHED", "COMMERCIAL_CNPJ_LIMIT_REACHED"):
+        text = customer_message(code)
+        assert "upgrade" in text and "plano maior" in text
+        assert "excedente" not in text.lower()

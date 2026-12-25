@@ -21,6 +21,7 @@ from fastapi.responses import Response
 
 from kordena_fiscal.archive import FiscalArchiveKind
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
+from kordena_fiscal.persistence.commercial_access import customer_message
 from kordena_fiscal.security.human_identity import (
     AuthenticatedHuman,
     CsrfValidationError,
@@ -1408,12 +1409,10 @@ def create_portal_router(
             # Existing documents remain readable through the read routes. An
             # expired period or a reached limit is refused by the fiscal guard
             # at the moment a document or CNPJ would be created.
+            denial_code = str(commercial.get("code") or "COMMERCIAL_ACCESS_REVOKED")
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail={
-                    "code": str(commercial.get("code") or "COMMERCIAL_ACCESS_REVOKED"),
-                    "message": "O plano do NFCore desta empresa não permite novas operações",
-                },
+                detail={"code": denial_code, "message": customer_message(denial_code)},
             )
         result = dict(
             require_executor().execute(

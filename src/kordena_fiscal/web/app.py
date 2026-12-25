@@ -19,7 +19,10 @@ from kordena_fiscal.control_plane.commercial_release import (
     CommercialReleaseAdministrationService,
 )
 from kordena_fiscal.control_plane.pricing_admin import CommercialPricingAdministrationService
-from kordena_fiscal.persistence.commercial_access import CommercialAccessDenied
+from kordena_fiscal.persistence.commercial_access import (
+    CommercialAccessDenied,
+    customer_message,
+)
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.product.checkout import CommercialCheckoutProjector
 from kordena_fiscal.product.commercial_readiness import CommercialDeliveryPathReadiness
@@ -523,7 +526,7 @@ def create_app(
             status_code=402,
             content={"detail": {
                 "code": exc.code,
-                "message": "O plano do NFCore desta empresa não permite esta operação",
+                "message": customer_message(exc.code),
             }},
         )
 

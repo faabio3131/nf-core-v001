@@ -10,7 +10,10 @@ import json
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from kordena_fiscal.persistence.commercial_access import FISCAL_CNPJS_METRIC
+from kordena_fiscal.persistence.commercial_access import (
+    FISCAL_CNPJS_METRIC,
+    FISCAL_DOCUMENTS_METRIC,
+)
 from kordena_fiscal.product.billing import UsageQuota
 from kordena_fiscal.product.pricing import (
     BillingCadence,
@@ -102,7 +105,7 @@ def build_canonical_candidate(
     for key, item in raw_plans.items():
         if not isinstance(item, dict) or not isinstance(item.get("name"), str):
             raise CommercialPricingError("plan entry invalid")
-        _positive_int(item.get("included_documents"), "included documents")
+        included = _positive_int(item.get("included_documents"), "included documents")
         _money(item.get("overage_unit_price_brl"))
         cnpj_limit = item.get("max_cnpjs")
         if cnpj_limit is not None:
@@ -127,13 +130,14 @@ def build_canonical_candidate(
                     currency="BRL",
                     cadence=cadence,
                     base_amount=base,
-                    per_document_amount=_money(item.get("overage_unit_price_brl")),
+                    # Hard cap (owner decision, 25/12/2026): no overage is charged.
+                    per_document_amount=Decimal("0"),
                 )
             )
-        # The CNPJ ceiling is a hard plan limit (Bloco Comercial 1): it becomes the
-        # fiscal.cnpjs quota enforced by persistence.commercial_access. Included
-        # volume stays out until the owner picks hard limit vs. overage: publishing
-        # fiscal.documents=300 blocks document 301, and RPM is not a monthly quota.
+        # Owner decision (25/12/2026): the monthly document allowance is a hard
+        # cap. Included documents become the fiscal.documents quota and the CNPJ
+        # ceiling the fiscal.cnpjs quota, both enforced by
+        # persistence.commercial_access. RPM is not a monthly quota.
         plans.append(
             PlanDefinition(
                 plan_id=key,
@@ -147,8 +151,11 @@ def build_canonical_candidate(
                 tags=("unpublished", "director-proposal-20261103"),
                 enabled=False,
                 periodic_quotas=(
-                    () if cnpj_limit is None
-                    else (UsageQuota(FISCAL_CNPJS_METRIC, int(cnpj_limit)),)
+                    UsageQuota(FISCAL_DOCUMENTS_METRIC, included),
+                    *(
+                        () if cnpj_limit is None
+                        else (UsageQuota(FISCAL_CNPJS_METRIC, int(cnpj_limit)),)
+                    ),
                 ),
             )
         )
