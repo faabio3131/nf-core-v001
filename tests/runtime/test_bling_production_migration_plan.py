@@ -257,13 +257,14 @@ def test_policy_manifest_includes_and_checks_delegation_v23(monkeypatch) -> None
         original(**kwargs)
 
     monkeypatch.setattr(guard, "_reject_unapproved_destructive", check)
-    assert guard.validate_policy() == tuple(range(1, 29))
+    assert guard.validate_policy() == tuple(range(1, 30))
     assert guard.A1_DELEGATION_VERSION in checked
     assert guard.A1_DELEGATION_RENAME_VERSION in checked
     assert guard.TENANT_RLS_VERSION in checked
     assert guard.HUMAN_MFA_VERSION in checked
     assert guard.ECONOMY_VERSION in checked
     assert guard.RECOVERY_AUTHORITY_VERSION in checked
+    assert guard.FISCAL_PRODUCTION_GRANTS_VERSION in checked
 
 
 def test_economy_optional_migration_boundaries(monkeypatch) -> None:
@@ -284,3 +285,71 @@ def test_economy_existing_schema_can_enable_mfa_later(monkeypatch) -> None:
     assert guard._release_schemas(enable_bling=False) == (
         (*range(1, 20), 22, 23, 24, 25, 26, 28), (*range(1, 27), 28),
     )
+
+
+def test_fiscal_production_grants_v29_is_an_opt_in_release_boundary(monkeypatch) -> None:
+    monkeypatch.delenv("NFCORE_ECONOMY_ENABLED", raising=False)
+    monkeypatch.setenv("NFCORE_TENANT_RLS_ENABLED", "true")
+    monkeypatch.setenv("NFCORE_HUMAN_MFA", "enabled")
+    monkeypatch.delenv(guard.FISCAL_PRODUCTION_GRANTS_FLAG, raising=False)
+    without = guard._release_schemas(enable_bling=False)
+    assert all(guard.FISCAL_PRODUCTION_GRANTS_VERSION not in s for s in without)
+    monkeypatch.setenv(guard.FISCAL_PRODUCTION_GRANTS_FLAG, "enabled")
+    with_grants = guard._release_schemas(enable_bling=False)
+    assert with_grants == tuple(
+        (*schema, guard.FISCAL_PRODUCTION_GRANTS_VERSION) for schema in without
+    )
+    # The current v28 production boundary stays a known upgrade source.
+    assert all(schema in guard._known_fiscal_schemas() for schema in without)
+    assert guard._active_versions(tuple(range(1, 30)))[-1] == 29
+    monkeypatch.delenv(guard.FISCAL_PRODUCTION_GRANTS_FLAG, raising=False)
+    assert guard._active_versions(tuple(range(1, 30)))[-1] == 28
+
+
+class _ApplyDatabase(_Database):
+    def __init__(self, installed: tuple[int, ...]) -> None:
+        super().__init__(installed)
+        self.init_kwargs: dict[str, object] = {}
+        self.grant_checks: list[object] = []
+
+    def require_current_schema(self, **kwargs) -> tuple[int, ...]:
+        self.grant_checks.append(kwargs.get("require_fiscal_production_grants"))
+        self.schema_checks.append(kwargs.get("require_bling", False))
+        return self.installed
+
+    def initialize(self, **kwargs) -> tuple[int, ...]:
+        self.init_kwargs = kwargs
+        if kwargs.get("enable_fiscal_production_grants"):
+            self.installed = (*self.installed, guard.FISCAL_PRODUCTION_GRANTS_VERSION)
+            return (guard.FISCAL_PRODUCTION_GRANTS_VERSION,)
+        return ()
+
+
+def test_approved_production_apply_adds_v29_only_with_the_flag(
+    setup, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("NFCORE_ECONOMY_ENABLED", "NFCORE_TENANT_RLS_ENABLED",
+                 "NFCORE_HUMAN_MFA", "NFCORE_BLING_INSTALLATIONS_ENABLED"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(guard.FISCAL_PRODUCTION_GRANTS_FLAG, "enabled")
+    monkeypatch.setenv("NFCORE_SCHEMA_MIGRATION_APPROVED", "true")
+    monkeypatch.setenv("NFCORE_PRODUCTION_APPROVAL", "PRODUCTION_APPROVED")
+    current = guard._release_schemas(enable_bling=False)[0][:-1]
+    db = _ApplyDatabase(current)
+    monkeypatch.setattr(guard, "PostgresFiscalDatabase", lambda _: db)
+
+    class _Cakto:
+        def initialize(self) -> bool:
+            return False
+
+        def require_current_schema(self) -> tuple[int, ...]:
+            return (1, 2, 3)
+
+    monkeypatch.setattr(guard, "postgres_cakto_commercial_database", lambda _db: _Cakto())
+    monkeypatch.setattr(guard, "_assert_cakto_current", lambda _db: None)
+    guard.apply()
+    assert db.init_kwargs["enable_fiscal_production_grants"] is True
+    # The v28 source is validated without demanding the pending v29 target.
+    assert db.grant_checks[0] is False
+    assert db.installed[-1] == guard.FISCAL_PRODUCTION_GRANTS_VERSION
+    assert db.closed
