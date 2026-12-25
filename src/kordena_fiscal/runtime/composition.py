@@ -179,6 +179,7 @@ def build_postgres_runtime_composition(
     commercial_fulfillment = CommercialFulfillmentService(
         canonical_commercial_database,
         contract_factory=commercial_activation.contract_for,
+        plan_changer=commercial_activation.change_plan_contract,
         metrics=metrics,
     )
     commercial_claim = CommercialClaimService(

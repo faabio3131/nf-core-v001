@@ -121,6 +121,7 @@ from .canonical_fiscal_composition import (
     build_runtime_fiscal_handler_factory,
     fiscal_external_dependency_snapshot,
 )
+from .command_checkout import command_checkout_from_env
 from .composition import (
     FiscalOperationHandlerFactory,
     RuntimeComposition,
@@ -418,6 +419,13 @@ def create_runtime_app(
         selected_checkout = None
         selected_checkout_starter = None
         selected_checkout_processing = False
+    if selected_checkout is None and resolved.commercial_checkout_provider == "command":
+        # Bloco Comercial 1: the only purchase channel is the signed hand-off to
+        # FM Command; absent configuration keeps the purchase path closed.
+        command_checkout = command_checkout_from_env()
+        if command_checkout is not None:
+            selected_checkout = command_checkout
+            selected_checkout_starter = command_checkout
 
     command_receiver: CommandCommercialReceiver | None = None
     if composition is not None and runtime.database is not None and command_secret_resolver:

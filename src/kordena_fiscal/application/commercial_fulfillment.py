@@ -62,10 +62,15 @@ class CommercialFulfillmentService:
         contract_factory: Callable[[CommercialPurchaseRecord, datetime, str], CommercialContract]
         | None = None,
         metrics: MetricsRegistry | None = None,
+        plan_changer: Callable[
+            [CommercialContract, CommercialPurchaseRecord, datetime], CommercialContract
+        ]
+        | None = None,
     ) -> None:
         self._unit_of_work_factory = unit_of_work_factory
         self._contract_factory = contract_factory
         self._metrics = metrics
+        self._plan_changer = plan_changer
 
     def _observe_fulfillment(self, *, replay: bool) -> None:
         if self._metrics is None:
@@ -118,6 +123,19 @@ class CommercialFulfillmentService:
                 received_at=received_at,
             )
             current = uow.commercial.get_purchase(event.purchase_id)
+            if event.event_type is CommercialEventType.SUBSCRIPTION_PLAN_CHANGED:
+                purchase, changed = self._change_plan(uow.commercial, current, event, received_at)
+                apply_plan_change = getattr(uow.commercial, "apply_plan_change", None)
+                if not callable(apply_plan_change):
+                    raise CommercialFulfillmentError("plan change persistence is unavailable")
+                assert current is not None
+                apply_plan_change(current, purchase, changed)
+                self._sync_subscription_status(
+                    uow.commercial, purchase=purchase, event=event, contract=changed
+                )
+                uow.commit()
+                self._observe_fulfillment(replay=False)
+                return CommercialFulfillmentResult(purchase=purchase, replay=False)
             if current is not None:
                 self._require_same_identity(current, event)
             contract = self._contract_for_event(uow.commercial, current, event)
@@ -221,6 +239,46 @@ class CommercialFulfillmentService:
                 ),
             )
         return contract
+
+    def _change_plan(
+        self,
+        store: object,
+        current: CommercialPurchaseRecord | None,
+        event: ValidatedCommercialEvent,
+        received_at: datetime,
+    ) -> tuple[CommercialPurchaseRecord, CommercialContract]:
+        """Owner-approved plan change (Bloco Comercial 1): new plan/quotas, same periods."""
+        if current is None:
+            raise CommercialFulfillmentError("plan change requires a known purchase")
+        self._require_same_identity(
+            replace(current, plan_id=event.plan_id, price_id=event.price_id), event
+        )
+        if event.occurred_at < current.last_event_at or (
+            event.occurred_at == current.last_event_at and event.event_id != current.last_event_id
+        ):
+            raise CommercialFulfillmentError("stale commercial event rejected")
+        if current.state in {
+            CommercialPurchaseState.CANCELED,
+            CommercialPurchaseState.REFUNDED,
+        } or current.billing_status not in {SubscriptionStatus.ACTIVE, SubscriptionStatus.GRACE}:
+            raise CommercialFulfillmentError("plan change requires a paying subscription")
+        if (event.plan_id, event.price_id) == (current.plan_id, current.price_id):
+            raise CommercialFulfillmentError("plan change must change the plan or price")
+        if self._plan_changer is None:
+            raise CommercialFulfillmentError("plan change authority is unavailable")
+        contract = self._contract_for_event(store, current, event)
+        if contract is None:
+            raise CommercialFulfillmentError("plan change requires the contracted terms")
+        purchase = replace(
+            current,
+            plan_id=event.plan_id,
+            price_id=event.price_id,
+            updated_at=received_at,
+            last_event_at=event.occurred_at,
+            last_event_id=event.event_id,
+        )
+        # Same rule as contract_for: terms come from pricing published by receipt time.
+        return purchase, self._plan_changer(contract, purchase, received_at)
 
     @classmethod
     def _create_purchase(
