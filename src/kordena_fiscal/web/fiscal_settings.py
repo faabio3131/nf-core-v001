@@ -250,8 +250,8 @@ def configure_fiscal_settings(
     # transaction fails before its commit is attempted.
     pending: int | None = None
     try:
-        try:
-            with factory() as uow:
+        with factory() as uow:
+            try:
                 replay = uow.commercial.reserve_configuration_command(
                     scope, command_key, fingerprint,
                 )
@@ -304,10 +304,13 @@ def configure_fiscal_settings(
                 # From here on the outcome of the commit may be unknown: never discard.
                 pending = None
                 uow.commit()
-        except BaseException:
-            if pending is not None:
-                vault.discard(scope=scope, kind=kind, version=pending)
-            raise
+            except BaseException:
+                # Discard while this transaction still holds the version's row lock:
+                # after the unit of work exits (rollback), a concurrent save may reuse
+                # the version and commit its own file, which a late discard would erase.
+                if pending is not None:
+                    vault.discard(scope=scope, kind=kind, version=pending)
+                raise
     except PersistenceConflictError:
         raise _error(
             409, "FISCAL_SETTINGS_CONFLICT",
