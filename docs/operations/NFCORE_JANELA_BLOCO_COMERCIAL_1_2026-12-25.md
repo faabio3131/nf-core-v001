@@ -224,3 +224,50 @@ direto num `ssh ... "umask 077; cat > arquivo"` e colar no Compose/`.env` lá.
   antigo, então voltar a imagem `fmcc:prev` é seguro; restore só por decisão do dono.
 - **Fase E:** voltar as cópias de `docker-compose.yml`/`.env` da fase A e recriar.
 - Freeze só sai depois do OK final.
+
+## 7. Vínculo do segredo de eventos (ferramenta governada, depois da janela)
+
+Rota: `POST /internal/production/command-events-binding` (só produção, só
+`platform_admin` logado com 2FA e CSRF, desligada por padrão). Ela grava só
+referências: o vínculo fixo do segredo no GSM (`workload nfcore-api`,
+`kind signature`, propósito `commercial.command.webhook`) e a linha de
+`fm_command_bindings` com o `key_id`. Nenhum valor de segredo passa por ela.
+
+Ordem, com o OK do dono:
+1. No PC do dono, criar a versão no GSM com os **bytes** do segredo de eventos
+   (o Command decodifica o base64 e assina com os bytes), sem eco:
+   ```powershell
+   $f = 'C:\Users\faabi\Cofre_Chaves_Locais\nfcore-command-events-v1.dpapi'
+   $b64 = [Net.NetworkCredential]::new('', (Get-Content $f | ConvertTo-SecureString)).Password
+   $tmp = New-TemporaryFile
+   [IO.File]::WriteAllBytes($tmp, [Convert]::FromBase64String($b64)); Remove-Variable b64
+   gcloud secrets create nfcore-command-events-v1 --project <projeto GSM> --replication-policy automatic
+   gcloud secrets versions add nfcore-command-events-v1 --project <projeto GSM> --data-file $tmp
+   Remove-Item $tmp
+   ```
+   e dar à conta de serviço da API só `secretAccessor` nesse segredo.
+2. No compose da API, só `NFCORE_PRODUCTION_COMMAND_BINDING_ADMIN=platform-admin-v1`
+   (a API precisa já estar com `NFCORE_API_GSM_MODE=scoped-production-sa-v1`).
+   Recriar a API. Não ligar ainda o modo do receptor: com o modo ligado e sem
+   vínculo, a API recusa subir.
+3. Logado no portal como platform_admin, enviar:
+   ```json
+   {"key_id": "nfcore-command-events-v1", "binding_id": "command-nfcore-production",
+    "reference_id": "sec_nfcore_command_events_v1",
+    "resource": "projects/<projeto GSM>/secrets/nfcore-command-events-v1",
+    "cloud_version": "1", "secret_version": 1,
+    "not_after": "<data ISO com fuso, até 400 dias>", "enabled": true,
+    "secret_expected_revision": 0, "command_expected_revision": null}
+   ```
+   A rota lê a versão no GSM pelo mesmo caminho que a API usa ao subir e
+   responde `verified: true` ou `false`, sem detalhe. Só seguir com `true`.
+4. Tirar `NFCORE_PRODUCTION_COMMAND_BINDING_ADMIN` e pôr
+   `NFCORE_PRODUCTION_COMMAND_MODE=scoped-production-command-gsm-v1` e
+   `NFCORE_PRODUCTION_COMMAND_KEY_ID=nfcore-command-events-v1` no compose da API.
+   Recriar a API. O checkout só anuncia compra com o receptor ligado.
+5. No Command: `FMCC_NFCORE_EVENTS_URL=https://api.nfcore.com.br/v1/commercial/command/events`,
+   `FMCC_NFCORE_EVENTS_KEY_ID=nfcore-command-events-v1` e
+   `FMCC_NFCORE_EVENTS_SECRET_BASE64` com o mesmo segredo.
+
+Desligar ou trocar: a mesma rota com `enabled: false` (ou nova versão e
+`secret_version` maior) e as revisões esperadas do registro atual.

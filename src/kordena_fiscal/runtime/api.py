@@ -104,6 +104,9 @@ from kordena_fiscal.web.commercial_claim import create_commercial_claim_router
 from kordena_fiscal.web.commercial_trial import create_commercial_trial_router
 from kordena_fiscal.web.fiscal_production_grants import create_fiscal_production_grant_router
 from kordena_fiscal.web.human_recovery import PasswordResetDelivery
+from kordena_fiscal.web.production_command_binding_admin import (
+    create_production_command_binding_router,
+)
 from kordena_fiscal.web.production_gsm_binding_admin import create_production_gsm_binding_router
 from kordena_fiscal.web.production_gsm_tenant_admin import create_production_gsm_tenant_router
 from kordena_fiscal.web.public_commercial_acquisition import (
@@ -881,6 +884,12 @@ def create_runtime_app(
             SecretBindingAdministration(runtime.database),
         ))
         app.include_router(create_production_gsm_tenant_router(
+            composition.human_identity,
+            SecretBindingAdministration(runtime.database),
+            runtime.database,
+        ))
+        # Off unless NFCORE_PRODUCTION_COMMAND_BINDING_ADMIN=platform-admin-v1.
+        app.include_router(create_production_command_binding_router(
             composition.human_identity,
             SecretBindingAdministration(runtime.database),
             runtime.database,
