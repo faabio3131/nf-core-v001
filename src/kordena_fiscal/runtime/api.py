@@ -19,6 +19,9 @@ from kordena_fiscal.application.accounting_dossier import AccountingDossierServi
 from kordena_fiscal.application.bling_operations import BlingOperationsService
 from kordena_fiscal.application.command_commercial import CommandCommercialReceiver
 from kordena_fiscal.application.commercial_acquisition import CommercialAcquisitionService
+from kordena_fiscal.application.fiscal_production_grants import (
+    FiscalProductionGrantAdministration,
+)
 from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.cognitive.accounting_review_api import build_accounting_review_runner
@@ -47,15 +50,27 @@ from kordena_fiscal.compliance.nfse_preaudit import (
     extrema_abrasf_service_preaudit,
     nfse_preaudit,
 )
-from kordena_fiscal.domain import FiscalValidationError
+from kordena_fiscal.control_plane.commercial_models import HomologationEvidenceRecord
+from kordena_fiscal.control_plane.service import ControlPlaneNotFoundError
+from kordena_fiscal.domain import FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.gateway.nfse_national_environment import load_nfse_production_authority
-from kordena_fiscal.gateway.production_activation import ProductionExecutionAuthority
+from kordena_fiscal.gateway.production_activation import (
+    ProductionActivationKey,
+    ProductionExecutionAuthority,
+)
 from kordena_fiscal.issuance.nfse_dps_builder import build_sefin_signed_dps
 from kordena_fiscal.persistence.command_commercial import CommandCommercialStore
 from kordena_fiscal.persistence.commercial_fulfillment import (
     postgres_canonical_commercial_database,
 )
 from kordena_fiscal.persistence.commercial_period_schema import COMMERCIAL_PERIOD_VERSION
+from kordena_fiscal.persistence.fiscal_production_grant_schema import (
+    FISCAL_PRODUCTION_GRANTS_FLAG,
+)
+from kordena_fiscal.persistence.fiscal_production_grants import (
+    GOVERNED_GRANT_STORES,
+    GovernedProductionAuthority,
+)
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.product.cakto import CaktoWebhookReceiver
 from kordena_fiscal.product.checkout import (
@@ -88,6 +103,7 @@ from kordena_fiscal.web.commercial_acquisition import (
 )
 from kordena_fiscal.web.commercial_claim import create_commercial_claim_router
 from kordena_fiscal.web.commercial_trial import create_commercial_trial_router
+from kordena_fiscal.web.fiscal_production_grants import create_fiscal_production_grant_router
 from kordena_fiscal.web.human_recovery import PasswordResetDelivery
 from kordena_fiscal.web.production_gsm_binding_admin import create_production_gsm_binding_router
 from kordena_fiscal.web.production_gsm_tenant_admin import create_production_gsm_tenant_router
@@ -124,6 +140,7 @@ from .canonical_fiscal_composition import (
     build_runtime_fiscal_handler_factory,
     fiscal_external_dependency_snapshot,
 )
+from .commercial import DurableHomologationEvidenceResolver
 from .composition import (
     FiscalOperationHandlerFactory,
     RuntimeComposition,
@@ -902,6 +919,41 @@ def create_runtime_app(
             composition.human_identity,
             SecretBindingAdministration(runtime.database),
             runtime.database,
+        ))
+
+    if (
+        os.environ.get(FISCAL_PRODUCTION_GRANTS_FLAG, "").strip().casefold() == "enabled"
+        and composition is not None
+        and runtime.database is not None
+    ):
+        # Bloco Comercial 1: per-tenant fiscal production release governed in the
+        # database (NFS-e Nacional, NF-e, NFC-e). Every cell still needs an
+        # explicit human approval plus official homologation evidence.
+        GOVERNED_GRANT_STORES.bind(runtime.database)
+        if production_authority is None:
+            production_authority = GovernedProductionAuthority(GOVERNED_GRANT_STORES)
+            app.state.nfcore_production_authority = production_authority
+        evidence = DurableHomologationEvidenceResolver(runtime.database)
+
+        def production_evidence(
+            key: ProductionActivationKey,
+        ) -> HomologationEvidenceRecord | None:
+            try:
+                return evidence.resolve_record(
+                    tenant_id=key.tenant_id, unit_id=key.unit_id,
+                    environment=FiscalEnvironment.HOMOLOGATION,
+                    provider_id=key.provider_id, document_kind=key.document_kind,
+                    jurisdiction=key.jurisdiction, operation=key.operation.value,
+                )
+            except ControlPlaneNotFoundError:
+                return None
+
+        app.include_router(create_fiscal_production_grant_router(
+            composition.human_identity,
+            composition.human_mfa,
+            FiscalProductionGrantAdministration(
+                GOVERNED_GRANT_STORES, production_evidence,
+            ),
         ))
 
     if staging_probe_security is not None:

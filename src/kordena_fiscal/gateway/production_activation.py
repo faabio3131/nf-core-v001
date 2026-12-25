@@ -376,6 +376,14 @@ class ProductionExecutionAuthority:
             and record.state is ProductionActivationState.ACTIVE
         )
 
+    def latest(self, key: ProductionActivationKey) -> ProductionActivationRecord | None:
+        """Latest exact-cell record (active or revoked), for governed append/revoke."""
+        return self._latest.get(key)
+
+    def latest_records(self) -> tuple[ProductionActivationRecord, ...]:
+        """Read-only listing of the latest record per exact cell."""
+        return tuple(self._latest.values())
+
     def require_key(self, key: ProductionActivationKey) -> ProductionActivationRecord:
         """Exact-cell lookup for transports that do not build a ProviderRequest."""
         record = self._latest.get(key)

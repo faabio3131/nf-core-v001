@@ -37,6 +37,7 @@ SYSTEM_PURPOSES = frozenset({
     "bootstrap",            # process start-up composition, before any request
     "control_plane",        # signed FM Command snapshot reads across tenants
     "a1_delegation",        # one-time A1 upload token lookup before its tenant is known
+    "fiscal_production_grants",  # FM-owned governed production grants (v29), all tenants
 })
 
 # Routes with no human or bridge principal, each mapped to one named purpose.
