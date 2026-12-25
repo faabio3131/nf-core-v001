@@ -12,6 +12,7 @@ from datetime import datetime
 
 from kordena_fiscal.product.billing import (
     CommercialSubscription,
+    SubscriptionCheckpoint,
     SubscriptionStatus,
     UsagePeriodCheckpoint,
 )
@@ -33,6 +34,28 @@ from kordena_fiscal.runtime.observability import MetricsRegistry
 class CommercialFulfillmentResult:
     purchase: CommercialPurchaseRecord
     replay: bool
+
+
+def _merge_period_usage(
+    contracted: tuple[tuple[str, int], ...],
+    durable: SubscriptionCheckpoint,
+    period_start: datetime,
+) -> tuple[tuple[str, int], ...]:
+    """Usage of the current paid period, never losing durable counters.
+
+    The fiscal guard (persistence.commercial_access) counts documents straight
+    into the subscription's ``usage_json`` inside the emission transaction; the
+    contract copy only catches up when the subscription is stored again. For
+    the same paid period the counters are monotonic, so the larger value of
+    each counter is the true one. A renewal opens a new period and starts from
+    the contract's (fresh) usage.
+    """
+    if durable.period_start != period_start:
+        return contracted
+    merged = dict(contracted)
+    for key, amount in durable.usage:
+        merged[key] = max(merged.get(key, 0), amount)
+    return tuple(sorted(merged.items()))
 
 
 class CommercialFulfillmentService:
@@ -419,7 +442,7 @@ class CommercialFulfillmentService:
                 plan=contract.plan,
                 period_start=last.start,
                 period_end=last.end,
-                usage=last.usage,
+                usage=_merge_period_usage(last.usage, durable.checkpoint, last.start),
                 grace_days=contract.grace_days,
                 previous_periods=tuple(
                     UsagePeriodCheckpoint(p.start, p.end, p.usage) for p in contract.periods[:-1]

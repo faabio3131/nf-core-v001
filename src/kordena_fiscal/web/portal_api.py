@@ -335,6 +335,11 @@ def _a1_failure_code(message: str) -> str:
     return "A1_VALIDATION_FAILED"
 
 
+# Portal operations that only read documents that already exist (fiscal
+# retention): a canceled, refunded or suspended plan never blocks them.
+COMMERCIAL_READ_ONLY_OPERATIONS = frozenset({"queryArchiveReference", "queryFiscalDocument"})
+
+
 def create_portal_router(
     identity: HumanIdentityService,
     executor: HumanPortalExecutor | None,
@@ -1403,10 +1408,13 @@ def create_portal_router(
                     "message": "Idempotency-Key is required",
                 },
             )
-        commercial = commercial_standing(auth)
+        commercial = (
+            None if operation_id in COMMERCIAL_READ_ONLY_OPERATIONS else commercial_standing(auth)
+        )
         if commercial is not None and commercial.get("code") == "COMMERCIAL_ACCESS_REVOKED":
             # A canceled, refunded or suspended plan revokes new portal work.
-            # Existing documents remain readable through the read routes. An
+            # Existing documents remain readable (read routes and the query
+            # operations in COMMERCIAL_READ_ONLY_OPERATIONS). An
             # expired period or a reached limit is refused by the fiscal guard
             # at the moment a document or CNPJ would be created.
             denial_code = str(commercial.get("code") or "COMMERCIAL_ACCESS_REVOKED")

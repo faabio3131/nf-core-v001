@@ -28,7 +28,7 @@ import calendar
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
@@ -185,7 +185,7 @@ class CommercialAccessGuard:
     def _row(self, tenant_id: str, *, lock: bool) -> Sequence[object] | None:
         statement = (
             "SELECT subscription_id, plan_id, quotas_json, status, period_start, "
-            "period_end, usage_json FROM fm_commercial_subscriptions "
+            "period_end, usage_json, purchase_id FROM fm_commercial_subscriptions "
             "WHERE tenant_id = ? ORDER BY last_event_at DESC, subscription_id DESC LIMIT 1"
         )
         if lock and self._row_locks:
@@ -200,26 +200,51 @@ class CommercialAccessGuard:
         ).fetchall()
         return {str(row[0]) for row in rows}
 
+    def _grace_days(self, purchase_id: object) -> int:
+        """Contracted grace days (canonical contract); 0 when none is recorded."""
+        row = self._connection.execute(
+            "SELECT contract_json FROM fm_commercial_contracts WHERE purchase_id = ?",
+            (str(purchase_id),),
+        ).fetchone()
+        if row is None:
+            return 0
+        try:
+            value = json.loads(str(row[0])).get("grace_days", 0)
+        except (json.JSONDecodeError, AttributeError):
+            return 0
+        return value if type(value) is int and value > 0 else 0
+
     @staticmethod
-    def _denial(status: str, period_end: datetime, now: datetime) -> str | None:
+    def _denial(
+        status: str, period_end: datetime, now: datetime, grace_days: int = 0,
+    ) -> str | None:
+        """Same bounded decision as CommercialSubscription._usage_period_at:
+        ``grace`` extends the paid period only until ``period_end + grace_days``."""
         if status not in ALLOWED_STATUSES:
             return "COMMERCIAL_ACCESS_REVOKED"
-        if status != "grace" and now >= period_end:
-            return "COMMERCIAL_PERIOD_EXPIRED"
-        return None
+        if now < period_end:
+            return None
+        if status == "grace" and grace_days > 0:
+            try:
+                grace_end = period_end + timedelta(days=grace_days)
+            except OverflowError:
+                return None
+            if now < grace_end:
+                return None
+        return "COMMERCIAL_PERIOD_EXPIRED"
 
     def standing(self, tenant_id: str, *, at: datetime | None = None) -> CommercialStanding:
         row = self._row(tenant_id, lock=False)
         if row is None:
             return CommercialStanding(managed=False, allowed=True)
         now = at if at is not None else self._clock()
-        _sid, plan_id, quotas_raw, status, start_raw, end_raw, usage_raw = row
+        _sid, plan_id, quotas_raw, status, start_raw, end_raw, usage_raw, purchase_id = row
         status_text = str(status).strip().lower()
         start, end = _aware(start_raw), _aware(end_raw)
         quotas, usage = _quotas(quotas_raw), _usage(usage_raw)
         window = monthly_window_start(start, now)
         key = f"{FISCAL_DOCUMENTS_METRIC}@{window.date().isoformat()}"
-        denial = self._denial(status_text, end, now)
+        denial = self._denial(status_text, end, now, self._grace_days(purchase_id))
         return CommercialStanding(
             managed=True, allowed=denial is None, code=denial, plan_id=str(plan_id),
             status=status_text, documents_limit=quotas.get(FISCAL_DOCUMENTS_METRIC),
@@ -237,9 +262,11 @@ class CommercialAccessGuard:
         if row is None:
             return
         now = at if at is not None else self._clock()
-        subscription_id, _plan, quotas_raw, status, start_raw, end_raw, usage_raw = row
+        subscription_id, _plan, quotas_raw, status, start_raw, end_raw, usage_raw, purchase_id = row
         start, end = _aware(start_raw), _aware(end_raw)
-        denial = self._denial(str(status).strip().lower(), end, now)
+        denial = self._denial(
+            str(status).strip().lower(), end, now, self._grace_days(purchase_id),
+        )
         if denial is not None:
             raise CommercialAccessDenied(
                 denial, "commercial plan does not allow new fiscal documents",
@@ -269,8 +296,10 @@ class CommercialAccessGuard:
         if row is None:
             return
         now = at if at is not None else self._clock()
-        _sid, _plan, quotas_raw, status, _start_raw, end_raw, _usage_raw = row
-        denial = self._denial(str(status).strip().lower(), _aware(end_raw), now)
+        _sid, _plan, quotas_raw, status, _start_raw, end_raw, _usage_raw, purchase_id = row
+        denial = self._denial(
+            str(status).strip().lower(), _aware(end_raw), now, self._grace_days(purchase_id),
+        )
         if denial is not None:
             raise CommercialAccessDenied(denial, "commercial plan does not allow new CNPJs")
         limit = _quotas(quotas_raw).get(FISCAL_CNPJS_METRIC)

@@ -26,6 +26,8 @@ class _PlanExecutor(DurableHumanPortalExecutor):
         return self.standing
 
     def execute(self, **kwargs: Any) -> Mapping[str, Any]:
+        if kwargs.get("operation_id") in {"queryArchiveReference", "queryFiscalDocument"}:
+            return {"status": "read", "operation_id": kwargs["operation_id"]}
         if self.deny_with is not None:
             raise CommercialAccessDenied(self.deny_with, "plan limit")
         return super().execute(**kwargs)
@@ -84,3 +86,18 @@ def test_plan_limit_raised_by_the_fiscal_guard_maps_to_402(tmp_path: Path) -> No
     assert response.status_code == 402
     assert response.json()["detail"]["code"] == "COMMERCIAL_CNPJ_LIMIT_REACHED"
     assert "upgrade" in response.json()["detail"]["message"]
+
+
+def test_revoked_plan_still_reads_existing_documents(tmp_path: Path) -> None:
+    """Codex P2 on #759: archive and document queries are not new work."""
+    web, executor, csrf = _client(tmp_path)
+    executor.standing = {"managed": True, "allowed": False,
+                         "code": "COMMERCIAL_ACCESS_REVOKED", "status": "canceled"}
+    for operation in ("queryArchiveReference", "queryFiscalDocument"):
+        response = web.post(f"/v1/portal/operations/{operation}",
+                            headers={CSRF_HEADER: csrf, "Idempotency-Key": "q-" + operation},
+                            json={"document_id": "doc-1"})
+        assert response.status_code == 200, response.text
+        assert response.json() == {"status": "read", "operation_id": operation}
+    # New work stays blocked.
+    assert _onboard(web, csrf, "after").status_code == 402
