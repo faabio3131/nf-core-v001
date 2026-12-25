@@ -492,10 +492,16 @@ def create_app(
                 )
             )
     if password_recovery is not None:
+        # A recovery the user asked for gets its own wording, never the
+        # "activate your access" text of a new account.
+        recovery_delivery = password_reset_delivery
+        for_recovery = getattr(password_reset_delivery, "for_password_recovery", None)
+        if callable(for_recovery):
+            recovery_delivery = for_recovery()
         app.include_router(
             create_password_recovery_router(
                 password_recovery,
-                delivery=password_reset_delivery,
+                delivery=recovery_delivery,
                 on_completed=password_reset_completed,
             )
         )

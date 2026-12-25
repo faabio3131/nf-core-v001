@@ -221,3 +221,44 @@ def test_password_reset_reports_unusable_token_separately_from_password_policy()
     assert rejected.status_code == 400
     assert rejected.json()["detail"]["code"] == "PASSWORD_RESET_NOT_USABLE"
     assert "e-mail mais recente" in rejected.json()["detail"]["message"]
+
+
+def test_password_reset_request_uses_the_recovery_wording_not_activation() -> None:
+    from dataclasses import dataclass, field
+
+    from kordena_fiscal.application.activation_delivery import (
+        ActivationEmailMessage,
+        SecureActivationEmailDelivery,
+    )
+
+    @dataclass
+    class Transport:
+        messages: list[ActivationEmailMessage] = field(default_factory=list)
+
+        def send(self, message: ActivationEmailMessage) -> None:
+            self.messages.append(message)
+
+    hasher = ScryptPasswordHasher()
+    accounts = InMemoryHumanAccountRepository((HumanAccount(
+        account_id="owner-1", email="owner@example.com",
+        password_hash=hasher.hash("current-password-2026"),
+        tenant_id="tenant-1", role=PortalRole.OWNER,
+    ),))
+    recovery = PasswordRecoveryService(
+        accounts=accounts, sessions=InMemoryWebSessionRepository(),
+        resets=InMemoryPasswordResetRepository(), password_hasher=hasher,
+    )
+    transport = Transport()
+    delivery = SecureActivationEmailDelivery(
+        transport=transport, activation_base_url="https://nfcore.test/ativar",
+        sender_email="acesso@nfcore.test", product_name="NFCore",
+    )
+    web = TestClient(
+        create_app(password_recovery=recovery, password_reset_delivery=delivery),
+        base_url="https://nfcore.test",
+    )
+    assert web.post("/v1/auth/password-reset/request",
+                    json={"email": "owner@example.com"}).status_code == 202
+    assert len(transport.messages) == 1
+    assert transport.messages[0].subject == "Redefina sua senha do NFCore"
+    assert "Ative seu acesso" not in transport.messages[0].text_body
