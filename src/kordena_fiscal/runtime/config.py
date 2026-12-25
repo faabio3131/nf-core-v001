@@ -16,6 +16,8 @@ _HOSTNAME = re.compile(
 )
 _INTERNAL_TRUSTED_HOSTS = ("localhost", "127.0.0.1", "testserver")
 _PROVIDER_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+# Direct sale channels switched off by owner decision; Command is the only path.
+DISABLED_CHECKOUT_PROVIDERS = frozenset({"cakto"})
 
 
 class RuntimeConfigurationError(RuntimeError):
@@ -191,6 +193,13 @@ class RuntimeSettings:
         ):
             raise RuntimeConfigurationError(
                 "NFCORE_COMMERCIAL_CHECKOUT_PROVIDER is invalid"
+            )
+        if self.commercial_checkout_provider in DISABLED_CHECKOUT_PROVIDERS:
+            # Decisão do proprietário (25/12/2026): o NFCore é vendido só pelo
+            # FM Command + Cakto; a venda direta pela Cakto está desligada.
+            raise RuntimeConfigurationError(
+                "NFCORE_COMMERCIAL_CHECKOUT_PROVIDER=cakto is disabled: "
+                "NFCore is sold only through FM Command"
             )
         for cidr in self.trusted_proxy_cidrs:
             try:

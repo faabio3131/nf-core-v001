@@ -57,7 +57,6 @@ from kordena_fiscal.persistence.commercial_fulfillment import (
 )
 from kordena_fiscal.persistence.commercial_period_schema import COMMERCIAL_PERIOD_VERSION
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
-from kordena_fiscal.product.cakto import CaktoWebhookReceiver
 from kordena_fiscal.product.checkout import (
     CommercialCheckoutProjector,
     CommercialCheckoutStarter,
@@ -118,8 +117,6 @@ from .bling_worker import build_bling_orders
 from .bridge_credentials import load_bridge_credentials
 from .cajamar_environment import build_cajamar_port_builder_from_environ
 from .cajamar_operational_composition import CajamarTrustedRuntimePorts
-from .cakto import build_cakto_webhook_router, compose_postgres_cakto_commercial_runtime
-from .cakto_claim_email import build_cakto_claim_delivery_from_environ
 from .canonical_fiscal_composition import (
     build_runtime_fiscal_handler_factory,
     fiscal_external_dependency_snapshot,
@@ -151,8 +148,6 @@ from .osasco_environment import build_osasco_port_builder_from_environ
 from .osasco_gsm_bootstrap import build_osasco_gsm_secret_factory
 from .osasco_operational_composition import OsascoTrustedRuntimePorts
 from .otel_trace_sink import build_trace_sink
-from .production_cakto_ingress import production_cakto_webhook_secret
-from .production_cakto_webhook_env import production_cakto_webhook_secret_from_env
 from .production_command_ingress import production_command_resolver
 from .production_commercial_acquisition_env import (
     production_commercial_acquisition_security_from_env,
@@ -225,13 +220,11 @@ class RuntimeApi:
                             fiscal_operation_handler_factory=fiscal_operation_handler_factory,
                             service_registry_key=service_registry_key,
                             metrics=metrics,
-                            enable_cakto_checkout=(
-                                settings.commercial_checkout_provider == "cakto"
-                            ),
+                            # Direct Cakto sale is off: NFCore sells only via Command.
+                            enable_cakto_checkout=False,
                             password_reset_ttl=timedelta(
                                 minutes=settings.password_reset_ttl_minutes
                             ),
-                            cakto_claim_delivery=build_cakto_claim_delivery_from_environ(),
                         )
                 except Exception:
                     self._composition_boot_error = True
@@ -280,7 +273,6 @@ def create_runtime_app(
     metrics: MetricsRegistry | None = None,
     logger: StructuredLogger | None = None,
     tracer: SafeTracer | None = None,
-    cakto_receiver: CaktoWebhookReceiver | None = None,
     command_secret_resolver: SecretResolver | None = None,
     command_product_id: str = "nfcore",
     command_rate_limiter: FixedWindowRateLimiter | None = None,
@@ -391,33 +383,6 @@ def create_runtime_app(
                         "duplicate production Command secret authority"
                     )
                 command_secret_resolver = approved_command
-            # Separate, explicitly approved Cakto webhook signing scope. A
-            # configured production secret may never downgrade to a caller-
-            # supplied receiver or guessed/default material.
-            approved_cakto_webhook_secret = production_cakto_webhook_secret(
-                runtime.database
-            )
-            if approved_cakto_webhook_secret is None:
-                # Lightweight fallback, mirroring EncryptedA1Vault.from_environ():
-                # a deployment-owned secret supplied out of band via env var for
-                # deployments that have not bootstrapped GSM yet. Fail-closed,
-                # never guessed/derived; GSM takes precedence when configured.
-                approved_cakto_webhook_secret = production_cakto_webhook_secret_from_env()
-            if approved_cakto_webhook_secret is not None:
-                if cakto_receiver is not None:
-                    raise RuntimeConfigurationError(
-                        "duplicate production Cakto webhook authority"
-                    )
-                cakto_receiver = compose_postgres_cakto_commercial_runtime(
-                    fiscal_database=runtime.database,
-                    webhook_secret=approved_cakto_webhook_secret,
-                    metrics=runtime_metrics,
-                    canonical_bridge=(
-                        composition.cakto_canonical_bridge
-                        if composition is not None
-                        else None
-                    ),
-                ).receiver
             # Separate, explicitly approved commercial-acquisition signing
             # scope. The first-party offer must not advertise a purchase
             # without this signed route; a configured production secret may
@@ -446,15 +411,6 @@ def create_runtime_app(
     selected_checkout_starter = commercial_checkout_starter
     selected_checkout_processing = commercial_checkout_processing_configured
     if (
-        selected_checkout is None
-        and resolved.commercial_checkout_provider == "cakto"
-        and composition is not None
-        and composition.cakto_checkout_administration is not None
-    ):
-        selected_checkout = composition.cakto_checkout_administration
-        selected_checkout_starter = composition.cakto_checkout_administration
-        selected_checkout_processing = cakto_receiver is not None
-    if (
         selected_checkout is not None
         and resolved.commercial_checkout_provider is not None
         and selected_checkout.provider_id != resolved.commercial_checkout_provider
@@ -477,16 +433,6 @@ def create_runtime_app(
         )
     if selected_checkout is not None and selected_checkout.provider_id == "command":
         selected_checkout_processing = command_receiver is not None
-    elif selected_checkout is not None and selected_checkout.provider_id == "cakto":
-        # The Cakto webhook receiver only exists when a real, governed webhook
-        # secret was resolved (production_cakto_webhook_secret / explicit dev
-        # config), and it is always composed with the same canonical bridge
-        # (composition.cakto_canonical_bridge) that drives fulfillment and
-        # activation for Command. Cakto is therefore an equally authoritative
-        # direct-sale channel, not a degraded one — required for an individual
-        # (pessoa física) seller who has no Command counterpart to process
-        # through.
-        selected_checkout_processing = cakto_receiver is not None
     else:
         # No recognized processing/fulfillment/activation pipeline is bound to
         # this provider; a legacy inbox receiver or a caller's boolean does
@@ -534,15 +480,6 @@ def create_runtime_app(
                 if command_product_id != "nfcore" or command_receiver is None:
                     return False
                 return command_receiver.ready(now=now)
-            if selected_checkout.provider_id == "cakto":
-                # Cakto has no rotating S2S binding to revalidate live, unlike
-                # Command. Its one static, governed webhook secret is resolved
-                # once at process startup (compose_postgres_cakto_commercial_runtime);
-                # a non-None cakto_receiver is proof that resolution already
-                # succeeded and the receiver is wired to the same canonical
-                # bridge that drives fulfillment/activation for Command. There
-                # is nothing further to revalidate per-request.
-                return cakto_receiver is not None
             # No recognized channel has an operational-readiness probe.
             return False
         except Exception:
@@ -857,22 +794,14 @@ def create_runtime_app(
             "public_commercial_acquisition_configured": (
                 app.state.nfcore_public_commercial_acquisition_configured
             ),
-            "cakto_checkout_admin_configured": (
-                cakto_checkout_administration is not None
-            ),
-            "cakto_checkout_status": (
-                "unconfigured"
-                if cakto_checkout_administration is None
-                else cakto_checkout_administration.project(
-                    None
-                    if pricing_administration is None
-                    else pricing_administration.current
-                ).status.value
-            ),
+            "cakto_checkout_admin_configured": False,
+            "cakto_checkout_status": "unconfigured",
             "fiscal_production_activated": active_grants > 0,
             "fiscal_production_active_grants": active_grants,
             "command_webhook_configured": command_receiver is not None,
-            "cakto_webhook_configured": cakto_receiver is not None,
+            # Direct Cakto sale is switched off; kept for dashboards that read it.
+            "cakto_webhook_configured": False,
+            "direct_cakto_sale_enabled": False,
         }
 
     if (
@@ -915,9 +844,6 @@ def create_runtime_app(
                 max_requests=120, window_seconds=60,
             ),
         ))
-
-    if cakto_receiver is not None:
-        app.include_router(build_cakto_webhook_router(cakto_receiver))
 
     # The new multi-installation mode is opt-in and never coexists with
     # the legacy single-company webhook/worker authority.
@@ -1194,11 +1120,6 @@ def create_runtime_app(
         if composition is None
         else composition.commercial_release_administration
     )
-    cakto_checkout_administration = (
-        None
-        if composition is None
-        else composition.cakto_checkout_administration
-    )
     def mark_commercial_active(account_id: str, now: datetime) -> None:
         if composition is None:
             return
@@ -1301,7 +1222,8 @@ def create_runtime_app(
             commercial_trial_operational_readiness=(
                 public_trial_operational_readiness
             ),
-            cakto_checkout_administration=cakto_checkout_administration,
+            # Direct Cakto sale is switched off: no platform Cakto checkout console.
+            cakto_checkout_administration=None,
             runtime_metrics=runtime_metrics,
             cognitive_router=build_cognitive_router(
                 human_identity,
