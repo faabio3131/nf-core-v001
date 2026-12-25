@@ -48,6 +48,12 @@ from kordena_fiscal.persistence.economy_schema import (
     ECONOMY_SCHEMA,
     ECONOMY_VERSION,
 )
+from kordena_fiscal.persistence.fiscal_production_grant_schema import (
+    FISCAL_PRODUCTION_GRANTS_FLAG,
+    FISCAL_PRODUCTION_GRANTS_NAME,
+    FISCAL_PRODUCTION_GRANTS_SCHEMA,
+    FISCAL_PRODUCTION_GRANTS_VERSION,
+)
 from kordena_fiscal.persistence.fiscal_scope_schema import (
     FISCAL_SCOPE_NAME,
     FISCAL_SCOPE_SCHEMA,
@@ -164,6 +170,7 @@ def validate_policy() -> tuple[int, ...]:
         RECOVERY_AUTHORITY_VERSION,
         TENANT_RLS_VERSION,
         A1_DELEGATION_RENAME_VERSION,
+        FISCAL_PRODUCTION_GRANTS_VERSION,
     )
     if versions != tuple(range(1, max(versions) + 1)):
         raise RuntimeError(f"migration versions must be contiguous from 1: {versions!r}")
@@ -280,6 +287,11 @@ def validate_policy() -> tuple[int, ...]:
         statements=A1_DELEGATION_RENAME_SCHEMA,
     )
     _reject_unapproved_destructive(
+        version=FISCAL_PRODUCTION_GRANTS_VERSION,
+        name=FISCAL_PRODUCTION_GRANTS_NAME,
+        statements=FISCAL_PRODUCTION_GRANTS_SCHEMA,
+    )
+    _reject_unapproved_destructive(
         version=TENANT_RLS_VERSION,
         name=TENANT_RLS_NAME,
         statements=(
@@ -320,12 +332,17 @@ def _tenant_rls_enabled() -> bool:
     return os.getenv("NFCORE_TENANT_RLS_ENABLED") == "true"
 
 
+def _fiscal_production_grants_enabled() -> bool:
+    return os.getenv(FISCAL_PRODUCTION_GRANTS_FLAG, "").strip().casefold() == "enabled"
+
+
 def _active_versions(versions: tuple[int, ...]) -> tuple[int, ...]:
     optional = {
         HUMAN_MFA_VERSION: _mfa_enabled(),
         ECONOMY_VERSION: _economy_enabled(),
         RECOVERY_AUTHORITY_VERSION: _economy_enabled(),
         TENANT_RLS_VERSION: _tenant_rls_enabled(),
+        FISCAL_PRODUCTION_GRANTS_VERSION: _fiscal_production_grants_enabled(),
     }
     return tuple(v for v in versions if optional.get(v, True))
 
@@ -347,6 +364,14 @@ def _check_installed_schema(
         and A1_DELEGATION_RENAME_VERSION not in installed
     ):
         rls["allow_pending_a1_rename"] = True
+    # Validate the installed v29 state, never the optional target v29.
+    if (
+        _fiscal_production_grants_enabled()
+        or FISCAL_PRODUCTION_GRANTS_VERSION in installed
+    ):
+        rls["require_fiscal_production_grants"] = (
+            FISCAL_PRODUCTION_GRANTS_VERSION in installed
+        )
     if _mfa_enabled() or _economy_enabled():
         database.require_current_schema(
             require_bling=bling,
@@ -396,10 +421,18 @@ def _known_fiscal_schemas() -> tuple[tuple[int, ...], ...]:
     # Additive v28 (host-neutral A1 delegation table) completes every A1-based
     # boundary. Sources without it stay known as upgrade sources; the release
     # boundaries (the last pair) carry it.
-    return (*known, *(
+    known = (*known, *(
         (*schema, A1_DELEGATION_RENAME_VERSION) for schema in known
         if A1_DELEGATION_VERSION in schema
     ))
+    if _fiscal_production_grants_enabled():
+        # Opt-in v29 (governed fiscal production grants) on top of every v28
+        # boundary; appended last so the release pair becomes the v29 pair.
+        known = (*known, *(
+            (*schema, FISCAL_PRODUCTION_GRANTS_VERSION) for schema in known
+            if A1_DELEGATION_RENAME_VERSION in schema
+        ))
+    return known
 
 
 def _release_schemas(*, enable_bling: bool) -> tuple[tuple[int, ...], ...]:
@@ -593,19 +626,21 @@ def apply() -> None:
                 enable_economy=True, economy_runtime_role=runtime_role,
                 enable_tenant_rls=_tenant_rls_enabled(), tenant_rls_runtime_role=rls_role,
                 tenant_rls_system_role=system_role,
+                enable_fiscal_production_grants=_fiscal_production_grants_enabled(),
             )
         else:
             applied = database.initialize(
                 enable_bling=enable_bling, enable_mfa=_mfa_enabled(),
                 enable_tenant_rls=_tenant_rls_enabled(), tenant_rls_runtime_role=rls_role,
                 tenant_rls_system_role=system_role,
+                enable_fiscal_production_grants=_fiscal_production_grants_enabled(),
             )
         after = database.require_current_schema(
             require_bling=enable_bling or BLING_WORKER_POLICY_VERSION in before
         )
         if after not in _release_schemas(enable_bling=enable_bling):
             raise RuntimeError(
-                "schema migration did not reach the exact v22/v23/v28 release boundary"
+                "schema migration did not reach the exact v22/v23/v28/v29 release boundary"
             )
         cakto = postgres_cakto_commercial_database(database)
         cakto_changed = cakto.initialize()
