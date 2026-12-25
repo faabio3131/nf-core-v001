@@ -267,6 +267,34 @@ def _record_commercial_activation_attempt(
         pass
 
 
+def _send_welcome_once(
+    outcome: list[tuple[object, bool]], delivery: object, metrics: MetricsRegistry,
+) -> None:
+    """Welcome e-mail only on the first activation of a purchase (trial or paid).
+
+    The ACTIVATION_PENDING -> ACTIVE transition happens exactly once, so the
+    welcome is never repeated; a delivery failure never undoes the activation.
+    """
+    if not outcome:
+        return
+    purchase, first_activation = outcome[0]
+    sender = getattr(delivery, "send_welcome", None)
+    if not first_activation or purchase is None or not callable(sender):
+        return
+    email = getattr(purchase, "buyer_email", None)
+    if not isinstance(email, str) or not email:
+        return
+    try:
+        sender(email=email, legal_name=getattr(purchase, "legal_name", None))
+        outcome_label = "sent"
+    except Exception:
+        outcome_label = "failed"
+    try:
+        metrics.increment("nfcore_welcome_email_total", outcome=outcome_label)
+    except Exception:
+        pass
+
+
 def create_runtime_app(
     settings: RuntimeSettings | None = None,
     *,
@@ -1123,12 +1151,14 @@ def create_runtime_app(
     def mark_commercial_active(account_id: str, now: datetime) -> None:
         if composition is None:
             return
+        outcome: list[tuple[object, bool]] = []
         _record_commercial_activation_attempt(
-            lambda: composition.commercial_activation.mark_active(
+            lambda: outcome.append(composition.commercial_activation.activate_account(
                 account_id=account_id, now=now
-            ),
+            )),
             runtime_metrics,
         )
+        _send_welcome_once(outcome, password_reset_delivery, runtime_metrics)
 
     commercial_activation_completed = (
         None if composition is None else mark_commercial_active
