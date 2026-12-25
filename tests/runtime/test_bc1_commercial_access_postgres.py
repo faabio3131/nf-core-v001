@@ -60,7 +60,7 @@ def test_plan_limit_and_revocation_inside_the_fiscal_transaction(
         uow.lifecycle.add(FiscalStateSnapshot.initial("bc1-doc-homolog", created),
                           scope=_scope(tenant, FiscalEnvironment.HOMOLOGATION))
         uow.commit()
-        standing = uow.commercial_access.standing(tenant)
+        standing = uow.commercial_access.standing(tenant, at=created)
     assert standing.documents_used == 1 and standing.allowed
 
     _set_plan(database, tenant, status="canceled", quotas=[])

@@ -175,11 +175,11 @@ class CommercialAccessGuard:
             return "COMMERCIAL_PERIOD_EXPIRED"
         return None
 
-    def standing(self, tenant_id: str) -> CommercialStanding:
+    def standing(self, tenant_id: str, *, at: datetime | None = None) -> CommercialStanding:
         row = self._row(tenant_id, lock=False)
         if row is None:
             return CommercialStanding(managed=False, allowed=True)
-        now = self._clock()
+        now = at if at is not None else self._clock()
         _sid, plan_id, quotas_raw, status, start_raw, end_raw, usage_raw = row
         status_text = str(status).strip().lower()
         start, end = _aware(start_raw), _aware(end_raw)
