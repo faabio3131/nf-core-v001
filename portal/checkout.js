@@ -36,6 +36,17 @@ const CADENCE_LABEL = /** @type {Record<string, string>} */ ({
   monthly: '/mês', semiannual: '/semestre', annual: '/ano',
 });
 
+/**
+ * Index of the option to preselect for `?plan=<plan_id>` (from the site's
+ * "Contratar" buttons): the plan's monthly price first, then any of its prices.
+ * Only a plain plan id is honoured; anything else keeps the first option.
+ * @param {CheckoutOption[]} list @param {string | null} wanted @returns {number}
+ */
+function preferredOptionIndex(list, wanted) {
+  if (!wanted || !/^[a-z][a-z0-9-]{0,31}$/.test(wanted)) return -1;
+  const monthly = list.findIndex((opt) => opt.plan_id === wanted && opt.cadence === 'monthly');
+  return monthly >= 0 ? monthly : list.findIndex((opt) => opt.plan_id === wanted);
+}
 /** @param {CheckoutOption} opt @returns {string} */
 function formatOption(opt) {
   const cadence = CADENCE_LABEL[opt.cadence] || `/${opt.cadence}`;
@@ -94,6 +105,8 @@ async function loadOffer() {
       node.textContent = formatOption(opt);
       select.append(node);
     });
+    const preselected = preferredOptionIndex(options, new URLSearchParams(window.location.search).get('plan'));
+    if (preselected >= 0) select.value = String(preselected);
     status.textContent = options.length ? 'Selecione o plano para continuar.' : 'Não há planos disponíveis para contratação no momento.';
     form.hidden = !options.length;
     reload.hidden = !!options.length;

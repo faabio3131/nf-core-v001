@@ -116,3 +116,27 @@ test('rejects a non-https checkout_url rather than redirecting', async ({ page }
   await expect(page.locator('#checkout-result')).toContainText('Não foi possível confirmar');
   await expect(page).toHaveURL(/checkout\.html$/);
 });
+
+test('?plan= from the site preselects that plan, monthly price first', async ({ page }) => {
+  const prices = [
+    { price_id: 'starter-monthly', currency: 'BRL', cadence: 'monthly', base_amount: '99.00', per_document_amount: '0', setup_amount: '0' },
+    { price_id: 'pro-annual', currency: 'BRL', cadence: 'annual', base_amount: '2388.00', per_document_amount: '0', setup_amount: '0' },
+    { price_id: 'pro-monthly', currency: 'BRL', cadence: 'monthly', base_amount: '249.00', per_document_amount: '0', setup_amount: '0' },
+  ];
+  const plans = [
+    { plan_id: 'starter', display_name: 'Starter', edition_id: 'e', price_ids: ['starter-monthly'], trial_days: 14, tags: [] },
+    { plan_id: 'pro', display_name: 'Pro', edition_id: 'e', price_ids: ['pro-annual', 'pro-monthly'], trial_days: 14, tags: [] },
+  ];
+  const items = prices.map((price) => ({
+    plan_id: price.price_id.split('-')[0], price_id: price.price_id, provider: 'command',
+    checkout_url: `https://command.example.test/${price.price_id}`,
+  }));
+  await catalog(page, { ...offer, pricing: { ...offer.pricing, catalog: { ...offer.pricing.catalog, prices, plans } },
+    checkout: { ...offer.checkout, provider: 'command', items } });
+  await page.goto('/checkout.html?plan=pro');
+  await expect(page.locator('#checkout-form')).toBeVisible();
+  await expect(page.locator('#checkout-price')).toHaveValue('2');
+  await page.goto('/checkout.html?plan=%3Cscript%3E');
+  await expect(page.locator('#checkout-form')).toBeVisible();
+  await expect(page.locator('#checkout-price')).toHaveValue('0');
+});
