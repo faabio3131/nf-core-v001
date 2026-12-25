@@ -16,6 +16,10 @@ authority is FM's), read through the named system path.
 FISCAL_PRODUCTION_GRANTS_VERSION = 29
 FISCAL_PRODUCTION_GRANTS_NAME = "fiscal_production_grants"
 FISCAL_PRODUCTION_GRANTS_FLAG = "NFCORE_FISCAL_PRODUCTION_GRANTS_DB"
+# Platform-owned tables that only the dedicated system role may touch. The
+# tenant runtime role never gets (and loses) every privilege on them, so a
+# tenant-scoped connection cannot insert an ACTIVE grant or erase a revocation.
+SYSTEM_ONLY_TABLES = ("fm_fiscal_production_grants",)
 FISCAL_PRODUCTION_GRANTS_SCHEMA = (
     """CREATE TABLE fm_fiscal_production_grants (
         tenant_id TEXT NOT NULL,
