@@ -43,3 +43,11 @@ NF-e/NFC-e) e `operation` (`authorize`, `cancel`, ...).
 Os transportes de produção de NF-e/NFC-e passam a ter de onde ler a liberação;
 a emissão real de NF-e/NFC-e em produção continua dependendo dos seus
 adaptadores e da homologação externa.
+
+## Acesso no PostgreSQL (correção do P1 do Codex na #761)
+
+`fm_fiscal_production_grants` é só da role de sistema. A role de tenant não tem
+nenhum privilégio na tabela: `_grant_tenant_rls_access()` revoga tudo dela, e a
+migração v29 revoga, logo depois de criar a tabela, o que os default privileges
+tinham dado a qualquer role que não seja a dona nem a role de sistema. Assim uma
+conexão de tenant não consegue gravar uma liberação ACTIVE nem apagar uma revogação.

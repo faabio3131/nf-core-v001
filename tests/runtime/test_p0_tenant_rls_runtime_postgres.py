@@ -265,3 +265,70 @@ def test_outbox_worker_claims_every_tenant_under_the_worker_purpose(enforced) ->
                 assert conn.execute("SELECT current_user").fetchone() == (system_role,)
     finally:
         database.close()
+
+
+def test_tenant_role_never_writes_governed_fiscal_production_grants(enforced) -> None:
+    """Codex P1 on #761: fm_fiscal_production_grants is system-only at the database."""
+    dsn, tenant_role, system_role = enforced
+    database = PostgresFiscalDatabase(dsn, max_pool_size=2)
+    try:
+        # Two steps, as in production: tenant RLS and its default privileges
+        # first, the v29 table later (default privileges must not leak to it).
+        database.initialize()
+        assert database.initialize(enable_fiscal_production_grants=True) == (29,)
+        columns = (
+            "tenant_id, unit_id, provider_id, document_kind, state_code, "
+            "municipality_ibge_code, operation, state, approval_reference, "
+            "external_evidence_id, changed_by, changed_at, correlation_id"
+        )
+
+        def row(state: str, second: int) -> tuple[str, ...]:
+            return (
+                TENANTS[0], "unit-1", "nfse-nacional", "nfse", "SP", "3550308",
+                "authorize", state, "GO", "prot-1", "fm-admin",
+                f"2026-12-25T12:00:0{second}+00:00", "rls-proof",
+            )
+
+        marks = ", ".join("?" * 13)
+        insert = f"INSERT INTO fm_fiscal_production_grants ({columns}) VALUES ({marks})"
+        # The system role, through its named purpose, records an ACTIVE grant and
+        # then its revocation.
+        with request_access(), system_access("fiscal_production_grants"), \
+                database.connection() as conn:
+            assert conn.execute("SELECT current_user").fetchone() == (system_role,)
+            conn.execute(insert, row("active", 1))
+            conn.execute(insert, row("revoked", 2))
+            conn.commit()
+        # The tenant role can neither forge an ACTIVE grant, erase the
+        # revocation, change it nor even read the table.
+        for statement, params in (
+            (insert, row("active", 3)),
+            ("DELETE FROM fm_fiscal_production_grants WHERE state = 'revoked'", ()),
+            ("UPDATE fm_fiscal_production_grants SET state = 'active'", ()),
+            ("SELECT count(*) FROM fm_fiscal_production_grants", ()),
+        ):
+            with request_access(), tenant_access(TENANTS[0]), database.connection() as conn:
+                assert conn.execute("SELECT current_user").fetchone() == (tenant_role,)
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(statement, params)
+                conn.rollback()
+        with psycopg.connect(dsn, autocommit=True) as admin:
+            privileges = admin.execute(
+                "SELECT has_table_privilege(%s, 'fm_fiscal_production_grants', 'INSERT'), "
+                "has_table_privilege(%s, 'fm_fiscal_production_grants', 'DELETE'), "
+                "has_table_privilege(%s, 'fm_fiscal_production_grants', 'INSERT')",
+                (tenant_role, tenant_role, system_role),
+            ).fetchone()
+        assert privileges == (False, False, True)
+        # A later full initialize (grants re-applied) keeps it that way.
+        database.initialize(
+            enable_tenant_rls=True,
+            tenant_rls_runtime_role=tenant_role, tenant_rls_system_role=system_role,
+        )
+        with psycopg.connect(dsn, autocommit=True) as admin:
+            assert admin.execute(
+                "SELECT has_table_privilege(%s, 'fm_fiscal_production_grants', 'INSERT')",
+                (tenant_role,),
+            ).fetchone() == (False,)
+    finally:
+        database.close()

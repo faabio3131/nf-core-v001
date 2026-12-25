@@ -103,6 +103,7 @@ from .fiscal_production_grant_schema import (
     FISCAL_PRODUCTION_GRANTS_NAME,
     FISCAL_PRODUCTION_GRANTS_SCHEMA,
     FISCAL_PRODUCTION_GRANTS_VERSION,
+    SYSTEM_ONLY_TABLES,
 )
 from .fiscal_production_grants import FiscalProductionGrantStore
 from .fiscal_scope_schema import FISCAL_SCOPE_NAME, FISCAL_SCOPE_SCHEMA, FISCAL_SCOPE_VERSION
@@ -1398,6 +1399,9 @@ class PostgresFiscalDatabase:
                     # Additive v29: platform-owned governed production grants.
                     for statement in FISCAL_PRODUCTION_GRANTS_SCHEMA:
                         raw.execute(statement)
+                    # Default privileges set for the runtime roles would hand the
+                    # new table to the tenant role too: keep it system-only now.
+                    self._restrict_system_only_tables(raw, tenant_rls_system_role)
                     raw.execute(
                         "INSERT INTO fm_schema_migrations (version, name, applied_at) "
                         "VALUES (%s, %s, %s)",
@@ -1417,7 +1421,9 @@ class PostgresFiscalDatabase:
                             raise FiscalValidationError(
                                 "tenant and system RLS roles must be distinct"
                             )
-                        self._grant_tenant_rls_access(raw, tenant_rls_system_role)
+                        self._grant_tenant_rls_access(
+                            raw, tenant_rls_system_role, system_role=True,
+                        )
                         self._grant_system_policies(raw, tenant_rls_system_role)
                 raw.commit()
                 return tuple(new_versions)
@@ -1478,11 +1484,15 @@ class PostgresFiscalDatabase:
             raise FiscalValidationError("tenant RLS runtime role must not own tenant tables")
 
     @classmethod
-    def _grant_tenant_rls_access(cls, raw: Connection[Any], role: str) -> None:
+    def _grant_tenant_rls_access(
+        cls, raw: Connection[Any], role: str, *, system_role: bool = False,
+    ) -> None:
         """Grant DML on installed tenant tables to a restricted, non-owner role.
 
         Table privileges never widen visibility: FORCE RLS still filters every
-        statement by the transaction-local tenant.
+        statement by the transaction-local tenant. Platform-owned tables in
+        ``SYSTEM_ONLY_TABLES`` are granted to the system role only; every
+        privilege on them is revoked from the tenant runtime role.
         """
         cls._restricted_role_check(raw, role, ALL_TENANT_TABLES)
         schema = raw.execute("SELECT current_schema()").fetchone()
@@ -1499,6 +1509,11 @@ class PostgresFiscalDatabase:
             (schema[0],),
         ).fetchall()
         for (table,) in tables:
+            if str(table) in SYSTEM_ONLY_TABLES and not system_role:
+                raw.execute(sql.SQL("REVOKE ALL ON {} FROM {}").format(
+                    sql.Identifier(schema[0], str(table)), sql.Identifier(role),
+                ))
+                continue
             privileges = "SELECT" if table == "fm_schema_migrations" else (
                 "SELECT, INSERT, UPDATE, DELETE"
             )
@@ -1517,6 +1532,33 @@ class PostgresFiscalDatabase:
         raw.execute(sql.SQL(
             "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT USAGE, SELECT ON SEQUENCES TO {}"
         ).format(sql.Identifier(schema[0]), sql.Identifier(role)))
+
+    @staticmethod
+    def _restrict_system_only_tables(raw: Connection[Any], system_role: str | None) -> None:
+        """Revoke every non-owner privilege on platform-owned tables.
+
+        Only the dedicated system role (when known) keeps DML; the table owner
+        is untouched. Runs right after the table is created, so privileges that
+        ALTER DEFAULT PRIVILEGES gave the tenant role never survive the migration.
+        """
+        for table in SYSTEM_ONLY_TABLES:
+            present = raw.execute("SELECT to_regclass(%s)", (table,)).fetchone()
+            if present is None or present[0] is None:
+                continue
+            grantees = raw.execute(
+                "SELECT DISTINCT grantee FROM information_schema.role_table_grants "
+                "WHERE table_schema = current_schema() AND table_name = %s "
+                "AND grantee <> (SELECT pg_get_userbyid(c.relowner) FROM pg_class c "
+                "WHERE c.oid = to_regclass(%s))",
+                (table, table),
+            ).fetchall()
+            for (grantee,) in grantees:
+                if grantee == system_role:
+                    continue
+                target = sql.SQL("PUBLIC") if grantee == "PUBLIC" else sql.Identifier(grantee)
+                raw.execute(sql.SQL("REVOKE ALL ON {} FROM {}").format(
+                    sql.Identifier(table), target,
+                ))
 
     @classmethod
     def _grant_system_policies(cls, raw: Connection[Any], role: str) -> None:
