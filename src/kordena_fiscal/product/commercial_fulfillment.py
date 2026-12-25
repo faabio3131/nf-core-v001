@@ -38,6 +38,7 @@ class CommercialEventType(StrEnum):
     SUBSCRIPTION_CANCELED = "subscription_canceled"
     REFUND_CONFIRMED = "refund_confirmed"
     CHARGEBACK_CONFIRMED = "chargeback_confirmed"
+    SUBSCRIPTION_PLAN_CHANGED = "subscription_plan_changed"
 
 
 class CommercialPurchaseState(StrEnum):

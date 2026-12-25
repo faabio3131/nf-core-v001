@@ -327,6 +327,51 @@ class CommercialCustomerActivationService:
             ),
         )
 
+    def change_plan_contract(
+        self,
+        contract: CommercialContract,
+        purchase: CommercialPurchaseRecord,
+        at: datetime,
+    ) -> CommercialContract:
+        """New plan/price terms from the pricing published at the change, same periods."""
+        history = self._pricing.history()
+        publication = max(
+            (item for item in history if item.published_at <= at),
+            key=lambda item: (item.published_at, item.configuration.version),
+            default=None,
+        )
+        if publication is None:
+            raise CommercialFulfillmentError("commercial pricing is not published for plan change")
+        pricing = publication.configuration
+        definition = next(
+            (p for p in pricing.plans if p.plan_id == purchase.plan_id and p.enabled), None
+        )
+        if (
+            definition is None
+            or purchase.price_id is None
+            or purchase.price_id not in definition.price_ids
+        ):
+            raise CommercialFulfillmentError("target plan is not available for plan change")
+        try:
+            price = pricing.price(purchase.price_id)
+            edition = self._catalog.edition(definition.edition_id)
+        except (CommercialPricingError, ValueError) as exc:
+            raise CommercialFulfillmentError("target plan cannot resolve pricing/catalog") from exc
+        if not price.enabled:
+            raise CommercialFulfillmentError("target price is not enabled for plan change")
+        return replace(
+            contract,
+            plan=CommercialPlan(
+                plan_id=definition.plan_id,
+                entitlement_ids=edition.entitlement_ids,
+                quotas=definition.periodic_quotas,
+            ),
+            cadence=price.cadence,
+            grace_days=definition.grace_days,
+            pricing_configuration_id=pricing.configuration_id,
+            pricing_version=pricing.version,
+        )
+
     @staticmethod
     def _require_coverage(subscription: DurableCommercialSubscription, now: datetime) -> None:
         if not CommercialSubscription.restore(subscription.checkpoint).accepts_operations_at(now):
