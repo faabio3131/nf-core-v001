@@ -28,21 +28,31 @@ def _scope(environment: FiscalEnvironment = FiscalEnvironment.PRODUCTION) -> Exe
 
 def _db(*, status: str = "active", quotas: list[dict[str, object]] | None = None,
         start: str = "2027-01-10T00:00:00+00:00", end: str = "2028-01-10T00:00:00+00:00",
-        usage: dict[str, int] | None = None) -> sqlite3.Connection:
+        usage: dict[str, int] | None = None,
+        grace_days: int | None = None) -> sqlite3.Connection:
     connection = sqlite3.connect(":memory:")
     connection.execute(
         "CREATE TABLE fm_commercial_subscriptions (subscription_id TEXT, tenant_id TEXT, "
         "plan_id TEXT, quotas_json TEXT, status TEXT, period_start TEXT, period_end TEXT, "
-        "usage_json TEXT, last_event_at TEXT)"
+        "usage_json TEXT, last_event_at TEXT, purchase_id TEXT)"
     )
     connection.execute("CREATE TABLE fm_control_plane_fiscal_profiles (tenant_id TEXT, cnpj TEXT)")
     connection.execute(
-        "INSERT INTO fm_commercial_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "CREATE TABLE fm_commercial_contracts (purchase_id TEXT, contract_json TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO fm_commercial_subscriptions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ("sub-1", "tenant-pro", "pro", json.dumps(quotas if quotas is not None else [
             {"metric_id": "fiscal.documents", "limit": 2},
             {"metric_id": "fiscal.cnpjs", "limit": 1},
-        ]), status, start, end, json.dumps(usage or {}), "2027-01-10T00:00:00+00:00"),
+        ]), status, start, end, json.dumps(usage or {}), "2027-01-10T00:00:00+00:00",
+         "purchase-1"),
     )
+    if grace_days is not None:
+        connection.execute(
+            "INSERT INTO fm_commercial_contracts VALUES (?, ?)",
+            ("purchase-1", json.dumps({"grace_days": grace_days})),
+        )
     return connection
 
 
@@ -97,8 +107,25 @@ def test_expired_period_blocks_but_grace_keeps_working() -> None:
     with pytest.raises(CommercialAccessDenied) as denied:
         expired.assert_new_document(_scope(FiscalEnvironment.HOMOLOGATION))
     assert denied.value.code == "COMMERCIAL_PERIOD_EXPIRED"
-    grace = _guard(_db(status="grace", end="2027-03-01T00:00:00+00:00"))
+    # NOW is 14 days after period_end: a 20-day grace still works.
+    grace = _guard(_db(status="grace", end="2027-03-01T00:00:00+00:00", grace_days=20))
     grace.assert_new_document(_scope(FiscalEnvironment.HOMOLOGATION))
+    assert grace.standing("tenant-pro").allowed
+
+
+@pytest.mark.parametrize("grace_days", [None, 0, 7, 14])
+def test_grace_never_outlives_the_contracted_grace_days(grace_days: int | None) -> None:
+    """Codex P2 on #759: same bound as CommercialSubscription._usage_period_at."""
+    guard = _guard(_db(status="grace", end="2027-03-01T00:00:00+00:00", grace_days=grace_days))
+    for attempt in (
+        lambda: guard.assert_new_document(_scope(FiscalEnvironment.HOMOLOGATION)),
+        lambda: guard.assert_cnpj("tenant-pro", "11222333000181"),
+    ):
+        with pytest.raises(CommercialAccessDenied) as denied:
+            attempt()
+        assert denied.value.code == "COMMERCIAL_PERIOD_EXPIRED"
+    standing = guard.standing("tenant-pro")
+    assert not standing.allowed and standing.code == "COMMERCIAL_PERIOD_EXPIRED"
 
 
 def test_cnpj_limit_counts_only_new_cnpjs() -> None:

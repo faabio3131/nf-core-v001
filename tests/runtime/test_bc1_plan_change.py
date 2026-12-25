@@ -100,3 +100,46 @@ def test_plan_change_refuses_unknown_plan_same_plan_and_canceled(settings):
         purchase, subscription, _ = snapshot(app, purchase_id)
         assert purchase.plan_id == payload["plan_id"]
         assert subscription.checkpoint.status is SubscriptionStatus.CANCELED
+
+
+def _fiscal_usage(app, subscription_id):
+    import json
+
+    with app.state.nfcore_runtime.database.connection() as connection:
+        row = connection.execute(
+            "SELECT usage_json FROM fm_commercial_subscriptions WHERE subscription_id = %s",
+            (subscription_id,),
+        ).fetchone()
+    return {k: v for k, v in json.loads(row[0]).items() if k.startswith("fiscal.documents@")}
+
+
+def test_lifecycle_events_never_reset_the_fiscal_document_counter(settings):
+    """Codex P1 on #759: late/recovered/plan-change keep the documents already counted."""
+    app, _, _, _ = setup(settings)
+    with TestClient(app, base_url="https://testserver") as client:
+        payload = begin_command(client)
+        purchase_id = activate(client, app, payload)
+        _, durable, _ = snapshot(app, purchase_id)
+        key = "fiscal.documents@" + durable.checkpoint.period_start.date().isoformat()
+        # The fiscal guard counts emissions straight into usage_json.
+        with app.state.nfcore_runtime.database.connection() as connection:
+            connection.execute(
+                "UPDATE fm_commercial_subscriptions SET usage_json = %s "
+                "WHERE subscription_id = %s",
+                ('{"' + key + '":7}', durable.subscription_id),
+            )
+            connection.commit()
+        assert _fiscal_usage(app, durable.subscription_id) == {key: 7}
+
+        _publish_scale(app)
+        for index, kind in enumerate(
+            ("subscription_payment_late", "subscription_recovered"), start=2,
+        ):
+            assert post(client, event(payload, kind, index)).status_code == 202
+            assert _fiscal_usage(app, durable.subscription_id) == {key: 7}, kind
+        assert post(client, _changed(payload, 4)).status_code == 202
+        assert _fiscal_usage(app, durable.subscription_id) == {key: 7}
+        # The canonical contract caught up with the counter too.
+        _, subscription, contract = snapshot(app, purchase_id)
+        assert dict(contract.periods[-1].usage).get(key) == 7
+        assert dict(subscription.checkpoint.usage).get(key) == 7
