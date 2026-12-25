@@ -42,13 +42,15 @@ def test_trial_is_not_fiscal_activation() -> None:
 
 
 def test_monthly_quote_uses_canonical_prices_not_new_billing_engine() -> None:
+    # Hard cap: documents beyond the allowance are refused, never charged.
     quote = estimate_monthly_charge("starter", 400)
-    assert quote["excess_documents"] == 100
-    assert quote["monthly_equivalent_total"] == Decimal("124.00")
+    assert quote["excess_documents"] == 100 and quote["blocked_documents"] == 100
+    assert quote["hard_cap"] is True and quote["overage_estimate"] == Decimal("0")
+    assert quote["monthly_equivalent_total"] == Decimal("99.00")
     assert quote["status"] == "ESTIMATE_ONLY_NOT_INVOICE"
     assert estimate_monthly_charge("starter", 400, annual_contract=True)[
         "monthly_equivalent_total"
-    ] == Decimal("104.00")
+    ] == Decimal("79.00")
 
 
 @pytest.mark.parametrize("count", [-1, True, 1.5])

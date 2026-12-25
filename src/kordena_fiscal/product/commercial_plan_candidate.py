@@ -174,7 +174,11 @@ def estimate_monthly_charge(
     annual_contract: bool = False,
     path: Path = _DEFAULT,
 ) -> dict[str, object]:
-    """Non-binding quote; NOT an invoice, charge, quota reservation or payment."""
+    """Non-binding quote; NOT an invoice, charge, quota reservation or payment.
+
+    The monthly allowance is a hard cap (owner decision, 25/12/2026): documents
+    beyond it are refused in production, never charged as overage.
+    """
     if not isinstance(docs_emitted, int) or isinstance(docs_emitted, bool) or docs_emitted < 0:
         raise CommercialPricingError("document count must be nonnegative integer")
     config = build_canonical_candidate(path)
@@ -198,6 +202,8 @@ def estimate_monthly_charge(
         "documents": docs_emitted,
         "included_documents": included,
         "excess_documents": excess,
+        "blocked_documents": excess,
+        "hard_cap": True,
         "overage_estimate": charge,
         "monthly_equivalent_total": (base + charge).quantize(_CENT),
     }
