@@ -5,19 +5,18 @@ import json
 from datetime import UTC, datetime
 
 import pytest
+from test_cl11_commercial_activation import (  # noqa: F401 - pytest fixture
+    NOW,
+    _publish_growth_pricing,
+    _ready_purchase,
+    database,
+)
 
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment
 from kordena_fiscal.lifecycle import FiscalStateSnapshot
 from kordena_fiscal.persistence.commercial_access import CommercialAccessDenied
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.runtime.composition import build_postgres_runtime_composition
-
-from .test_cl11_commercial_activation import (  # noqa: F401 - pytest fixture
-    NOW,
-    _publish_growth_pricing,
-    _ready_purchase,
-    database,
-)
 
 
 def _scope(tenant_id: str, environment: FiscalEnvironment) -> ExecutionScope:
