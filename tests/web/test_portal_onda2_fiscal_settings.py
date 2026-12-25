@@ -363,3 +363,40 @@ def test_vault_reads_documents_saved_before_versioning(tmp_path: Path) -> None:
                 version=2)
     assert vault.read(scope=scope, kind="nfce", version=2)["csc_id"] == "000002"
     assert vault.read(scope=scope, kind="nfce", version=1)["csc_id"] == "000001"
+
+
+def test_failed_save_discards_its_vault_file_while_still_holding_the_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex P2 on #756: cleanup must run before the unit of work releases the lock."""
+    from kordena_fiscal.persistence.ports import PersistenceStateError
+    from kordena_fiscal.persistence.sqlite import SqliteFiscalUnitOfWork
+    from kordena_fiscal.persistence.sqlite_control_plane import SqliteControlPlaneStore
+
+    web, _database, csrf, _vault_dir = _client(tmp_path)
+    assert _post(web, csrf, "configureNfseDefaults", NFSE).status_code == 200
+    events: list[str] = []
+    original_exit = SqliteFiscalUnitOfWork.__exit__
+    original_discard = EncryptedFiscalSettingsVault.discard
+
+    def tracking_exit(self, *args):  # type: ignore[no-untyped-def]
+        events.append("unit_of_work_exit")
+        return original_exit(self, *args)
+
+    def tracking_discard(self, **kwargs):  # type: ignore[no-untyped-def]
+        events.append("discard")
+        return original_discard(self, **kwargs)
+
+    def failing_audit(self, event):  # type: ignore[no-untyped-def]
+        raise PersistenceStateError("synthetic audit failure")
+
+    monkeypatch.setattr(SqliteFiscalUnitOfWork, "__exit__", tracking_exit)
+    monkeypatch.setattr(EncryptedFiscalSettingsVault, "discard", tracking_discard)
+    monkeypatch.setattr(SqliteControlPlaneStore, "append_audit", failing_audit)
+    failed = _post(web, csrf, "configureNfseDefaults", {**NFSE, "iss_rate": "5"},
+                   version=1, key="k-lock")
+    assert failed.status_code == 503
+    # The failed save's own unit of work is the last one to exit; the discard
+    # happened before it, i.e. while its transaction still held the lock.
+    last_exit = len(events) - 1 - events[::-1].index("unit_of_work_exit")
+    assert "discard" in events and events.index("discard") < last_exit
