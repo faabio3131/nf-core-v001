@@ -45,6 +45,14 @@ def _source(**extra: str) -> dict[str, str]:
         "NFCORE_GSM_ALLOWED_PROJECTS": PROJECT,
         "NFCORE_GSM_API_SERVICE_ACCOUNT": f"nfcore-api@{PROJECT}.iam.gserviceaccount.com",
         "NFCORE_GSM_WORKER_SERVICE_ACCOUNT": f"nfcore-worker@{PROJECT}.iam.gserviceaccount.com",
+        # The API's own GSM identity probe, which production already pins.
+        "NFCORE_API_GSM_TENANT_ID": "platform",
+        "NFCORE_API_GSM_UNIT_ID": "api",
+        "NFCORE_API_GSM_SIGNING_REFERENCE": "sec_nfcore_api_identity_probe",
+        "NFCORE_API_GSM_SIGNING_VERSION": "1",
+        "NFCORE_API_GSM_PROVIDER_ID": "google-secret-manager",
+        "NFCORE_API_GSM_RESOURCE": f"projects/{PROJECT}/secrets/nfcore-api-probe",
+        "NFCORE_API_GSM_CLOUD_VERSION": "1",
         **extra,
     }
 
@@ -122,6 +130,7 @@ def test_admin_binds_pinned_gsm_reference_and_command_row(monkeypatch):
     ],
 )
 def test_route_is_off_by_default_and_outside_production(monkeypatch, source):
+    # Also covers a production API without its pinned GSM identity.
     client, secrets, store = _client(monkeypatch, source)
     response = client.post(PATH, json=_body())
     assert response.status_code == 403
