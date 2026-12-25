@@ -19,9 +19,18 @@ def test_four_plans_are_unpublished_and_share_same_edition() -> None:
     assert len(candidate.prices) == 8
     assert all(not plan.enabled for plan in candidate.plans)
     assert {p.edition_id for p in candidate.plans} == {"nfcore-total-feature-parity"}
-    # Included docs/RPM are NOT hard period quotas: overage is allowed
-    # as commercial policy; rate limiting belongs to the runtime.
-    assert all(not p.periodic_quotas for p in candidate.plans)
+    # Owner decision (25/12/2026): included documents are a hard monthly cap and
+    # the CNPJ ceiling a hard plan quota; RPM is not a monthly quota.
+    quotas = {p.plan_id: {(q.metric_id, q.limit) for q in p.periodic_quotas}
+              for p in candidate.plans}
+    assert quotas == {
+        "starter": {("fiscal.documents", 300), ("fiscal.cnpjs", 2)},
+        "pro": {("fiscal.documents", 1500), ("fiscal.cnpjs", 5)},
+        "business": {("fiscal.documents", 6000), ("fiscal.cnpjs", 20)},
+        "enterprise": {("fiscal.documents", 25000)},
+    }
+    # Hard cap: no published price charges per document beyond the plan.
+    assert {price.per_document_amount for price in candidate.prices} == {Decimal("0")}
 
 
 def test_trial_is_not_fiscal_activation() -> None:
@@ -33,13 +42,15 @@ def test_trial_is_not_fiscal_activation() -> None:
 
 
 def test_monthly_quote_uses_canonical_prices_not_new_billing_engine() -> None:
+    # Hard cap: documents beyond the allowance are refused, never charged.
     quote = estimate_monthly_charge("starter", 400)
-    assert quote["excess_documents"] == 100
-    assert quote["monthly_equivalent_total"] == Decimal("124.00")
+    assert quote["excess_documents"] == 100 and quote["blocked_documents"] == 100
+    assert quote["hard_cap"] is True and quote["overage_estimate"] == Decimal("0")
+    assert quote["monthly_equivalent_total"] == Decimal("99.00")
     assert quote["status"] == "ESTIMATE_ONLY_NOT_INVOICE"
     assert estimate_monthly_charge("starter", 400, annual_contract=True)[
         "monthly_equivalent_total"
-    ] == Decimal("104.00")
+    ] == Decimal("79.00")
 
 
 @pytest.mark.parametrize("count", [-1, True, 1.5])

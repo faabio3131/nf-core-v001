@@ -47,8 +47,57 @@ class ActivationMessageTransport(Protocol):
     def send(self, message: ActivationEmailMessage) -> None: ...
 
 
+_PURPOSES = frozenset({"activation", "password_recovery"})
+
+
+def _html_card(
+    *, product: str, kicker: str, title: str, intro: str,
+    button_label: str | None, button_url: str | None, notes: tuple[str, ...],
+) -> str:
+    """Shared, escaped HTML layout of every NFCore transactional e-mail."""
+    rows = [
+        f'<tr><td style="font-size:13px;letter-spacing:1.4px;color:#88a8c8;'
+        f'font-weight:700;">{escape(product)} · {escape(kicker)}</td></tr>',
+        f'<tr><td style="padding-top:12px;font-size:24px;line-height:1.25;'
+        f'font-weight:700;color:#ffffff;">{escape(title)}</td></tr>',
+        f'<tr><td style="padding-top:14px;font-size:15px;line-height:1.55;'
+        f'color:#c7d8ea;">{escape(intro)}</td></tr>',
+    ]
+    if button_label is not None and button_url is not None:
+        rows.append(
+            '<tr><td align="center" style="padding:22px 0;">'
+            f'<a href="{escape(button_url, quote=True)}" '
+            'style="display:inline-block;background:#2f6dff;color:#ffffff;'
+            'text-decoration:none;font-weight:700;font-size:15px;'
+            f'padding:13px 22px;border-radius:9px;">{escape(button_label)}</a>'
+            '</td></tr>'
+        )
+    for note in notes:
+        rows.append(
+            f'<tr><td style="padding-top:12px;font-size:13px;line-height:1.6;'
+            f'color:#9fb6cc;">{escape(note)}</td></tr>'
+        )
+    return (
+        '<!doctype html><html lang="pt-BR"><body '
+        'style="margin:0;padding:0;background:#07111f;font-family:Arial,sans-serif;'
+        'color:#eaf4ff;">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="background:#07111f;padding:20px 12px;"><tr><td align="center">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="max-width:520px;background:#0b1b30;border:1px solid #173a63;'
+        'border-radius:18px;padding:32px;">'
+        + "".join(rows)
+        + '</table></td></tr></table></body></html>'
+    )
+
+
 class SecureActivationEmailDelivery:
-    """Deliver canonical activation grants without becoming credential authority."""
+    """Deliver canonical activation grants without becoming credential authority.
+
+    The same one-time grant serves two purposes with their own wording: the first
+    access of a new account (``activation``) and a password recovery the user asked
+    for (``password_recovery``). Welcome e-mails carry no grant at all.
+    """
 
     def __init__(
         self,
@@ -58,6 +107,7 @@ class SecureActivationEmailDelivery:
         sender_email: str,
         product_name: str = "FM NFCORE",
         reset_ttl_minutes: int = 10,
+        purpose: str = "activation",
     ) -> None:
         self._transport = transport
         self._activation_base_url = self._validate_base_url(activation_base_url)
@@ -72,8 +122,26 @@ class SecureActivationEmailDelivery:
             or reset_ttl_minutes > 30
         ):
             raise ValueError("reset_ttl_minutes must be between 5 and 30")
+        if purpose not in _PURPOSES:
+            raise ValueError("purpose must be activation or password_recovery")
         self._product_name = normalized_product
         self._reset_ttl_minutes = reset_ttl_minutes
+        self._purpose = purpose
+
+    @property
+    def purpose(self) -> str:
+        return self._purpose
+
+    def for_password_recovery(self) -> SecureActivationEmailDelivery:
+        """Same transport and sender, with the password-recovery wording."""
+        return SecureActivationEmailDelivery(
+            transport=self._transport,
+            activation_base_url=self._activation_base_url,
+            sender_email=self._sender_email,
+            product_name=self._product_name,
+            reset_ttl_minutes=self._reset_ttl_minutes,
+            purpose="password_recovery",
+        )
 
     def deliver(self, *, email: str, reset: IssuedPasswordReset) -> None:
         recipient = self._validate_email(email, "email")
@@ -85,49 +153,44 @@ class SecureActivationEmailDelivery:
         activation_url = (
             f"{self._activation_base_url}#token={quote(reset.reset_token, safe='')}"
         )
-        safe_product = escape(self._product_name)
-        safe_activation_url = escape(activation_url, quote=True)
+        product = self._product_name
+        ttl = (
+            f"Por segurança, o link é válido por {self._reset_ttl_minutes} minutos "
+            "e só pode ser usado uma vez."
+        )
+        if self._purpose == "activation":
+            subject = f"Ative seu acesso ao {product}"
+            kicker, title, button = "ACESSO SEGURO", "Ative seu acesso", "Ativar meu acesso"
+            intro = (
+                f"Seu acesso ao {product} está pronto. Use o botão abaixo para criar "
+                "a sua senha e entrar no portal."
+            )
+            ignore = "Se você não pediu este acesso, ignore esta mensagem."
+        else:
+            subject = f"Redefina sua senha do {product}"
+            kicker, title, button = "RECUPERAÇÃO DE SENHA", "Redefina sua senha", (
+                "Redefinir minha senha"
+            )
+            intro = (
+                f"Recebemos um pedido para redefinir a senha da sua conta no {product}. "
+                "Use o botão abaixo para criar uma nova senha."
+            )
+            ignore = (
+                "Se você não pediu a redefinição, ignore esta mensagem: "
+                "a sua senha atual continua valendo."
+            )
         message = ActivationEmailMessage(
             to_email=recipient,
             from_email=self._sender_email,
-            subject=f"Ative seu acesso ao {self._product_name}",
+            subject=subject,
             text_body=(
-                f"Seu acesso ao {self._product_name} está pronto.\n\n"
-                "Para definir uma nova senha, abra este e-mail em um cliente com suporte "
-                "a HTML e use o botão Redefinir minha senha.\n\n"
-                f"Por segurança, o acesso é válido por {self._reset_ttl_minutes} minutos "
-                "e só pode ser usado uma vez.\n\n"
-                "Se você não solicitou esta redefinição, ignore esta mensagem."
+                f"{intro}\n\n"
+                f"Abra este e-mail em um cliente com suporte a HTML e use o botão {button}.\n\n"
+                f"{ttl}\n\n{ignore}"
             ),
-            html_body=(
-                '<!doctype html><html lang="pt-BR"><body '
-                'style="margin:0;padding:0;background:#07111f;font-family:Arial,sans-serif;'
-                'color:#eaf4ff;">'
-                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
-                'style="background:#07111f;padding:20px 12px;"><tr><td align="center">'
-                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
-                'style="max-width:520px;background:#0b1b30;border:1px solid #173a63;'
-                'border-radius:18px;padding:32px;">'
-                f'<tr><td style="font-size:13px;letter-spacing:1.4px;color:#88a8c8;'
-                f'font-weight:700;">{safe_product} · ACESSO SEGURO</td></tr>'
-                f'<tr><td style="padding-top:12px;font-size:24px;line-height:1.25;'
-                f'font-weight:700;color:#ffffff;">Redefina sua senha</td></tr>'
-                f'<tr><td style="padding-top:14px;font-size:15px;line-height:1.55;'
-                f'color:#c7d8ea;">Seu acesso ao {safe_product} está pronto. '
-                'Use o botão abaixo para criar uma nova senha.</td></tr>'
-                '<tr><td align="center" style="padding:22px 0;">'
-                f'<a href="{safe_activation_url}" '
-                'style="display:inline-block;background:#2f6dff;color:#ffffff;'
-                'text-decoration:none;font-weight:700;font-size:15px;'
-                'padding:13px 22px;border-radius:9px;">Redefinir minha senha</a>'
-                '</td></tr>'
-                f'<tr><td style="font-size:13px;line-height:1.55;color:#9fb6cc;">'
-                f'Por segurança, este acesso é válido por {self._reset_ttl_minutes} minutos '
-                'e só pode ser usado uma vez.</td></tr>'
-                '<tr><td style="padding-top:12px;font-size:13px;line-height:1.6;'
-                'color:#7f9bb7;">Se você não solicitou esta redefinição, ignore esta '
-                'mensagem.</td></tr>'
-                '</table></td></tr></table></body></html>'
+            html_body=_html_card(
+                product=product, kicker=kicker, title=title, intro=intro,
+                button_label=button, button_url=activation_url, notes=(ttl, ignore),
             ),
         )
         try:
@@ -135,6 +198,41 @@ class SecureActivationEmailDelivery:
         except Exception:
             # Provider details can contain endpoint/header/credential information.
             raise ActivationDeliveryError("activation delivery failed") from None
+
+    def send_welcome(self, *, email: str, legal_name: str | None = None) -> None:
+        """Welcome e-mail after the first access is activated; carries no grant."""
+        recipient = self._validate_email(email, "email")
+        parsed = urlparse(self._activation_base_url)
+        portal_url = f"{parsed.scheme}://{parsed.netloc}/"
+        product = self._product_name
+        company = (legal_name or "").strip()
+        greeting = f"Boas-vindas, {company}!" if 0 < len(company) <= 120 else "Boas-vindas!"
+        intro = (
+            f"Sua conta no {product} está ativa. Comece pelo portal: cadastre a empresa, "
+            "envie o certificado A1 e faça as primeiras notas em homologação."
+        )
+        steps = (
+            "1. Complete o perfil fiscal da empresa e das unidades.",
+            "2. Envie o certificado digital A1 e configure os provedores.",
+            "3. Emita em homologação; a produção fiscal é liberada por aprovação humana "
+            "depois da homologação.",
+        )
+        safety = "Nunca pedimos a sua senha por e-mail, telefone ou mensagem."
+        message = ActivationEmailMessage(
+            to_email=recipient,
+            from_email=self._sender_email,
+            subject=f"Boas-vindas ao {product}",
+            text_body="\n\n".join((greeting, intro, *steps, portal_url, safety)),
+            html_body=_html_card(
+                product=product, kicker="CONTA ATIVA", title=greeting, intro=intro,
+                button_label="Abrir o portal", button_url=portal_url,
+                notes=(*steps, safety),
+            ),
+        )
+        try:
+            self._transport.send(message)
+        except Exception:
+            raise ActivationDeliveryError("welcome delivery failed") from None
 
     @staticmethod
     def _validate_base_url(value: str) -> str:

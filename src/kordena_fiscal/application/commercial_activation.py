@@ -178,6 +178,15 @@ class CommercialCustomerActivationService:
         account_id: str,
         now: datetime,
     ) -> CommercialPurchaseRecord | None:
+        return self.activate_account(account_id=account_id, now=now)[0]
+
+    def activate_account(
+        self,
+        *,
+        account_id: str,
+        now: datetime,
+    ) -> tuple[CommercialPurchaseRecord | None, bool]:
+        """Mark the purchase active; the flag is True only on the first activation."""
         self._aware(now, "now")
         normalized_account = account_id.strip().lower()
         if not normalized_account:
@@ -185,9 +194,9 @@ class CommercialCustomerActivationService:
         with self._unit_of_work_factory() as uow:
             purchase = uow.commercial.get_purchase_by_account(normalized_account)
             if purchase is None:
-                return None
+                return None, False
             if purchase.state is CommercialPurchaseState.ACTIVE:
-                return purchase
+                return purchase, False
             if purchase.state is not CommercialPurchaseState.ACTIVATION_PENDING:
                 raise CommercialFulfillmentError("commercial purchase is not awaiting activation")
             subscription = uow.commercial.get_subscription_for_purchase(purchase.purchase_id)
@@ -201,7 +210,7 @@ class CommercialCustomerActivationService:
             )
             uow.commercial.put_purchase(updated)
             uow.commit()
-            return updated
+            return updated, True
 
     def _retry_activation(
         self,

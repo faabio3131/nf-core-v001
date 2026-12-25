@@ -29,6 +29,7 @@ from kordena_fiscal.domain import (
 )
 
 from ._sqlite_common import dt, integer, iso, one_row, optional_text, scoped_page, text
+from .commercial_access import CommercialAccessGuard
 from .ports import PersistenceConflictError, PersistenceStateError
 
 _PROFILE_SELECT = """
@@ -45,8 +46,15 @@ _PROFILE_SELECT = """
 class SqliteControlPlaneStore:
     """Transactional durable repository for Control Plane administrative state."""
 
-    def __init__(self, connection: sqlite3.Connection) -> None:
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        commercial_guard: CommercialAccessGuard | None = None,
+    ) -> None:
         self._connection = connection
+        # PostgreSQL units of work bind the commercial CNPJ limit to this transaction.
+        self._commercial_guard = commercial_guard
 
     def add_organization(self, organization: FiscalOrganization) -> FiscalOrganization:
         if not isinstance(organization, FiscalOrganization):
@@ -266,6 +274,10 @@ class SqliteControlPlaneStore:
             raise FiscalValidationError("durable Control Plane profile requires host_namespace")
         if self.get_profile(profile.profile_id, profile.version) is not None:
             raise PersistenceConflictError("fiscal profile id/version already exists")
+        if self._commercial_guard is not None:
+            self._commercial_guard.assert_cnpj(
+                profile.scope.tenant_id, profile.cnpj.value, at=profile.effective_from,
+            )
         new_end = None if profile.effective_to is None else iso(profile.effective_to)
         overlapping = one_row(
             self._connection.execute(

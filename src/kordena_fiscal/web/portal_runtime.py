@@ -275,6 +275,15 @@ class DurableHumanPortalExecutor:
             authority=authority, unit_id=unit_id, environment=environment,
         )
 
+    def commercial_standing(self, *, authority: AuthenticatedHuman) -> Mapping[str, Any] | None:
+        """Commercial plan standing of the tenant (None when not governed here)."""
+        with self._unit_of_work_factory() as uow:
+            guard = getattr(uow, "commercial_access", None)
+            if guard is None:
+                return None
+            standing = guard.standing(authority.tenant_id)
+        return standing.as_dict() if standing.managed else None
+
     def payroll_employer(self, scope: ExecutionScope) -> tuple[str, str, str] | None:
         with self._unit_of_work_factory() as uow:
             employer = uow.control_plane.resolve_profile(

@@ -77,6 +77,7 @@ from .command_commercial_schema import (
     COMMAND_COMMERCIAL_SCHEMA,
     COMMAND_COMMERCIAL_VERSION,
 )
+from .commercial_access import CommercialAccessGuard
 from .commercial_period_schema import (
     COMMERCIAL_PERIOD_NAME,
     COMMERCIAL_PERIOD_SCHEMA,
@@ -97,6 +98,13 @@ from .economy_schema import (
     is_scope_predicate,
 )
 from .economy_store import EconomyStore
+from .fiscal_production_grant_schema import (
+    FISCAL_PRODUCTION_GRANTS_FLAG,
+    FISCAL_PRODUCTION_GRANTS_NAME,
+    FISCAL_PRODUCTION_GRANTS_SCHEMA,
+    FISCAL_PRODUCTION_GRANTS_VERSION,
+)
+from .fiscal_production_grants import FiscalProductionGrantStore
 from .fiscal_scope_schema import FISCAL_SCOPE_NAME, FISCAL_SCOPE_SCHEMA, FISCAL_SCOPE_VERSION
 from .human_mfa_schema import (
     HUMAN_MFA_NAME,
@@ -339,6 +347,7 @@ class PostgresFiscalUnitOfWork:
         self._archive: SqliteFiscalArchiveStore | None = None
         self._bindings: SqliteBindingRepository | None = None
         self._lifecycle: SqliteLifecycleRepository | None = None
+        self._commercial_access: CommercialAccessGuard | None = None
         self._reconciliations: SqliteReconciliationRepository | None = None
         self._control_plane: SqliteControlPlaneStore | None = None
         self._commercial: SqliteCommercialConfigurationStore | None = None
@@ -363,9 +372,15 @@ class PostgresFiscalUnitOfWork:
         self._delivery_audit = SqliteFiscalDeliveryAuditStore(sqlite_compat)
         self._archive = SqliteFiscalArchiveStore(sqlite_compat)
         self._bindings = SqliteBindingRepository(sqlite_compat)
-        self._lifecycle = SqliteLifecycleRepository(sqlite_compat)
+        commercial_guard = CommercialAccessGuard(sqlite_compat)
+        self._commercial_access = commercial_guard
+        self._lifecycle = SqliteLifecycleRepository(
+            sqlite_compat, commercial_guard=commercial_guard,
+        )
         self._reconciliations = SqliteReconciliationRepository(sqlite_compat)
-        self._control_plane = SqliteControlPlaneStore(sqlite_compat)
+        self._control_plane = SqliteControlPlaneStore(
+            sqlite_compat, commercial_guard=commercial_guard,
+        )
         self._commercial = SqliteCommercialConfigurationStore(sqlite_compat)
         self._secret_bindings = SqliteSecretBindingStore(sqlite_compat)
         return self
@@ -433,6 +448,11 @@ class PostgresFiscalUnitOfWork:
     @property
     def lifecycle(self) -> SqliteLifecycleRepository:
         return self._require(self._lifecycle, "lifecycle")
+
+    @property
+    def commercial_access(self) -> CommercialAccessGuard:
+        """Commercial plan guard bound to this transaction (read model + checks)."""
+        return self._require(self._commercial_access, "commercial access")
 
     @property
     def reconciliations(self) -> SqliteReconciliationRepository:
@@ -938,6 +958,12 @@ class PostgresFiscalDatabase:
     def close(self) -> None:
         self._raw_pool.close()
 
+    @contextmanager
+    def fiscal_production_grants(self) -> Iterator[FiscalProductionGrantStore]:
+        """Named platform path to the governed grants (v29); commits on success."""
+        with self._system_raw("fiscal_production_grants") as raw, raw.transaction():
+            yield FiscalProductionGrantStore(raw)
+
     @property
     def tenant_rls_enforced(self) -> bool:
         return self._pool.enforced
@@ -992,6 +1018,7 @@ class PostgresFiscalDatabase:
         enable_economy: bool = False, economy_runtime_role: str | None = None,
         enable_tenant_rls: bool | None = None, tenant_rls_runtime_role: str | None = None,
         tenant_rls_system_role: str | None = None,
+        enable_fiscal_production_grants: bool = False,
     ) -> tuple[int, ...]:
         if enable_tenant_rls is None:
             # An enforcing handle cannot run on a schema without v27 and grants.
@@ -1364,6 +1391,20 @@ class PostgresFiscalDatabase:
                          datetime.now().astimezone().isoformat()),
                     )
                     new_versions.append(A1_DELEGATION_RENAME_VERSION)
+                if (
+                    enable_fiscal_production_grants
+                    and FISCAL_PRODUCTION_GRANTS_VERSION not in applied
+                ):
+                    # Additive v29: platform-owned governed production grants.
+                    for statement in FISCAL_PRODUCTION_GRANTS_SCHEMA:
+                        raw.execute(statement)
+                    raw.execute(
+                        "INSERT INTO fm_schema_migrations (version, name, applied_at) "
+                        "VALUES (%s, %s, %s)",
+                        (FISCAL_PRODUCTION_GRANTS_VERSION, FISCAL_PRODUCTION_GRANTS_NAME,
+                         datetime.now().astimezone().isoformat()),
+                    )
+                    new_versions.append(FISCAL_PRODUCTION_GRANTS_VERSION)
                 if tenant_rls_runtime_role is not None or tenant_rls_system_role is not None:
                     if TENANT_RLS_VERSION not in applied.union(new_versions):
                         raise PersistenceStateError(
@@ -1555,6 +1596,7 @@ class PostgresFiscalDatabase:
         allow_legacy_economy: bool = False,
         require_tenant_rls: bool | None = None,
         allow_pending_a1_rename: bool = False,
+        require_fiscal_production_grants: bool | None = None,
     ) -> tuple[int, ...]:
         """Check schema compatibility without DDL or migration side effects.
 
@@ -1622,6 +1664,17 @@ class PostgresFiscalDatabase:
             *((*schema, A1_DELEGATION_RENAME_VERSION) for schema in pending_rename),
             *(pending_rename if allow_pending_a1_rename else ()),
         )
+        if require_fiscal_production_grants is None:
+            require_fiscal_production_grants = (
+                os.environ.get(FISCAL_PRODUCTION_GRANTS_FLAG, "").strip().casefold()
+                == "enabled"
+            )
+        if require_fiscal_production_grants:
+            # Additive v29 is the exact boundary only when governed grants are
+            # enabled; otherwise an installed v29 is drift, like MFA/economy.
+            ready_schemas = tuple(
+                (*schema, FISCAL_PRODUCTION_GRANTS_VERSION) for schema in ready_schemas
+            )
         if applied not in ready_schemas:
             raise PersistenceStateError(
                 "PostgreSQL schema is not at the certified migration version"
