@@ -15,6 +15,7 @@ from kordena_fiscal.gateway.production_activation import (
 )
 from kordena_fiscal.gateway.provider import ProviderOperation
 from kordena_fiscal.persistence.fiscal_production_grants import GovernedProductionAuthority
+from kordena_fiscal.persistence.ports import PersistenceStateError
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 
 BASE = (*range(1, 20), 22, 23, 28)
@@ -32,15 +33,20 @@ def test_schema_gate_treats_29_as_drift_unless_governed_grants_are_enabled() -> 
             raise RuntimeError("catalog reached")
 
     flags = {"require_mfa": False, "require_economy": False, "require_tenant_rls": False}
-    with pytest.raises(RuntimeError, match="catalog reached"):
-        Probe(BASE).require_current_schema(require_fiscal_production_grants=False, **flags)
-    with pytest.raises(Exception, match="certified migration"):
-        Probe((*BASE, 29)).require_current_schema(require_fiscal_production_grants=False, **flags)
-    with pytest.raises(Exception, match="certified migration"):
-        Probe(BASE).require_current_schema(require_fiscal_production_grants=True, **flags)
-    with pytest.raises(RuntimeError, match="catalog reached"):
-        Probe((*BASE, 29)).require_current_schema(require_fiscal_production_grants=True, **flags)
 
+    def gate(applied: tuple[int, ...], enabled: bool) -> str:
+        """'ledger' = refused by the migration ledger; 'catalog' = ledger accepted."""
+        with pytest.raises(PersistenceStateError) as refused:
+            Probe(applied).require_current_schema(
+                require_fiscal_production_grants=enabled, **flags,
+            )
+        cause = refused.value.__cause__
+        return "catalog" if isinstance(cause, RuntimeError) else "ledger"
+
+    assert gate(BASE, False) == "catalog"
+    assert gate((*BASE, 29), False) == "ledger"
+    assert gate(BASE, True) == "ledger"
+    assert gate((*BASE, 29), True) == "catalog"
 
 def test_v29_round_trip_and_live_authority(database: PostgresFiscalDatabase) -> None:  # noqa: F811
     assert 29 not in database.applied_migrations()
