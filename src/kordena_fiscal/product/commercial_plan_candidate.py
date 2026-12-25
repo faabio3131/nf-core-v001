@@ -10,6 +10,11 @@ import json
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from kordena_fiscal.persistence.commercial_access import (
+    FISCAL_CNPJS_METRIC,
+    FISCAL_DOCUMENTS_METRIC,
+)
+from kordena_fiscal.product.billing import UsageQuota
 from kordena_fiscal.product.pricing import (
     BillingCadence,
     CommercialPricingConfiguration,
@@ -100,7 +105,7 @@ def build_canonical_candidate(
     for key, item in raw_plans.items():
         if not isinstance(item, dict) or not isinstance(item.get("name"), str):
             raise CommercialPricingError("plan entry invalid")
-        _positive_int(item.get("included_documents"), "included documents")
+        included = _positive_int(item.get("included_documents"), "included documents")
         _money(item.get("overage_unit_price_brl"))
         cnpj_limit = item.get("max_cnpjs")
         if cnpj_limit is not None:
@@ -125,13 +130,14 @@ def build_canonical_candidate(
                     currency="BRL",
                     cadence=cadence,
                     base_amount=base,
-                    per_document_amount=_money(item.get("overage_unit_price_brl")),
+                    # Hard cap (owner decision, 25/12/2026): no overage is charged.
+                    per_document_amount=Decimal("0"),
                 )
             )
-        # Included volume and per-minute throttling are NOT period-hard quotas:
-        # publishing UsageQuota documents=300 would silently disable overage
-        # after document 300, and RPM is not a monthly quota.
-        # Dedicated durable metering/rate-limiter integration must enforce them.
+        # Owner decision (25/12/2026): the monthly document allowance is a hard
+        # cap. Included documents become the fiscal.documents quota and the CNPJ
+        # ceiling the fiscal.cnpjs quota, both enforced by
+        # persistence.commercial_access. RPM is not a monthly quota.
         plans.append(
             PlanDefinition(
                 plan_id=key,
@@ -144,7 +150,13 @@ def build_canonical_candidate(
                 trial_days=14,
                 tags=("unpublished", "director-proposal-20261103"),
                 enabled=False,
-                periodic_quotas=(),
+                periodic_quotas=(
+                    UsageQuota(FISCAL_DOCUMENTS_METRIC, included),
+                    *(
+                        () if cnpj_limit is None
+                        else (UsageQuota(FISCAL_CNPJS_METRIC, int(cnpj_limit)),)
+                    ),
+                ),
             )
         )
     return CommercialPricingConfiguration(
@@ -162,7 +174,11 @@ def estimate_monthly_charge(
     annual_contract: bool = False,
     path: Path = _DEFAULT,
 ) -> dict[str, object]:
-    """Non-binding quote; NOT an invoice, charge, quota reservation or payment."""
+    """Non-binding quote; NOT an invoice, charge, quota reservation or payment.
+
+    The monthly allowance is a hard cap (owner decision, 25/12/2026): documents
+    beyond it are refused in production, never charged as overage.
+    """
     if not isinstance(docs_emitted, int) or isinstance(docs_emitted, bool) or docs_emitted < 0:
         raise CommercialPricingError("document count must be nonnegative integer")
     config = build_canonical_candidate(path)
@@ -186,6 +202,8 @@ def estimate_monthly_charge(
         "documents": docs_emitted,
         "included_documents": included,
         "excess_documents": excess,
+        "blocked_documents": excess,
+        "hard_cap": True,
         "overage_estimate": charge,
         "monthly_equivalent_total": (base + charge).quantize(_CENT),
     }

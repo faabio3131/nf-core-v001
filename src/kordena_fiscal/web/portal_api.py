@@ -21,6 +21,7 @@ from fastapi.responses import Response
 
 from kordena_fiscal.archive import FiscalArchiveKind
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
+from kordena_fiscal.persistence.commercial_access import customer_message
 from kordena_fiscal.security.human_identity import (
     AuthenticatedHuman,
     CsrfValidationError,
@@ -1182,11 +1183,22 @@ def create_portal_router(
         _safe_payload(result)
         return result
 
+    def commercial_standing(auth: AuthenticatedHuman) -> Mapping[str, Any] | None:
+        """Tenant plan standing; platform administrators are never gated by it."""
+        if auth.account.platform_admin:
+            return None
+        reader = getattr(executor, "commercial_standing", None)
+        if not callable(reader):
+            return None
+        standing = reader(authority=auth)
+        return standing if isinstance(standing, Mapping) else None
+
     @router.get("/bootstrap")
     async def bootstrap(request: Request) -> dict[str, Any]:
         auth = authority(request)
         _authorized(auth, PortalPermission.PORTAL_READ)
         projection = dict(require_executor().snapshot(authority=auth))
+        projection["commercial_access"] = commercial_standing(auth)
         # Informational only. The service still authenticates every operation.
         projection["accounting_dossier_available"] = (
             accounting_dossier_available and auth.account.role.value == "accountant"
@@ -1390,6 +1402,17 @@ def create_portal_router(
                     "code": "MISSING_IDEMPOTENCY_KEY",
                     "message": "Idempotency-Key is required",
                 },
+            )
+        commercial = commercial_standing(auth)
+        if commercial is not None and commercial.get("code") == "COMMERCIAL_ACCESS_REVOKED":
+            # A canceled, refunded or suspended plan revokes new portal work.
+            # Existing documents remain readable through the read routes. An
+            # expired period or a reached limit is refused by the fiscal guard
+            # at the moment a document or CNPJ would be created.
+            denial_code = str(commercial.get("code") or "COMMERCIAL_ACCESS_REVOKED")
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail={"code": denial_code, "message": customer_message(denial_code)},
             )
         result = dict(
             require_executor().execute(

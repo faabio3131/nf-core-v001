@@ -77,6 +77,7 @@ from .command_commercial_schema import (
     COMMAND_COMMERCIAL_SCHEMA,
     COMMAND_COMMERCIAL_VERSION,
 )
+from .commercial_access import CommercialAccessGuard
 from .commercial_period_schema import (
     COMMERCIAL_PERIOD_NAME,
     COMMERCIAL_PERIOD_SCHEMA,
@@ -339,6 +340,7 @@ class PostgresFiscalUnitOfWork:
         self._archive: SqliteFiscalArchiveStore | None = None
         self._bindings: SqliteBindingRepository | None = None
         self._lifecycle: SqliteLifecycleRepository | None = None
+        self._commercial_access: CommercialAccessGuard | None = None
         self._reconciliations: SqliteReconciliationRepository | None = None
         self._control_plane: SqliteControlPlaneStore | None = None
         self._commercial: SqliteCommercialConfigurationStore | None = None
@@ -363,9 +365,15 @@ class PostgresFiscalUnitOfWork:
         self._delivery_audit = SqliteFiscalDeliveryAuditStore(sqlite_compat)
         self._archive = SqliteFiscalArchiveStore(sqlite_compat)
         self._bindings = SqliteBindingRepository(sqlite_compat)
-        self._lifecycle = SqliteLifecycleRepository(sqlite_compat)
+        commercial_guard = CommercialAccessGuard(sqlite_compat)
+        self._commercial_access = commercial_guard
+        self._lifecycle = SqliteLifecycleRepository(
+            sqlite_compat, commercial_guard=commercial_guard,
+        )
         self._reconciliations = SqliteReconciliationRepository(sqlite_compat)
-        self._control_plane = SqliteControlPlaneStore(sqlite_compat)
+        self._control_plane = SqliteControlPlaneStore(
+            sqlite_compat, commercial_guard=commercial_guard,
+        )
         self._commercial = SqliteCommercialConfigurationStore(sqlite_compat)
         self._secret_bindings = SqliteSecretBindingStore(sqlite_compat)
         return self
@@ -433,6 +441,11 @@ class PostgresFiscalUnitOfWork:
     @property
     def lifecycle(self) -> SqliteLifecycleRepository:
         return self._require(self._lifecycle, "lifecycle")
+
+    @property
+    def commercial_access(self) -> CommercialAccessGuard:
+        """Commercial plan guard bound to this transaction (read model + checks)."""
+        return self._require(self._commercial_access, "commercial access")
 
     @property
     def reconciliations(self) -> SqliteReconciliationRepository:

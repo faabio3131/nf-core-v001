@@ -19,6 +19,10 @@ from kordena_fiscal.control_plane.commercial_release import (
     CommercialReleaseAdministrationService,
 )
 from kordena_fiscal.control_plane.pricing_admin import CommercialPricingAdministrationService
+from kordena_fiscal.persistence.commercial_access import (
+    CommercialAccessDenied,
+    customer_message,
+)
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.product.checkout import CommercialCheckoutProjector
 from kordena_fiscal.product.commercial_readiness import CommercialDeliveryPathReadiness
@@ -515,6 +519,21 @@ def create_app(
             status_code=exc.status_code,
             content=_error_payload(exc),
             headers={"X-Correlation-Id": exc.correlation_id},
+        )
+
+    @app.exception_handler(CommercialAccessDenied)
+    async def commercial_access_handler(
+        _request: Request,
+        exc: CommercialAccessDenied,
+    ) -> JSONResponse:
+        # The plan (canceled, refunded, suspended, expired or at its limit)
+        # refuses new fiscal work; nothing about the payload was wrong.
+        return JSONResponse(
+            status_code=402,
+            content={"detail": {
+                "code": exc.code,
+                "message": customer_message(exc.code),
+            }},
         )
 
     @app.get("/health/live", tags=["health"])
