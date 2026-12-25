@@ -198,3 +198,168 @@ def test_vault_documents_are_bound_to_their_exact_scope(tmp_path: Path) -> None:
     with pytest.raises(FiscalSettingsVaultUnavailable):
         other_key.read(scope=scope, kind="nfce")
     assert "SYNTHETIC" not in repr(vault)
+
+
+# --- P2 da #755: cofre versionado e referência CSC por provedor ---------------------
+
+
+def _bind_nfce(web: TestClient, csrf: str, binding_id: str, operation: str,
+               provider_id: str) -> None:
+    response = web.post(
+        "/v1/portal/operations/configureProviders",
+        headers={CSRF_HEADER: csrf, "Idempotency-Key": "bind-" + binding_id},
+        json={"unit_id": "matriz", "environment": "homologation", "expected_version": 0,
+              "values": {"binding_id": binding_id, "document_kind": "nfce",
+                         "state_code": "SP", "operation": operation,
+                         "provider_id": provider_id, "enabled": True}},
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_failed_transaction_after_vault_write_keeps_committed_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from kordena_fiscal.persistence.ports import PersistenceStateError
+    from kordena_fiscal.persistence.sqlite_control_plane import SqliteControlPlaneStore
+
+    web, _database, csrf, vault_dir = _client(tmp_path)
+    assert _post(web, csrf, "configureNfseDefaults", NFSE).status_code == 200
+    assert _post(web, csrf, "configureNfceCsc",
+                 {"csc_id": "1", "csc": SYNTHETIC_CSC}, key="csc-1").status_code == 200
+    before = sorted(path.name for path in (vault_dir / "fiscal-settings").iterdir())
+
+    # The audit write fails after the Vault already sealed the new version.
+    original_audit = SqliteControlPlaneStore.append_audit
+
+    def failing_audit(self, event):  # type: ignore[no-untyped-def]
+        raise PersistenceStateError("synthetic audit failure")
+
+    monkeypatch.setattr(SqliteControlPlaneStore, "append_audit", failing_audit)
+    failed_nfse = _post(web, csrf, "configureNfseDefaults",
+                        {**NFSE, "iss_rate": "5", "iss_withheld": True}, version=1, key="k-x")
+    assert failed_nfse.status_code == 503
+    failed_csc = _post(web, csrf, "configureNfceCsc",
+                       {"csc_id": "2", "csc": "OTHERSYNTHETICCSC9999"}, version=1, key="csc-x")
+    assert failed_csc.status_code == 503
+    monkeypatch.setattr(SqliteControlPlaneStore, "append_audit", original_audit)
+
+    settings = _read(web)
+    assert settings["nfse"]["version"] == 1 and settings["nfse"]["iss_rate"] == "2.00"
+    assert settings["nfse"]["iss_withheld"] is False
+    assert settings["nfce"]["version"] == 1 and settings["nfce"]["csc_id"] == "000001"
+    assert settings["nfce"]["csc_masked"] == "••••••••1234"
+    # The uncommitted versions were discarded; the committed ones are untouched.
+    assert sorted(path.name for path in (vault_dir / "fiscal-settings").iterdir()) == before
+
+    # The failed attempt left nothing behind: the same version can be saved again.
+    retry = _post(web, csrf, "configureNfseDefaults",
+                  {**NFSE, "iss_rate": "5", "iss_withheld": True}, version=1, key="k-y")
+    assert retry.status_code == 200, retry.text
+    nfse = _read(web)["nfse"]
+    assert nfse["version"] == 2 and nfse["iss_rate"] == "5.00" and nfse["iss_withheld"] is True
+
+
+def test_failed_commit_never_changes_the_effective_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sqlite3
+
+    from kordena_fiscal.persistence.sqlite import SqliteFiscalUnitOfWork
+
+    web, _database, csrf, vault_dir = _client(tmp_path)
+    assert _post(web, csrf, "configureNfseDefaults", NFSE).status_code == 200
+    original_commit = SqliteFiscalUnitOfWork.commit
+
+    def failing_commit(self):  # type: ignore[no-untyped-def]
+        raise sqlite3.OperationalError("synthetic commit failure")
+
+    monkeypatch.setattr(SqliteFiscalUnitOfWork, "commit", failing_commit)
+    with pytest.raises(sqlite3.OperationalError):
+        _post(web, csrf, "configureNfseDefaults", {**NFSE, "iss_rate": "4"},
+              version=1, key="k-commit")
+    monkeypatch.setattr(SqliteFiscalUnitOfWork, "commit", original_commit)
+
+    # Whatever the Vault holds for the uncommitted version, reads follow the database.
+    nfse = _read(web)["nfse"]
+    assert nfse["version"] == 1 and nfse["iss_rate"] == "2.00"
+    assert any(".v2." in path.name for path in (vault_dir / "fiscal-settings").iterdir())
+    # A later successful save of that version replaces the orphan document.
+    saved = _post(web, csrf, "configureNfseDefaults", {**NFSE, "iss_rate": "3"},
+                  version=1, key="k-after")
+    assert saved.status_code == 200, saved.text
+    nfse = _read(web)["nfse"]
+    assert nfse["version"] == 2 and nfse["iss_rate"] == "3.00"
+
+
+def test_csc_reference_is_unique_per_nfce_provider(tmp_path: Path) -> None:
+    web, database, csrf, _vault = _client(tmp_path)
+    _bind_nfce(web, csrf, "matriz-nfce-authorize", "authorize", "sefaz-sp-homologacao-nfce4")
+    _bind_nfce(web, csrf, "matriz-nfce-query", "query", "synthetic-nfce-consulta")
+    saved = _post(web, csrf, "configureNfceCsc", {"csc_id": "1", "csc": SYNTHETIC_CSC})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["readiness_references"] == 2
+    with database.unit_of_work() as uow:
+        references = [
+            uow.control_plane.get_secret_reference(
+                TENANT_ID, "matriz", FiscalEnvironment.HOMOLOGATION, SecretReferenceKind.CSC,
+                provider_id=provider,
+            )
+            for provider in ("sefaz-sp-homologacao-nfce4", "synthetic-nfce-consulta")
+        ]
+    assert all(reference is not None for reference in references)
+    identifiers = {reference.reference_id for reference in references if reference}
+    assert len(identifiers) == 2
+    assert all(item.startswith("ref:nfcore-csc-") for item in identifiers)
+    assert all(SYNTHETIC_CSC.lower() not in item for item in identifiers)
+
+    # Saving again (new version) keeps one reference per provider, no key collision.
+    again = _post(web, csrf, "configureNfceCsc",
+                  {"csc_id": "2", "csc": "OTHERSYNTHETICCSC9999"}, version=1, key="csc-2")
+    assert again.status_code == 200, again.text
+    assert again.json()["readiness_references"] == 2
+    assert _read(web)["nfce"]["csc_id"] == "000002"
+
+
+def test_vault_versions_are_immutable_and_bound_to_their_version(tmp_path: Path) -> None:
+    vault = EncryptedFiscalSettingsVault(directory=tmp_path, master_key=b"\x44" * 32)
+    scope = ExecutionScope(host_namespace="fm-nfcore", tenant_id="t-1", unit_id="u-1",
+                           environment=FiscalEnvironment.HOMOLOGATION,
+                           correlation_id="vault-version-test")
+    assert vault.read(scope=scope, kind="nfse", version=0) is None
+    vault.write(scope=scope, kind="nfse", document={"iss_rate": "2.00"}, version=1)
+    vault.write(scope=scope, kind="nfse", document={"iss_rate": "3.00"}, version=2)
+    assert vault.read(scope=scope, kind="nfse", version=1) == {"iss_rate": "2.00"}
+    assert vault.read(scope=scope, kind="nfse", version=2) == {"iss_rate": "3.00"}
+    # Version 3 was never written and nothing legacy exists: not configured.
+    assert vault.read(scope=scope, kind="nfse", version=3) is None
+
+    # A version file moved under another version's name does not decrypt.
+    directory = tmp_path / "fiscal-settings"
+    v1 = next(path for path in directory.iterdir() if ".v1." in path.name)
+    v2 = next(path for path in directory.iterdir() if ".v2." in path.name)
+    v2.write_bytes(v1.read_bytes())
+    with pytest.raises(FiscalSettingsVaultUnavailable):
+        vault.read(scope=scope, kind="nfse", version=2)
+
+    vault.discard(scope=scope, kind="nfse", version=2)
+    assert not v2.exists() and v1.exists()
+    vault.discard(scope=scope, kind="nfse", version=2)  # idempotent
+    with pytest.raises(FiscalSettingsVaultUnavailable):
+        vault.read(scope=scope, kind="nfse", version=-1)
+
+
+def test_vault_reads_documents_saved_before_versioning(tmp_path: Path) -> None:
+    vault = EncryptedFiscalSettingsVault(directory=tmp_path, master_key=b"\x55" * 32)
+    scope = ExecutionScope(host_namespace="fm-nfcore", tenant_id="t-1", unit_id="u-1",
+                           environment=FiscalEnvironment.HOMOLOGATION,
+                           correlation_id="vault-legacy-test")
+    # Unversioned document, as saved by the first Onda 2 deploy.
+    vault.write(scope=scope, kind="nfce", document={"csc_id": "000001", "csc": SYNTHETIC_CSC})
+    assert vault.read(scope=scope, kind="nfce", version=1) == {
+        "csc_id": "000001", "csc": SYNTHETIC_CSC,
+    }
+    # Once a versioned document exists for the committed version, it wins.
+    vault.write(scope=scope, kind="nfce", document={"csc_id": "000002", "csc": SYNTHETIC_CSC},
+                version=2)
+    assert vault.read(scope=scope, kind="nfce", version=2)["csc_id"] == "000002"
+    assert vault.read(scope=scope, kind="nfce", version=1)["csc_id"] == "000001"

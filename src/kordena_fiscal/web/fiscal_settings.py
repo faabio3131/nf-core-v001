@@ -8,7 +8,11 @@ here. The CSC is sealed in the existing encrypted Vault, is returned to the
 browser only masked, and never reaches logs, audit or command receipts.
 
 Versioning (compare-and-set), idempotent replay and audit reuse the canonical
-customer configuration tables; no new schema is introduced.
+customer configuration tables; no new schema is introduced. Each committed
+version has its own immutable sealed document in the Vault and every read
+selects the version committed in the database, so a save whose transaction
+fails (audit, receipt or commit) never changes the effective settings: the
+uncommitted Vault version is discarded and the previous one stays in force.
 """
 from __future__ import annotations
 
@@ -61,6 +65,17 @@ def _error(status_code: int, code: str, message: str) -> HTTPException:
 def mask_csc(csc: str) -> str:
     """Only the last four characters ever leave the Vault after saving."""
     return "••••••••" + csc[-4:]
+
+
+def csc_reference_id(suffix: str, provider_id: str) -> str:
+    """Opaque CSC reference, unique per NFC-e provider of the unit and environment.
+
+    ``reference_id`` is the table's primary key, so two providers bound to the same
+    unit and environment (for example authorization and query) need distinct ids;
+    they still point at the same sealed CSC document.
+    """
+    provider = hashlib.sha256(provider_id.strip().lower().encode("utf-8")).hexdigest()
+    return f"ref:nfcore-csc-{suffix}-{provider[:16]}"
 
 
 def _scope(
@@ -148,8 +163,14 @@ def read_fiscal_settings(
             for kind in ("nfse", "nfce")
         }
     try:
-        nfse = vault.read(scope=scope, kind="nfse") if vault is not None else None
-        nfce = vault.read(scope=scope, kind="nfce") if vault is not None else None
+        nfse = (
+            vault.read(scope=scope, kind="nfse", version=versions["nfse"])
+            if vault is not None else None
+        )
+        nfce = (
+            vault.read(scope=scope, kind="nfce", version=versions["nfce"])
+            if vault is not None else None
+        )
     except FiscalSettingsVaultUnavailable:
         raise _error(
             503, "FISCAL_SETTINGS_UNREADABLE", "Configuração fiscal indisponível no cofre",
@@ -225,55 +246,68 @@ def configure_fiscal_settings(
     )
     command_key = hashlib.sha256((TARGET_TYPE + ":" + key).encode("utf-8")).hexdigest()
     now = datetime.now(UTC)
+    # The Vault version written inside the transaction; discarded if the
+    # transaction fails before its commit is attempted.
+    pending: int | None = None
     try:
-        with factory() as uow:
-            replay = uow.commercial.reserve_configuration_command(
-                scope, command_key, fingerprint,
-            )
-            if replay is not None:
-                return {**replay, "replay": True}
-            version = uow.commercial.advance_configuration_version(
-                scope, TARGET_TYPE, kind, expected,
-            )
-            stored = {**document, "updated_at": now.isoformat(), "updated_by": actor[:24]}
-            vault.write(scope=scope, kind=kind, document=stored)
-            result: dict[str, Any] = {
-                "status": "configuration_recorded", "kind": kind, "version": version,
-                "unit_id": scope.unit_id, "environment": scope.environment.value,
-            }
-            if kind == "nfse":
-                result.update(document)
-            else:
-                # Readiness sees the CSC through an opaque reference per NFC-e provider
-                # already bound to this unit and environment (no material in it).
-                providers = sorted({
-                    str(row["provider_id"])
-                    for row in uow.commercial.list_portal_configuration(
-                        "providers", scope, limit=100, offset=0,
-                    )
-                    if row.get("document_kind") == "nfce" and row.get("provider_id")
-                })
-                suffix = vault.reference_suffix(scope, "nfce")
-                for provider_id in providers:
-                    uow.control_plane.put_secret_reference(SecretReference(
-                        reference_id="ref:nfcore-csc-" + suffix,
-                        kind=SecretReferenceKind.CSC, tenant_id=scope.tenant_id,
-                        unit_id=scope.unit_id, environment=scope.environment,
-                        provider_id=provider_id,
-                    ))
-                result.update({
-                    "csc_id": document["csc_id"], "csc_masked": mask_csc(document["csc"]),
-                    "readiness_references": len(providers),
-                })
-            uow.control_plane.append_audit(ControlPlaneAuditEvent(
-                event_id=uuid4().hex, occurred_at=now, actor_id="human-" + actor[:24],
-                action=ControlPlaneAuditAction.CUSTOMER_CONFIGURATION_CHANGED,
-                target_type="fiscal-settings", target_id=f"{kind}:v{version}",
-                correlation_id=scope.correlation_id, tenant_id=scope.tenant_id,
-                unit_id=scope.unit_id,
-            ))
-            uow.commercial.complete_configuration_command(scope, command_key, result)
-            uow.commit()
+        try:
+            with factory() as uow:
+                replay = uow.commercial.reserve_configuration_command(
+                    scope, command_key, fingerprint,
+                )
+                if replay is not None:
+                    return {**replay, "replay": True}
+                version = uow.commercial.advance_configuration_version(
+                    scope, TARGET_TYPE, kind, expected,
+                )
+                stored = {**document, "updated_at": now.isoformat(), "updated_by": actor[:24]}
+                # Immutable per-version document; the row lock taken by the advance
+                # above keeps any other save away from this version until we finish.
+                pending = version
+                vault.write(scope=scope, kind=kind, document=stored, version=version)
+                result: dict[str, Any] = {
+                    "status": "configuration_recorded", "kind": kind, "version": version,
+                    "unit_id": scope.unit_id, "environment": scope.environment.value,
+                }
+                if kind == "nfse":
+                    result.update(document)
+                else:
+                    # Readiness sees the CSC through an opaque reference per NFC-e provider
+                    # already bound to this unit and environment (no material in it).
+                    providers = sorted({
+                        str(row["provider_id"])
+                        for row in uow.commercial.list_portal_configuration(
+                            "providers", scope, limit=100, offset=0,
+                        )
+                        if row.get("document_kind") == "nfce" and row.get("provider_id")
+                    })
+                    suffix = vault.reference_suffix(scope, "nfce")
+                    for provider_id in providers:
+                        uow.control_plane.put_secret_reference(SecretReference(
+                            reference_id=csc_reference_id(suffix, provider_id),
+                            kind=SecretReferenceKind.CSC, tenant_id=scope.tenant_id,
+                            unit_id=scope.unit_id, environment=scope.environment,
+                            provider_id=provider_id,
+                        ))
+                    result.update({
+                        "csc_id": document["csc_id"], "csc_masked": mask_csc(document["csc"]),
+                        "readiness_references": len(providers),
+                    })
+                uow.control_plane.append_audit(ControlPlaneAuditEvent(
+                    event_id=uuid4().hex, occurred_at=now, actor_id="human-" + actor[:24],
+                    action=ControlPlaneAuditAction.CUSTOMER_CONFIGURATION_CHANGED,
+                    target_type="fiscal-settings", target_id=f"{kind}:v{version}",
+                    correlation_id=scope.correlation_id, tenant_id=scope.tenant_id,
+                    unit_id=scope.unit_id,
+                ))
+                uow.commercial.complete_configuration_command(scope, command_key, result)
+                # From here on the outcome of the commit may be unknown: never discard.
+                pending = None
+                uow.commit()
+        except BaseException:
+            if pending is not None:
+                vault.discard(scope=scope, kind=kind, version=pending)
+            raise
     except PersistenceConflictError:
         raise _error(
             409, "FISCAL_SETTINGS_CONFLICT",

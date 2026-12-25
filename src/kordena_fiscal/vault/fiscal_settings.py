@@ -9,6 +9,14 @@ so they can never be read as, or confused with, an A1 record.
 Each document is bound to host, tenant, unit, environment and kind. Nothing is
 written in plaintext; the CSC never leaves this module except to the caller
 that needs it, and is never returned to the browser after it is saved.
+
+Documents saved by the portal are immutable versions: each configuration version
+committed in the database has its own sealed file, with the version in the
+AES-GCM associated data, and a save never rewrites the file of a version that
+is already committed. Readers select the version the database committed, so a
+transaction that fails after the Vault write cannot change the effective
+settings. Files saved before versioning (no version in the name) are still read
+as the committed version when no versioned file exists for it.
 """
 from __future__ import annotations
 
@@ -78,19 +86,26 @@ class EncryptedFiscalSettingsVault:
         return cls(directory=directory, master_key=master_key)
 
     @staticmethod
-    def _aad(scope: ExecutionScope, kind: str) -> bytes:
+    def _aad(scope: ExecutionScope, kind: str, version: int | None = None) -> bytes:
         if kind not in FISCAL_SETTINGS_KINDS:
             raise FiscalSettingsVaultUnavailable("Unknown fiscal settings kind")
         if scope.host_namespace is None:
             raise FiscalSettingsVaultUnavailable("Escopo autenticado sem host namespace")
-        return json.dumps(
-            [FISCAL_SETTINGS_DOMAIN, scope.host_namespace, scope.tenant_id, scope.unit_id,
-             scope.environment.value, kind],
-            ensure_ascii=True, separators=(",", ":"),
-        ).encode("ascii")
+        binding: list[object] = [
+            FISCAL_SETTINGS_DOMAIN, scope.host_namespace, scope.tenant_id, scope.unit_id,
+            scope.environment.value, kind,
+        ]
+        if version is not None:
+            if type(version) is not int or version < 1:
+                raise FiscalSettingsVaultUnavailable("Invalid fiscal settings version")
+            binding.append(version)
+        return json.dumps(binding, ensure_ascii=True, separators=(",", ":")).encode("ascii")
 
-    def _path(self, aad: bytes) -> Path:
-        return self._directory / (hashlib.sha256(aad).hexdigest() + ".settings.enc")
+    def _path(self, scope: ExecutionScope, kind: str, version: int | None) -> Path:
+        stem = hashlib.sha256(self._aad(scope, kind)).hexdigest()
+        if version is None:
+            return self._directory / (stem + ".settings.enc")
+        return self._directory / f"{stem}.v{version}.settings.enc"
 
     def reference_suffix(self, scope: ExecutionScope, kind: str) -> str:
         """Opaque, scope-derived suffix for a non-secret control-plane reference."""
@@ -100,8 +115,16 @@ class EncryptedFiscalSettingsVault:
         """Keyed fingerprint for idempotency of commands that carry a secret."""
         return hmac.new(self._mac_key, payload, hashlib.sha256).hexdigest()
 
-    def write(self, *, scope: ExecutionScope, kind: str, document: Mapping[str, Any]) -> None:
-        aad = self._aad(scope, kind)
+    def write(
+        self, *, scope: ExecutionScope, kind: str, document: Mapping[str, Any],
+        version: int | None = None,
+    ) -> None:
+        """Seal ``document``; with ``version`` it becomes that immutable version.
+
+        The caller writes a version only while it holds the database row lock that
+        advanced the configuration to it, so no committed version is overwritten.
+        """
+        aad = self._aad(scope, kind, version)
         content = json.dumps(
             {"version": 1, "document": dict(document)},
             ensure_ascii=True, sort_keys=True, separators=(",", ":"),
@@ -110,7 +133,7 @@ class EncryptedFiscalSettingsVault:
             raise FiscalSettingsVaultUnavailable("Fiscal settings document exceeds bound")
         nonce = secrets.token_bytes(12)
         sealed = _MAGIC + nonce + self._key.encrypt(nonce, content, aad)
-        destination = self._path(aad)
+        destination = self._path(scope, kind, version)
         if destination.is_symlink():
             raise FiscalSettingsVaultUnavailable("Fiscal settings destination is not trusted")
         descriptor, temporary = tempfile.mkstemp(
@@ -133,10 +156,37 @@ class EncryptedFiscalSettingsVault:
             if os.path.exists(temporary):
                 os.unlink(temporary)
 
-    def read(self, *, scope: ExecutionScope, kind: str) -> dict[str, Any] | None:
-        """None means nothing stored for this exact scope; corruption raises."""
-        aad = self._aad(scope, kind)
-        path = self._path(aad)
+    def discard(self, *, scope: ExecutionScope, kind: str, version: int) -> None:
+        """Remove an uncommitted version after its transaction failed (best effort)."""
+        path = self._path(scope, kind, version)
+        try:
+            if path.is_file() and not path.is_symlink():
+                path.unlink()
+        except OSError:
+            pass  # an orphan version is never selected: the database did not commit it
+
+    def read(
+        self, *, scope: ExecutionScope, kind: str, version: int | None = None,
+    ) -> dict[str, Any] | None:
+        """None means nothing stored for this exact scope; corruption raises.
+
+        With ``version`` (the one committed in the database) the immutable file of
+        that version is read; version 0 means never committed. A version saved
+        before versioning existed falls back to the unversioned file.
+        """
+        if version is not None:
+            if type(version) is not int or version < 0:
+                raise FiscalSettingsVaultUnavailable("Invalid fiscal settings version")
+            if version == 0:
+                return None
+            versioned = self._path(scope, kind, version)
+            if versioned.is_symlink():
+                raise FiscalSettingsVaultUnavailable("Fiscal settings record is not trusted")
+            if versioned.exists():
+                return self._open(versioned, self._aad(scope, kind, version))
+        return self._open(self._path(scope, kind, None), self._aad(scope, kind))
+
+    def _open(self, path: Path, aad: bytes) -> dict[str, Any] | None:
         if path.is_symlink():
             raise FiscalSettingsVaultUnavailable("Fiscal settings record is not trusted")
         if not path.exists():
