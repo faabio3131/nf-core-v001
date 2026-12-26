@@ -271,9 +271,11 @@ def test_postgres_binding_rotation_is_atomic_on_revision_conflict(monkeypatch):
         secret_after = administration.current_binding("sec_nfcore_command_events_v1")
         command_after = command_store.binding("nfcore-command-events-v1")
         assert secret_after is not None
-        assert (secret_after.revision, secret_after.canonical_version, secret_after.cloud_version) == (
-            1, 1, "1",
-        )
+        assert (
+            secret_after.revision,
+            secret_after.canonical_version,
+            secret_after.cloud_version,
+        ) == (1, 1, "1")
         assert command_after is not None
         assert (command_after[1], command_after[0].secret_version) == (1, 1)
 
@@ -291,9 +293,11 @@ def test_postgres_binding_rotation_is_atomic_on_revision_conflict(monkeypatch):
         secret_after = administration.current_binding("sec_nfcore_command_events_v1")
         command_after = command_store.binding("nfcore-command-events-v1")
         assert secret_after is not None
-        assert (secret_after.revision, secret_after.canonical_version, secret_after.cloud_version) == (
-            1, 1, "1",
-        )
+        assert (
+            secret_after.revision,
+            secret_after.canonical_version,
+            secret_after.cloud_version,
+        ) == (1, 1, "1")
         assert command_after is not None
         assert (command_after[1], command_after[0].secret_version) == (1, 1)
 
@@ -313,9 +317,11 @@ def test_postgres_binding_rotation_is_atomic_on_revision_conflict(monkeypatch):
         secret_final = administration.current_binding("sec_nfcore_command_events_v1")
         command_final = command_store.binding("nfcore-command-events-v1")
         assert secret_final is not None
-        assert (secret_final.revision, secret_final.canonical_version, secret_final.cloud_version) == (
-            2, 2, "2",
-        )
+        assert (
+            secret_final.revision,
+            secret_final.canonical_version,
+            secret_final.cloud_version,
+        ) == (2, 2, "2")
         assert command_final is not None
         assert (command_final[1], command_final[0].secret_version) == (2, 2)
     finally:
