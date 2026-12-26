@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kordena_fiscal.control_plane.models import ControlPlanePermission
+from kordena_fiscal.persistence.command_commercial import CommandCommercialStore
+from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
+from kordena_fiscal.runtime.secret_manager import SecretBindingAdministration
+from kordena_fiscal.security.human_identity import AuthenticatedHuman, HumanAccount, PortalRole
 from kordena_fiscal.web import production_command_binding_admin as admin
 
 PROJECT = "fm-core-live"
@@ -205,3 +211,118 @@ def test_disabling_the_key_keeps_the_audit_path_and_skips_the_read(monkeypatch):
     assert response.status_code == 200
     assert response.json()["status"] == "disabled"
     assert store.calls[0]["binding"].enabled is False
+
+
+def test_postgres_binding_rotation_is_atomic_on_revision_conflict(monkeypatch):
+    """Codex P1 (#767): secret and Command bindings commit or roll back together."""
+    dsn = os.environ.get("NFCORE_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("NFCORE_TEST_POSTGRES_DSN required for real PostgreSQL CI")
+    with psycopg.connect(dsn, autocommit=True) as connection:
+        connection.execute("DROP SCHEMA public CASCADE")
+        connection.execute("CREATE SCHEMA public")
+    database = PostgresFiscalDatabase(dsn)
+    database.initialize()
+    try:
+        account = HumanAccount(
+            "platform-admin-1",
+            "platform-admin@example.test",
+            "synthetic-hash",
+            "platform",
+            PortalRole.OWNER,
+            platform_admin=True,
+        )
+        actor = AuthenticatedHuman(
+            account, "synthetic-session", "synthetic-csrf", NOW + timedelta(days=1)
+        )
+        monkeypatch.setattr(admin, "_platform_actor", lambda *_: (actor, object()))
+        monkeypatch.setattr(admin, "_csrf", lambda *_: None)
+        administration = SecretBindingAdministration(database, clock=lambda: NOW)
+        app = FastAPI()
+        app.include_router(
+            admin.create_production_command_binding_router(
+                object(),
+                administration,
+                database,
+                verifier=lambda *_: object(),
+                environ=_source(),
+                clock=lambda: NOW,
+            )
+        )
+        client = TestClient(app)
+        command_store = CommandCommercialStore(database.connection)
+
+        first = client.post(PATH, json=_body())
+        assert first.status_code == 200
+        assert first.json()["secret_revision"] == 1
+        assert first.json()["command_revision"] == 1
+
+        # Rotating with a stale command_expected_revision must leave fm_secret_bindings intact.
+        bad_command_rev = client.post(
+            PATH,
+            json=_body(
+                cloud_version="2",
+                secret_version=2,
+                secret_expected_revision=1,
+                command_expected_revision=99,
+            ),
+        )
+        assert bad_command_rev.status_code == 409
+        secret_after = administration.current_binding("sec_nfcore_command_events_v1")
+        command_after = command_store.binding("nfcore-command-events-v1")
+        assert secret_after is not None
+        assert (
+            secret_after.revision,
+            secret_after.canonical_version,
+            secret_after.cloud_version,
+        ) == (1, 1, "1")
+        assert command_after is not None
+        assert (command_after[1], command_after[0].secret_version) == (1, 1)
+
+        # Rotating with a stale secret_expected_revision must leave fm_command_bindings intact.
+        bad_secret_rev = client.post(
+            PATH,
+            json=_body(
+                cloud_version="2",
+                secret_version=2,
+                secret_expected_revision=99,
+                command_expected_revision=1,
+            ),
+        )
+        assert bad_secret_rev.status_code == 409
+        secret_after = administration.current_binding("sec_nfcore_command_events_v1")
+        command_after = command_store.binding("nfcore-command-events-v1")
+        assert secret_after is not None
+        assert (
+            secret_after.revision,
+            secret_after.canonical_version,
+            secret_after.cloud_version,
+        ) == (1, 1, "1")
+        assert command_after is not None
+        assert (command_after[1], command_after[0].secret_version) == (1, 1)
+
+        # Rotating with both expected revisions matching advances both atomically.
+        rotated = client.post(
+            PATH,
+            json=_body(
+                cloud_version="2",
+                secret_version=2,
+                secret_expected_revision=1,
+                command_expected_revision=1,
+            ),
+        )
+        assert rotated.status_code == 200
+        assert rotated.json()["secret_revision"] == 2
+        assert rotated.json()["command_revision"] == 2
+        secret_final = administration.current_binding("sec_nfcore_command_events_v1")
+        command_final = command_store.binding("nfcore-command-events-v1")
+        assert secret_final is not None
+        assert (
+            secret_final.revision,
+            secret_final.canonical_version,
+            secret_final.cloud_version,
+        ) == (2, 2, "2")
+        assert command_final is not None
+        assert (command_final[1], command_final[0].secret_version) == (2, 2)
+    finally:
+        database.close()
