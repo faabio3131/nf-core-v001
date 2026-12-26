@@ -219,12 +219,21 @@ def test_paid_claim_provisions_org_owner_subscription_activation_and_login(
         new_password=NEW_PASSWORD,
         now=NOW,
     )
-    activated = composition.commercial_activation.mark_active(
+    activated, first_activation = composition.commercial_activation.activate_account(
         account_id=account_id,
         now=NOW,
     )
     assert activated is not None
     assert activated.state is CommercialPurchaseState.ACTIVE
+    assert first_activation is True  # the welcome e-mail goes out only now
+    again, repeated_activation = composition.commercial_activation.activate_account(
+        account_id=account_id,
+        now=NOW,
+    )
+    assert again is not None and repeated_activation is False
+    assert composition.commercial_activation.mark_active(
+        account_id=account_id, now=NOW,
+    ) is not None
 
     session = composition.human_identity.login(
         email="owner@activation.example",

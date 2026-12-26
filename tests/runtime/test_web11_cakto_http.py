@@ -5,6 +5,7 @@ import hmac
 import json
 from datetime import UTC, datetime
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -70,52 +71,12 @@ def test_runtime_does_not_expose_cakto_webhook_without_explicit_injection() -> N
     assert response.status_code == 404
 
 
-def test_runtime_accepts_authenticated_cakto_webhook_only_after_injection(
-    tmp_path, monkeypatch
-) -> None:
-    monkeypatch.setitem(globals(), "NOW", datetime.now(UTC))
-    receiver = _receiver(tmp_path)
-    app = create_runtime_app(
-        RuntimeSettings.from_mapping({}),
-        cakto_receiver=receiver,
-    )
-    client = TestClient(app)
-    body = _payload()
-
-    response = client.post(
-        "/webhooks/cakto",
-        content=body,
-        headers=_headers(body),
-    )
-
-    assert response.status_code == 202
-    assert response.json() == {"status": "accepted", "accepted": 1}
-    assert client.get("/runtime/profile").json()["cakto_webhook_configured"] is True
-
-
-def test_http_boundary_rejects_missing_or_invalid_authentication(tmp_path, monkeypatch) -> None:
-    monkeypatch.setitem(globals(), "NOW", datetime.now(UTC))
-    receiver = _receiver(tmp_path)
-    app = create_runtime_app(
-        RuntimeSettings.from_mapping({}),
-        cakto_receiver=receiver,
-    )
-    client = TestClient(app)
-    body = _payload()
-
-    missing = client.post("/webhooks/cakto", content=body)
-    invalid = client.post(
-        "/webhooks/cakto",
-        content=body,
-        headers={
-            "X-Cakto-Timestamp": str(int(NOW.timestamp())),
-            "X-Cakto-Signature": "v1=invalid",
-        },
-    )
-
-    assert missing.status_code == 401
-    assert invalid.status_code == 401
-    assert "signature" not in invalid.text.casefold()
+def test_runtime_refuses_direct_cakto_webhook_injection() -> None:
+    """Direct Cakto sale is switched off: the runtime takes no Cakto receiver."""
+    with pytest.raises(TypeError):
+        create_runtime_app(  # type: ignore[call-arg]
+            RuntimeSettings.from_mapping({}), cakto_receiver=object(),
+        )
 
 
 def test_isolated_router_returns_400_for_authenticated_malformed_payload(tmp_path) -> None:

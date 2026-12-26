@@ -320,7 +320,8 @@ def test_rtc_portal_reads_only_canonical_issuer_profile_in_authorized_scope(
     assert issuer["federal_regime_status"] == "declaration_not_configured"
     assert issuer["calculation_status"] == "not_certified"
     assert "federal_income_tax_regime" not in issuer
-    assert "cnpj" not in issuer
+    # Onda 2: the effective CNPJ is returned so the portal never asks it again.
+    assert issuer["cnpj"] == "11222333000181"
     assert "tenant_id" not in issuer
 
 
@@ -409,7 +410,7 @@ def test_owner_registers_initial_fiscal_profile_idempotently_via_canonical_porta
     )
     assert visible.status_code == 200
     assert visible.json()["rows"][0]["profile_id"] == first.json()["profile_id"]
-    assert "cnpj" not in visible.json()["rows"][0]
+    assert visible.json()["rows"][0]["cnpj"] == payload["cnpj"]
     assert "tenant_id" not in visible.json()["rows"][0]
     assert visible.json()["rows"][0]["federal_regime_status"] == "declaration_not_configured"
 

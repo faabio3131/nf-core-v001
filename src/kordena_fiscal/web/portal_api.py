@@ -21,6 +21,7 @@ from fastapi.responses import Response
 
 from kordena_fiscal.archive import FiscalArchiveKind
 from kordena_fiscal.domain import ExecutionScope, FiscalEnvironment, FiscalValidationError
+from kordena_fiscal.persistence.commercial_access import customer_message
 from kordena_fiscal.security.human_identity import (
     AuthenticatedHuman,
     CsrfValidationError,
@@ -104,6 +105,9 @@ _OPERATION_PERMISSIONS: dict[str, PortalPermission] = {
     "registerFiscalProfile": PortalPermission.CONFIGURATION_WRITE,
     "declareFederalRegime": PortalPermission.CONFIGURATION_WRITE,
     "changeFiscalProfileCrt": PortalPermission.CONFIGURATION_WRITE,
+    "updateFiscalProfile": PortalPermission.CONFIGURATION_WRITE,
+    "configureNfseDefaults": PortalPermission.CONFIGURATION_WRITE,
+    "configureNfceCsc": PortalPermission.CERTIFICATE_MANAGE,
     "prepareExtremaNfse": PortalPermission.CONFIGURATION_WRITE,
     "prepareNativeNfse": PortalPermission.DOCUMENT_ISSUE,
     "reviewNativeSale": PortalPermission.DOCUMENT_ISSUE,
@@ -147,6 +151,8 @@ STEP_UP_OPERATIONS = frozenset({
     "registerFiscalProfile",
     "declareFederalRegime",
     "changeFiscalProfileCrt",
+    "updateFiscalProfile",
+    "configureNfceCsc",
     "createUser",
     "updateUser",
 })
@@ -161,6 +167,9 @@ _IDEMPOTENT_MUTATIONS = {
     "registerFiscalProfile",
     "declareFederalRegime",
     "changeFiscalProfileCrt",
+    "updateFiscalProfile",
+    "configureNfseDefaults",
+    "configureNfceCsc",
     "prepareExtremaNfse",
     "prepareNativeNfse",
     "prepareNativeSale",
@@ -326,6 +335,11 @@ def _a1_failure_code(message: str) -> str:
     return "A1_VALIDATION_FAILED"
 
 
+# Portal operations that only read documents that already exist (fiscal
+# retention): a canceled, refunded or suspended plan never blocks them.
+COMMERCIAL_READ_ONLY_OPERATIONS = frozenset({"queryArchiveReference", "queryFiscalDocument"})
+
+
 def create_portal_router(
     identity: HumanIdentityService,
     executor: HumanPortalExecutor | None,
@@ -339,8 +353,42 @@ def create_portal_router(
     fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
     certificate_vault: EncryptedA1Vault | None = None,
     mfa: HumanMfaService | None = None,
+    production_authorities: tuple[Any, ...] = (),
+    production_grants_readable: bool = True,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/portal", tags=["human-portal"])
+
+    def production_lock(auth: AuthenticatedHuman, units: object) -> dict[str, Any]:
+        """Server truth of the production lock, read from injected human grants.
+
+        Informational only: emission still requires the exact grant for the
+        cell at execution time. Nothing here can release production.
+        """
+        configured: dict[str, str] = {}
+        if isinstance(units, list):
+            for item in units:
+                if isinstance(item, dict) and isinstance(item.get("unit_id"), str):
+                    configured[item["unit_id"].strip().lower()] = item["unit_id"]
+        released: set[str] = set()
+        if production_grants_readable:
+            for grant_authority in production_authorities:
+                reader = getattr(grant_authority, "released_units", None)
+                if callable(reader):
+                    released.update(str(unit) for unit in reader(auth.tenant_id))
+        allowed = (
+            None if auth.account.unit_ids is None
+            else {unit.strip().lower() for unit in auth.account.unit_ids}
+        )
+        visible = sorted(
+            configured[unit] for unit in released
+            if unit in configured and (allowed is None or unit in allowed)
+        )
+        return {
+            "locked": not visible,
+            "released_units": visible,
+            "source": "server_production_grants" if production_grants_readable
+            else "production_grants_unreadable",
+        }
 
     def authority(request: Request) -> AuthenticatedHuman:
         auth = _authenticated(request, identity, now=datetime.now(UTC))
@@ -1122,11 +1170,40 @@ def create_portal_router(
         except (ImportError, OSError, ValueError, KeyError, RuntimeError):
             raise HTTPException(503, detail={"code": "ERP_CATALOG_UNAVAILABLE"}) from None
 
+    @router.get("/fiscal-settings")
+    def fiscal_settings(
+        request: Request, response: Response, unit_id: str,
+        environment: FiscalEnvironment = FiscalEnvironment.HOMOLOGATION,
+    ) -> dict[str, Any]:
+        """NFS-e defaults and the masked NFC-e CSC of one unit and environment."""
+        auth = authority(request)
+        if not unit_id.strip() or len(unit_id) > 128:
+            raise HTTPException(422, detail={"code": "INVALID_UNIT"})
+        _authorized(auth, PortalPermission.CONFIGURATION_WRITE, unit_id=unit_id)
+        response.headers["Cache-Control"] = "no-store"
+        reader = getattr(require_executor(), "fiscal_settings", None)
+        if not callable(reader):
+            raise HTTPException(503, detail={"code": "FISCAL_SETTINGS_NOT_READY"})
+        result = dict(reader(authority=auth, unit_id=unit_id, environment=environment.value))
+        _safe_payload(result)
+        return result
+
+    def commercial_standing(auth: AuthenticatedHuman) -> Mapping[str, Any] | None:
+        """Tenant plan standing; platform administrators are never gated by it."""
+        if auth.account.platform_admin:
+            return None
+        reader = getattr(executor, "commercial_standing", None)
+        if not callable(reader):
+            return None
+        standing = reader(authority=auth)
+        return standing if isinstance(standing, Mapping) else None
+
     @router.get("/bootstrap")
     async def bootstrap(request: Request) -> dict[str, Any]:
         auth = authority(request)
         _authorized(auth, PortalPermission.PORTAL_READ)
         projection = dict(require_executor().snapshot(authority=auth))
+        projection["commercial_access"] = commercial_standing(auth)
         # Informational only. The service still authenticates every operation.
         projection["accounting_dossier_available"] = (
             accounting_dossier_available and auth.account.role.value == "accountant"
@@ -1178,6 +1255,16 @@ def create_portal_router(
             if projection["economy_center_available"] and "fiscal-economy" not in normalized:
                 normalized.append("fiscal-economy")
             projection["available_surfaces"] = normalized
+        lock = production_lock(auth, projection.get("authorized_units"))
+        projection["production_lock"] = lock
+        declared = projection.get("production_state")
+        if not lock["locked"]:
+            projection["production_state"] = "APPROVED"
+        elif not isinstance(declared, str) or declared.strip().upper() in {
+            "", "READY", "APPROVED",
+        }:
+            # Fail closed: without an active grant nothing reads as released.
+            projection["production_state"] = "HUMAN_APPROVAL_REQUIRED"
         _safe_payload(projection)
         unit_ids = sorted(auth.account.unit_ids) if auth.account.unit_ids is not None else None
         return {
@@ -1320,6 +1407,20 @@ def create_portal_router(
                     "code": "MISSING_IDEMPOTENCY_KEY",
                     "message": "Idempotency-Key is required",
                 },
+            )
+        commercial = (
+            None if operation_id in COMMERCIAL_READ_ONLY_OPERATIONS else commercial_standing(auth)
+        )
+        if commercial is not None and commercial.get("code") == "COMMERCIAL_ACCESS_REVOKED":
+            # A canceled, refunded or suspended plan revokes new portal work.
+            # Existing documents remain readable (read routes and the query
+            # operations in COMMERCIAL_READ_ONLY_OPERATIONS). An
+            # expired period or a reached limit is refused by the fiscal guard
+            # at the moment a document or CNPJ would be created.
+            denial_code = str(commercial.get("code") or "COMMERCIAL_ACCESS_REVOKED")
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail={"code": denial_code, "message": customer_message(denial_code)},
             )
         result = dict(
             require_executor().execute(

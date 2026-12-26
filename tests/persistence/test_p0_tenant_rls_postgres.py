@@ -68,8 +68,10 @@ def test_migration_guard_registers_v27_contiguously(monkeypatch: pytest.MonkeyPa
 
     script = Path(__file__).resolve().parents[2] / "scripts" / "ci" / "migration_guard.py"
     guard = runpy.run_path(str(script))
-    # v27 stays registered; the additive v28 (A1 delegation rename) follows it.
-    assert guard["validate_policy"]()[-2:] == (TENANT_RLS_VERSION, 28)
+    # v27 stays registered; the additive v28 (A1 delegation rename) and the
+    # opt-in v29 (governed fiscal production grants) follow it.
+    assert guard["validate_policy"]()[-3:] == (TENANT_RLS_VERSION, 28, 29)
+    monkeypatch.delenv("NFCORE_FISCAL_PRODUCTION_GRANTS_DB", raising=False)
     monkeypatch.delenv("NFCORE_TENANT_RLS_ENABLED", raising=False)
     assert TENANT_RLS_VERSION not in guard["_active_versions"]((25, 26, 27))
     monkeypatch.setenv("NFCORE_TENANT_RLS_ENABLED", "true")

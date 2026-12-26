@@ -1,6 +1,6 @@
 """Lightweight production commercial-acquisition security resolver via env var.
 
-Mirrors production_cakto_webhook_env.py's pattern: a deployment-owned HMAC
+Deployment-owned HMAC
 secret is supplied out of band via a single base64-encoded environment
 variable, never committed to git, never derived or guessed. This is the
 production-environment counterpart to the development (development_commercial_

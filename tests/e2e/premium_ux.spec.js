@@ -105,3 +105,21 @@ test("an in-flight submit is locked and a read cannot erase a pending mutation k
   await expect(page.locator("#operation-dialog")).not.toBeVisible();
   expect(keys).toHaveLength(2); expect(keys[0]).toBeTruthy(); expect(keys[0]).toBe(keys[1]);
 });
+
+test("assisted issuance offers only the operations the user may run on the first visit", async ({page}) => {
+  // UI-only permission contract; the server still authorizes every operation.
+  await page.route("**/v1/portal/bootstrap", (route) => route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({
+    tenant_id: "synthetic-ux", role: "VIEWER", unit_ids: ["unit-a"],
+    permissions: ["portal.read", "document.query"],
+    projection: {available_surfaces: ["overview", "issuances"],
+      configured_fiscal_operations: ["issueFiscalDocument", "queryFiscalDocument", "cancelFiscalDocument", "inutilizeFiscalRange"],
+      authorized_units: [{unit_id: "unit-a", display_name: "Synthetic unit", environments: ["homologation"]}]},
+  })}));
+  await page.route("**/v1/portal/surfaces/issuances*", (route) => route.fulfill({status: 200, contentType: "application/json", body: '{"rows":[]}'}));
+  await page.route("**/v1/portal/fiscal-intents?**", (route) => route.fulfill({status:200, contentType:"application/json", body:'{"rows":[]}'}));
+  await page.goto(origin);
+  await page.getByRole("button", {name: "Emissões", exact: true}).click();
+  const assisted = page.locator(".nf-assisted");
+  await expect(assisted).toBeVisible();
+  await expect(assisted.locator(".nf-choice-title")).toHaveText(["Consultar pela chave"]);
+});

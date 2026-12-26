@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime
+from typing import Any
 
 from kordena_fiscal.control_plane.models import AdminPrincipal, ControlPlanePermission
 from kordena_fiscal.persistence.commercial_fulfillment import ConnectionContextFactory
@@ -57,14 +58,16 @@ class CommandCommercialStore:
             bindings.append(CommandBinding(**payload))
         return tuple(bindings)
 
-    def configure(
+    def configure_in_connection(
         self,
+        connection: Any,
         *,
         actor: AdminPrincipal,
         binding: CommandBinding,
         expected_revision: int | None,
         now: datetime,
     ) -> int:
+        """Write binding and audit inside the caller's open transaction without committing."""
         if not isinstance(actor, AdminPrincipal) or not (
             actor.global_scope
             and actor.has_permission(ControlPlanePermission.COMMERCIAL_CONFIG_WRITE)
@@ -76,35 +79,52 @@ class CommandCommercialStore:
         payload = json.dumps(
             {**asdict(binding), "not_after": binding.not_after.isoformat()}, sort_keys=True
         )
+        connection.execute("SET LOCAL lock_timeout = '5s'")
+        connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+            (f"command-binding:{binding.key_id}",),
+        )
+        row = connection.execute(
+            "SELECT binding_json, revision FROM fm_command_bindings WHERE key_id = ?",
+            (binding.key_id,),
+        ).fetchone()
+        revision = None if row is None else int(str(row[1]))
+        if revision != expected_revision:
+            raise CommercialFulfillmentError("Command binding revision conflict")
+        if row is not None:
+            old = json.loads(str(row[0]))
+            for field in ("binding_id", "product_id", "environment", "contract_version"):
+                if old[field] != asdict(binding)[field]:
+                    raise CommercialFulfillmentError("Command key scope is immutable")
+        next_revision = (revision or 0) + 1
+        connection.execute(
+            "INSERT INTO fm_command_bindings (key_id, binding_json, revision) VALUES (?, ?, ?) "
+            "ON CONFLICT (key_id) DO UPDATE SET binding_json=excluded.binding_json, "
+            "revision=excluded.revision",
+            (binding.key_id, payload, next_revision),
+        )
+        connection.execute(
+            "INSERT INTO fm_command_binding_audit "
+            "(key_id, revision, actor_id, binding_json, changed_at) VALUES (?, ?, ?, ?, ?)",
+            (binding.key_id, next_revision, actor.actor_id, payload, now.isoformat()),
+        )
+        return next_revision
+
+    def configure(
+        self,
+        *,
+        actor: AdminPrincipal,
+        binding: CommandBinding,
+        expected_revision: int | None,
+        now: datetime,
+    ) -> int:
         with self._acquire() as connection:
-            connection.execute("SET LOCAL lock_timeout = '5s'")
-            connection.execute(
-                "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
-                (f"command-binding:{binding.key_id}",),
-            )
-            row = connection.execute(
-                "SELECT binding_json, revision FROM fm_command_bindings WHERE key_id = ?",
-                (binding.key_id,),
-            ).fetchone()
-            revision = None if row is None else int(str(row[1]))
-            if revision != expected_revision:
-                raise CommercialFulfillmentError("Command binding revision conflict")
-            if row is not None:
-                old = json.loads(str(row[0]))
-                for field in ("binding_id", "product_id", "environment", "contract_version"):
-                    if old[field] != asdict(binding)[field]:
-                        raise CommercialFulfillmentError("Command key scope is immutable")
-            next_revision = (revision or 0) + 1
-            connection.execute(
-                "INSERT INTO fm_command_bindings (key_id, binding_json, revision) VALUES (?, ?, ?) "
-                "ON CONFLICT (key_id) DO UPDATE SET binding_json=excluded.binding_json, "
-                "revision=excluded.revision",
-                (binding.key_id, payload, next_revision),
-            )
-            connection.execute(
-                "INSERT INTO fm_command_binding_audit "
-                "(key_id, revision, actor_id, binding_json, changed_at) VALUES (?, ?, ?, ?, ?)",
-                (binding.key_id, next_revision, actor.actor_id, payload, now.isoformat()),
+            next_revision = self.configure_in_connection(
+                connection,
+                actor=actor,
+                binding=binding,
+                expected_revision=expected_revision,
+                now=now,
             )
             connection.commit()
         return next_revision

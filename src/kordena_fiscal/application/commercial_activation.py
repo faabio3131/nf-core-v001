@@ -178,6 +178,15 @@ class CommercialCustomerActivationService:
         account_id: str,
         now: datetime,
     ) -> CommercialPurchaseRecord | None:
+        return self.activate_account(account_id=account_id, now=now)[0]
+
+    def activate_account(
+        self,
+        *,
+        account_id: str,
+        now: datetime,
+    ) -> tuple[CommercialPurchaseRecord | None, bool]:
+        """Mark the purchase active; the flag is True only on the first activation."""
         self._aware(now, "now")
         normalized_account = account_id.strip().lower()
         if not normalized_account:
@@ -185,9 +194,9 @@ class CommercialCustomerActivationService:
         with self._unit_of_work_factory() as uow:
             purchase = uow.commercial.get_purchase_by_account(normalized_account)
             if purchase is None:
-                return None
+                return None, False
             if purchase.state is CommercialPurchaseState.ACTIVE:
-                return purchase
+                return purchase, False
             if purchase.state is not CommercialPurchaseState.ACTIVATION_PENDING:
                 raise CommercialFulfillmentError("commercial purchase is not awaiting activation")
             subscription = uow.commercial.get_subscription_for_purchase(purchase.purchase_id)
@@ -201,7 +210,7 @@ class CommercialCustomerActivationService:
             )
             uow.commercial.put_purchase(updated)
             uow.commit()
-            return updated
+            return updated, True
 
     def _retry_activation(
         self,
@@ -316,6 +325,51 @@ class CommercialCustomerActivationService:
                     end=period_end(start, cadence),
                 ),
             ),
+        )
+
+    def change_plan_contract(
+        self,
+        contract: CommercialContract,
+        purchase: CommercialPurchaseRecord,
+        at: datetime,
+    ) -> CommercialContract:
+        """New plan/price terms from the pricing published at the change, same periods."""
+        history = self._pricing.history()
+        publication = max(
+            (item for item in history if item.published_at <= at),
+            key=lambda item: (item.published_at, item.configuration.version),
+            default=None,
+        )
+        if publication is None:
+            raise CommercialFulfillmentError("commercial pricing is not published for plan change")
+        pricing = publication.configuration
+        definition = next(
+            (p for p in pricing.plans if p.plan_id == purchase.plan_id and p.enabled), None
+        )
+        if (
+            definition is None
+            or purchase.price_id is None
+            or purchase.price_id not in definition.price_ids
+        ):
+            raise CommercialFulfillmentError("target plan is not available for plan change")
+        try:
+            price = pricing.price(purchase.price_id)
+            edition = self._catalog.edition(definition.edition_id)
+        except (CommercialPricingError, ValueError) as exc:
+            raise CommercialFulfillmentError("target plan cannot resolve pricing/catalog") from exc
+        if not price.enabled:
+            raise CommercialFulfillmentError("target price is not enabled for plan change")
+        return replace(
+            contract,
+            plan=CommercialPlan(
+                plan_id=definition.plan_id,
+                entitlement_ids=edition.entitlement_ids,
+                quotas=definition.periodic_quotas,
+            ),
+            cadence=price.cadence,
+            grace_days=definition.grace_days,
+            pricing_configuration_id=pricing.configuration_id,
+            pricing_version=pricing.version,
         )
 
     @staticmethod

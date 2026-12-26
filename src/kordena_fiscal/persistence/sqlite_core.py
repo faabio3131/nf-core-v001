@@ -31,6 +31,7 @@ from kordena_fiscal.numbering import (
 )
 
 from ._sqlite_common import dt, host_key, integer, iso, one_row, scoped_page, text
+from .commercial_access import CommercialAccessGuard
 from .ports import PersistenceConflictError, PersistenceStateError
 
 
@@ -216,8 +217,16 @@ class SqliteFiscalSequenceStore:
 
 
 class SqliteLifecycleRepository:
-    def __init__(self, connection: sqlite3.Connection) -> None:
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        commercial_guard: CommercialAccessGuard | None = None,
+    ) -> None:
         self._connection = connection
+        # PostgreSQL units of work bind the commercial access guard (plan status
+        # and monthly document limit) to this same transaction.
+        self._commercial_guard = commercial_guard
 
     @staticmethod
     def _history_json(snapshot: FiscalStateSnapshot) -> str:
@@ -275,6 +284,8 @@ class SqliteLifecycleRepository:
             if existing == snapshot:
                 return existing
             raise PersistenceConflictError("lifecycle document_id already exists")
+        if self._commercial_guard is not None and scope is not None:
+            self._commercial_guard.assert_new_document(scope, at=snapshot.updated_at)
         try:
             self._connection.execute(
                 """

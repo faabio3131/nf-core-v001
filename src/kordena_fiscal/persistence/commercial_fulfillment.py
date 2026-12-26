@@ -468,6 +468,47 @@ class CommercialSqlStore(CanonicalCommercialStore):
         ).fetchone()
         return None if row is None else self._purchase(row)
 
+    def apply_plan_change(
+        self,
+        previous: CommercialPurchaseRecord,
+        purchase: CommercialPurchaseRecord,
+        contract: CommercialContract,
+    ) -> None:
+        """The only path that rewrites plan/price and contracted terms (owner-approved).
+
+        Paid periods, usage, identity and ordering stay exactly as persisted; the
+        caller's view must still be the durable one (no lost concurrent update).
+        """
+        current = self.get_purchase(previous.purchase_id)
+        stored = self.get_contract(previous.purchase_id)
+        if current != previous or stored is None:
+            raise CommercialFulfillmentError("plan change lost the canonical purchase view")
+        if (
+            replace(purchase, plan_id=current.plan_id, price_id=current.price_id,
+                    updated_at=current.updated_at, last_event_at=current.last_event_at,
+                    last_event_id=current.last_event_id) != current
+            or purchase.last_event_at < current.last_event_at
+            or contract.purchase_id != current.purchase_id
+            or contract.periods != stored.periods
+        ):
+            raise CommercialFulfillmentError("plan change may only rewrite plan and terms")
+        self._connection.execute(
+            "UPDATE fm_commercial_purchases SET plan_id = ?, price_id = ?, updated_at = ?, "
+            "last_event_at = ?, last_event_id = ? WHERE purchase_id = ?",
+            (
+                purchase.plan_id,
+                purchase.price_id,
+                _iso(purchase.updated_at),
+                _iso(purchase.last_event_at),
+                purchase.last_event_id,
+                purchase.purchase_id,
+            ),
+        )
+        self._connection.execute(
+            "UPDATE fm_commercial_contracts SET contract_json = ? WHERE purchase_id = ?",
+            (encode_contract(contract), contract.purchase_id),
+        )
+
     def put_purchase(
         self,
         purchase: CommercialPurchaseRecord,
@@ -751,6 +792,7 @@ class CommercialSqlStore(CanonicalCommercialStore):
                     last_event_id, last_event_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (subscription_id) DO UPDATE SET
+                    plan_id = excluded.plan_id,
                     entitlement_ids_json = excluded.entitlement_ids_json,
                     quotas_json = excluded.quotas_json,
                     status = excluded.status,

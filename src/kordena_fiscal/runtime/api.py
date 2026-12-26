@@ -19,6 +19,9 @@ from kordena_fiscal.application.accounting_dossier import AccountingDossierServi
 from kordena_fiscal.application.bling_operations import BlingOperationsService
 from kordena_fiscal.application.command_commercial import CommandCommercialReceiver
 from kordena_fiscal.application.commercial_acquisition import CommercialAcquisitionService
+from kordena_fiscal.application.fiscal_production_grants import (
+    FiscalProductionGrantAdministration,
+)
 from kordena_fiscal.application.recovery_lifecycle import RecoveryCaseService
 from kordena_fiscal.application.service import FiscalApplicationService
 from kordena_fiscal.cognitive.accounting_review_api import build_accounting_review_runner
@@ -47,16 +50,28 @@ from kordena_fiscal.compliance.nfse_preaudit import (
     extrema_abrasf_service_preaudit,
     nfse_preaudit,
 )
+from kordena_fiscal.control_plane.commercial_models import HomologationEvidenceRecord
+from kordena_fiscal.control_plane.service import ControlPlaneNotFoundError
+from kordena_fiscal.domain import FiscalEnvironment, FiscalValidationError
 from kordena_fiscal.gateway.nfse_national_environment import load_nfse_production_authority
-from kordena_fiscal.gateway.production_activation import ProductionExecutionAuthority
+from kordena_fiscal.gateway.production_activation import (
+    ProductionActivationKey,
+    ProductionExecutionAuthority,
+)
 from kordena_fiscal.issuance.nfse_dps_builder import build_sefin_signed_dps
 from kordena_fiscal.persistence.command_commercial import CommandCommercialStore
 from kordena_fiscal.persistence.commercial_fulfillment import (
     postgres_canonical_commercial_database,
 )
 from kordena_fiscal.persistence.commercial_period_schema import COMMERCIAL_PERIOD_VERSION
+from kordena_fiscal.persistence.fiscal_production_grant_schema import (
+    FISCAL_PRODUCTION_GRANTS_FLAG,
+)
+from kordena_fiscal.persistence.fiscal_production_grants import (
+    GOVERNED_GRANT_STORES,
+    GovernedProductionAuthority,
+)
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
-from kordena_fiscal.product.cakto import CaktoWebhookReceiver
 from kordena_fiscal.product.checkout import (
     CommercialCheckoutProjector,
     CommercialCheckoutStarter,
@@ -87,7 +102,11 @@ from kordena_fiscal.web.commercial_acquisition import (
 )
 from kordena_fiscal.web.commercial_claim import create_commercial_claim_router
 from kordena_fiscal.web.commercial_trial import create_commercial_trial_router
+from kordena_fiscal.web.fiscal_production_grants import create_fiscal_production_grant_router
 from kordena_fiscal.web.human_recovery import PasswordResetDelivery
+from kordena_fiscal.web.production_command_binding_admin import (
+    create_production_command_binding_router,
+)
 from kordena_fiscal.web.production_gsm_binding_admin import create_production_gsm_binding_router
 from kordena_fiscal.web.production_gsm_tenant_admin import create_production_gsm_tenant_router
 from kordena_fiscal.web.public_commercial_acquisition import (
@@ -117,12 +136,12 @@ from .bling_worker import build_bling_orders
 from .bridge_credentials import load_bridge_credentials
 from .cajamar_environment import build_cajamar_port_builder_from_environ
 from .cajamar_operational_composition import CajamarTrustedRuntimePorts
-from .cakto import build_cakto_webhook_router, compose_postgres_cakto_commercial_runtime
-from .cakto_claim_email import build_cakto_claim_delivery_from_environ
 from .canonical_fiscal_composition import (
     build_runtime_fiscal_handler_factory,
     fiscal_external_dependency_snapshot,
 )
+from .command_checkout import command_checkout_from_env
+from .commercial import DurableHomologationEvidenceResolver
 from .composition import (
     FiscalOperationHandlerFactory,
     RuntimeComposition,
@@ -150,8 +169,6 @@ from .osasco_environment import build_osasco_port_builder_from_environ
 from .osasco_gsm_bootstrap import build_osasco_gsm_secret_factory
 from .osasco_operational_composition import OsascoTrustedRuntimePorts
 from .otel_trace_sink import build_trace_sink
-from .production_cakto_ingress import production_cakto_webhook_secret
-from .production_cakto_webhook_env import production_cakto_webhook_secret_from_env
 from .production_command_ingress import production_command_resolver
 from .production_commercial_acquisition_env import (
     production_commercial_acquisition_security_from_env,
@@ -224,13 +241,11 @@ class RuntimeApi:
                             fiscal_operation_handler_factory=fiscal_operation_handler_factory,
                             service_registry_key=service_registry_key,
                             metrics=metrics,
-                            enable_cakto_checkout=(
-                                settings.commercial_checkout_provider == "cakto"
-                            ),
+                            # Direct Cakto sale is off: NFCore sells only via Command.
+                            enable_cakto_checkout=False,
                             password_reset_ttl=timedelta(
                                 minutes=settings.password_reset_ttl_minutes
                             ),
-                            cakto_claim_delivery=build_cakto_claim_delivery_from_environ(),
                         )
                 except Exception:
                     self._composition_boot_error = True
@@ -273,13 +288,40 @@ def _record_commercial_activation_attempt(
         pass
 
 
+def _send_welcome_once(
+    outcome: list[tuple[object, bool]], delivery: object, metrics: MetricsRegistry,
+) -> None:
+    """Welcome e-mail only on the first activation of a purchase (trial or paid).
+
+    The ACTIVATION_PENDING -> ACTIVE transition happens exactly once, so the
+    welcome is never repeated; a delivery failure never undoes the activation.
+    """
+    if not outcome:
+        return
+    purchase, first_activation = outcome[0]
+    sender = getattr(delivery, "send_welcome", None)
+    if not first_activation or purchase is None or not callable(sender):
+        return
+    email = getattr(purchase, "buyer_email", None)
+    if not isinstance(email, str) or not email:
+        return
+    try:
+        sender(email=email, legal_name=getattr(purchase, "legal_name", None))
+        outcome_label = "sent"
+    except Exception:
+        outcome_label = "failed"
+    try:
+        metrics.increment("nfcore_welcome_email_total", outcome=outcome_label)
+    except Exception:
+        pass
+
+
 def create_runtime_app(
     settings: RuntimeSettings | None = None,
     *,
     metrics: MetricsRegistry | None = None,
     logger: StructuredLogger | None = None,
     tracer: SafeTracer | None = None,
-    cakto_receiver: CaktoWebhookReceiver | None = None,
     command_secret_resolver: SecretResolver | None = None,
     command_product_id: str = "nfcore",
     command_rate_limiter: FixedWindowRateLimiter | None = None,
@@ -390,33 +432,6 @@ def create_runtime_app(
                         "duplicate production Command secret authority"
                     )
                 command_secret_resolver = approved_command
-            # Separate, explicitly approved Cakto webhook signing scope. A
-            # configured production secret may never downgrade to a caller-
-            # supplied receiver or guessed/default material.
-            approved_cakto_webhook_secret = production_cakto_webhook_secret(
-                runtime.database
-            )
-            if approved_cakto_webhook_secret is None:
-                # Lightweight fallback, mirroring EncryptedA1Vault.from_environ():
-                # a deployment-owned secret supplied out of band via env var for
-                # deployments that have not bootstrapped GSM yet. Fail-closed,
-                # never guessed/derived; GSM takes precedence when configured.
-                approved_cakto_webhook_secret = production_cakto_webhook_secret_from_env()
-            if approved_cakto_webhook_secret is not None:
-                if cakto_receiver is not None:
-                    raise RuntimeConfigurationError(
-                        "duplicate production Cakto webhook authority"
-                    )
-                cakto_receiver = compose_postgres_cakto_commercial_runtime(
-                    fiscal_database=runtime.database,
-                    webhook_secret=approved_cakto_webhook_secret,
-                    metrics=runtime_metrics,
-                    canonical_bridge=(
-                        composition.cakto_canonical_bridge
-                        if composition is not None
-                        else None
-                    ),
-                ).receiver
             # Separate, explicitly approved commercial-acquisition signing
             # scope. The first-party offer must not advertise a purchase
             # without this signed route; a configured production secret may
@@ -445,15 +460,6 @@ def create_runtime_app(
     selected_checkout_starter = commercial_checkout_starter
     selected_checkout_processing = commercial_checkout_processing_configured
     if (
-        selected_checkout is None
-        and resolved.commercial_checkout_provider == "cakto"
-        and composition is not None
-        and composition.cakto_checkout_administration is not None
-    ):
-        selected_checkout = composition.cakto_checkout_administration
-        selected_checkout_starter = composition.cakto_checkout_administration
-        selected_checkout_processing = cakto_receiver is not None
-    if (
         selected_checkout is not None
         and resolved.commercial_checkout_provider is not None
         and selected_checkout.provider_id != resolved.commercial_checkout_provider
@@ -461,6 +467,13 @@ def create_runtime_app(
         selected_checkout = None
         selected_checkout_starter = None
         selected_checkout_processing = False
+    if selected_checkout is None and resolved.commercial_checkout_provider == "command":
+        # Bloco Comercial 1: the only purchase channel is the signed hand-off to
+        # FM Command; absent configuration keeps the purchase path closed.
+        command_checkout = command_checkout_from_env()
+        if command_checkout is not None:
+            selected_checkout = command_checkout
+            selected_checkout_starter = command_checkout
 
     command_receiver: CommandCommercialReceiver | None = None
     if composition is not None and runtime.database is not None and command_secret_resolver:
@@ -476,16 +489,6 @@ def create_runtime_app(
         )
     if selected_checkout is not None and selected_checkout.provider_id == "command":
         selected_checkout_processing = command_receiver is not None
-    elif selected_checkout is not None and selected_checkout.provider_id == "cakto":
-        # The Cakto webhook receiver only exists when a real, governed webhook
-        # secret was resolved (production_cakto_webhook_secret / explicit dev
-        # config), and it is always composed with the same canonical bridge
-        # (composition.cakto_canonical_bridge) that drives fulfillment and
-        # activation for Command. Cakto is therefore an equally authoritative
-        # direct-sale channel, not a degraded one — required for an individual
-        # (pessoa física) seller who has no Command counterpart to process
-        # through.
-        selected_checkout_processing = cakto_receiver is not None
     else:
         # No recognized processing/fulfillment/activation pipeline is bound to
         # this provider; a legacy inbox receiver or a caller's boolean does
@@ -533,15 +536,6 @@ def create_runtime_app(
                 if command_product_id != "nfcore" or command_receiver is None:
                     return False
                 return command_receiver.ready(now=now)
-            if selected_checkout.provider_id == "cakto":
-                # Cakto has no rotating S2S binding to revalidate live, unlike
-                # Command. Its one static, governed webhook secret is resolved
-                # once at process startup (compose_postgres_cakto_commercial_runtime);
-                # a non-None cakto_receiver is proof that resolution already
-                # succeeded and the receiver is wired to the same canonical
-                # bridge that drives fulfillment/activation for Command. There
-                # is nothing further to revalidate per-request.
-                return cakto_receiver is not None
             # No recognized channel has an operational-readiness probe.
             return False
         except Exception:
@@ -856,22 +850,14 @@ def create_runtime_app(
             "public_commercial_acquisition_configured": (
                 app.state.nfcore_public_commercial_acquisition_configured
             ),
-            "cakto_checkout_admin_configured": (
-                cakto_checkout_administration is not None
-            ),
-            "cakto_checkout_status": (
-                "unconfigured"
-                if cakto_checkout_administration is None
-                else cakto_checkout_administration.project(
-                    None
-                    if pricing_administration is None
-                    else pricing_administration.current
-                ).status.value
-            ),
+            "cakto_checkout_admin_configured": False,
+            "cakto_checkout_status": "unconfigured",
             "fiscal_production_activated": active_grants > 0,
             "fiscal_production_active_grants": active_grants,
             "command_webhook_configured": command_receiver is not None,
-            "cakto_webhook_configured": cakto_receiver is not None,
+            # Direct Cakto sale is switched off; kept for dashboards that read it.
+            "cakto_webhook_configured": False,
+            "direct_cakto_sale_enabled": False,
         }
 
     if (
@@ -902,6 +888,47 @@ def create_runtime_app(
             SecretBindingAdministration(runtime.database),
             runtime.database,
         ))
+        # Off unless NFCORE_PRODUCTION_COMMAND_BINDING_ADMIN=platform-admin-v1.
+        app.include_router(create_production_command_binding_router(
+            composition.human_identity,
+            SecretBindingAdministration(runtime.database),
+            runtime.database,
+        ))
+
+    if (
+        os.environ.get(FISCAL_PRODUCTION_GRANTS_FLAG, "").strip().casefold() == "enabled"
+        and composition is not None
+        and runtime.database is not None
+    ):
+        # Bloco Comercial 1: per-tenant fiscal production release governed in the
+        # database (NFS-e Nacional, NF-e, NFC-e). Every cell still needs an
+        # explicit human approval plus official homologation evidence.
+        GOVERNED_GRANT_STORES.bind(runtime.database)
+        if production_authority is None:
+            production_authority = GovernedProductionAuthority(GOVERNED_GRANT_STORES)
+            app.state.nfcore_production_authority = production_authority
+        evidence = DurableHomologationEvidenceResolver(runtime.database)
+
+        def production_evidence(
+            key: ProductionActivationKey,
+        ) -> HomologationEvidenceRecord | None:
+            try:
+                return evidence.resolve_record(
+                    tenant_id=key.tenant_id, unit_id=key.unit_id,
+                    environment=FiscalEnvironment.HOMOLOGATION,
+                    provider_id=key.provider_id, document_kind=key.document_kind,
+                    jurisdiction=key.jurisdiction, operation=key.operation.value,
+                )
+            except ControlPlaneNotFoundError:
+                return None
+
+        app.include_router(create_fiscal_production_grant_router(
+            composition.human_identity,
+            composition.human_mfa,
+            FiscalProductionGrantAdministration(
+                GOVERNED_GRANT_STORES, production_evidence,
+            ),
+        ))
 
     if staging_probe_security is not None:
         if resolved.environment.value != "staging":
@@ -914,9 +941,6 @@ def create_runtime_app(
                 max_requests=120, window_seconds=60,
             ),
         ))
-
-    if cakto_receiver is not None:
-        app.include_router(build_cakto_webhook_router(cakto_receiver))
 
     # The new multi-installation mode is opt-in and never coexists with
     # the legacy single-company webhook/worker authority.
@@ -1193,20 +1217,17 @@ def create_runtime_app(
         if composition is None
         else composition.commercial_release_administration
     )
-    cakto_checkout_administration = (
-        None
-        if composition is None
-        else composition.cakto_checkout_administration
-    )
     def mark_commercial_active(account_id: str, now: datetime) -> None:
         if composition is None:
             return
+        outcome: list[tuple[object, bool]] = []
         _record_commercial_activation_attempt(
-            lambda: composition.commercial_activation.mark_active(
+            lambda: outcome.append(composition.commercial_activation.activate_account(
                 account_id=account_id, now=now
-            ),
+            )),
             runtime_metrics,
         )
+        _send_welcome_once(outcome, password_reset_delivery, runtime_metrics)
 
     commercial_activation_completed = (
         None if composition is None else mark_commercial_active
@@ -1238,6 +1259,19 @@ def create_runtime_app(
         )
         registry_unit_enabled = partial(fiscal_registry_unit_enabled, runtime.database)
 
+    # Read-only view of the human production grants for the portal lock banner.
+    # The fiscal handlers keep enforcing the exact grant per cell at execution.
+    portal_production_authorities: list[ProductionExecutionAuthority] = []
+    portal_production_grants_readable = True
+    if production_authority is not None:
+        portal_production_authorities.append(production_authority)
+    try:
+        portal_nfse_grants = load_nfse_production_authority(os.environ)
+    except FiscalValidationError:
+        portal_nfse_grants = None
+        portal_production_grants_readable = False
+    if portal_nfse_grants is not None:
+        portal_production_authorities.append(portal_nfse_grants)
     # Fiscal production stays false unless a governed authority is explicitly injected.
     app.mount(
         "/",
@@ -1259,6 +1293,8 @@ def create_runtime_app(
             economy_center_available=economy_center_available,
             economy_recovery_available=recovery_service is not None,
             certificate_vault=certificate_vault,
+            production_authorities=tuple(portal_production_authorities),
+            production_grants_readable=portal_production_grants_readable,
             iron_a1_database=runtime.database,
             iron_a1_allowed_origin=os.environ.get("NFCORE_IRON_A1_ALLOWED_ORIGIN"),
             pricing_administration=pricing_administration,
@@ -1285,7 +1321,8 @@ def create_runtime_app(
             commercial_trial_operational_readiness=(
                 public_trial_operational_readiness
             ),
-            cakto_checkout_administration=cakto_checkout_administration,
+            # Direct Cakto sale is switched off: no platform Cakto checkout console.
+            cakto_checkout_administration=None,
             runtime_metrics=runtime_metrics,
             cognitive_router=build_cognitive_router(
                 human_identity,

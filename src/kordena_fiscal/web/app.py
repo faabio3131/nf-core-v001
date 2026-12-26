@@ -19,6 +19,10 @@ from kordena_fiscal.control_plane.commercial_release import (
     CommercialReleaseAdministrationService,
 )
 from kordena_fiscal.control_plane.pricing_admin import CommercialPricingAdministrationService
+from kordena_fiscal.persistence.commercial_access import (
+    CommercialAccessDenied,
+    customer_message,
+)
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.product.checkout import CommercialCheckoutProjector
 from kordena_fiscal.product.commercial_readiness import CommercialDeliveryPathReadiness
@@ -300,6 +304,8 @@ def create_app(
     command_operational_usage_router: APIRouter | None = None,
     fiscal_registry_router: APIRouter | None = None,
     fiscal_registry_unit_enabled: Callable[[str, str], bool] | None = None,
+    production_authorities: tuple[Any, ...] = (),
+    production_grants_readable: bool = True,
 ) -> FastAPI:
     """Create the web adapter without granting fiscal authority by default."""
 
@@ -450,6 +456,8 @@ def create_app(
                 fiscal_registry_unit_enabled=fiscal_registry_unit_enabled,
                 certificate_vault=certificate_vault,
                 mfa=human_mfa,
+                production_authorities=production_authorities,
+                production_grants_readable=production_grants_readable,
             )
         )
         if pricing_administration is not None:
@@ -488,10 +496,16 @@ def create_app(
                 )
             )
     if password_recovery is not None:
+        # A recovery the user asked for gets its own wording, never the
+        # "activate your access" text of a new account.
+        recovery_delivery = password_reset_delivery
+        for_recovery = getattr(password_reset_delivery, "for_password_recovery", None)
+        if callable(for_recovery):
+            recovery_delivery = for_recovery()
         app.include_router(
             create_password_recovery_router(
                 password_recovery,
-                delivery=password_reset_delivery,
+                delivery=recovery_delivery,
                 on_completed=password_reset_completed,
             )
         )
@@ -505,6 +519,21 @@ def create_app(
             status_code=exc.status_code,
             content=_error_payload(exc),
             headers={"X-Correlation-Id": exc.correlation_id},
+        )
+
+    @app.exception_handler(CommercialAccessDenied)
+    async def commercial_access_handler(
+        _request: Request,
+        exc: CommercialAccessDenied,
+    ) -> JSONResponse:
+        # The plan (canceled, refunded, suspended, expired or at its limit)
+        # refuses new fiscal work; nothing about the payload was wrong.
+        return JSONResponse(
+            status_code=402,
+            content={"detail": {
+                "code": exc.code,
+                "message": customer_message(exc.code),
+            }},
         )
 
     @app.get("/health/live", tags=["health"])

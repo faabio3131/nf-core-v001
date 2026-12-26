@@ -25,7 +25,9 @@ async function openSale(page, context, issue = true) {
 }
 
 async function fillSale(form) {
-  await form.locator('[name="document_kind"]').selectOption("nfce");
+  // Onda 1: o modelo vem da aba de documento escolhida em Emissões.
+  await form.page().getByRole("tab", {name:"NFC-e (65)"}).click();
+  await expect(form.locator('[name="document_kind"]')).toHaveValue("nfce");
   await form.locator('[name="source_id"]').fill("manual-sale-1");
   await form.locator('[name="anonymous"]').check();
   await form.getByRole("button", {name:"Carregar configuração fiscal"}).click();
@@ -99,7 +101,8 @@ test("T14 reviewed ICMS configuration warns of mandatory server approval", async
     policy_sha256:"a".repeat(64), products:[{product_id:"p1", description:"Synthetic", unit:"UN"}],
     accounting_approval_required:[{benefit_id:"synthetic-benefit", benefit_code:"SP000001", rule_id:"r1"}],
   }}));
-  await form.locator('[name="document_kind"]').selectOption("nfe");
+  await page.getByRole("tab", {name:"NF-e (55)"}).click();
+  await expect(form.locator('[name="document_kind"]')).toHaveValue("nfe");
   await form.getByRole("button", {name:"Carregar configuração fiscal"}).click();
   await expect(form.getByRole("status")).toContainText("SP000001 (synthetic-benefit)");
   await expect(form.getByRole("status")).toContainText("sem parecer válido, a operação é bloqueada");

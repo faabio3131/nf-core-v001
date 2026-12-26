@@ -180,6 +180,19 @@ def load_nfse_production_authority(env: Mapping[str, str] | None = None):  # typ
 
     source = os.environ if env is None else env
     raw_path = source.get(ENV_PRODUCTION_GRANTS_FILE, "").strip()
+    if source.get("NFCORE_FISCAL_PRODUCTION_GRANTS_DB", "").strip().casefold() == "enabled":
+        # Bloco Comercial 1: governed grants in the database replace this file.
+        # Both at once would be two production authorities; refuse loudly.
+        if raw_path:
+            raise FiscalValidationError(
+                "NFS-e production grants file is replaced by governed database grants"
+            )
+        from kordena_fiscal.persistence.fiscal_production_grants import (
+            GOVERNED_GRANT_STORES,
+            GovernedProductionAuthority,
+        )
+
+        return GovernedProductionAuthority(GOVERNED_GRANT_STORES)
     if not raw_path:
         return None
     path = Path(raw_path)

@@ -32,8 +32,9 @@ class TestCanonicalCommercialCognitiveArchitecture(unittest.TestCase):
         )
         self.assertTrue(all(not plan.enabled for plan in catalog.plans))
         self.assertEqual(
+            # Hard cap (owner decision, 25/12/2026): no overage on top of the plan.
             estimate_monthly_charge("starter", 400)["monthly_equivalent_total"],
-            Decimal("124.00"),
+            Decimal("99.00"),
         )
 
     def test_multi_ai_routing_is_non_authoritative(self) -> None:
