@@ -24,6 +24,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from kordena_fiscal.control_plane.models import AdminPrincipal, ControlPlanePermission
 from kordena_fiscal.persistence.command_commercial import CommandCommercialStore
+from kordena_fiscal.persistence.ports import FiscalPersistenceError
 from kordena_fiscal.persistence.postgres import PostgresFiscalDatabase
 from kordena_fiscal.product.command_commercial import CommandBinding
 from kordena_fiscal.product.commercial_fulfillment import CommercialFulfillmentError
@@ -142,14 +143,6 @@ def create_production_command_binding_router(
                 revision=secret_expected + 1,
                 not_after=not_after,
             )
-            # The pinned secret metadata first: alone it authorizes nothing,
-            # because the receiver starts from the Command binding row.
-            administration.put(
-                actor=actor,
-                binding=secret,
-                expected_revision=secret_expected,
-                correlation_id=uuid4().hex,
-            )
             principal = AdminPrincipal(
                 actor_id=actor.account.account_id,
                 permissions=frozenset({
@@ -158,15 +151,48 @@ def create_production_command_binding_router(
                 }),
                 global_scope=True,
             )
-            revision = (store or CommandCommercialStore(database.connection)).configure(
-                actor=principal,
-                binding=command,
-                expected_revision=command_expected,
-                now=now,
-            )
+            if store is None:
+                # Commit both durable bindings atomically in one PostgreSQL transaction:
+                # a revision conflict or write error on either table rolls back both so
+                # DurableGsmReader never sees a version skew between secret and Command.
+                command_store = CommandCommercialStore(database.connection)
+                with database.connection() as connection:
+                    try:
+                        revision = command_store.configure_in_connection(
+                            connection,
+                            actor=principal,
+                            binding=command,
+                            expected_revision=command_expected,
+                            now=now,
+                        )
+                        administration.put_in_connection(
+                            connection,
+                            actor=actor,
+                            binding=secret,
+                            expected_revision=secret_expected,
+                            correlation_id=uuid4().hex,
+                            now=now,
+                        )
+                        connection.commit()
+                    except Exception:
+                        connection.rollback()
+                        raise
+            else:
+                administration.put(
+                    actor=actor,
+                    binding=secret,
+                    expected_revision=secret_expected,
+                    correlation_id=uuid4().hex,
+                )
+                revision = store.configure(
+                    actor=principal,
+                    binding=command,
+                    expected_revision=command_expected,
+                    now=now,
+                )
         except (
             ValueError, TypeError, KeyError, AttributeError, SecretResolutionError,
-            CommercialFulfillmentError, RuntimeError,
+            CommercialFulfillmentError, FiscalPersistenceError, RuntimeError,
         ):
             raise HTTPException(status_code=409, detail="COMMAND_BINDING_DENIED") from None
         verified: bool | None = None
